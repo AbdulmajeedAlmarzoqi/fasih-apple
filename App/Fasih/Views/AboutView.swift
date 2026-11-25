@@ -18,7 +18,7 @@ enum Credits {
 
     static var all: [Credit] {
         [
-            Credit(title: "Fasih",
+            Credit(title: String(localized: "Fasih"),
                    detail: String(localized: "By Riad Assoum: the voices, the Arabic and French languages for RHVoice, the training recipe and the engine improvements. GPL-3.0."),
                    url: URL(string: "https://github.com/riadassoum/Fasih")),
             Credit(title: "Rawi",
@@ -59,7 +59,8 @@ struct AboutView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("فصيح").font(.system(size: 40, weight: .bold, design: .serif))
+                    // the app's name in the app's language
+                    Text("Fasih").font(.system(size: 40, weight: .bold, design: .serif))
                     Text(Credits.version).font(.headline)
                     Text(Credits.summary)
                         .foregroundStyle(.fasihSecondary)
@@ -121,7 +122,10 @@ enum AboutPanel {
         paragraph.alignment = .natural
         paragraph.baseWritingDirection = .natural
         credits.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: credits.length))
-        NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: credits])
+        NSApplication.shared.orderFrontStandardAboutPanel(options: [
+            .applicationName: String(localized: "Fasih"),
+            .credits: credits,
+        ])
         NSApplication.shared.activate()
     }
 }

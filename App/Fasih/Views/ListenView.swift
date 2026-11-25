@@ -178,7 +178,7 @@ struct TextActionsMenu: View {
     }
 }
 
-/// The header: the name, in calligraphy-like large type, over Fasih's colours.
+/// The header: the app's name in large type, in the app's language, over Fasih's colours.
 struct HeroHeader: View {
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 56
 
@@ -190,9 +190,8 @@ struct HeroHeader: View {
                 .stroke(.white.opacity(0.10), lineWidth: 2)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                Text("فصيح")
+                Text("Fasih")
                     .font(.system(size: titleSize, weight: .bold, design: .serif))
-                    .environment(\.layoutDirection, .rightToLeft)
                 Text("Arabic voices for VoiceOver, with automatic diacritization")
                     .font(.headline)
             }

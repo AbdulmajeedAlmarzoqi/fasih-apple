@@ -48,7 +48,6 @@ AR = {
 
     # --- app and sections ---
     "Fasih": "فصيح",
-    "فصيح": "فصيح",
     "Listen": "استماع",
     "Voices": "الأصوات",
     "Diacritize": "تشكيل",
@@ -279,11 +278,11 @@ AR = {
     "Tap the name of the current primary voice, then tap Voice.":
         "اضغط على اسم الصوت الأساسي الحالي، ثم اضغط على الصوت.",
     "Tap Voice.": "اضغط على الصوت.",
-    "Choose a Fasih voice, such as Aseel (Fasih).": "اختر أحد أصوات فصيح، مثل أسيل (فصيح).",
+    "Choose a Fasih voice, such as Aseel (Fasih).": "اختر أحد أصوات فصيح، مثل أصيل (فصيح).",
     "Tap Add Rotor Voice, tap Arabic, then choose a Fasih voice, such as Aseel (Fasih).":
-        "اضغط على إضافة صوت في الدوَّار، ثم اضغط على العربية، ثم اختر أحد أصوات فصيح، مثل أسيل (فصيح).",
+        "اضغط على إضافة صوت في الدوَّار، ثم اضغط على العربية، ثم اختر أحد أصوات فصيح، مثل أصيل (فصيح).",
     "Tap Add New Language, tap Arabic, then choose a Fasih voice, such as Aseel (Fasih).":
-        "اضغط على إضافة لغة جديدة، ثم اضغط على العربية، ثم اختر أحد أصوات فصيح، مثل أسيل (فصيح).",
+        "اضغط على إضافة لغة جديدة، ثم اضغط على العربية، ثم اختر أحد أصوات فصيح، مثل أصيل (فصيح).",
     "Turn on Detect Languages.": "شغِّل اكتشاف اللغات.",
     "Your %@ uses a language other than Arabic, so Fasih is added as an additional voice. With Detect Languages on, VoiceOver reads Arabic text with Fasih and other text with its usual voice.":
         "يستخدم %@ لغة غير العربية، لذا يُضاف فصيح صوتًا إضافيًا. وعند تشغيل اكتشاف اللغات، يقرأ التعليق الصوتي النص العربي بفصيح، والنصوص الأخرى بصوته المعتاد.",
@@ -292,11 +291,11 @@ AR = {
     "In VoiceOver Utility, click the Speech category, then click Voices.":
         "في أداة التعليق الصوتي، انقر على فئة التكلم، ثم انقر على الأصوات.",
     "Click the name of the primary voice, click Voice, then click a Fasih voice, such as Aseel (Fasih). Click Done.":
-        "انقر على اسم الصوت الأساسي، ثم انقر على الصوت، ثم انقر على أحد أصوات فصيح، مثل أسيل (فصيح). ثم انقر على تم.",
+        "انقر على اسم الصوت الأساسي، ثم انقر على الصوت، ثم انقر على أحد أصوات فصيح، مثل أصيل (فصيح). ثم انقر على تم.",
     "Click the Add button, click Arabic in the sidebar, then click a Fasih voice, such as Aseel (Fasih). Click Done.":
-        "انقر على الزر إضافة، ثم انقر على العربية في الشريط الجانبي، ثم انقر على أحد أصوات فصيح، مثل أسيل (فصيح). ثم انقر على تم.",
+        "انقر على الزر إضافة، ثم انقر على العربية في الشريط الجانبي، ثم انقر على أحد أصوات فصيح، مثل أصيل (فصيح). ثم انقر على تم.",
     "Click the Default Voice pop-up menu, then choose a Fasih voice, such as Aseel (Fasih).":
-        "انقر على القائمة المنبثقة \"الصوت الافتراضي\"، ثم اختر أحد أصوات فصيح، مثل أسيل (فصيح).",
+        "انقر على القائمة المنبثقة \"الصوت الافتراضي\"، ثم اختر أحد أصوات فصيح، مثل أصيل (فصيح).",
     "Open VoiceOver Utility": "فتح أداة التعليق الصوتي",
     "Open Settings, tap Accessibility, then tap %@.": "افتح الإعدادات، واضغط على تسهيلات الاستخدام، ثم اضغط على %@.",
     "Open Settings, tap Accessibility in the sidebar, then tap %@.":
@@ -347,7 +346,7 @@ AR = {
     "The tashkeel engine by PlanetBlindTech, written by Shamseddin. GPL-3.0.":
         "محرك التشكيل من كوكب المكفوفين التقني، من برمجة Shamseddin. الترخيص: GPL-3.0.",
     "The default pronunciation dictionary, the names of emoji and symbols, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0), and the voices Zayd, Reem, Aisha and Aseel.":
-        "قاموس النطق الافتراضي، وأسماء الرموز التعبيرية والرموز، وتنقية النص، وتصميم مرشِّح الصوت (rhvoice-arabic، الترخيص: GPL-3.0)، والأصوات زيد وريم وعائشة وأسيل.",
+        "قاموس النطق الافتراضي، وأسماء الرموز التعبيرية والرموز، وتنقية النص، وتصميم مرشِّح الصوت (rhvoice-arabic، الترخيص: GPL-3.0)، والأصوات زيد وريم وعائشة وأصيل.",
     "By Riad Assoum: reading of Arabic numbers, dates and currencies, and keeping the diacritics you type.":
         "من تطوير Riad Assoum: قراءة الأعداد والتواريخ والعملات العربية، والحفاظ على علامات التشكيل التي تكتبها.",
     "By Olga Yakovleva and contributors, with the English voice Bdl (CMU ARCTIC). LGPL. The WORLD vocoder is by Masanori Morise. BSD.":

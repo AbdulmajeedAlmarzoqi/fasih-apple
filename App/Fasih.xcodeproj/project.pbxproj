@@ -41,6 +41,7 @@
 		50C2BA46BBCF55AB254A37A7 /* ListenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4DAE2D716CA805D7B915FC /* ListenView.swift */; };
 		53FA20F37D1439B4CFC86475 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = D5178F28868753AC614B48E5 /* Models */; };
 		5F69049C9B8947C9657AC1DF /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EC0121D2269C7DEEB382ED89 /* AudioToolbox.framework */; };
+		625EAA9AAB1C9179D0B662E9 /* SpeakButtonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1321565A0132A0CEEA314A7 /* SpeakButtonTests.swift */; };
 		64710E8DD5E52CB29E939EE4 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D81B13D6C2BBBEA500E53966 /* InfoPlist.xcstrings */; };
 		6A435D91143CD5C05EFE0CFB /* FasihSynth.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 94C5E83B1D52115B293C94E5 /* FasihSynth.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7933641BEEA785ECF368BD83 /* Speaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7963C86A9424E2ED6AC180 /* Speaker.swift */; };
@@ -162,6 +163,7 @@
 		A63147522A932CDDA7CF30CC /* DeviceInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceInfo.swift; sourceTree = "<group>"; };
 		AB7BA1BFED69DDF1AD1735CF /* Downloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Downloader.swift; sourceTree = "<group>"; };
 		B3D87804D8DE1CABA26DF4F3 /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
+		C1321565A0132A0CEEA314A7 /* SpeakButtonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakButtonTests.swift; sourceTree = "<group>"; };
 		C33F1B69913C5FBC04C34235 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		C470403285811723081FE0E5 /* FasihApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FasihApp.swift; sourceTree = "<group>"; };
 		C8EA72E034AD4B008D6CF5FA /* SetupGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupGuideView.swift; sourceTree = "<group>"; };
@@ -251,6 +253,7 @@
 				E38D39696CF5A3EA1CFF5113 /* AccessibilityActionsTests.swift */,
 				CB7AB842009161291AFE9BEF /* AccessibilityAuditTests.swift */,
 				B3D87804D8DE1CABA26DF4F3 /* ScreenshotTests.swift */,
+				C1321565A0132A0CEEA314A7 /* SpeakButtonTests.swift */,
 				4233BD0D7FBFB7D6BE4D0B5B /* SystemSettingsLabelsTests.swift */,
 			);
 			path = UITests;
@@ -563,6 +566,7 @@
 				357CD05311C689C7DD547B5B /* AccessibilityActionsTests.swift in Sources */,
 				F547756BEA3090F79E8D205E /* AccessibilityAuditTests.swift in Sources */,
 				EC2BA41266CB2733002FFA52 /* ScreenshotTests.swift in Sources */,
+				625EAA9AAB1C9179D0B662E9 /* SpeakButtonTests.swift in Sources */,
 				02216072E71CA01E1E40C310 /* SystemSettingsLabelsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

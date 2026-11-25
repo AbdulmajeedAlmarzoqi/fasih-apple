@@ -52,6 +52,15 @@ final class ScreenshotTests: XCTestCase {
             scrollDown(app)
             save("guide-scrolled")
         }
+        // About Fasih, at the end of Settings
+        open(app, section: 4)
+        let about = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "About Fasih", "حول فصيح")).firstMatch
+        for _ in 0..<4 where !about.isHittable { scrollDown(app) }
+        if about.exists {
+            about.tap()
+            save("about")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
         // the dictionary's Add Entry sheet
         open(app, section: 3)
         let add = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Add Entry", "إضافة مدخل")).firstMatch
