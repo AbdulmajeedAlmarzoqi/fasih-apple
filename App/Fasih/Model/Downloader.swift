@@ -22,9 +22,9 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         case damaged, http(Int), cancelled
         var errorDescription: String? {
             switch self {
-            case .damaged: return String(localized: "The downloaded file is damaged (checksum mismatch).")
-            case .http(let c): return String(localized: "The server answered with error \(c).")
-            case .cancelled: return String(localized: "Cancelled.")
+            case .damaged: return String(localized: "The downloaded file is damaged. Try downloading it again.")
+            case .http(let c): return String(localized: "The server returned error \(c). Try again later.")
+            case .cancelled: return String(localized: "The download was canceled.")
             }
         }
     }

@@ -1,61 +1,128 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
-/// About Fasih: who made what, and the licences.
-struct AboutView: View {
-    private var version: String {
-        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
-        return "\(v) (\(b))"
+/// Who made what, and the licenses.
+enum Credits {
+    struct Credit: Identifiable {
+        let title: String
+        let detail: String
+        let url: URL?
+        var id: String { title }
     }
 
+    static var summary: String {
+        String(localized: "Arabic voices for VoiceOver, built on the RHVoice engine: statistical speech synthesis (HTS models and the WORLD vocoder) with neural diacritization.")
+    }
+
+    static var all: [Credit] {
+        [
+            Credit(title: "Fasih",
+                   detail: String(localized: "By Riad Assoum: the voices, the Arabic and French languages for RHVoice, the training recipe and the engine improvements. GPL-3.0."),
+                   url: URL(string: "https://github.com/riadassoum/Fasih")),
+            Credit(title: "Rawi",
+                   detail: String(localized: "The Rawi v3 diacritizer by TigreGotico, fine-tuned for Fasih. Apache-2.0."),
+                   url: URL(string: "https://huggingface.co/TigreGotico/rawi-v3")),
+            Credit(title: String(localized: "Barq"),
+                   detail: String(localized: "The tashkeel engine by PlanetBlindTech, written by Shamseddin. GPL-3.0."),
+                   url: nil),
+            Credit(title: "PlanetBlindTech",
+                   detail: String(localized: "The default pronunciation dictionary, the names of emoji and symbols, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0), and the voices Zayd, Reem, Aisha and Aseel."),
+                   url: URL(string: "https://github.com/PlanetBlindTech/rhvoice-arabic")),
+            Credit(title: "ClaritySynth",
+                   detail: String(localized: "By Riad Assoum: reading of Arabic numbers, dates and currencies, and keeping the diacritics you type."),
+                   url: URL(string: "https://github.com/riadassoum/ClaritySynth")),
+            Credit(title: "RHVoice",
+                   detail: String(localized: "By Olga Yakovleva and contributors, with the English voice Bdl (CMU ARCTIC). LGPL. The WORLD vocoder is by Masanori Morise. BSD."),
+                   url: URL(string: "https://github.com/RHVoice/RHVoice")),
+            Credit(title: String(localized: "RHVoice Voice Manager"),
+                   detail: String(localized: "The voice catalog by Alexander Linkov, used for voices in other languages."),
+                   url: nil),
+        ]
+    }
+
+    static var licenses: String {
+        String(localized: "Each voice is made from public recordings or synthetic speech and has its own license, listed in Fasih’s documentation. Nabil is for noncommercial use only. Evan’s voice data belongs to IBM and is for personal, noncommercial use only.")
+    }
+
+    static var version: String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        return String(localized: "Version \(v) (\(b))")
+    }
+}
+
+/// About Fasih (Settings on iPhone and iPad; the standard About panel on Mac).
+struct AboutView: View {
     var body: some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("فصيح").font(.system(size: 40, weight: .bold, design: .serif))
-                    Text("Fasih \(version)").font(.headline)
-                    Text("Arabic voices for VoiceOver, built on the RHVoice engine: non-neural speech synthesis (statistical HTS models and the WORLD vocoder) with neural diacritization.")
+                    Text(Credits.version).font(.headline)
+                    Text(Credits.summary)
                         .foregroundStyle(.fasihSecondary)
                 }
                 .accessibilityElement(children: .combine)
                 .padding(.vertical, 6)
             }
             Section {
-                Credit(title: "Fasih", detail: "Riad Assoum: the voices, the Arabic and French languages for RHVoice, the training recipe, the engine changes and the NVDA add-on this app follows. GPL-3.0.", url: "https://github.com/riadassoum/Fasih")
-                Credit(title: "Rawi", detail: "TigreGotico's Rawi v3 diacritizer (Apache-2.0), fine-tuned for Fasih.", url: "https://huggingface.co/TigreGotico/rawi-v3")
-                Credit(title: "Barq (برق)", detail: "PlanetBlindTech's tashkeel engine, written by Shamseddin (GPL-3.0).", url: nil)
-                Credit(title: "PlanetBlindTech", detail: "The default pronunciation dictionary, user dictionary, emoji and symbol names, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0); the voices Zayd, Reem, Aisha and Aseel.", url: "https://github.com/PlanetBlindTech/rhvoice-arabic")
-                Credit(title: "ClaritySynth", detail: "Riad Assoum: Arabic number, date and currency reading, and keeping your own harakat.", url: "https://github.com/riadassoum/ClaritySynth")
-                Credit(title: "RHVoice", detail: "Olga Yakovleva and contributors (LGPL); the English voice Bdl (CMU ARCTIC). WORLD vocoder: Masanori Morise (BSD).", url: "https://github.com/RHVoice/RHVoice")
-                Credit(title: "RHVoice Voice Manager", detail: "Alexander Linkov's voice catalogue, used for voices in other languages.", url: nil)
+                ForEach(Credits.all) { CreditRow(credit: $0) }
             } header: {
-                Text("Credits")
+                Text("Acknowledgments")
             }
             Section {
-                Text("The voices come from public corpora and synthetic speech, each with its own licence (see Fasih's README). Nabil is for non-commercial use only. Evan's voice data is IBM's and is for personal, non-commercial use only.")
+                Text(Credits.licenses)
                     .font(.footnote)
             } header: {
-                Text("Licences")
+                Text("Licenses")
             }
         }
         .navigationTitle("About Fasih")
     }
 }
 
-private struct Credit: View {
-    let title: String
-    let detail: LocalizedStringKey
-    let url: String?
+private struct CreditRow: View {
+    let credit: Credits.Credit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let url, let u = URL(string: url) {
-                Link(destination: u) { Text(title).font(.headline) }
+            if let url = credit.url {
+                Link(destination: url) { Text(credit.title).font(.headline) }
+                    .accessibilityHint("Opens the website.")
             } else {
-                Text(title).font(.headline)
+                Text(credit.title).font(.headline)
             }
-            Text(detail).font(.subheadline).foregroundStyle(.fasihSecondary)
+            Text(credit.detail).font(.subheadline).foregroundStyle(.fasihSecondary)
         }
         .padding(.vertical, 2)
     }
 }
+
+#if os(macOS)
+/// The standard Mac About panel, with the acknowledgments as its credits.
+enum AboutPanel {
+    @MainActor static func show() {
+        let credits = NSMutableAttributedString()
+        let body: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+                                                   .foregroundColor: NSColor.labelColor]
+        let bold: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize),
+                                                   .foregroundColor: NSColor.labelColor]
+        credits.append(NSAttributedString(string: Credits.summary + "\n\n", attributes: body))
+        for c in Credits.all {
+            var title = bold
+            if let url = c.url { title[.link] = url }
+            credits.append(NSAttributedString(string: c.title, attributes: title))
+            credits.append(NSAttributedString(string: "\n" + c.detail + "\n\n", attributes: body))
+        }
+        credits.append(NSAttributedString(string: Credits.licenses, attributes: body))
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .natural
+        paragraph.baseWritingDirection = .natural
+        credits.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: credits.length))
+        NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: credits])
+        NSApplication.shared.activate()
+    }
+}
+#endif

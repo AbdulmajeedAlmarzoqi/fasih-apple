@@ -26,6 +26,7 @@ enum VoiceDescriptions {
         "evan": "صوت إنجليزي رجالي يمكن اختياره بدل Bdl. بيانات صوته ملك لشركة IBM، وهو للاستخدام الشخصي غير التجاري فقط.",
         "bassel": "صوت رجالي دُرِّب على نحو 5.9 ساعات قرأها لفصيح المتحدث الأول في FastPitch العربي.",
         "hadi": "صوت رجالي دُرِّب على كلام مستنسخ بنموذج OmniVoice من مجموعة Yahya Alnwsany الصوتية.",
+        "rana": "صوت نسائي دُرِّب على نحو سبع ساعات قرأتها لفصيح المتحدثةُ الثانية في نموذج FastPitch العربي من nipponjo، وهي من عائلة صوتَي سامي ونور.",
     ]
 
     static var arabicInterface: Bool { (Locale.preferredLanguages.first ?? "").hasPrefix("ar") }

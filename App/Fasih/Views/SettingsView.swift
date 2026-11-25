@@ -3,48 +3,69 @@ import FasihKit
 import FasihText
 import SwiftUI
 
-/// All of Fasih's voice settings (NVDA's voice settings for Fasih), shared with VoiceOver.
+/// All of Fasih's settings, shared with VoiceOver. On iPhone and iPad they are one form in
+/// the Settings tab; on Mac they are panes of the app's Settings window (MacSettingsView).
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(Speaker.self) private var speaker
     @State private var confirmReset = false
 
     var body: some View {
         @Bindable var model = model
         Form {
-            voiceSection(settings: $model.settings)
-            speechSection(settings: $model.settings)
-            qualitySection(settings: $model.settings)
-            readingSection(settings: $model.settings)
-            voiceOverSection(settings: $model.settings)
-            updatesSection(settings: $model.settings)
+            VoiceSettingsSection(settings: $model.settings)
+            SpeechSettingsSection(settings: $model.settings)
+            QualitySettingsSection(settings: $model.settings)
+            ReadingSettingsSection(settings: $model.settings)
+            VoiceOverSettingsSection(settings: $model.settings)
+            UpdateSettingsSection(settings: $model.settings)
             Section {
-                NavigationLink("How to use Fasih with VoiceOver") { SetupGuideView() }
+                NavigationLink("Use Fasih with VoiceOver") { SetupGuideView() }
                 NavigationLink("About Fasih") { AboutView() }
-                Button("Restore Default Settings", role: .destructive) { confirmReset = true }
+            }
+            Section {
+                Button("Reset Settings", role: .destructive) { confirmReset = true }
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Settings")
-        .confirmationDialog("Restore the default settings?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Restore", role: .destructive) { model.resetSpeechSettings() }
+        .resetSettingsConfirmation(isPresented: $confirmReset)
+    }
+}
+
+extension View {
+    /// Asks before resetting every setting (voices and the dictionary are kept).
+    func resetSettingsConfirmation(isPresented: Binding<Bool>) -> some View {
+        modifier(ResetConfirmation(isPresented: isPresented))
+    }
+}
+
+private struct ResetConfirmation: ViewModifier {
+    @Binding var isPresented: Bool
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Reset all settings to their defaults?", isPresented: $isPresented, titleVisibility: .visible) {
+            Button("Reset Settings", role: .destructive) { model.resetSpeechSettings() }
         } message: {
-            Text("Your voices and your pronunciation dictionary are kept.")
+            Text("Your voices and your pronunciation dictionary will not be affected.")
         }
     }
+}
 
-    // MARK: - sections
+// MARK: - sections
 
-    private func voiceSection(settings: Binding<FasihSettings>) -> some View {
+struct VoiceSettingsSection: View {
+    @Binding var settings: FasihSettings
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
         Section {
-            Picker("Voice", selection: settings.voice) {
-                ForEach(VoiceLibrary.shared.arabicVoices) { v in Text(v.displayName).tag(v.name) }
-            }
-            #if os(iOS)
-            .pickerStyle(.navigationLink)
-            #endif
-            Picker("Secondary voice (for non-Arabic text)", selection: settings.secondaryVoice) {
-                Text("Automatic (a voice in the app's language, else English)").tag(String?.none)
+            VoicePicker(selection: $settings.voice)
+                #if os(iOS)
+                .pickerStyle(.navigationLink)
+                #endif
+            Picker("Secondary Voice", selection: $settings.secondaryVoice) {
+                Text("Automatic").tag(String?.none)
                 ForEach(model.secondaryChoices, id: \.name) { v in
                     Text("\(v.name) (\(Format.language(String(v.language.prefix(2)))))").tag(Optional(v.name))
                 }
@@ -55,142 +76,251 @@ struct SettingsView: View {
         } header: {
             Text("Voices")
         } footer: {
-            Text("Arabic goes to the Arabic voice and everything else to the secondary voice. Choose Elise to have Latin text read in French. VoiceOver chooses its Arabic voice in its own settings.")
+            Text("Fasih reads Arabic with the selected voice and everything else with the secondary voice. Automatic uses a voice in the language of this \(DeviceKind.current.name) when one is installed, and English otherwise. To read Latin text in French, choose Elise. VoiceOver’s own voice is chosen in the VoiceOver settings.")
+                .footnoteStyle()
         }
     }
+}
 
-    private func speechSection(settings: Binding<FasihSettings>) -> some View {
+struct SpeechSettingsSection: View {
+    @Binding var settings: FasihSettings
+    @Environment(Speaker.self) private var speaker
+
+    var body: some View {
         Section {
-            PercentSlider(title: "Rate", value: settings.rate)
-            Toggle("Rate boost", isOn: settings.rateBoost)
-            PercentSlider(title: "Pitch", value: settings.pitch)
-            PercentSlider(title: "Volume", value: settings.volume)
-            Button("Listen", systemImage: "play.fill") {
+            PercentSlider(title: "Speaking Rate", value: $settings.rate)
+            Toggle("Rate Boost", isOn: $settings.rateBoost)
+            PercentSlider(title: "Pitch", value: $settings.pitch)
+            PercentSlider(title: "Volume", value: $settings.volume)
+            Button("Play Sample", systemImage: "play.fill") {
                 speaker.speak("هذا مثال على الصوت بالإعدادات الحالية.")
             }
         } header: {
-            Text("Speech in this app")
+            Text("Speech in This App")
         } footer: {
-            Text("These apply when Fasih speaks in this app. VoiceOver brings its own rate, pitch and volume, which you set in VoiceOver.")
+            Text("These settings apply when Fasih speaks in this app. VoiceOver uses its own speaking rate, pitch and volume.")
+                .footnoteStyle()
         }
     }
+}
 
-    private func qualitySection(settings: Binding<FasihSettings>) -> some View {
+struct QualitySettingsSection: View {
+    @Binding var settings: FasihSettings
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
         Section {
-            PercentSlider(title: "Clarity", value: settings.quality.clarity)
-            Picker("Breathiness", selection: settings.quality.breathiness) {
-                Text("Natural (recommended)").tag(VoiceQuality.Breathiness.natural)
+            PercentSlider(title: "Clarity", value: $settings.quality.clarity)
+            Picker("Breathiness", selection: $settings.quality.breathiness) {
+                Text("Natural (Recommended)").tag(VoiceQuality.Breathiness.natural)
                 Text("Less").tag(VoiceQuality.Breathiness.less)
                 Text("Low").tag(VoiceQuality.Breathiness.low)
-                Text("Very low").tag(VoiceQuality.Breathiness.veryLow)
+                Text("Very Low").tag(VoiceQuality.Breathiness.veryLow)
             }
             if VoiceLibrary.shared.hasSharpening {
-                Toggle("Sharpening (crisper sound)", isOn: settings.quality.sharpening)
+                Toggle(isOn: $settings.quality.sharpening) {
+                    LabeledExplanation(title: "Sharpening", detail: "Makes the voice sound crisper.")
+                }
             }
-            Toggle(isOn: settings.quality.modulationPostfilter) {
-                LabeledExplanation(title: "Modulation postfilter",
-                                   detail: "Restores part of the natural movement of the voice, so it sounds livelier and less muffled.")
+            Toggle(isOn: $settings.quality.modulationPostfilter) {
+                LabeledExplanation(title: "Modulation Postfilter",
+                                   detail: "Restores some of the natural movement of the voice, so it sounds livelier and less muffled.")
             }
-            Toggle(isOn: settings.quality.consonantRepair) {
-                LabeledExplanation(title: "Consonant repair",
-                                   detail: "Removes the breathy cough some voices make on ق ط ش, at the cost of a somewhat muffled sound.")
+            Toggle(isOn: $settings.quality.consonantRepair) {
+                LabeledExplanation(title: "Consonant Repair",
+                                   detail: "Removes the breathy noise some voices make on ق ط ش. The voice may sound slightly muffled.")
             }
             if model.applyingQuality {
-                Label("Preparing the voices…", systemImage: "hourglass")
-                    .foregroundStyle(.secondary)
+                Label("Preparing Voices…", systemImage: "hourglass")
+                    .foregroundStyle(.fasihSecondary)
                     .accessibilityAddTraits(.updatesFrequently)
             }
         } header: {
-            Text("Voice quality")
+            Text("Voice Quality")
         } footer: {
-            Text("Clarity is how strongly the voice is sharpened by the postfilter. These settings rewrite the voices, a moment after the last change.")
+            Text("Clarity sets how strongly the postfilter sharpens the voice. Changes are applied to all voices, including VoiceOver’s, a moment after you make them.")
+                .footnoteStyle()
         }
     }
+}
 
-    private func readingSection(settings: Binding<FasihSettings>) -> some View {
+struct ReadingSettingsSection: View {
+    @Binding var settings: FasihSettings
+
+    var body: some View {
         Section {
-            Picker("Diacritizer", selection: settings.diacritizer) {
-                Text("Rawi (most accurate)").tag(DiacritizerKind.rawi)
-                Text("Barq (fastest)").tag(DiacritizerKind.barq)
+            DiacritizerPicker(selection: $settings.diacritizer)
+            Toggle("Read Emoji and Symbols", isOn: $settings.readEmojis)
+            Toggle(isOn: $settings.pausalEnding) {
+                LabeledExplanation(title: "Pausal Form at Sentence End",
+                                   detail: "Reads the last word of each sentence in its pausal form (waqf).")
             }
-            Toggle("Read emojis and symbols by name", isOn: settings.readEmojis)
-            Toggle(isOn: settings.pausalEnding) {
-                LabeledExplanation(title: "Pausal ending (waqf) at end of sentences",
-                                   detail: "The last word of a sentence is read in its pausal form.")
+            Toggle(isOn: $settings.fullCaseEndings) {
+                LabeledExplanation(title: "Full Case Endings",
+                                   detail: "Reads every case ending, as in classical recitation. When this is off, case endings inside a phrase are dropped, as in everyday reading.")
             }
-            Toggle(isOn: settings.fullCaseEndings) {
-                LabeledExplanation(title: "Full case endings (classical reading)",
-                                   detail: "Off: case endings are dropped in the middle of a phrase, as most people read. On: full iʿrāb.")
-            }
-            Picker("Mixed Arabic and Latin text", selection: settings.mixedPriority) {
-                Text("Automatic: Latin text as written, by the secondary voice").tag(ArabicPipeline.MixedPriority.auto)
-                Text("Arabic first: numbers, symbols and Roman numerals in Arabic").tag(ArabicPipeline.MixedPriority.arabic)
-                Text("Secondary voice first: numbers too").tag(ArabicPipeline.MixedPriority.secondary)
+            Picker(selection: $settings.mixedPriority) {
+                Text("Automatic").tag(ArabicPipeline.MixedPriority.auto)
+                Text("Prefer Arabic").tag(ArabicPipeline.MixedPriority.arabic)
+                Text("Prefer Secondary Voice").tag(ArabicPipeline.MixedPriority.secondary)
+            } label: {
+                LabeledExplanation(title: "Mixed Arabic and Latin Text", detail: mixedDetail)
             }
             #if os(iOS)
             .pickerStyle(.navigationLink)
             #endif
-            Toggle(isOn: settings.trimLeadingSilence) {
-                LabeledExplanation(title: "Start speaking without leading silence",
-                                   detail: "The silence before the first sound is trimmed to 5 ms, so speech starts sooner.")
+            Toggle(isOn: $settings.trimLeadingSilence) {
+                LabeledExplanation(title: "Trim Leading Silence",
+                                   detail: "Shortens the silence before speech to 5 milliseconds, so speech starts sooner.")
             }
         } header: {
             Text("Reading")
         } footer: {
-            Text("Rawi is the most accurate on most text; Barq, PlanetBlindTech's diacritizer, is many times faster. Harakat you type yourself are always kept.")
+            Text("Rawi is the most accurate diacritizer for most text. Barq, by PlanetBlindTech, is many times faster. Diacritics you type yourself are always kept.")
+                .footnoteStyle()
         }
     }
 
-    private func voiceOverSection(settings: Binding<FasihSettings>) -> some View {
+    private var mixedDetail: LocalizedStringKey {
+        switch settings.mixedPriority {
+        case .auto: "Latin text is read as written by the secondary voice."
+        case .arabic: "Numbers, symbols and Roman numerals are read in Arabic."
+        case .secondary: "Numbers are also read by the secondary voice."
+        }
+    }
+}
+
+struct VoiceOverSettingsSection: View {
+    @Binding var settings: FasihSettings
+
+    var body: some View {
         Section {
-            Toggle(isOn: settings.readOtherLanguages) {
-                LabeledExplanation(title: "Read other languages with Fasih",
-                                   detail: "On: text marked as English or French is read by Fasih's voices, as in NVDA. Off: VoiceOver reads it with its own voice for that language.")
+            Toggle(isOn: $settings.readOtherLanguages) {
+                LabeledExplanation(title: "Read Other Languages with Fasih",
+                                   detail: "When this is on, Fasih’s voices read text that VoiceOver identifies as English or French. When it is off, VoiceOver reads that text with its own voice for the language.")
             }
         } header: {
             Text("VoiceOver")
         }
     }
+}
 
-    private func updatesSection(settings: Binding<FasihSettings>) -> some View {
+struct UpdateSettingsSection: View {
+    @Binding var settings: FasihSettings
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
         Section {
-            Toggle("Check for updates automatically", isOn: settings.checkForUpdatesAutomatically)
-            Toggle("Include beta versions", isOn: settings.includeBetas)
-            Button {
-                Task { await model.updates.check(model: model, manual: true) }
+            Toggle("Check for Updates Automatically", isOn: $settings.checkForUpdatesAutomatically)
+            Toggle("Include Beta Versions", isOn: $settings.includeBetas)
+            LabeledContent {
+                if model.updates.checking { ProgressView().controlSize(.small) }
             } label: {
-                HStack {
-                    Text("Check for Updates")
-                    if model.updates.checking { Spacer(); ProgressView() }
+                Button("Check for Updates") {
+                    Task { await model.updates.check(model: model, manual: true) }
                 }
+                .disabled(model.updates.checking)
             }
-            .disabled(model.updates.checking)
         } header: {
             Text("Updates")
         } footer: {
-            Text("Finds newer versions of the voices you downloaded, once a day when the app opens.")
+            Text("Fasih checks once a day, when the app opens, for newer versions of the voices you downloaded.")
+                .footnoteStyle()
         }
     }
 }
 
-/// A 0–100 setting, adjustable with VoiceOver by swiping up or down (one step) and read as a
-/// percentage.
+/// The choice between the two diacritizers.
+struct DiacritizerPicker: View {
+    @Binding var selection: DiacritizerKind
+
+    var body: some View {
+        Picker("Diacritizer", selection: $selection) {
+            Text(DiacritizerKind.rawi.title).tag(DiacritizerKind.rawi)
+            Text(DiacritizerKind.barq.title).tag(DiacritizerKind.barq)
+        }
+    }
+}
+
+extension DiacritizerKind {
+    var title: String {
+        switch self {
+        case .rawi: String(localized: "Rawi")
+        case .barq: String(localized: "Barq")
+        }
+    }
+}
+
+extension VoiceLibrary {
+    /// The name of an Arabic voice as the interface shows it.
+    func displayName(of name: String) -> String {
+        arabicVoices.first { $0.name == name }?.displayName ?? name
+    }
+}
+
+#if os(macOS)
+/// The Settings window on Mac (Fasih > Settings…, ⌘,): one pane per group, as in other Mac
+/// apps.
+struct MacSettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirmReset = false
+
+    var body: some View {
+        @Bindable var model = model
+        TabView {
+            Tab("Speech", systemImage: "waveform") {
+                Form {
+                    VoiceSettingsSection(settings: $model.settings)
+                    SpeechSettingsSection(settings: $model.settings)
+                    Section {
+                        Button("Reset Settings…") { confirmReset = true }
+                    }
+                }
+                .formStyle(.grouped)
+            }
+            Tab("Reading", systemImage: "text.book.closed") {
+                Form {
+                    ReadingSettingsSection(settings: $model.settings)
+                    VoiceOverSettingsSection(settings: $model.settings)
+                }
+                .formStyle(.grouped)
+            }
+            Tab("Voice Quality", systemImage: "slider.horizontal.3") {
+                Form { QualitySettingsSection(settings: $model.settings) }
+                    .formStyle(.grouped)
+            }
+            Tab("Updates", systemImage: "arrow.triangle.2.circlepath") {
+                Form { UpdateSettingsSection(settings: $model.settings) }
+                    .formStyle(.grouped)
+            }
+        }
+        .scenePadding()
+        .frame(width: 560, height: 520)
+        .resetSettingsConfirmation(isPresented: $confirmReset)
+    }
+}
+#endif
+
+/// A 0–100 setting, shown and read as a percentage. VoiceOver adjusts it in steps of 5 with a
+/// swipe up or down.
 struct PercentSlider: View {
     let title: LocalizedStringKey
     @Binding var value: Int
+
+    private var percent: String { (Double(value) / 100).formatted(.percent.precision(.fractionLength(0))) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title)
                 Spacer()
-                Text("\(value)").monospacedDigit().foregroundStyle(.secondary)
+                Text(percent).monospacedDigit().foregroundStyle(.fasihSecondary)
             }
-            Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }), in: 0...100, step: 1)
+            Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }), in: 0...100)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(Text("\(value)"))
+        .accessibilityValue(Text(percent))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: value = min(100, value + 5)

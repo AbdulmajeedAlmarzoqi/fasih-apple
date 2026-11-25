@@ -12,114 +12,198 @@ struct DiacritizeView: View {
     @AccessibilityFocusState private var resultFocused: Bool
     @FocusState private var inputFocused: Bool
 
+    private var canDiacritize: Bool {
+        !model.running && !model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Card {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Text to diacritize").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                        editor(text: $model.input, label: "Text to diacritize", minHeight: 160)
-                            .focused($inputFocused)
-                        HStack {
-                            Button("Paste", systemImage: "doc.on.clipboard") { paste() }
-                            Button("Open File…", systemImage: "folder") { importing = true }
-                            Spacer()
-                            if !model.input.isEmpty {
-                                Button("Clear", systemImage: "xmark.circle", role: .destructive) { model.input = "" }
-                                    .labelStyle(.iconOnly)
-                                    .accessibilityLabel("Clear the text")
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                }
-                Card {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Picker("Diacritizer", selection: $model.diacritizer) {
-                            Text("Rawi (most accurate)").tag(DiacritizerKind.rawi)
-                            Text("Barq (fastest)").tag(DiacritizerKind.barq)
-                        }
-                        Toggle("Keep the harakat already in the text", isOn: $model.keepMarks)
-                        HStack(spacing: 12) {
-                            Button {
-                                inputFocused = false
-                                model.start()
-                            } label: {
-                                Label("Diacritize the Text", systemImage: "wand.and.stars").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
-                            .disabled(model.running || model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            .keyboardShortcut(.return, modifiers: .command)
-                            Button(role: .cancel) { model.stop() } label: {
-                                Label("Stop", systemImage: "stop.fill").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
-                            .disabled(!model.running)
-                        }
-                        if model.running || !model.status.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                ProgressView(value: model.progress)
-                                Text(model.status).font(.footnote).foregroundStyle(.fasihSecondary)
-                            }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("Progress")
-                            .accessibilityValue(Text(model.status))
-                            .accessibilityAddTraits(.updatesFrequently)
-                        }
-                    }
-                }
-                Card {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Result").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                        editor(text: $model.output, label: "Result", minHeight: 160)
-                            .accessibilityFocused($resultFocused)
-                        HStack {
-                            Button("Copy", systemImage: "doc.on.doc") { copy() }
-                            Button("Save…", systemImage: "square.and.arrow.down") { exporting = true }
-                            ShareLink(item: model.output) { Label("Share", systemImage: "square.and.arrow.up") }
-                            Spacer()
-                            Button(speaker.isSpeaking ? "Stop" : "Listen",
-                                   systemImage: speaker.isSpeaking ? "stop.fill" : "play.fill") {
-                                if speaker.isSpeaking { speaker.stop() } else { speaker.speak(model.output) }
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(model.output.isEmpty)
-                    }
-                }
+        layout
+            .navigationTitle("Diacritize")
+            .onChange(of: model.running) { _, running in
+                if !running && !model.output.isEmpty { resultFocused = true }
             }
-            .padding()
-            .frame(maxWidth: 820)
-            .frame(maxWidth: .infinity)
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .utf8PlainText, UTType("org.openxmlformats.wordprocessingml.document") ?? .data]) { result in
+                open(result)
+            }
+            .fileExporter(isPresented: $exporting, document: PlainTextDocument(text: model.output), contentType: .plainText,
+                          defaultFilename: String(localized: "Diacritized Text")) { _ in }
+            .alert("The File Couldn’t Be Opened", isPresented: Binding(get: { readError != nil }, set: { if !$0 { readError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(readError ?? "")
+            }
+            .focusedSceneValue(\.diacritizeActions, DiacritizeActions(open: { importing = true },
+                                                                      save: model.output.isEmpty ? nil : { exporting = true }))
+    }
+
+    // MARK: - layouts
+
+    #if os(macOS)
+    /// On Mac: the text above, the result below, the commands in the toolbar.
+    private var layout: some View {
+        VSplitView {
+            VStack(spacing: 0) {
+                editor(text: $model.input, label: "Text to Diacritize")
+                    .focused($inputFocused)
+                optionsBar
+            }
+            .frame(minHeight: 180)
+            VStack(spacing: 0) {
+                editor(text: $model.output, label: "Result")
+                    .accessibilityFocused($resultFocused)
+                resultBar
+            }
+            .frame(minHeight: 180)
         }
-        .background(Color.fasihBackground.ignoresSafeArea())
-        .navigationTitle("Diacritize Text")
-        .onChange(of: model.running) { _, running in
-            if !running && !model.output.isEmpty { resultFocused = true }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .utf8PlainText, UTType("org.openxmlformats.wordprocessingml.document") ?? .data]) { result in
-            open(result)
-        }
-        .fileExporter(isPresented: $exporting, document: PlainTextDocument(text: model.output), contentType: .plainText,
-                      defaultFilename: String(localized: "Diacritized text")) { _ in }
-        .alert("The file could not be read.", isPresented: Binding(get: { readError != nil }, set: { if !$0 { readError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(readError ?? "")
+        .toolbar {
+            ToolbarItemGroup {
+                Button("Open…", systemImage: "folder") { importing = true }
+                Button("Paste", systemImage: "doc.on.clipboard") { paste() }
+                Button("Clear Text", systemImage: "xmark.circle") { model.input = "" }
+                    .disabled(model.input.isEmpty)
+            }
         }
     }
 
-    private func editor(text: Binding<String>, label: LocalizedStringKey, minHeight: CGFloat) -> some View {
+    private var optionsBar: some View {
+        HStack(spacing: 16) {
+            DiacritizerPicker(selection: $model.diacritizer)
+                .frame(maxWidth: 260)
+            Toggle("Keep Existing Diacritics", isOn: $model.keepMarks)
+            Spacer()
+            progress
+                .frame(maxWidth: 220)
+            if model.running {
+                Button("Stop", systemImage: "stop.fill") { model.stop() }
+            }
+            Button("Diacritize", systemImage: "wand.and.stars") { inputFocused = false; model.start() }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(!canDiacritize)
+        }
+        .padding(12)
+        .background(.bar)
+    }
+
+    private var resultBar: some View {
+        HStack(spacing: 12) {
+            Button("Copy", systemImage: "doc.on.doc") { copy() }
+            Button("Save…", systemImage: "square.and.arrow.down") { exporting = true }
+            ShareLink(item: model.output) { Label("Share", systemImage: "square.and.arrow.up") }
+            Spacer()
+            speakButton
+        }
+        .disabled(model.output.isEmpty)
+        .padding(12)
+        .background(.bar)
+    }
+    #else
+    /// On iPhone and iPad: a grouped form with the text, the options and the result.
+    private var layout: some View {
+        Form {
+            Section {
+                editor(text: $model.input, label: "Text to Diacritize")
+                    .focused($inputFocused)
+                HStack {
+                    Button("Paste", systemImage: "doc.on.clipboard") { paste() }
+                    Button("Open…", systemImage: "folder") { importing = true }
+                    Spacer()
+                    if !model.input.isEmpty {
+                        Button("Clear Text", systemImage: "xmark.circle", role: .destructive) { model.input = "" }
+                            .labelStyle(.iconOnly)
+                    }
+                }
+                .labelStyle(.titleAndIcon)
+                .buttonStyle(.bordered)
+            } header: {
+                Text("Text")
+            }
+            Section {
+                DiacritizerPicker(selection: $model.diacritizer)
+                Toggle("Keep Existing Diacritics", isOn: $model.keepMarks)
+                HStack(spacing: 12) {
+                    Button {
+                        inputFocused = false
+                        model.start()
+                    } label: {
+                        Label("Diacritize", systemImage: "wand.and.stars").labelStyle(.titleAndIcon).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(!canDiacritize)
+                    .keyboardShortcut(.return, modifiers: .command)
+                    if model.running {
+                        Button(role: .cancel) { model.stop() } label: {
+                            Label("Stop", systemImage: "stop.fill").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                    }
+                }
+                progress
+            } footer: {
+                Text("Rawi is the most accurate diacritizer for most text. Barq, by PlanetBlindTech, is many times faster. Diacritics you type yourself are always kept.")
+                    .footnoteStyle()
+            }
+            Section {
+                editor(text: $model.output, label: "Result")
+                    .accessibilityFocused($resultFocused)
+                HStack {
+                    Button("Copy", systemImage: "doc.on.doc") { copy() }
+                    Button("Save…", systemImage: "square.and.arrow.down") { exporting = true }
+                    ShareLink(item: model.output) { Label("Share", systemImage: "square.and.arrow.up") }
+                    Spacer()
+                    speakButton
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.bordered)
+                .disabled(model.output.isEmpty)
+            } header: {
+                Text("Result")
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
+    }
+    #endif
+
+    // MARK: - parts
+
+    @ViewBuilder
+    private var progress: some View {
+        if model.running || !model.status.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                ProgressView(value: model.progress)
+                Text(model.status).font(.footnote).foregroundStyle(.fasihSecondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Progress")
+            .accessibilityValue(Text(model.status))
+            .accessibilityAddTraits(.updatesFrequently)
+        }
+    }
+
+    private var speakButton: some View {
+        Button(speaker.isSpeaking ? "Stop" : "Speak", systemImage: speaker.isSpeaking ? "stop.fill" : "play.fill") {
+            if speaker.isSpeaking { speaker.stop() } else { speaker.speak(model.output) }
+        }
+    }
+
+    private func editor(text: Binding<String>, label: LocalizedStringKey) -> some View {
+        #if os(macOS)
         TextEditor(text: text)
             .font(.title3)
             .scrollContentBackground(.hidden)
-            .padding(10)
-            .frame(minHeight: minHeight)
-            .background(Color.fasihField, in: .rect(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.separator))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color.fasihField)
             .accessibilityLabel(label)
+        #else
+        TextEditor(text: text)
+            .font(.title3)
+            .frame(minHeight: 160)
+            .accessibilityLabel(label)
+        #endif
     }
 
     private func open(_ result: Result<URL, Error>) {
@@ -152,8 +236,18 @@ struct DiacritizeView: View {
     }
 }
 
-/// A UTF-8 text file for Save (with a byte-order mark, as the add-on writes it, so Windows
-/// programs read the Arabic correctly).
+/// What the Diacritize pane's commands in the menu bar act on.
+struct DiacritizeActions {
+    var open: () -> Void
+    var save: (() -> Void)?
+}
+
+extension FocusedValues {
+    @Entry var diacritizeActions: DiacritizeActions?
+}
+
+/// A UTF-8 text file for Save, with a byte-order mark so that Windows programs also read the
+/// Arabic correctly.
 struct PlainTextDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.plainText] }
     var text: String

@@ -5,8 +5,7 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Diacritize text (Tools > Fasih > Diacritize text in NVDA): harakat for Arabic text of any
-/// length, typed, pasted, or opened from a text or Word file, with Rawi or Barq. Long texts
+/// Diacritize text: harakat for Arabic text of any length, typed, pasted, or opened from a text or Word file, with Rawi or Barq. Long texts
 /// go paragraph by paragraph with progress; Stop keeps what is finished.
 @MainActor @Observable
 final class DiacritizeModel {
@@ -105,17 +104,19 @@ final class DiacritizeModel {
 
     private func update(progress p: Double) {
         progress = min(p, 1)
-        status = String(localized: "\(Int(progress * 100))% done")
+        status = String(localized: "\(progress.formatted(.percent.precision(.fractionLength(0)))) complete")
     }
 
     private func finish(result: String, cancelled: Bool, seconds: Double) {
         running = false
         output = result
         if cancelled {
-            status = String(localized: "Stopped. The part done so far is in the result.")
+            status = String(localized: "Stopped. The text diacritized so far is in the result.")
         } else {
             progress = 1
-            status = String(localized: "Done in \(seconds, format: .number.precision(.fractionLength(1))) seconds.")
+            let time = Duration.milliseconds(Int64((seconds * 1000).rounded()))
+                .formatted(.units(allowed: [.seconds], width: .wide, fractionalPart: .show(length: 1)))
+            status = String(localized: "Finished in \(time).")
         }
         AccessibilityNotification.Announcement(status).post()
     }

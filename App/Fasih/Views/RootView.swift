@@ -1,7 +1,8 @@
 import FasihKit
 import SwiftUI
 
-/// The app's sections. On iPhone they are tabs; on iPad and Mac a sidebar.
+/// The app's sections: tabs on iPhone, a sidebar on iPad and Mac. On Mac, Settings is the
+/// app's Settings window instead of a section.
 enum AppSection: String, CaseIterable, Identifiable {
     case listen, voices, diacritize, dictionary, settings
     var id: String { rawValue }
@@ -25,6 +26,21 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .settings: "gearshape"
         }
     }
+
+    @ViewBuilder
+    var content: some View {
+        switch self {
+        case .listen: ListenView()
+        case .voices: VoicesView()
+        case .diacritize: DiacritizeView()
+        case .dictionary: DictionaryView()
+        case .settings: SettingsView()
+        }
+    }
+
+    #if os(macOS)
+    static let sidebar: [AppSection] = [.listen, .voices, .diacritize, .dictionary]
+    #endif
 }
 
 struct RootView: View {
@@ -33,27 +49,43 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var updates = model.updates
+        content
+            .sheet(isPresented: $updates.showResult) {
+                UpdateSheet()
+            }
+    }
+
+    #if os(macOS)
+    /// A Mac window: a source list in the sidebar and the section on the right.
+    private var content: some View {
+        NavigationSplitView {
+            List(selection: Binding<AppSection?>(get: { section == .settings ? .listen : section },
+                                                 set: { if let s = $0 { section = s } })) {
+                ForEach(AppSection.sidebar) { s in
+                    Label(s.title, systemImage: s.symbol)
+                        .badge(s == .voices ? model.voiceStore.updatesAvailable.count : 0)
+                        .tag(s)
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 260)
+        } detail: {
+            NavigationStack {
+                (section == .settings ? AppSection.listen : section).content
+            }
+        }
+        .frame(minWidth: 760, minHeight: 520)
+    }
+    #else
+    private var content: some View {
         TabView(selection: $section) {
-            Tab(AppSection.listen.title, systemImage: AppSection.listen.symbol, value: .listen) {
-                NavigationStack { ListenView() }
-            }
-            Tab(AppSection.voices.title, systemImage: AppSection.voices.symbol, value: .voices) {
-                NavigationStack { VoicesView() }
-            }
-            .badge(model.voiceStore.updatesAvailable.count)
-            Tab(AppSection.diacritize.title, systemImage: AppSection.diacritize.symbol, value: .diacritize) {
-                NavigationStack { DiacritizeView() }
-            }
-            Tab(AppSection.dictionary.title, systemImage: AppSection.dictionary.symbol, value: .dictionary) {
-                NavigationStack { DictionaryView() }
-            }
-            Tab(AppSection.settings.title, systemImage: AppSection.settings.symbol, value: .settings) {
-                NavigationStack { SettingsView() }
+            ForEach(AppSection.allCases) { s in
+                Tab(s.title, systemImage: s.symbol, value: s) {
+                    NavigationStack { s.content }
+                }
+                .badge(s == .voices ? model.voiceStore.updatesAvailable.count : 0)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .sheet(isPresented: $updates.showResult) {
-            UpdateSheet()
-        }
     }
+    #endif
 }

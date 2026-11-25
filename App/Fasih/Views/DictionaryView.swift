@@ -14,6 +14,10 @@ struct DictionaryView: View {
     @State private var search = ""
     @State private var importing = false
     @State private var exporting = false
+    @State private var importResult: String?
+    #if os(macOS)
+    @State private var selection = Set<DictionaryEntry.ID>()
+    #endif
 
     private var shown: [DictionaryEntry] {
         guard !search.isEmpty else { return model.dictionary }
@@ -21,93 +25,173 @@ struct DictionaryView: View {
     }
 
     var body: some View {
-        List {
-            if model.dictionary.isEmpty {
+        content
+            .searchable(text: $search, prompt: Text("Search"))
+            .navigationTitle("Pronunciation Dictionary")
+            .toolbar { toolbar }
+            .sheet(isPresented: $adding) {
+                EntryEditor(entry: nil) { save($0, replacing: nil) }
+            }
+            .sheet(item: $editing) { entry in
+                EntryEditor(entry: entry) { save($0, replacing: entry) }
+            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { importFile($0) }
+            .fileExporter(isPresented: $exporting, document: DictionaryDocument(entries: model.dictionary), contentType: .json,
+                          defaultFilename: String(localized: "Pronunciation Dictionary")) { _ in }
+            .alert(importResult ?? "", isPresented: Binding(get: { importResult != nil }, set: { if !$0 { importResult = nil } })) {
+                Button("OK", role: .cancel) {}
+            }
+            .focusedSceneValue(\.dictionaryActions, DictionaryActions(add: { adding = true }, import: { importing = true },
+                                                                    export: model.dictionary.isEmpty ? nil : { exporting = true }))
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if model.dictionary.isEmpty {
+            ScrollView {
                 VStack(spacing: 14) {
                     Image(systemName: "character.book.closed")
-                        .font(.largeTitle)
+                        .font(.system(size: 48))
                         .foregroundStyle(Color.fasihAccent)
                         .accessibilityHidden(true)
-                    Text("No entries yet").font(.title2.bold())
+                    Text("No Entries")
+                        .font(.title2.bold())
                         .accessibilityAddTraits(.isHeader)
-                    Text("Add a word as it is written and how it should be said, diacritized as much as needed.")
-                        .font(.body)
+                    Text("Add a word or phrase as it is written, and how Fasih should say it.")
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(.fasihSecondary)
+                        .foregroundStyle(Color.fasihSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Button("Add Entry") { adding = true }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                 }
+                .padding(32)
+                .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 30)
-                .listRowBackground(Color.clear)
-            } else {
-                Section {
-                    ForEach(shown) { entry in
-                        EntryRow(entry: entry)
-                            .accessibilityAction(named: Text("Listen")) { speaker.speak(entry.replacement) }
-                            .accessibilityAction(named: Text("Edit")) { editing = entry }
-                            .accessibilityAction(named: Text("Delete")) { delete(entry) }
-                            .swipeActions(edge: .trailing) {
-                                Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
-                                Button("Edit", systemImage: "pencil") { editing = entry }.tint(.fasihAccent)
-                            }
-                            .swipeActions(edge: .leading) {
-                                Button("Listen", systemImage: "play.fill") { speaker.speak(entry.replacement) }.tint(.blue)
-                            }
-                            .contextMenu {
-                                Button("Listen", systemImage: "play") { speaker.speak(entry.replacement) }
-                                Button("Edit", systemImage: "pencil") { editing = entry }
-                                Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
-                            }
-                            .onTapGesture { editing = entry }
-                    }
-                } footer: {
-                    Text("Entries match however the word is diacritized and with و ف ب ل ك attached, but never inside a longer word.")
+            }
+            .background(Color.fasihBackground)
+        } else {
+            #if os(macOS)
+            macTable
+            #else
+            list
+            #endif
+        }
+    }
+
+    #if os(macOS)
+    /// A Mac table: select rows, Delete removes them, double-click or Return edits.
+    private var macTable: some View {
+        Table(shown, selection: $selection) {
+            TableColumn("Word or Phrase", value: \.original)
+            TableColumn("Pronunciation", value: \.replacement)
+        }
+        .contextMenu(forSelectionType: DictionaryEntry.ID.self) { ids in
+            if ids.count == 1, let entry = entry(ids.first) {
+                Button("Play") { speaker.speak(entry.replacement) }
+                Button("Edit…") { editing = entry }
+                Divider()
+            }
+            if !ids.isEmpty {
+                Button("Delete") { delete(ids) }
+            }
+        } primaryAction: { ids in
+            if ids.count == 1, let entry = entry(ids.first) { editing = entry }
+        }
+        .onDeleteCommand { delete(selection) }
+        .safeAreaInset(edge: .bottom) {
+            Text("Entries match the word with or without diacritics, and with و ف ب ل ك attached, but never inside a longer word.")
+                .font(.footnote)
+                .footnoteStyle()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.bar)
+        }
+    }
+
+    private func entry(_ id: DictionaryEntry.ID?) -> DictionaryEntry? {
+        model.dictionary.first { $0.id == id }
+    }
+
+    private func delete(_ ids: Set<DictionaryEntry.ID>) {
+        guard !ids.isEmpty else { return }
+        model.dictionary.removeAll { ids.contains($0.id) }
+        selection.subtract(ids)
+    }
+    #else
+    /// The list on iPhone and iPad. Each row edits its entry; the swipe actions (which
+    /// VoiceOver offers as the row's actions) play, edit and delete it.
+    private var list: some View {
+        List {
+            Section {
+                ForEach(shown) { entry in
+                    Button { editing = entry } label: { EntryRow(entry: entry) }
+                        .tint(.primary)
+                        .accessibilityHint("Edits the entry.")
+                        .swipeActions(edge: .trailing) {
+                            Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
+                            Button("Edit", systemImage: "pencil") { editing = entry }.tint(.fasihAccent)
+                        }
+                        .swipeActions(edge: .leading) {
+                            Button("Play", systemImage: "play.fill") { speaker.speak(entry.replacement) }.tint(.blue)
+                        }
+                        .contextMenu {
+                            Button("Play", systemImage: "play") { speaker.speak(entry.replacement) }
+                            Button("Edit", systemImage: "pencil") { editing = entry }
+                            Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
+                        }
                 }
+            } footer: {
+                Text("Entries match the word with or without diacritics, and with و ف ب ل ك attached, but never inside a longer word.")
+                    .footnoteStyle()
             }
         }
-        .searchable(text: $search, prompt: Text("Search"))
-        .navigationTitle("Pronunciation Dictionary")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("Add Entry", systemImage: "plus") { adding = true }
-                    .keyboardShortcut("n", modifiers: .command)
-            }
-            ToolbarItem(placement: .secondaryAction) {
-                Menu("Import or Export", systemImage: "arrow.up.arrow.down.circle") {
-                    Button("Import from NVDA (user-dic.json)…", systemImage: "square.and.arrow.down") { importing = true }
-                    Button("Export (user-dic.json)…", systemImage: "square.and.arrow.up") { exporting = true }
-                        .disabled(model.dictionary.isEmpty)
-                }
-            }
-        }
-        .sheet(isPresented: $adding) {
-            EntryEditor(entry: nil) { save($0, replacing: nil) }
-        }
-        .sheet(item: $editing) { entry in
-            EntryEditor(entry: entry) { save($0, replacing: entry) }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-            guard case .success(let url) = result else { return }
-            let access = url.startAccessingSecurityScopedResource()
-            defer { if access { url.stopAccessingSecurityScopedResource() } }
-            let entries = PronunciationDictionary.decode((try? Data(contentsOf: url)) ?? Data())
-            var list = model.dictionary
-            for e in entries {
-                list.removeAll { $0.original == e.original }
-                list.append(e)
-            }
-            model.dictionary = list
-            AccessibilityNotification.Announcement(String(localized: "\(entries.count) entries imported.")).post()
-        }
-        .fileExporter(isPresented: $exporting, document: DictionaryDocument(entries: model.dictionary), contentType: .json,
-                      defaultFilename: "user-dic") { _ in }
     }
 
     private func delete(_ entry: DictionaryEntry) {
         model.dictionary.removeAll { $0 == entry }
-        AccessibilityNotification.Announcement(String(localized: "Deleted \(entry.original).")).post()
+        AccessibilityNotification.Announcement(String(localized: "Entry deleted.")).post()
+    }
+    #endif
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button("Add Entry", systemImage: "plus") { adding = true }
+                .keyboardShortcut("n", modifiers: .command)
+        }
+        #if os(macOS)
+        ToolbarItem {
+            Button("Delete", systemImage: "trash") { delete(selection) }
+                .disabled(selection.isEmpty)
+        }
+        #endif
+        ToolbarItem(placement: .secondaryAction) {
+            Menu("Import or Export", systemImage: "square.and.arrow.up.on.square") {
+                Button("Import Dictionary…", systemImage: "square.and.arrow.down") { importing = true }
+                Button("Export Dictionary…", systemImage: "square.and.arrow.up") { exporting = true }
+                    .disabled(model.dictionary.isEmpty)
+            }
+        }
+    }
+
+    private func importFile(_ result: Result<URL, Error>) {
+        guard case .success(let url) = result else { return }
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let entries = PronunciationDictionary.decode((try? Data(contentsOf: url)) ?? Data())
+        guard !entries.isEmpty else {
+            importResult = String(localized: "The file does not contain any dictionary entries.")
+            return
+        }
+        var list = model.dictionary
+        for e in entries {
+            list.removeAll { $0.original == e.original }
+            list.append(e)
+        }
+        model.dictionary = list
+        importResult = String(localized: "Imported \(entries.count) entries.")
     }
 
     private func save(_ entry: DictionaryEntry, replacing old: DictionaryEntry?) {
@@ -124,6 +208,17 @@ struct DictionaryView: View {
     }
 }
 
+/// What the Dictionary's commands in the menu bar act on.
+struct DictionaryActions {
+    var add: () -> Void
+    var `import`: () -> Void
+    var export: (() -> Void)?
+}
+
+extension FocusedValues {
+    @Entry var dictionaryActions: DictionaryActions?
+}
+
 struct EntryRow: View {
     let entry: DictionaryEntry
 
@@ -136,14 +231,13 @@ struct EntryRow: View {
             Spacer()
         }
         .padding(.vertical, 2)
+        .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(entry.original), said as \(entry.replacement)"))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Double-tap to edit. Swipe up or down for more actions.")
+        .accessibilityLabel(Text("\(entry.original), pronounced \(entry.replacement)"))
     }
 }
 
-/// Add or edit one entry, with Listen.
+/// Add or edit one entry, and hear it.
 struct EntryEditor: View {
     let entry: DictionaryEntry?
     let onSave: (DictionaryEntry) -> Void
@@ -154,26 +248,48 @@ struct EntryEditor: View {
     @FocusState private var focus: Field?
     enum Field { case original, replacement }
 
+    private var canSave: Bool {
+        !original.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !replacement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         NavigationStack {
             Form {
+                #if os(macOS)
                 Section {
-                    TextField("Word or phrase as written", text: $original)
+                    TextField("Word or Phrase", text: $original, prompt: Text("As written"))
+                        .focused($focus, equals: .original)
+                    TextField("Pronunciation", text: $replacement, prompt: Text("As it should be spoken"))
+                        .focused($focus, equals: .replacement)
+                } footer: {
+                    footer
+                }
+                #else
+                Section {
+                    TextField("Word or Phrase", text: $original, prompt: Text("As written"))
                         .focused($focus, equals: .original)
                         .font(.title3)
+                        .accessibilityLabel("Word or Phrase")
                 } header: {
-                    Text("Word or phrase as written")
+                    Text("Word or Phrase")
                 }
                 Section {
-                    TextField("Say it as", text: $replacement)
+                    TextField("Pronunciation", text: $replacement, prompt: Text("As it should be spoken"))
                         .focused($focus, equals: .replacement)
                         .font(.title3)
-                    Button("Listen", systemImage: "play.fill") {
+                        .accessibilityLabel("Pronunciation")
+                } header: {
+                    Text("Pronunciation")
+                } footer: {
+                    footer
+                }
+                #endif
+                Section {
+                    Button("Play", systemImage: "play.fill") {
                         speaker.speak(replacement.isEmpty ? original : replacement)
                     }
                     .disabled(original.isEmpty && replacement.isEmpty)
-                } header: {
-                    Text("Say it as (add diacritics where needed)")
                 }
             }
             .formStyle(.grouped)
@@ -184,14 +300,14 @@ struct EntryEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button(entry == nil ? "Add" : "Done") {
                         let o = original.trimmingCharacters(in: .whitespacesAndNewlines)
                         let r = replacement.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !o.isEmpty, !r.isEmpty else { return }
                         onSave(DictionaryEntry(original: o, replacement: r))
                         dismiss()
                     }
-                    .disabled(original.trimmingCharacters(in: .whitespaces).isEmpty || replacement.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(!canSave)
                 }
             }
             .onAppear {
@@ -201,8 +317,12 @@ struct EntryEditor: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 300)
+        .frame(minWidth: 440, minHeight: 260)
         #endif
+    }
+
+    private var footer: some View {
+        Text("Add diacritics to the pronunciation wherever they change how the word is read.")
     }
 }
 

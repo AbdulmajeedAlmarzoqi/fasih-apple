@@ -6,91 +6,170 @@ import SwiftUI
 
 /// The first screen: try Fasih's voices on any text, and see whether VoiceOver can use them.
 struct ListenView: View {
+    var body: some View {
+        #if os(macOS)
+        MacListenView()
+        #else
+        PhoneListenView()
+        #endif
+    }
+}
+
+/// The text people try the voices with, kept between launches.
+private let defaultListenText = "مرحبًا بك في فصيح. اكتب أي نص عربي هنا، أو الصقه، ثم استمع إليه مشكولًا بصوت طبيعي واضح."
+
+#if !os(macOS)
+/// Listen on iPhone and iPad: a grouped form, as in Settings.
+struct PhoneListenView: View {
     @Environment(AppModel.self) private var model
-    @Environment(Speaker.self) private var speaker
-    @Environment(VoiceStore.self) private var store
-    @SceneStorage("listenText") private var text = "مرحبًا بك في فصيح. اكتب أي نص عربي هنا، أو الصقه، ثم استمع إليه مشكولًا بصوت طبيعي واضح."
+    @SceneStorage("listenText") private var text = defaultListenText
     @FocusState private var editorFocused: Bool
 
     var body: some View {
         @Bindable var model = model
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+        Form {
+            Section {
                 HeroHeader()
-                speakCard(settings: $model.settings)
-                SystemVoiceCard()
-                QuickSettingsCard(settings: $model.settings)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
             }
-            .padding()
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
+            Section {
+                VoicePicker(selection: $model.settings.voice)
+                TextEditor(text: $text)
+                    .focused($editorFocused)
+                    .font(.title3)
+                    .frame(minHeight: 150)
+                    .accessibilityLabel("Text")
+                HStack(spacing: 12) {
+                    SpeakButton(text: text) { editorFocused = false }
+                    TextActionsMenu(text: $text)
+                }
+                .rowButtons()
+            } header: {
+                Text("Try a Voice")
+            }
+            Section {
+                SystemVoiceStatus()
+                NavigationLink {
+                    SetupGuideView()
+                } label: {
+                    Label("Use Fasih with VoiceOver", systemImage: "questionmark.circle")
+                }
+            }
+            Section {
+                DiacritizerPicker(selection: $model.settings.diacritizer)
+                Toggle("Full Case Endings", isOn: $model.settings.fullCaseEndings)
+                Toggle("Read Emoji and Symbols", isOn: $model.settings.readEmojis)
+            } header: {
+                Text("Reading")
+            }
         }
+        .formStyle(.grouped)
         .scrollDismissesKeyboard(.interactively)
-        .background(Color.fasihBackground.ignoresSafeArea())
         .navigationTitle("Fasih")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink {
                     SetupGuideView()
                 } label: {
-                    Label("How to use with VoiceOver", systemImage: "questionmark.circle")
+                    Label("Use Fasih with VoiceOver", systemImage: "questionmark.circle")
                 }
             }
         }
     }
+}
+#endif
 
-    @ViewBuilder
-    private func speakCard(settings: Binding<FasihSettings>) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Try a voice")
-                    .font(.title3.bold())
-                    .accessibilityAddTraits(.isHeader)
-                VoicePicker(selection: settings.voice)
-                TextEditor(text: $text)
-                    .focused($editorFocused)
-                    .font(.title3)
-                    .scrollContentBackground(.hidden)
-                    .padding(10)
-                    .frame(minHeight: 150)
-                    .background(Color.fasihField, in: .rect(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.separator))
-                    .accessibilityLabel("Text to speak")
-                    .accessibilityHint("Type or paste Arabic text, then choose Speak.")
-                HStack(spacing: 12) {
-                    Button {
-                        if speaker.isSpeaking { speaker.stop() } else { editorFocused = false; speaker.speak(text) }
-                    } label: {
-                        Label(speaker.isSpeaking ? "Stop" : "Speak",
-                              systemImage: speaker.isSpeaking ? "stop.fill" : "play.fill")
-                            .frame(maxWidth: .infinity)
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .accessibilityHint(speaker.isSpeaking ? "Stops speaking." : "Speaks the text with the chosen voice.")
+#if os(macOS)
+/// The Listen pane on Mac: the text fills the window, with the voice and Speak at the bottom,
+/// as in other Mac apps.
+struct MacListenView: View {
+    @Environment(AppModel.self) private var model
+    @SceneStorage("listenText") private var text = defaultListenText
 
-                    Menu {
-                        Button("Paste", systemImage: "doc.on.clipboard") { pasteText() }
-                        Button("Clear", systemImage: "xmark.circle", role: .destructive) { text = "" }
-                        Menu("Sample texts") {
-                            ForEach(SampleTexts.all, id: \.title) { s in
-                                Button(s.title) { text = s.text }
-                            }
-                        }
-                    } label: {
-                        Label("More", systemImage: "ellipsis.circle")
-                            .labelStyle(.iconOnly)
-                            .frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel("More actions")
+    var body: some View {
+        @Bindable var model = model
+        VStack(spacing: 0) {
+            SystemVoiceStatus(compact: true)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+            Divider()
+            TextEditor(text: $text)
+                .font(.title2)
+                .scrollContentBackground(.hidden)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(Color.fasihField)
+                .accessibilityLabel("Text")
+            Divider()
+            HStack(spacing: 16) {
+                VoicePicker(selection: $model.settings.voice)
+                    .frame(maxWidth: 280)
+                DiacritizerPicker(selection: $model.settings.diacritizer)
+                    .frame(maxWidth: 260)
+                Spacer()
+                SpeakButton(text: text)
+            }
+            .padding(16)
+            .background(.bar)
+        }
+        .navigationTitle("Listen")
+        .toolbar {
+            ToolbarItem { TextActionsMenu(text: $text) }
+        }
+    }
+}
+#endif
+
+/// Speak, or Stop while speaking (⌘Return).
+struct SpeakButton: View {
+    let text: String
+    var beforeSpeaking: () -> Void = {}
+    @Environment(Speaker.self) private var speaker
+
+    var body: some View {
+        Button {
+            if speaker.isSpeaking { speaker.stop() } else { beforeSpeaking(); speaker.speak(text) }
+        } label: {
+            Label(speaker.isSpeaking ? "Stop" : "Speak", systemImage: speaker.isSpeaking ? "stop.fill" : "play.fill")
+                .labelStyle(.titleAndIcon)
+                .contentTransition(.symbolEffect(.replace))
+                #if !os(macOS)
+                .frame(maxWidth: .infinity)
+                #endif
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .keyboardShortcut(.return, modifiers: .command)
+        .disabled(!speaker.isSpeaking && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        .accessibilityHint(speaker.isSpeaking ? Text("Stops speaking.") : Text("Speaks the text with the selected voice."))
+    }
+}
+
+/// Paste, Clear and sample texts.
+struct TextActionsMenu: View {
+    @Binding var text: String
+
+    var body: some View {
+        Menu {
+            Button("Paste", systemImage: "doc.on.clipboard") { paste() }
+            Button("Clear", systemImage: "xmark.circle", role: .destructive) { text = "" }
+                .disabled(text.isEmpty)
+            Menu("Sample Text", systemImage: "text.quote") {
+                ForEach(SampleTexts.all, id: \.title) { s in
+                    Button(s.title) { text = s.text }
                 }
             }
+        } label: {
+            Label("More", systemImage: "ellipsis.circle")
+                #if !os(macOS)
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 44)
+                #endif
         }
     }
 
-    private func pasteText() {
+    private func paste() {
         #if os(iOS) || os(visionOS)
         if let s = UIPasteboard.general.string { text = s }
         #else
@@ -114,7 +193,7 @@ struct HeroHeader: View {
                 Text("فصيح")
                     .font(.system(size: titleSize, weight: .bold, design: .serif))
                     .environment(\.layoutDirection, .rightToLeft)
-                Text("Arabic voices for VoiceOver, with diacritization")
+                Text("Arabic voices for VoiceOver, with automatic diacritization")
                     .font(.headline)
             }
             .foregroundStyle(.white)
@@ -123,7 +202,7 @@ struct HeroHeader: View {
         .frame(minHeight: 170)
         .clipShape(.rect(cornerRadius: 26))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Fasih. Arabic voices for VoiceOver, with diacritization"))
+        .accessibilityLabel(Text("Fasih. Arabic voices for VoiceOver, with automatic diacritization"))
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -146,67 +225,55 @@ struct WaveDecoration: Shape {
     }
 }
 
-/// Whether the system offers Fasih's voices, and where to choose them.
-struct SystemVoiceCard: View {
+/// Whether the system offers Fasih's voices, and where to learn how to choose them.
+struct SystemVoiceStatus: View {
+    var compact = false
     @State private var available: Int?
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
+
+    private var device: String { DeviceKind.current.name }
 
     var body: some View {
-        Card {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: (available ?? 0) > 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                    .font(.title)
-                    .foregroundStyle((available ?? 0) > 0 ? Color.fasihAccent : .orange)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 6) {
-                    if let n = available, n > 0 {
-                        Text("Fasih is ready for VoiceOver").font(.headline)
-                        Text("\(n) Fasih voices are available to VoiceOver, Spoken Content and other apps. Choose one in the VoiceOver settings, under Speech.")
-                            .font(.subheadline).foregroundStyle(.fasihSecondary)
-                    } else if available == 0 {
-                        Text("Fasih's voices are being registered").font(.headline)
-                        Text("If they do not appear in the VoiceOver settings, open Fasih once more or restart the device.")
-                            .font(.subheadline).foregroundStyle(.fasihSecondary)
-                    } else {
-                        Text("Checking the system voices…").font(.headline)
-                    }
-                    NavigationLink { SetupGuideView() } label: {
-                        Label("How to use Fasih with VoiceOver", systemImage: "questionmark.circle")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(minHeight: 44)
-                            .contentShape(.rect)
-                    }
+        HStack(alignment: compact ? .center : .top, spacing: 14) {
+            Image(systemName: (available ?? 0) > 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                .font(compact ? .title2 : .title)
+                .foregroundStyle((available ?? 0) > 0 ? Color.fasihAccent : .orange)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                if let n = available, n > 0 {
+                    Text("Fasih Is Ready for VoiceOver").font(.headline)
+                    Text("\(Text("\(n) Fasih voices are ready to use.")) \(Text("To use Fasih with VoiceOver, choose a Fasih voice in the VoiceOver settings on this \(device)."))")
+                        .font(.subheadline).foregroundStyle(.fasihSecondary)
+                } else if available == 0 {
+                    Text("Fasih’s Voices Are Not Available Yet").font(.headline)
+                    Text("If they don’t appear in the VoiceOver settings after a moment, open Fasih again or restart your \(device).")
+                        .font(.subheadline).foregroundStyle(.fasihSecondary)
+                } else {
+                    Text("Checking Voices…").font(.headline)
                 }
             }
-            .accessibilityElement(children: .contain)
+            if compact {
+                Spacer()
+                guideLink
+            }
         }
+        .accessibilityElement(children: .contain)
         .task { await refresh() }
+    }
+
+    @ViewBuilder
+    private var guideLink: some View {
+        #if os(macOS)
+        Button("Use Fasih with VoiceOver…") { openWindow(id: GuideWindow.id) }
+        #endif
     }
 
     private func refresh() async {
         AVSpeechSynthesisProviderVoice.updateSpeechVoices()
         try? await Task.sleep(for: .milliseconds(600))
         available = AVSpeechSynthesisVoice.speechVoices().filter { $0.identifier.contains(SystemVoices.prefix) }.count
-    }
-}
-
-/// The settings people change most, close at hand.
-struct QuickSettingsCard: View {
-    @Binding var settings: FasihSettings
-
-    var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Reading").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                Picker("Diacritizer", selection: $settings.diacritizer) {
-                    Text("Rawi (most accurate)").tag(DiacritizerKind.rawi)
-                    Text("Barq (fastest)").tag(DiacritizerKind.barq)
-                }
-                .pickerStyle(.segmented)
-                .accessibilityLabel("Diacritizer")
-                Toggle("Full case endings (classical reading)", isOn: $settings.fullCaseEndings)
-                Toggle("Read emojis and symbols by name", isOn: $settings.readEmojis)
-            }
-        }
     }
 }
 
@@ -217,8 +284,8 @@ enum SampleTexts {
         Sample(title: String(localized: "Greeting"), text: "السلام عليكم ورحمة الله وبركاته. أهلًا بك في فصيح."),
         Sample(title: String(localized: "News"), text: "أعلنت وزارة الصحة اليوم عن تسجيل 1234 إصابة جديدة، فيما تعافى 567 شخصًا خلال الأربع والعشرين ساعة الماضية."),
         Sample(title: String(localized: "Poetry"), text: "إذا الشعب يومًا أراد الحياة، فلا بد أن يستجيب القدر."),
-        Sample(title: String(localized: "Screen reader"), text: "زر موافق. مربع اختيار غير محدد. تم نسخ 3 عناصر إلى الحافظة."),
+        Sample(title: String(localized: "Screen Reader"), text: "زر موافق. مربع اختيار غير محدد. تم نسخ 3 عناصر إلى الحافظة."),
         Sample(title: String(localized: "Arabic and English"), text: "اضغط Ctrl+C لنسخ النص، ثم افتح ملف report.pdf في الساعة 5 PM."),
-        Sample(title: String(localized: "Numbers and dates"), text: "ولد في 15 كانون الثاني 1990، والسعر 40 دولارًا بدلًا من 50، والخصم 15%."),
+        Sample(title: String(localized: "Numbers and Dates"), text: "ولد في 15 كانون الثاني 1990، والسعر 40 دولارًا بدلًا من 50، والخصم 15%."),
     ]
 }

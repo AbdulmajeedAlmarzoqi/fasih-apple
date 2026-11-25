@@ -35,6 +35,23 @@
           }
         }
       }
+    },
+    "NSHumanReadableCopyright": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "© Riad Assoum and contributors. Licensed under GPL-3.0."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "© Riad Assoum والمساهمون. مرخَّص بموجب GPL-3.0."
+          }
+        }
+      }
     }
   }
 }

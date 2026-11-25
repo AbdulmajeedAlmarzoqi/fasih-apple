@@ -1,256 +1,359 @@
-"""Arabic translations of Fasih's interface (terminology follows the NVDA add-on's ar locale).
-make_catalog.py turns this into App/Fasih/Localizable.xcstrings."""
+"""Arabic translations of Fasih's interface, in formal Arabic with Apple's own Arabic names for
+system features (التعليق الصوتي، الصوت الأساسي، إضافة صوت في الدوَّار، القراءة والنطق…).
+make_catalog.py turns this into App/Fasih/Localizable.xcstrings.
+
+A value is either a string or, for a string with a count, a dict of Arabic plural forms
+(zero, one, two, few, many, other). EN_PLURALS holds the English singular forms."""
+
+# English forms for strings that vary with a count (the key is the "other" form).
+EN_PLURALS = {
+    "%lld Voices": {"one": "%lld Voice", "other": "%lld Voices"},
+    "%lld Downloaded": {"one": "%lld Downloaded", "other": "%lld Downloaded"},
+    "Imported %lld entries.": {"one": "Imported %lld entry.", "other": "Imported %lld entries."},
+    "%lld Fasih voices are ready to use.": {"one": "%lld Fasih voice is ready to use.",
+                                           "other": "%lld Fasih voices are ready to use."},
+}
 
 AR = {
-    " · Included": " · مضمَّن",
-    "Included": "مضمَّن",
-    "Diacritize the Text": "شكِّل النص",
+    # --- counts (Arabic plural forms) ---
+    "%lld Voices": {
+        "zero": "لا توجد أصوات", "one": "صوت واحد", "two": "صوتان",
+        "few": "%lld أصوات", "many": "%lld صوتًا", "other": "%lld صوت"},
+    "%lld Downloaded": {
+        "zero": "لم يُنزَّل أي صوت", "one": "صوت واحد تم تنزيله", "two": "صوتان تم تنزيلهما",
+        "few": "%lld أصوات تم تنزيلها", "many": "%lld صوتًا تم تنزيلها", "other": "%lld صوت تم تنزيلها"},
+    "Imported %lld entries.": {
+        "zero": "لم يُستورد أي مدخل.", "one": "تم استيراد مدخل واحد.", "two": "تم استيراد مدخلين.",
+        "few": "تم استيراد %lld مدخلات.", "many": "تم استيراد %lld مدخلًا.", "other": "تم استيراد %lld مدخل."},
+    "%lld Fasih voices are ready to use.": {
+        "zero": "لا توجد أصوات فصيح جاهزة للاستخدام.",
+        "one": "صوت واحد من أصوات فصيح جاهز للاستخدام.",
+        "two": "صوتان من أصوات فصيح جاهزان للاستخدام.",
+        "few": "%lld أصوات من أصوات فصيح جاهزة للاستخدام.",
+        "many": "%lld صوتًا من أصوات فصيح جاهزة للاستخدام.",
+        "other": "%lld صوت من أصوات فصيح جاهزة للاستخدام."},
+
+    # --- formats ---
     "%@ %@": "%1$@ %2$@",
     "%@ (%@)": "%1$@ (%2$@)",
-    "%@ could not be installed: %@": "تعذّر تثبيت %1$@: %2$@",
-    "%@ elapsed": "انقضى %@",
-    "%@ is installed.": "ثُبِّت %@.",
-    "%@ is installed. It can now be chosen as the secondary voice.": "ثُبِّت %@. يمكنك الآن اختياره صوتًا ثانويًا.",
-    "%@ is now the app's voice.": "أصبح %@ صوت التطبيق.",
-    "%@ is removed.": "أُزيل %@.",
-    "%@ left": "يتبقى %@",
     "%@ of %@": "%1$@ من %2$@",
-    "%@ · %@ · %@": "%1$@ · %2$@ · %3$@",
-    "%@ · %@%@": "%1$@ · %2$@%3$@",
-    "%@, said as %@": "%1$@، تُنطق %2$@",
-    "%@/s": "%@ في الثانية",
-    "%lld": "%lld",
-    "%lld Fasih voices are available to VoiceOver, Spoken Content and other apps. Choose one in the VoiceOver settings, under Speech.":
-        "أصوات فصيح المتاحة لـ VoiceOver والمحتوى المنطوق والتطبيقات الأخرى: %lld. اختر أحدها من إعدادات VoiceOver، ضمن الكلام.",
-    "%lld entries imported.": "استُورد %lld من المدخلات.",
-    "%lld installed": "مثبَّت: %lld",
-    "%lld voices": "الأصوات: %lld",
-    "%lld%% done": "اكتمل %lld%%",
-    "About Fasih": "حول فصيح",
-    "Add Arabic to the Languages rotor to switch to it with a rotor gesture.": "أضف العربية إلى دوّار اللغات لتنتقل إليها بإيماءة الدوّار.",
-    "Add Entry": "إضافة مدخل",
-    "Add a word as it is written and how it should be said, diacritized as much as needed.":
-        "أضف كلمة كما تُكتب، وكيف ينبغي أن تُنطق، مع التشكيل الذي تحتاجه.",
-    "Alexander Linkov's voice catalogue, used for voices in other languages.": "فهرس أصوات ألكسندر لينكوف، ومنه تأتي أصوات اللغات الأخرى.",
-    "All Arabic voices speak at the same pace and loudness, so you can switch between them without readjusting VoiceOver.":
-        "تتكلم الأصوات العربية كلها بالسرعة نفسها وبمستوى الصوت نفسه، فيمكنك التبديل بينها دون إعادة ضبط VoiceOver.",
-    "Arabic and English": "عربي وإنجليزي",
-    "Arabic first: numbers, symbols and Roman numerals in Arabic": "العربية أولًا: الأرقام والرموز والأرقام الرومانية بالعربية",
-    "Arabic goes to the Arabic voice and everything else to the secondary voice. Choose Elise to have Latin text read in French. VoiceOver chooses its Arabic voice in its own settings.":
-        "يقرأ الصوتُ العربي النصَّ العربي، ويقرأ الصوتُ الثانوي ما سواه. اختر إليز لتُقرأ النصوص اللاتينية بالفرنسية. أما VoiceOver فيختار صوته العربي من إعداداته.",
-    "Arabic voices are offered to VoiceOver and Spoken Content. English and French voices read the non-Arabic parts of a text.":
-        "تُتاح الأصوات العربية لـ VoiceOver والمحتوى المنطوق، وتقرأ الأصواتُ الإنجليزية والفرنسية الأجزاءَ غير العربية من النص.",
-    "Arabic voices for VoiceOver, built on the RHVoice engine: non-neural speech synthesis (statistical HTS models and the WORLD vocoder) with neural diacritization.":
-        "أصوات عربية لـ VoiceOver مبنية على محرك RHVoice: توليد كلام غير عصبي (نماذج HTS الإحصائية ومُرمِّز WORLD) مع تشكيل عصبي.",
-    "Arabic voices for VoiceOver, with diacritization": "أصوات عربية لـ VoiceOver، مع التشكيل",
-    "Automatic (a voice in the app's language, else English)": "تلقائي (صوت بلغة التطبيق، وإلا فالإنجليزي)",
-    "Automatic: Latin text as written, by the secondary voice": "تلقائي: النص اللاتيني كما هو، بالصوت الثانوي",
-    "Barq (fastest)": "برق (الأسرع)",
-    "Breathiness": "النَّفَس",
-    "Cancel": "إلغاء",
-    "Cancel downloading %@": "إلغاء تنزيل %@",
-    "Cancelled.": "أُلغي.",
-    "Check for Updates": "البحث عن تحديثات",
-    "Check for updates automatically": "البحث عن التحديثات تلقائيًا",
-    "Checking the system voices…": "جارٍ فحص أصوات النظام…",
-    "Choose Fasih in VoiceOver": "اختيار فصيح في VoiceOver",
-    "Choose Open VoiceOver Utility, then Speech.": "اختر فتح «أداة VoiceOver المساعدة»، ثم الكلام.",
-    "Choose Voice and pick a Fasih voice, for example Aseel (Fasih). If your device speaks another language, first choose Add New Language, then Arabic.":
-        "اختر الصوت، ثم اختر أحد أصوات فصيح، مثل «أسيل (فصيح)». وإن كانت لغة جهازك غير العربية فاختر أولًا «إضافة لغة جديدة» ثم العربية.",
-    "Clarity": "الوضوح",
-    "Clarity is how strongly the voice is sharpened by the postfilter. These settings rewrite the voices, a moment after the last change.":
-        "الوضوح هو مقدار شحذ الصوت بالمرشح اللاحق. تُعاد كتابة الأصوات بهذه الإعدادات بعد لحظة من آخر تغيير.",
-    "Clear": "مسح",
-    "Clear the text": "مسح النص",
-    "Consonant repair": "إصلاح الحروف",
-    "Copied": "نُسخ",
-    "Copy": "نسخ",
-    "Credits": "شكر وتقدير",
-    "Delete": "حذف",
-    "Deleted %@.": "حُذف %@.",
-    "Diacritize": "التشكيل",
-    "Diacritize Text": "تشكيل نص",
-    "Diacritized text": "نص مشكول",
-    "Diacritizer": "المشكِّل",
-    "Diacritizing…": "جارٍ التشكيل…",
-    "Dictionary": "القاموس",
-    "Done": "تم",
-    "Done in %@ seconds.": "اكتمل في %@ ثانية.",
-    "Double-tap to edit. Swipe up or down for more actions.": "اضغط مرتين للتعديل. اسحب للأعلى أو للأسفل لمزيد من الإجراءات.",
-    "Download": "تنزيل",
-    "Download cancelled.": "أُلغي التنزيل.",
-    "Downloading %@": "تنزيل %@",
-    "Edit": "تعديل",
-    "Edit Entry": "تعديل مدخل",
-    "Entries match however the word is diacritized and with و ف ب ل ك attached, but never inside a longer word.":
-        "تطابق المدخلات الكلمةَ مهما كان تشكيلها، ومع اتصال و ف ب ل ك بها، لكنها لا تطابق جزءًا من كلمة أطول.",
-    "Export (user-dic.json)…": "تصدير (user-dic.json)…",
+    "%@ complete": "اكتمل %@",
+    "%@ per second": "%@ في الثانية",
+    "%@ remaining": "يتبقى %@",
+    "%@, pronounced %@": "%1$@، يُنطق %2$@",
+    "%@, used in this app": "%@، مستخدم في هذا التطبيق",
+    "Step %lld: %@": "الخطوة %1$lld: %2$@",
+    "Version %@ (%@)": "الإصدار %1$@ (%2$@)",
+    "Finished in %@.": "اكتمل خلال %@.",
+
+    # --- app and sections ---
     "Fasih": "فصيح",
-    "Fasih %@": "فصيح %@",
-    "Fasih %@ is available": "يتوفّر فصيح %@",
-    "Fasih and your voices are up to date.": "فصيح وأصواتك محدَّثة.",
-    "Fasih could not reach GitHub. Check your connection and try again.": "تعذّر على فصيح الوصول إلى GitHub. تحقق من اتصالك وحاول مجددًا.",
-    "Fasih is ready for VoiceOver": "فصيح جاهز لـ VoiceOver",
-    "Fasih voices to download": "أصوات فصيح للتنزيل",
-    "Fasih's voices are being registered": "جارٍ تسجيل أصوات فصيح",
-    "Fasih's voices work from the lock screen too, before the device is first unlocked after a restart.":
-        "تعمل أصوات فصيح من شاشة القفل أيضًا، حتى قبل أول فتح للجهاز بعد إعادة تشغيله.",
-    "Fasih. Arabic voices for VoiceOver, with diacritization": "فصيح. أصوات عربية لـ VoiceOver، مع التشكيل",
-    "Female": "نسائي",
-    "Finds newer versions of the voices you downloaded, once a day when the app opens.": "يبحث عن إصدارات أحدث للأصوات التي نزّلتها، مرة في اليوم عند فتح التطبيق.",
-    "For Speak Selection and Speak Screen, open Accessibility, then Spoken Content, then Voices, then Arabic.":
-        "لنطق التحديد ونطق الشاشة: افتح تسهيلات الاستخدام، ثم المحتوى المنطوق، ثم الأصوات، ثم العربية.",
-    "For Spoken Content, open System Settings, Accessibility, Spoken Content, then System voice, Manage Voices, Arabic.":
-        "للمحتوى المنطوق: افتح إعدادات النظام، ثم تسهيلات الاستخدام، ثم المحتوى المنطوق، ثم صوت النظام، ثم إدارة الأصوات، ثم العربية.",
-    "Full case endings (classical reading)": "الإعراب الكامل (قراءة فصحى تامة)",
-    "Good to know": "معلومات مفيدة",
-    "Greeting": "تحية",
-    "How to use Fasih with VoiceOver": "كيف تستخدم فصيح مع VoiceOver",
-    "How to use with VoiceOver": "الاستخدام مع VoiceOver",
-    "If something does not work": "إن لم يعمل شيء كما ينبغي",
-    "If the voices do not appear, open Fasih once, wait a moment, and look again. Restarting the device also refreshes the list.":
-        "إن لم تظهر الأصوات، افتح فصيح مرة، وانتظر لحظة، ثم ابحث من جديد. وإعادة تشغيل الجهاز تحدّث القائمة أيضًا.",
-    "If they do not appear in the VoiceOver settings, open Fasih once more or restart the device.": "إن لم تظهر في إعدادات VoiceOver، افتح فصيح مرة أخرى أو أعد تشغيل الجهاز.",
-    "Import from NVDA (user-dic.json)…": "استيراد من NVDA (user-dic.json)…",
-    "Import or Export": "استيراد أو تصدير",
-    "In the Voices list, choose the language row for Arabic (or add it), then choose a Fasih voice, for example Aseel (Fasih).":
-        "في قائمة الأصوات، اختر صف اللغة العربية (أو أضفه)، ثم اختر أحد أصوات فصيح، مثل «أسيل (فصيح)».",
-    "In use": "مستخدَم",
-    "Include beta versions": "تضمين الإصدارات التجريبية",
-    "Install": "تثبيت",
-    "Install %@": "تثبيت %@",
-    "Installed": "مثبَّت",
-    "Installing %@": "جارٍ تثبيت %@",
-    "Keep the harakat already in the text": "الإبقاء على الحركات الموجودة في النص",
-    "Less": "أقل",
-    "Licences": "التراخيص",
-    "Listen": "استماع",
-    "Listen to %@": "استمع إلى %@",
-    "Listen to a sample of %@": "استمع إلى عيّنة من %@",
-    "Loading the catalogue…": "جارٍ تحميل الفهرس…",
-    "Low": "منخفض",
-    "Male": "رجالي",
-    "Mixed Arabic and Latin text": "النص المختلط بين العربية واللاتينية",
-    "Modulation postfilter": "مرشّح التعديل",
-    "More": "المزيد",
-    "More actions": "مزيد من الإجراءات",
-    "Natural (recommended)": "طبيعي (موصى به)",
-    "News": "خبر",
-    "No entries yet": "لا مدخلات بعد",
-    "Not installed": "غير مثبَّت",
-    "Numbers and dates": "أرقام وتواريخ",
-    "OK": "حسنًا",
-    "Off: case endings are dropped in the middle of a phrase, as most people read. On: full iʿrāb.":
-        "عند الإيقاف: تُسقط علامات الإعراب في وسط العبارة كما يقرأ أكثر الناس. عند التشغيل: إعراب كامل.",
-    "Olga Yakovleva and contributors (LGPL); the English voice Bdl (CMU ARCTIC). WORLD vocoder: Masanori Morise (BSD).":
-        "أولغا ياكوفليفا والمساهمون (LGPL)؛ والصوت الإنجليزي Bdl (CMU ARCTIC). مُرمِّز WORLD: ماسانوري موريسه (BSD).",
-    "On: text marked as English or French is read by Fasih's voices, as in NVDA. Off: VoiceOver reads it with its own voice for that language.":
-        "عند التشغيل: تقرأ أصوات فصيح النصَّ الموسوم بالإنجليزية أو الفرنسية، كما في NVDA. عند الإيقاف: يقرؤه VoiceOver بصوته الخاص بتلك اللغة.",
-    "Open File…": "فتح ملف…",
-    "Open System Settings, then Accessibility, then VoiceOver.": "افتح إعدادات النظام، ثم تسهيلات الاستخدام، ثم VoiceOver.",
-    "Open the Settings app, then Accessibility, then VoiceOver, then Speech.": "افتح تطبيق الإعدادات، ثم تسهيلات الاستخدام، ثم VoiceOver، ثم الكلام.",
-    "Other languages": "لغات أخرى",
-    "Paste": "لصق",
-    "Pausal ending (waqf) at end of sentences": "الوقف (التسكين) في نهاية الجمل",
-    "Pitch": "طبقة الصوت",
-    "PlanetBlindTech's tashkeel engine, written by Shamseddin (GPL-3.0).": "محرك التشكيل من كوكب المكفوفين التقني، كتبه شمس الدين (GPL-3.0).",
-    "Poetry": "شعر",
-    "Preparing the voices…": "جارٍ تجهيز الأصوات…",
-    "Progress": "التقدّم",
-    "Pronunciation Dictionary": "قاموس النطق",
-    "RHVoice voices by their authors, from the catalogue of Alexander Linkov's RHVoice Voice Manager.":
-        "أصوات RHVoice لأصحابها، من فهرس «مدير أصوات RHVoice» لألكسندر لينكوف.",
-    "RHVoice voices published for the RHVoice Voice Manager. An installed voice can read text in its language as Fasih's secondary voice.":
-        "أصوات RHVoice المنشورة لـ«مدير أصوات RHVoice». يستطيع الصوت المثبَّت قراءة النص بلغته بوصفه الصوت الثانوي في فصيح.",
-    "Rate": "السرعة",
-    "Rate boost": "مضاعفة السرعة",
-    "Rate, pitch and volume come from VoiceOver. Fasih's own settings (diacritizer, secondary voice, waqf, voice quality) apply to VoiceOver right away.":
-        "تأتي السرعة وطبقة الصوت ومستواه من VoiceOver. أما إعدادات فصيح (المشكِّل، والصوت الثانوي، والوقف، وجودة الصوت) فتسري على VoiceOver فورًا.",
-    "Rawi (most accurate)": "راوي (الأدق)",
-    "Rawi is the most accurate on most text; Barq, PlanetBlindTech's diacritizer, is many times faster. Harakat you type yourself are always kept.":
-        "راوي الأدق في أغلب النصوص، وبرق، مشكِّل كوكب المكفوفين التقني، أسرع منه بمرات كثيرة. والحركات التي تكتبها بنفسك تبقى دائمًا.",
-    "Read emojis and symbols by name": "قراءة الرموز التعبيرية والرموز بأسمائها",
-    "Read other languages with Fasih": "قراءة اللغات الأخرى بأصوات فصيح",
-    "Reading": "القراءة",
-    "Remind Me Later": "ذكّرني لاحقًا",
-    "Remove": "إزالة",
-    "Remove %@": "إزالة %@",
-    "Remove %@?": "أتريد إزالة %@؟",
-    "Removes the breathy cough some voices make on ق ط ش, at the cost of a somewhat muffled sound.":
-        "يزيل السعلة النَّفَسية التي تصدرها بعض الأصوات على ق ط ش، مقابل صوت مكتوم قليلًا.",
-    "Restore": "استعادة",
-    "Restore Default Settings": "استعادة الإعدادات الافتراضية",
-    "Restore the default settings?": "أتريد استعادة الإعدادات الافتراضية؟",
-    "Restores part of the natural movement of the voice, so it sounds livelier and less muffled.": "يعيد جزءًا من حركة الصوت الطبيعية، فيبدو أكثر حيوية وأقل كتمانًا.",
-    "Result": "النتيجة",
-    "Riad Assoum: Arabic number, date and currency reading, and keeping your own harakat.": "Riad Assoum: قراءة الأعداد والتواريخ والعملات بالعربية، والإبقاء على حركاتك.",
-    "Riad Assoum: the voices, the Arabic and French languages for RHVoice, the training recipe, the engine changes and the NVDA add-on this app follows. GPL-3.0.":
-        "Riad Assoum: الأصوات، واللغتان العربية والفرنسية لـ RHVoice، ووصفة التدريب، وتعديلات المحرك، وإضافة NVDA التي يتبعها هذا التطبيق. GPL-3.0.",
-    "Sample texts": "نصوص للتجربة",
-    "Save": "حفظ",
-    "Save…": "حفظ…",
-    "Say it as": "انطقها هكذا",
-    "Say it as (add diacritics where needed)": "انطقها هكذا (أضف التشكيل حيث يلزم)",
-    "Screen reader": "قارئ الشاشة",
-    "Search entries": "البحث في المدخلات",
-    "Search": "بحث",
-    "Secondary voice (for non-Arabic text)": "الصوت الثانوي (للنصوص غير العربية)",
-    "Secondary voice first: numbers too": "الصوت الثانوي أولًا: والأرقام أيضًا",
-    "Settings": "الإعدادات",
-    "Share": "مشاركة",
-    "Sharpening (crisper sound)": "الشحذ (صوت أوضح حدّة)",
-    "Skip This Version": "تخطّي هذا الإصدار",
-    "Speak": "انطق",
-    "Speaks the text with the chosen voice.": "ينطق النص بالصوت المختار.",
-    "Speech": "الكلام",
-    "Speech in this app": "الكلام داخل التطبيق",
-    "Start speaking without leading silence": "بدء الكلام دون صمت في أوله",
-    "Step %lld: ": "الخطوة %lld: ",
-    "Stop": "إيقاف",
-    "Stop Speaking": "إيقاف الكلام",
-    "Stopped. The part done so far is in the result.": "أُوقف. الجزء الذي اكتمل موجود في النتيجة.",
-    "Stops speaking.": "يوقف الكلام.",
-    "Text in English and French is read inside the same sentence by Fasih's secondary voice, as in NVDA.":
-        "يُقرأ النص الإنجليزي والفرنسي داخل الجملة نفسها بالصوت الثانوي في فصيح، كما في NVDA.",
-    "Text to diacritize": "النص المراد تشكيله",
-    "Text to speak": "النص المراد نطقه",
-    "The RHVoice voice catalogue could not be reached.": "تعذّر الوصول إلى فهرس أصوات RHVoice.",
-    "The default pronunciation dictionary, user dictionary, emoji and symbol names, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0); the voices Zayd, Reem, Aisha and Aseel.":
-        "قاموس النطق الافتراضي، وقاموس المستخدم، وأسماء الرموز التعبيرية والرموز، وتنقية النص، وتصميم مرشح الصوت (rhvoice-arabic، GPL-3.0)؛ والأصوات زيد وريم وعائشة وأسيل.",
-    "The downloaded file is damaged (checksum mismatch).": "الملف المنزَّل تالف (لا يطابق المجموع الاختباري).",
-    "The file could not be read.": "تعذّرت قراءة الملف.",
-    "The last word of a sentence is read in its pausal form.": "تُقرأ آخر كلمة في الجملة على الوقف.",
-    "The server answered with error %lld.": "ردّ الخادم بالخطأ %lld.",
-    "The silence before the first sound is trimmed to 5 ms, so speech starts sooner.": "يُقصّ الصمت قبل أول صوت إلى 5 ملّي ثوانٍ، فيبدأ الكلام أسرع.",
-    "The voice list could not be updated from the internet. Showing the list this version of Fasih knows.":
-        "تعذّر تحديث قائمة الأصوات من الإنترنت. تُعرض القائمة التي يعرفها هذا الإصدار من فصيح.",
-    "The voices come from public corpora and synthetic speech, each with its own licence (see Fasih's README). Nabil is for non-commercial use only. Evan's voice data is IBM's and is for personal, non-commercial use only.":
-        "الأصوات مأخوذة من مدوّنات عامة ومن كلام مولَّد، ولكلٍّ منها ترخيصه (انظر ملف README لفصيح). نبيل للاستخدام غير التجاري فقط. وبيانات صوت إيفان ملك لشركة IBM، وهي للاستخدام الشخصي غير التجاري فقط.",
-    "These apply when Fasih speaks in this app. VoiceOver brings its own rate, pitch and volume, which you set in VoiceOver.":
-        "تسري هذه الإعدادات حين يتكلم فصيح داخل هذا التطبيق. أما VoiceOver فله سرعته وطبقته ومستوى صوته، وتضبطها من إعداداته.",
-    "TigreGotico's Rawi v3 diacritizer (Apache-2.0), fine-tuned for Fasih.": "مشكِّل راوي الإصدار 3 من TigreGotico (Apache-2.0)، مُعاد تدريبه لفصيح.",
-    "Try a voice": "جرّب صوتًا",
-    "Type or paste Arabic text, then choose Speak.": "اكتب نصًا عربيًا أو الصقه، ثم اختر «انطق».",
-    "Update": "تحديث",
-    "Update %@": "تحديث %@",
-    "Update available": "يتوفّر تحديث",
-    "Update the Voices": "تحديث الأصوات",
-    "Updates": "التحديثات",
-    "Use in the app": "استخدامه في التطبيق",
-    "Use with VoiceOver": "الاستخدام مع VoiceOver",
-    "Very low": "منخفض جدًا",
-    "Voice": "الصوت",
-    "Voice quality": "جودة الصوت",
-    "Voice updates": "تحديثات الأصوات",
-    "VoiceOver": "VoiceOver",
-    "Voices": "الأصوات",
-    "Voices in other languages": "أصوات بلغات أخرى",
-    "Voices you download become available to VoiceOver straight away.": "تصبح الأصوات التي تنزّلها متاحة لـ VoiceOver فورًا.",
-    "Volume": "مستوى الصوت",
-    "Word or phrase as written": "الكلمة أو العبارة كما تُكتب",
-    "Words you add to the pronunciation dictionary are said your way everywhere.": "الكلمات التي تضيفها إلى قاموس النطق تُنطق بطريقتك في كل مكان.",
-    "You can download it again at any time.": "يمكنك تنزيله مجددًا في أي وقت.",
-    "Your voices": "أصواتك",
-    "Your voices and your pronunciation dictionary are kept.": "تبقى أصواتك وقاموس النطق كما هي.",
     "فصيح": "فصيح",
+    "Listen": "استماع",
+    "Voices": "الأصوات",
+    "Diacritize": "تشكيل",
+    "Dictionary": "القاموس",
+    "Settings": "الإعدادات",
+    "Speech": "التكلم",
+    "Stop Speaking": "إيقاف التكلم",
+    "About Fasih": "حول فصيح",
+    "Check for Updates…": "البحث عن تحديثات…",
+    "New Entry…": "مدخل جديد…",
+    "Open…": "فتح…",
+    "Save…": "حفظ…",
+    "Import Dictionary…": "استيراد القاموس…",
+    "Export Dictionary…": "تصدير القاموس…",
+    "Use Fasih with VoiceOver": "استخدام فصيح مع التعليق الصوتي",
+    "Use Fasih with VoiceOver…": "استخدام فصيح مع التعليق الصوتي…",
+    "Use Fasih with %@": "استخدام فصيح مع %@",
+    "Set Up Fasih": "إعداد فصيح",
+
+    # --- common actions ---
+    "Add": "إضافة",
+    "Cancel": "إلغاء",
+    "Clear": "مسح",
+    "Clear Text": "مسح النص",
+    "Copied": "تم النسخ",
+    "Copy": "نسخ",
+    "Delete": "حذف",
+    "Done": "تم",
+    "Download": "تنزيل",
+    "Edit": "تعديل",
+    "Edit…": "تعديل…",
+    "More": "المزيد",
+    "OK": "موافق",
+    "Paste": "لصق",
+    "Play": "تشغيل",
+    "Play Sample": "تشغيل عينة",
+    "Plays a sample.": "يشغّل عينة.",
+    "Search": "بحث",
+    "Share": "مشاركة",
+    "Speak": "نطق",
+    "Stop": "إيقاف",
+    "Stops speaking.": "يوقف النطق.",
+    "Speaks the text with the selected voice.": "ينطق النص بالصوت المحدد.",
+    "Update": "تحديث",
+    "Opens the website.": "يفتح موقع الويب.",
+
+    # --- Listen ---
+    "Arabic voices for VoiceOver, with automatic diacritization": "أصوات عربية للتعليق الصوتي، مع تشكيل تلقائي",
+    "Fasih. Arabic voices for VoiceOver, with automatic diacritization": "فصيح. أصوات عربية للتعليق الصوتي، مع تشكيل تلقائي",
+    "Try a Voice": "تجربة صوت",
+    "Text": "النص",
+    "Sample Text": "نصوص للتجربة",
+    "Greeting": "تحية",
+    "News": "خبر",
+    "Poetry": "شعر",
+    "Screen Reader": "قارئ الشاشة",
+    "Arabic and English": "العربية والإنجليزية",
+    "Numbers and Dates": "الأعداد والتواريخ",
+    "Fasih Is Ready for VoiceOver": "فصيح جاهز للتعليق الصوتي",
+    "To use Fasih with VoiceOver, choose a Fasih voice in the VoiceOver settings on this %@.":
+        "لاستخدام فصيح مع التعليق الصوتي، اختر أحد أصوات فصيح في إعدادات التعليق الصوتي على %@.",
+    "Fasih’s Voices Are Not Available Yet": "أصوات فصيح غير متاحة بعد",
+    "If they don’t appear in the VoiceOver settings after a moment, open Fasih again or restart your %@.":
+        "إذا لم تظهر في إعدادات التعليق الصوتي بعد لحظات، فافتح فصيح مرة أخرى أو أعِد تشغيل %@.",
+    "Checking Voices…": "جارٍ التحقق من الأصوات…",
+    "Reading": "القراءة",
+
+    # --- Voices ---
+    "Installed Voices": "الأصوات المثبَّتة",
+    "Arabic voices are available to VoiceOver and %@ on this %@. English and French voices read the parts of a text that are not in Arabic.":
+        "تتوفر الأصوات العربية للتعليق الصوتي ولميزة %1$@ على %2$@. وتقرأ الأصوات الإنجليزية والفرنسية أجزاء النص غير العربية.",
+    "Fasih Voices": "أصوات فصيح",
+    "All Arabic voices speak at the same rate and volume, so you can switch between them without adjusting VoiceOver again.":
+        "تتحدث الأصوات العربية جميعها بالسرعة ومستوى الصوت نفسيهما، لذا يمكنك التبديل بينها دون إعادة ضبط التعليق الصوتي.",
+    "Voices in Other Languages": "أصوات بلغات أخرى",
+    "RHVoice voices for other languages. An installed voice reads text in its language as the secondary voice.":
+        "أصوات RHVoice للغات الأخرى. يقرأ الصوت المثبَّت النصوص المكتوبة بلغته بوصفه صوتًا ثانويًا.",
+    "Delete Voice": "حذف الصوت",
+    "Delete “%@”?": "هل تريد حذف \"%@\"؟",
+    "You can download it again at any time.": "يمكنك تنزيله مرة أخرى في أي وقت.",
+    "Used in This App": "مستخدم في هذا التطبيق",
+    "Use in This App": "استخدام في هذا التطبيق",
+    "Fasih now speaks with %@ in this app.": "أصبح فصيح يتحدث بصوت %@ في هذا التطبيق.",
+    "Included": "مضمَّن",
+    "Female": "نسائي",
+    "Male": "رجالي",
+    "Play Sample, %@": "تشغيل عينة، %@",
+    "Cancel Download, %@": "إلغاء التنزيل، %@",
+    "Installing %@": "جارٍ تثبيت %@",
+    "Delete %@": "حذف %@",
+    "Update %@": "تحديث %@",
+    "Download %@": "تنزيل %@",
+    "Downloading %@": "يجري تنزيل %@",
+    "Downloaded": "تم التنزيل",
+    "Not Downloaded": "لم يتم التنزيل",
+    "Update Available": "يتوفر تحديث",
+    "Other Languages": "لغات أخرى",
+    "Loading…": "جارٍ التحميل…",
+    "These voices are made by their authors and listed in the RHVoice Voice Manager catalog by Alexander Linkov.":
+        "صنع هذه الأصوات مؤلفوها، وهي مدرجة في فهرس مدير أصوات RHVoice من إعداد Alexander Linkov.",
+    "%@ is ready to use.": "أصبح الصوت %@ جاهزًا للاستخدام.",
+    "%@ is ready to use. You can now choose it as the secondary voice.":
+        "أصبح الصوت %@ جاهزًا للاستخدام. يمكنك الآن اختياره صوتًا ثانويًا.",
+    "%@ couldn’t be downloaded. %@": "تعذّر تنزيل %1$@. %2$@",
+    "%@ was deleted.": "تم حذف الصوت %@.",
+    "Download canceled.": "تم إلغاء التنزيل.",
+    "The download was canceled.": "تم إلغاء التنزيل.",
+    "The downloaded file is damaged. Try downloading it again.": "الملف الذي تم تنزيله تالف. حاول تنزيله مرة أخرى.",
+    "The server returned error %lld. Try again later.": "أعاد الخادم الخطأ %lld. حاول مرة أخرى لاحقًا.",
+    "The list of voices couldn’t be updated. Check your internet connection. The voices known to this version of Fasih are shown.":
+        "تعذّر تحديث قائمة الأصوات. تحقق من اتصالك بالإنترنت. تُعرض الأصوات المعروفة لهذا الإصدار من فصيح.",
+    "The RHVoice voice catalog couldn’t be loaded. Check your internet connection and try again.":
+        "تعذّر تحميل فهرس أصوات RHVoice. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
+
+    # --- Diacritize ---
+    "Text to Diacritize": "النص المراد تشكيله",
+    "Diacritizer": "أداة التشكيل",
+    "Rawi": "راوي",
+    "Keep Existing Diacritics": "الإبقاء على التشكيل الموجود",
+    "Diacritizing…": "جارٍ التشكيل…",
+    "Progress": "التقدم",
+    "Result": "النتيجة",
+    "Diacritized Text": "النص المشكول",
+    "The File Couldn’t Be Opened": "تعذّر فتح الملف",
+    "Stopped. The text diacritized so far is in the result.": "تم الإيقاف. النص الذي شُكِّل حتى الآن موجود في النتيجة.",
+
+    # --- Dictionary ---
+    "Pronunciation Dictionary": "قاموس النطق",
+    "No Entries": "لا توجد مدخلات",
+    "Add a word or phrase as it is written, and how Fasih should say it.":
+        "أضف كلمة أو عبارة كما تُكتب، وكيف ينبغي أن ينطقها فصيح.",
+    "Add Entry": "إضافة مدخل",
+    "Edit Entry": "تعديل المدخل",
+    "Edits the entry.": "يعدّل المدخل.",
+    "Entry deleted.": "تم حذف المدخل.",
+    "Entries match the word with or without diacritics, and with و ف ب ل ك attached, but never inside a longer word.":
+        "تُطابق المدخلات الكلمة بتشكيل أو دونه، ومع اتصال و ف ب ل ك بها، ولا تُطابق أبدًا جزءًا من كلمة أطول.",
+    "Word or Phrase": "الكلمة أو العبارة",
+    "Pronunciation": "طريقة النطق",
+    "As written": "كما تُكتب",
+    "As it should be spoken": "كما ينبغي أن تُنطق",
+    "Add diacritics to the pronunciation wherever they change how the word is read.":
+        "أضف علامات التشكيل إلى طريقة النطق حيثما تغيّر قراءة الكلمة.",
+    "Import or Export": "استيراد أو تصدير",
+    "The file does not contain any dictionary entries.": "لا يحتوي الملف على أي مدخلات للقاموس.",
+
+    # --- Settings ---
+    "Voice": "الصوت",
+    "Secondary Voice": "الصوت الثانوي",
+    "Automatic": "تلقائي",
+    "Fasih reads Arabic with the selected voice and everything else with the secondary voice. Automatic uses a voice in the language of this %@ when one is installed, and English otherwise. To read Latin text in French, choose Elise. VoiceOver’s own voice is chosen in the VoiceOver settings.":
+        "يقرأ فصيح النص العربي بالصوت المحدد، وما سواه بالصوت الثانوي. ويستخدم الخيار \"تلقائي\" صوتًا بلغة جهاز %@ إن كان مثبَّتًا، وإلا فالصوت الإنجليزي. لقراءة النص اللاتيني بالفرنسية، اختر إليز. أما صوت التعليق الصوتي نفسه فيُختار من إعدادات التعليق الصوتي.",
+    "Speech in This App": "النطق في هذا التطبيق",
+    "Speaking Rate": "سرعة الكلام",
+    "Rate Boost": "تسريع إضافي",
+    "Pitch": "حدة الصوت",
+    "Volume": "مستوى الصوت",
+    "These settings apply when Fasih speaks in this app. VoiceOver uses its own speaking rate, pitch and volume.":
+        "تنطبق هذه الإعدادات عندما يتحدث فصيح في هذا التطبيق. أما التعليق الصوتي فيستخدم سرعة الكلام وحدة الصوت ومستواه الخاصة به.",
+    "Voice Quality": "جودة الصوت",
+    "Clarity": "الوضوح",
+    "Breathiness": "النَّفَس",
+    "Natural (Recommended)": "طبيعي (مستحسن)",
+    "Less": "أقل",
+    "Low": "منخفض",
+    "Very Low": "منخفض جدًا",
+    "Sharpening": "زيادة الحدّة",
+    "Makes the voice sound crisper.": "يجعل الصوت أكثر صفاءً.",
+    "Modulation Postfilter": "المرشِّح اللاحق للتعديل",
+    "Restores some of the natural movement of the voice, so it sounds livelier and less muffled.":
+        "يعيد جزءًا من الحركة الطبيعية للصوت، فيبدو أكثر حيوية وأقل كتمًا.",
+    "Consonant Repair": "إصلاح الحروف الصامتة",
+    "Removes the breathy noise some voices make on ق ط ش. The voice may sound slightly muffled.":
+        "يزيل صوت النَّفَس الذي تُصدره بعض الأصوات عند نطق ق ط ش، وقد يصبح الصوت مكتومًا قليلًا.",
+    "Preparing Voices…": "جارٍ تجهيز الأصوات…",
+    "Clarity sets how strongly the postfilter sharpens the voice. Changes are applied to all voices, including VoiceOver’s, a moment after you make them.":
+        "يحدد الوضوح شدة تأثير المرشِّح اللاحق في صفاء الصوت. وتُطبَّق التغييرات على جميع الأصوات، بما فيها أصوات التعليق الصوتي، بعد لحظات من إجرائها.",
+    "Read Emoji and Symbols": "قراءة الرموز التعبيرية والرموز",
+    "Pausal Form at Sentence End": "الوقف في نهاية الجملة",
+    "Reads the last word of each sentence in its pausal form (waqf).": "يقرأ آخر كلمة في كل جملة بالوقف.",
+    "Full Case Endings": "الإعراب الكامل",
+    "Reads every case ending, as in classical recitation. When this is off, case endings inside a phrase are dropped, as in everyday reading.":
+        "يقرأ علامات الإعراب كاملةً كما في القراءة الفصحى المتأنية. وعند إيقاف هذا الخيار، تُحذف علامات الإعراب داخل العبارة كما في القراءة المعتادة.",
+    "Mixed Arabic and Latin Text": "النص العربي واللاتيني المختلط",
+    "Prefer Arabic": "تفضيل العربية",
+    "Prefer Secondary Voice": "تفضيل الصوت الثانوي",
+    "Latin text is read as written by the secondary voice.": "يُقرأ النص اللاتيني كما هو مكتوب بالصوت الثانوي.",
+    "Numbers, symbols and Roman numerals are read in Arabic.": "تُقرأ الأعداد والرموز والأرقام الرومانية بالعربية.",
+    "Numbers are also read by the secondary voice.": "تُقرأ الأعداد أيضًا بالصوت الثانوي.",
+    "Trim Leading Silence": "حذف الصمت في البداية",
+    "Shortens the silence before speech to 5 milliseconds, so speech starts sooner.":
+        "يقصّر الصمت الذي يسبق الكلام إلى ٥ أجزاء من الألف من الثانية، فيبدأ الكلام أسرع.",
+    "Rawi is the most accurate diacritizer for most text. Barq, by PlanetBlindTech, is many times faster. Diacritics you type yourself are always kept.":
+        "راوي هو الأدق في تشكيل معظم النصوص، أما برق من كوكب المكفوفين التقني فأسرع منه بأضعاف. ويُحتفظ دائمًا بعلامات التشكيل التي تكتبها بنفسك.",
+    "VoiceOver": "التعليق الصوتي",
+    "Read Other Languages with Fasih": "قراءة اللغات الأخرى بفصيح",
+    "When this is on, Fasih’s voices read text that VoiceOver identifies as English or French. When it is off, VoiceOver reads that text with its own voice for the language.":
+        "عند تشغيل هذا الخيار، تقرأ أصوات فصيح النص الذي يتعرّف عليه التعليق الصوتي على أنه إنجليزي أو فرنسي. وعند إيقافه، يقرأ التعليق الصوتي ذلك النص بصوته الخاص بتلك اللغة.",
+    "Updates": "التحديثات",
+    "Check for Updates Automatically": "البحث عن التحديثات تلقائيًا",
+    "Include Beta Versions": "تضمين الإصدارات التجريبية",
+    "Check for Updates": "البحث عن تحديثات",
+    "Fasih checks once a day, when the app opens, for newer versions of the voices you downloaded.":
+        "يبحث فصيح مرة واحدة يوميًا، عند فتح التطبيق، عن إصدارات أحدث من الأصوات التي نزّلتها.",
+    "Reset Settings": "إعادة تعيين الإعدادات",
+    "Reset Settings…": "إعادة تعيين الإعدادات…",
+    "Reset all settings to their defaults?": "هل تريد إعادة تعيين جميع الإعدادات إلى قيمها الافتراضية؟",
+    "Your voices and your pronunciation dictionary will not be affected.": "لن تتأثر أصواتك ولا قاموس النطق.",
+
+    # --- updates ---
+    "Software Update": "تحديث البرنامج",
+    "Fasih %@ Is Available": "يتوفر فصيح %@",
+    "Skip This Version": "تخطي هذا الإصدار",
+    "Remind Me Later": "ذكِّرني لاحقًا",
+    "Voice Updates": "تحديثات الأصوات",
+    "Update Voices": "تحديث الأصوات",
+    "Fasih and your voices are up to date.": "فصيح وأصواتك محدَّثة.",
+    "Fasih couldn’t check for updates. Check your internet connection and try again.":
+        "تعذّر على فصيح البحث عن تحديثات. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
+
+    # --- Use Fasih with VoiceOver (Apple's Arabic labels) ---
+    "Read & Speak": "القراءة والنطق",
+    "Spoken Content": "المحتوى المنطوق",
+    "Open Settings, tap Accessibility, tap VoiceOver, then tap Speech.":
+        "افتح الإعدادات، واضغط على تسهيلات الاستخدام، ثم اضغط على التعليق الصوتي، ثم اضغط على النطق.",
+    "Open Settings, tap Accessibility in the sidebar, tap VoiceOver, then tap Speech.":
+        "افتح الإعدادات، واضغط على تسهيلات الاستخدام في الشريط الجانبي، ثم اضغط على التعليق الصوتي، ثم اضغط على النطق.",
+    "Tap the name of the current primary voice, then tap Voice.":
+        "اضغط على اسم الصوت الأساسي الحالي، ثم اضغط على الصوت.",
+    "Tap Voice.": "اضغط على الصوت.",
+    "Choose a Fasih voice, such as Aseel (Fasih).": "اختر أحد أصوات فصيح، مثل أسيل (فصيح).",
+    "Tap Add Rotor Voice, tap Arabic, then choose a Fasih voice, such as Aseel (Fasih).":
+        "اضغط على إضافة صوت في الدوَّار، ثم اضغط على العربية، ثم اختر أحد أصوات فصيح، مثل أسيل (فصيح).",
+    "Tap Add New Language, tap Arabic, then choose a Fasih voice, such as Aseel (Fasih).":
+        "اضغط على إضافة لغة جديدة، ثم اضغط على العربية، ثم اختر أحد أصوات فصيح، مثل أسيل (فصيح).",
+    "Turn on Detect Languages.": "شغِّل اكتشاف اللغات.",
+    "Your %@ uses a language other than Arabic, so Fasih is added as an additional voice. With Detect Languages on, VoiceOver reads Arabic text with Fasih and other text with its usual voice.":
+        "يستخدم %@ لغة غير العربية، لذا يُضاف فصيح صوتًا إضافيًا. وعند تشغيل اكتشاف اللغات، يقرأ التعليق الصوتي النص العربي بفصيح، والنصوص الأخرى بصوته المعتاد.",
+    "Choose Apple menu, then System Settings. Click Accessibility in the sidebar, click VoiceOver, then click Open VoiceOver Utility.":
+        "اختر قائمة Apple، ثم إعدادات النظام. انقر على تسهيلات الاستخدام في الشريط الجانبي، ثم انقر على التعليق الصوتي، ثم انقر على فتح أداة التعليق الصوتي.",
+    "In VoiceOver Utility, click the Speech category, then click Voices.":
+        "في أداة التعليق الصوتي، انقر على فئة التكلم، ثم انقر على الأصوات.",
+    "Click the name of the primary voice, click Voice, then click a Fasih voice, such as Aseel (Fasih). Click Done.":
+        "انقر على اسم الصوت الأساسي، ثم انقر على الصوت، ثم انقر على أحد أصوات فصيح، مثل أسيل (فصيح). ثم انقر على تم.",
+    "Click the Add button, click Arabic in the sidebar, then click a Fasih voice, such as Aseel (Fasih). Click Done.":
+        "انقر على الزر إضافة، ثم انقر على العربية في الشريط الجانبي، ثم انقر على أحد أصوات فصيح، مثل أسيل (فصيح). ثم انقر على تم.",
+    "Click the Default Voice pop-up menu, then choose a Fasih voice, such as Aseel (Fasih).":
+        "انقر على القائمة المنبثقة \"الصوت الافتراضي\"، ثم اختر أحد أصوات فصيح، مثل أسيل (فصيح).",
+    "Open VoiceOver Utility": "فتح أداة التعليق الصوتي",
+    "Open Settings, tap Accessibility, then tap %@.": "افتح الإعدادات، واضغط على تسهيلات الاستخدام، ثم اضغط على %@.",
+    "Open Settings, tap Accessibility in the sidebar, then tap %@.":
+        "افتح الإعدادات، واضغط على تسهيلات الاستخدام في الشريط الجانبي، ثم اضغط على %@.",
+    "Tap Voices, tap Arabic, then choose a Fasih voice.": "اضغط على الأصوات، ثم اضغط على العربية، ثم اختر أحد أصوات فصيح.",
+    "Choose Apple menu, then System Settings. Click Accessibility in the sidebar, then click %@.":
+        "اختر قائمة Apple، ثم إعدادات النظام. انقر على تسهيلات الاستخدام في الشريط الجانبي، ثم انقر على %@.",
+    "Click the System voice pop-up menu, then choose a Fasih voice. If it isn’t listed, click the Info button next to System voice, then choose Arabic.":
+        "انقر على القائمة المنبثقة \"صوت النظام\"، ثم اختر أحد أصوات فصيح. وإذا لم يكن مدرجًا، فانقر على الزر معلومات بجوار \"صوت النظام\"، ثم اختر العربية.",
+    "Open Accessibility Settings": "فتح إعدادات تسهيلات الاستخدام",
+    "%@ reads selected text or the whole screen aloud.": "تقرأ ميزة %@ النص المحدد أو الشاشة بأكملها بصوت مسموع.",
+    "Turn VoiceOver On or Off": "تشغيل التعليق الصوتي أو إيقافه",
+    "Press Command-F5. On a Mac or Magic Keyboard with Touch ID, you can also hold down Command while you quickly press Touch ID three times.":
+        "اضغط على command-F5. وعلى Mac أو لوحة مفاتيح ماجيك المزودة ببصمة الإصبع، يمكنك أيضًا الضغط مطولًا على مفتاح command ثم الضغط بسرعة على بصمة الإصبع ثلاث مرات.",
+    "Ask Siri to “Turn on VoiceOver,” or triple-click the side button if you set up the Accessibility Shortcut.":
+        "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو انقر ثلاث مرات على الزر الجانبي إذا كنت قد أعددت اختصار تسهيلات الاستخدام.",
+    "Ask Siri to “Turn on VoiceOver,” or triple-click the Home button if you set up the Accessibility Shortcut.":
+        "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو انقر ثلاث مرات على زر الشاشة الرئيسية إذا كنت قد أعددت اختصار تسهيلات الاستخدام.",
+    "Ask Siri to “Turn on VoiceOver,” or triple-click the top button if you set up the Accessibility Shortcut.":
+        "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو انقر ثلاث مرات على الزر العلوي إذا كنت قد أعددت اختصار تسهيلات الاستخدام.",
+    "Ask Siri to “Turn on VoiceOver,” or triple-click the Digital Crown if you set up the Accessibility Shortcut.":
+        "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو اضغط ثلاث مرات على التاج الرقمي إذا كنت قد أعددت اختصار تسهيلات الاستخدام.",
+    "Good to Know": "معلومات مفيدة",
+    "VoiceOver sets the speaking rate, pitch and volume. Fasih’s own settings, such as the diacritizer and voice quality, apply to VoiceOver as soon as you change them.":
+        "يحدد التعليق الصوتي سرعة الكلام وحدة الصوت ومستواه. أما إعدادات فصيح الخاصة، مثل أداة التشكيل وجودة الصوت، فتُطبَّق على التعليق الصوتي فور تغييرها.",
+    "English and French words in an Arabic sentence are read by Fasih’s secondary voice, without a pause.":
+        "تُقرأ الكلمات الإنجليزية والفرنسية داخل الجملة العربية بالصوت الثانوي في فصيح دون توقف.",
+    "Words in your pronunciation dictionary are pronounced your way wherever Fasih speaks.":
+        "تُنطق الكلمات الموجودة في قاموس النطق بطريقتك أينما تحدّث فصيح.",
+    "Voices you download are available to VoiceOver right away.": "تتوفر الأصوات التي تنزّلها للتعليق الصوتي على الفور.",
+    "Troubleshooting": "حل المشكلات",
+    "If Fasih’s voices don’t appear, open Fasih, wait a moment, then check again. Restarting your %@ also refreshes the list of voices.":
+        "إذا لم تظهر أصوات فصيح، فافتح فصيح وانتظر قليلًا، ثم تحقق مرة أخرى. كما تؤدي إعادة تشغيل %@ إلى تحديث قائمة الأصوات.",
+    "Fasih’s voices also work on the Lock Screen, even before you unlock your %@ for the first time after it restarts.":
+        "تعمل أصوات فصيح أيضًا على شاشة القفل، حتى قبل أن تفتح قفل %@ لأول مرة بعد إعادة تشغيله.",
+
+    # --- About ---
+    "Acknowledgments": "شكر وتقدير",
+    "Licenses": "التراخيص",
+    "Barq": "برق",
+    "RHVoice Voice Manager": "مدير أصوات RHVoice",
+    "Arabic voices for VoiceOver, built on the RHVoice engine: statistical speech synthesis (HTS models and the WORLD vocoder) with neural diacritization.":
+        "أصوات عربية للتعليق الصوتي مبنية على محرك RHVoice: توليد كلام إحصائي (نماذج HTS ومُرمِّز WORLD الصوتي) مع تشكيل بالشبكات العصبية.",
+    "By Riad Assoum: the voices, the Arabic and French languages for RHVoice, the training recipe and the engine improvements. GPL-3.0.":
+        "من تطوير Riad Assoum: الأصوات، واللغتان العربية والفرنسية في RHVoice، وطريقة التدريب، وتحسينات المحرك. الترخيص: GPL-3.0.",
+    "The Rawi v3 diacritizer by TigreGotico, fine-tuned for Fasih. Apache-2.0.":
+        "أداة التشكيل راوي (الإصدار 3) من TigreGotico، بعد تحسينها لفصيح. الترخيص: Apache-2.0.",
+    "The tashkeel engine by PlanetBlindTech, written by Shamseddin. GPL-3.0.":
+        "محرك التشكيل من كوكب المكفوفين التقني، من برمجة Shamseddin. الترخيص: GPL-3.0.",
+    "The default pronunciation dictionary, the names of emoji and symbols, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0), and the voices Zayd, Reem, Aisha and Aseel.":
+        "قاموس النطق الافتراضي، وأسماء الرموز التعبيرية والرموز، وتنقية النص، وتصميم مرشِّح الصوت (rhvoice-arabic، الترخيص: GPL-3.0)، والأصوات زيد وريم وعائشة وأسيل.",
+    "By Riad Assoum: reading of Arabic numbers, dates and currencies, and keeping the diacritics you type.":
+        "من تطوير Riad Assoum: قراءة الأعداد والتواريخ والعملات العربية، والحفاظ على علامات التشكيل التي تكتبها.",
+    "By Olga Yakovleva and contributors, with the English voice Bdl (CMU ARCTIC). LGPL. The WORLD vocoder is by Masanori Morise. BSD.":
+        "من تطوير Olga Yakovleva والمساهمين، ويتضمن الصوت الإنجليزي Bdl (من CMU ARCTIC). الترخيص: LGPL. ومُرمِّز WORLD الصوتي من تطوير Masanori Morise، بترخيص BSD.",
+    "The voice catalog by Alexander Linkov, used for voices in other languages.":
+        "فهرس الأصوات من إعداد Alexander Linkov، ومنه تأتي أصوات اللغات الأخرى.",
+    "Each voice is made from public recordings or synthetic speech and has its own license, listed in Fasih’s documentation. Nabil is for noncommercial use only. Evan’s voice data belongs to IBM and is for personal, noncommercial use only.":
+        "صُنع كل صوت من تسجيلات عامة أو من كلام مُولَّد، ولكل صوت ترخيصه الخاص المذكور في وثائق فصيح. صوت نبيل للاستخدام غير التجاري فقط. وبيانات صوت إيفان مملوكة لشركة IBM، وهو للاستخدام الشخصي غير التجاري فقط.",
 }

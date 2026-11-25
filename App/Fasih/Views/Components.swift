@@ -18,6 +18,12 @@ extension Color {
     #endif
 }
 
+extension View {
+    /// Footnotes under a section, with more contrast than the system's grey (Arabic's thin
+    /// strokes need it to reach 4.5:1).
+    func footnoteStyle() -> some View { foregroundStyle(Color.fasihSecondary) }
+}
+
 extension ShapeStyle where Self == Color {
     /// Secondary text with more contrast than `.secondary` (at least 4.5:1 on the cards,
     /// in light and dark mode).
@@ -48,7 +54,7 @@ struct VoicePicker: View {
                 Text(v.displayName).tag(v.name)
             }
         } label: {
-            Label("Voice", systemImage: "person.wave.2")
+            Text("Voice")
         }
         .id(store.revision)
     }

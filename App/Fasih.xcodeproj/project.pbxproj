@@ -7,11 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		02216072E71CA01E1E40C310 /* SystemSettingsLabelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4233BD0D7FBFB7D6BE4D0B5B /* SystemSettingsLabelsTests.swift */; };
+		072DA30D2B9673F1C6D6BBB2 /* AccessibilityDump.swift in Sources */ = {isa = PBXBuildFile; fileRef = 332EBB456FC26B719CE589FE /* AccessibilityDump.swift */; };
 		098D6F43290944D24A7019FE /* Text in Resources */ = {isa = PBXBuildFile; fileRef = 8B5BBBB0ADC903ECECE7320F /* Text */; };
 		09BCF915F8E4E7AAE6218F03 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C33F1B69913C5FBC04C34235 /* AVFoundation.framework */; };
 		0B17FB363AAC83A6E0DEC86E /* FasihKit in Frameworks */ = {isa = PBXBuildFile; productRef = 25F529495F6A11F758C77249 /* FasihKit */; };
 		0B6C741B72F69FAF20B8AFCE /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C33F1B69913C5FBC04C34235 /* AVFoundation.framework */; };
 		0C6C864A8E386AE8E6D0EBA7 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED1410717D6CF2F898426F7 /* AboutView.swift */; };
+		10A879251E368DE6553B9235 /* AccessibilityDump.swift in Sources */ = {isa = PBXBuildFile; fileRef = 332EBB456FC26B719CE589FE /* AccessibilityDump.swift */; };
 		110A52D181E1E460E84A6610 /* SelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF387E12F8CA8E172996F91 /* SelfTest.swift */; };
 		143454D08EED55607FFC4B3E /* FasihKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7CE120186008188390DC1FC9 /* FasihKit */; };
 		1A25AC18520B2E98510727B2 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802AF672E47913ADA7B8224D /* UpdateChecker.swift */; };
@@ -23,6 +26,7 @@
 		2EDA340E87FB70744D0AE35B /* VoicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F5B734CD0F952E31AD16BF /* VoicesView.swift */; };
 		302737495798E5F54E97B611 /* Text in Resources */ = {isa = PBXBuildFile; fileRef = 8B5BBBB0ADC903ECECE7320F /* Text */; };
 		33DE66D6D541209E7F8BC090 /* Downloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB7BA1BFED69DDF1AD1735CF /* Downloader.swift */; };
+		357CD05311C689C7DD547B5B /* AccessibilityActionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E38D39696CF5A3EA1CFF5113 /* AccessibilityActionsTests.swift */; };
 		370B9C452C8D264E50DD861F /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E09580B4127EB0E39BC569B /* Components.swift */; };
 		3C7E9460EC07AF19BAA6061A /* FasihSynthMac.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2751C36338A32E211F65B493 /* FasihSynthMac.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		3CB87AE66566A413FB1377D0 /* Downloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB7BA1BFED69DDF1AD1735CF /* Downloader.swift */; };
@@ -47,6 +51,7 @@
 		8E8E6D52E40DF24AE5EB1FEB /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D81B13D6C2BBBEA500E53966 /* InfoPlist.xcstrings */; };
 		9A223734CE0AB6867F4922CF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CF63E4BE6B5234D188791955 /* Assets.xcassets */; };
 		9CF24FBC8F7A3E92B90CA313 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 05E7270656D7BAF3EC0A652B /* Localizable.xcstrings */; };
+		A014E765BB6D17703351DF98 /* DeviceInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63147522A932CDDA7CF30CC /* DeviceInfo.swift */; };
 		A78D80478BC151FAC7DA6D89 /* VoiceDescriptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30EEC050C2C81D5A755E6DAA /* VoiceDescriptions.swift */; };
 		AC27869F6B66A8056D99EEB7 /* FasihData in Resources */ = {isa = PBXBuildFile; fileRef = 21D76A0F059B5EC85EEF8B9A /* FasihData */; };
 		B1801D9D2B1AAC7BA8014F09 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = D5178F28868753AC614B48E5 /* Models */; };
@@ -65,6 +70,7 @@
 		E40FA6014138E24747CF514B /* Speaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7963C86A9424E2ED6AC180 /* Speaker.swift */; };
 		E647D35F3A3299F4B206073D /* ListenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4DAE2D716CA805D7B915FC /* ListenView.swift */; };
 		E711EB622B542C38D918EF32 /* DiacritizeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FB91554F88C780FE32EB9A /* DiacritizeView.swift */; };
+		E92723ADC3C88762B0048F4D /* DeviceInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63147522A932CDDA7CF30CC /* DeviceInfo.swift */; };
 		EAC59EACE14E123FEF98F42C /* FasihApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C470403285811723081FE0E5 /* FasihApp.swift */; };
 		EC2BA41266CB2733002FFA52 /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D87804D8DE1CABA26DF4F3 /* ScreenshotTests.swift */; };
 		F547756BEA3090F79E8D205E /* AccessibilityAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB7AB842009161291AFE9BEF /* AccessibilityAuditTests.swift */; };
@@ -134,10 +140,12 @@
 		21D76A0F059B5EC85EEF8B9A /* FasihData */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FasihData; path = ../Resources/FasihData; sourceTree = SOURCE_ROOT; };
 		2751C36338A32E211F65B493 /* FasihSynthMac.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FasihSynthMac.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		30EEC050C2C81D5A755E6DAA /* VoiceDescriptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceDescriptions.swift; sourceTree = "<group>"; };
+		332EBB456FC26B719CE589FE /* AccessibilityDump.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityDump.swift; sourceTree = "<group>"; };
 		37750A0E639D6E5964EB5978 /* DictionaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryView.swift; sourceTree = "<group>"; };
 		3BF387E12F8CA8E172996F91 /* SelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfTest.swift; sourceTree = "<group>"; };
 		3DED6886479C9D766E733089 /* DiacritizeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiacritizeModel.swift; sourceTree = "<group>"; };
 		41FB91554F88C780FE32EB9A /* DiacritizeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiacritizeView.swift; sourceTree = "<group>"; };
+		4233BD0D7FBFB7D6BE4D0B5B /* SystemSettingsLabelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSettingsLabelsTests.swift; sourceTree = "<group>"; };
 		4E7963C86A9424E2ED6AC180 /* Speaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Speaker.swift; sourceTree = "<group>"; };
 		54A92AD96A506A052E8AF3B2 /* FasihUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FasihUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		58BDC28CA1872C0712304987 /* AudioUnitFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioUnitFactory.swift; sourceTree = "<group>"; };
@@ -151,6 +159,7 @@
 		9A45ED5E89CCFCBC306B9629 /* FasihMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FasihMac.entitlements; sourceTree = "<group>"; };
 		9E9DAC8F30A968D512A91345 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		A5F5B734CD0F952E31AD16BF /* VoicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicesView.swift; sourceTree = "<group>"; };
+		A63147522A932CDDA7CF30CC /* DeviceInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceInfo.swift; sourceTree = "<group>"; };
 		AB7BA1BFED69DDF1AD1735CF /* Downloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Downloader.swift; sourceTree = "<group>"; };
 		B3D87804D8DE1CABA26DF4F3 /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
 		C33F1B69913C5FBC04C34235 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
@@ -162,6 +171,7 @@
 		D81B13D6C2BBBEA500E53966 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		D87F8D727F510B4F98A98634 /* Fasih.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Fasih.entitlements; sourceTree = "<group>"; };
 		DED1410717D6CF2F898426F7 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		E38D39696CF5A3EA1CFF5113 /* AccessibilityActionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityActionsTests.swift; sourceTree = "<group>"; };
 		EB6743A907F078746382DF88 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
 		EC0121D2269C7DEEB382ED89 /* AudioToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AudioToolbox.framework; path = System/Library/Frameworks/AudioToolbox.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
@@ -238,8 +248,10 @@
 		7FBB73064F847B6B4C6090FA /* UITests */ = {
 			isa = PBXGroup;
 			children = (
+				E38D39696CF5A3EA1CFF5113 /* AccessibilityActionsTests.swift */,
 				CB7AB842009161291AFE9BEF /* AccessibilityAuditTests.swift */,
 				B3D87804D8DE1CABA26DF4F3 /* ScreenshotTests.swift */,
+				4233BD0D7FBFB7D6BE4D0B5B /* SystemSettingsLabelsTests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -264,7 +276,9 @@
 		977092471321C54598FF840B /* Model */ = {
 			isa = PBXGroup;
 			children = (
+				332EBB456FC26B719CE589FE /* AccessibilityDump.swift */,
 				7676793D8EC51441B94EDF02 /* AppModel.swift */,
+				A63147522A932CDDA7CF30CC /* DeviceInfo.swift */,
 				3DED6886479C9D766E733089 /* DiacritizeModel.swift */,
 				AB7BA1BFED69DDF1AD1735CF /* Downloader.swift */,
 				3BF387E12F8CA8E172996F91 /* SelfTest.swift */,
@@ -546,8 +560,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				357CD05311C689C7DD547B5B /* AccessibilityActionsTests.swift in Sources */,
 				F547756BEA3090F79E8D205E /* AccessibilityAuditTests.swift in Sources */,
 				EC2BA41266CB2733002FFA52 /* ScreenshotTests.swift in Sources */,
+				02216072E71CA01E1E40C310 /* SystemSettingsLabelsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -574,8 +590,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				0C6C864A8E386AE8E6D0EBA7 /* AboutView.swift in Sources */,
+				072DA30D2B9673F1C6D6BBB2 /* AccessibilityDump.swift in Sources */,
 				E321C34FA2886E640577E95F /* AppModel.swift in Sources */,
 				43B64BAA2FA89602C4124BA9 /* Components.swift in Sources */,
+				E92723ADC3C88762B0048F4D /* DeviceInfo.swift in Sources */,
 				BA97E37D0D80D3AE45D4D061 /* DiacritizeModel.swift in Sources */,
 				E711EB622B542C38D918EF32 /* DiacritizeView.swift in Sources */,
 				F67BF241147973E927496C48 /* DictionaryView.swift in Sources */,
@@ -599,8 +617,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				C6C58328681369080C6367FD /* AboutView.swift in Sources */,
+				10A879251E368DE6553B9235 /* AccessibilityDump.swift in Sources */,
 				203EB46B0E6EA698C6C96CF3 /* AppModel.swift in Sources */,
 				370B9C452C8D264E50DD861F /* Components.swift in Sources */,
+				A014E765BB6D17703351DF98 /* DeviceInfo.swift in Sources */,
 				B25D7ADF99A222DF6C41C7F4 /* DiacritizeModel.swift in Sources */,
 				3D35EE4D335CDB1F3E7D9D54 /* DiacritizeView.swift in Sources */,
 				CA1C7FDDC4A69794AA06FEA9 /* DictionaryView.swift in Sources */,
@@ -652,7 +672,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Fasih by Riad Assoum (GPL-3.0). Apple version: open source.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Licensed under GPL-3.0.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -676,7 +696,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Fasih by Riad Assoum (GPL-3.0). Apple version: open source.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Licensed under GPL-3.0.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -956,7 +976,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Fasih by Riad Assoum (GPL-3.0). Apple version: open source.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Licensed under GPL-3.0.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -980,7 +1000,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Fasih by Riad Assoum (GPL-3.0). Apple version: open source.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Licensed under GPL-3.0.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

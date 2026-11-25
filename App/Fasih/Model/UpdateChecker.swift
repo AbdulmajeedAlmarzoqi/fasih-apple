@@ -3,7 +3,7 @@ import FasihKit
 import Foundation
 import Observation
 
-/// Check for updates (Tools > Fasih > Check for updates in NVDA): newer versions of the
+/// Check for updates: newer versions of the
 /// voice packs the user downloaded, which the app installs itself, and, when this build
 /// names the GitHub repository it is released from (Info.plist key `FasihReleasesRepository`),
 /// a newer version of the app, with what changed. Once a day automatically, unless turned off;
@@ -65,7 +65,7 @@ final class UpdateChecker {
             message = nil
             showResult = true
         } else if manual {
-            message = failed ? String(localized: "Fasih could not reach GitHub. Check your connection and try again.")
+            message = failed ? String(localized: "Fasih couldn’t check for updates. Check your internet connection and try again.")
                              : String(localized: "Fasih and your voices are up to date.")
             showResult = true
         }

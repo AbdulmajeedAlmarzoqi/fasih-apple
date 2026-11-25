@@ -5,7 +5,7 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Download voices (Tools > Fasih > Download voices in NVDA): Fasih's own voice packs first,
+/// Download voices: Fasih's own voice packs first,
 /// then every RHVoice voice published for Alexander Linkov's RHVoice Voice Manager.
 @MainActor @Observable
 final class VoiceStore {
@@ -59,7 +59,7 @@ final class VoiceStore {
             catalogError = nil
         } catch {
             packs = VoiceLibrary.shared.bundledPackList.voices
-            catalogError = String(localized: "The voice list could not be updated from the internet. Showing the list this version of Fasih knows.")
+            catalogError = String(localized: "The list of voices couldn’t be updated. Check your internet connection. The voices known to this version of Fasih are shown.")
         }
         catalogLoaded = true
     }
@@ -71,7 +71,7 @@ final class VoiceStore {
             languages = cat.languages.sorted { $0.displayName.localizedCompare($1.displayName) == .orderedAscending }
             rhvoiceError = nil
         } catch {
-            rhvoiceError = String(localized: "The RHVoice voice catalogue could not be reached.")
+            rhvoiceError = String(localized: "The RHVoice voice catalog couldn’t be loaded. Check your internet connection and try again.")
         }
     }
 
@@ -131,14 +131,14 @@ final class VoiceStore {
                 refreshInstalled()
                 revision += 1
                 AVSpeechSynthesisProviderVoice.updateSpeechVoices()
-                announce(String(localized: "\(pack.displayName) is installed."))
+                announce(String(localized: "\(pack.displayName) is ready to use."))
             } catch {
                 downloads[id] = nil
                 if case Downloader.DownloadError.cancelled = error {
                     phases[id] = nil
                 } else {
                     phases[id] = .failed(error.localizedDescription)
-                    announce(String(localized: "\(pack.displayName) could not be installed: \(error.localizedDescription)"))
+                    announce(String(localized: "\(pack.displayName) couldn’t be downloaded. \(error.localizedDescription)"))
                 }
             }
         }
@@ -176,7 +176,7 @@ final class VoiceStore {
         downloads[id]?.cancel()
         downloads[id] = nil
         phases[id] = nil
-        announce(String(localized: "Download cancelled."))
+        announce(String(localized: "Download canceled."))
     }
 
     func remove(_ pack: VoicePack, settings: inout FasihSettings) {
@@ -188,7 +188,7 @@ final class VoiceStore {
         refreshInstalled()
         revision += 1
         AVSpeechSynthesisProviderVoice.updateSpeechVoices()
-        announce(String(localized: "\(pack.displayName) is removed."))
+        announce(String(localized: "\(pack.displayName) was deleted."))
     }
 
     // MARK: - RHVoice catalogue
@@ -233,14 +233,14 @@ final class VoiceStore {
                 downloads[key] = nil
                 refreshInstalled()
                 revision += 1
-                announce(String(localized: "\(voice.name) is installed. It can now be chosen as the secondary voice."))
+                announce(String(localized: "\(voice.name) is ready to use. You can now choose it as the secondary voice."))
             } catch {
                 downloads[key] = nil
                 if case Downloader.DownloadError.cancelled = error {
                     phases[key] = nil
                 } else {
                     phases[key] = .failed(error.localizedDescription)
-                    announce(String(localized: "\(voice.name) could not be installed: \(error.localizedDescription)"))
+                    announce(String(localized: "\(voice.name) couldn’t be downloaded. \(error.localizedDescription)"))
                 }
             }
         }
@@ -251,7 +251,7 @@ final class VoiceStore {
         if settings.secondaryVoice == voice.name { settings.secondaryVoice = nil }
         refreshInstalled()
         revision += 1
-        announce(String(localized: "\(voice.name) is removed."))
+        announce(String(localized: "\(voice.name) was deleted."))
     }
 
     private func announce(_ text: String) {
