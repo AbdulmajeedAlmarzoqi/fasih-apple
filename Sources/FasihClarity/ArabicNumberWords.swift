@@ -160,14 +160,18 @@ extension ArabicTextNormalizer {
         سيوف حقائب جزر ذخائر ركائز فرائض شرائح خرائط حدائق كنائس مساجد بطاقات
         """.pySplit)
 
-    static let rxHarakatTatweel = pyre("[\u{064B}-\u{0652}\u{0640}]")  // "[ً-ْـ]"
-    static let rxLeadingAl = pyre("^(?:ال)")
-    static let rxVerbalNoun = pyre("^(?:است|ا.ت)")
-
     /// `_noun_gender(word, n)`: guess whether the noun counted by n is feminine.
+    ///
+    /// It runs for every counted number, on one word, so its three small patterns are
+    /// done by hand: `re.sub("[ً-ْـ]", "", word)` drops U+064B..U+0652 and the tatweel,
+    /// `re.sub("^(?:ال)", "", w)` drops one leading ال, and `re.match("^(?:است|ا.ت)", w)`
+    /// tests the start of the word (`.` is any character but a newline).
     static func nounGender(_ word: String, _ n: Int) -> Bool {
-        var w = rxHarakatTatweel.sub("", word)
-        w = rxLeadingAl.sub("", w)
+        var sc = Array(word.unicodeScalars.filter { !((0x064B...0x0652).contains($0.value) || $0.value == 0x0640) })
+        if sc.count >= 2 && sc[0] == "\u{0627}" && sc[1] == "\u{0644}" {
+            sc.removeFirst(2)
+        }
+        let w = String(scalars: sc)
         if w.isEmpty {
             return false
         }
@@ -179,7 +183,8 @@ extension ArabicTextNormalizer {
         }
         if w.pyEndsWith("ات") && w.pyLen > 3 {
             // تفعيلات / افتعالات / استفعالات are verbal nouns, masculine
-            if (w.pyStartsWith("ت") && w.pyLen >= 7) || rxVerbalNoun.match(w) != nil {
+            let verbalNoun = w.pyStartsWith("است") || (sc.count >= 3 && sc[0] == "\u{0627}" && sc[1] != "\n" && sc[2] == "\u{062A}")
+            if (w.pyStartsWith("ت") && w.pyLen >= 7) || verbalNoun {
                 return false
             }
             return true

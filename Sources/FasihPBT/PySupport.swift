@@ -476,3 +476,36 @@ extension String {
 /// `' '.join(parts)`.
 @inline(__always)
 func spaceJoined(_ parts: [String]) -> String { parts.joined(separator: " ") }
+
+// MARK: - allocation-free strip helpers (loading runs them on every dictionary entry)
+
+extension String {
+    /// `s.strip()`, returning `self` when there is nothing to strip.
+    var pyStripped: String {
+        let u = unicodeScalars
+        var lo = u.startIndex
+        var hi = u.endIndex
+        while lo < hi && u[lo].pyIsSpace { lo = u.index(after: lo) }
+        while hi > lo {
+            let p = u.index(before: hi)
+            if u[p].pyIsSpace { hi = p } else { break }
+        }
+        if lo == u.startIndex && hi == u.endIndex { return self }
+        return String(String.UnicodeScalarView(u[lo..<hi]))
+    }
+
+    /// `" " in s.strip()`: a space with a non-whitespace character on each side somewhere.
+    var pyStrippedContainsSpace: Bool {
+        var seenText = false
+        var pendingSpace = false
+        for c in unicodeScalars {
+            if c.pyIsSpace {
+                if seenText && c == " " { pendingSpace = true }
+            } else {
+                if pendingSpace { return true }
+                seenText = true
+            }
+        }
+        return false
+    }
+}

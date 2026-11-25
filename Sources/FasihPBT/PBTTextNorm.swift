@@ -114,7 +114,7 @@ public enum PBTTextNorm {
     /// the lam-alef ligatures.
     public static let extraLetters = PBTDict(PBTStrings.extraLetters)
 
-    /// `[ً-ْٰ]`
+    /// `[\u064B-\u0652\u0670]`
     @inline(__always)
     static func isHarakah(_ c: Unicode.Scalar) -> Bool {
         (c.value >= 0x064B && c.value <= 0x0652) || c.value == 0x0670
@@ -155,7 +155,7 @@ public enum PBTTextNorm {
         if t.pyEquals("...") || t.pyEquals("..") { return PBTStrings.ellipsisName }
         if t.pyEquals("--") || t.pyEquals(PBTStrings.emDashes) { return PBTStrings.longDashName }
 
-        // DIACRITIC_ONLY_RE = ^[ً-ٰٟـۖ-ۭ]+$
+        // DIACRITIC_ONLY_RE = ^[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]+$
         if t.unicodeScalars.allSatisfy({
             ($0.value >= 0x064B && $0.value <= 0x065F) || $0.value == 0x0670 || $0.value == 0x0640
                 || ($0.value >= 0x06D6 && $0.value <= 0x06ED)
@@ -200,7 +200,7 @@ public enum PBTTextNorm {
         }
     }
 
-    /// `_DIAC_RE = [ً-ْٰٓ]`
+    /// `_DIAC_RE = [\u064B-\u0652\u0653\u0670]`
     @inline(__always)
     static func isDiac(_ c: Unicode.Scalar) -> Bool {
         (c.value >= 0x064B && c.value <= 0x0653) || c.value == 0x0670

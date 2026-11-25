@@ -1,5 +1,6 @@
 import Foundation
 import FasihTextSupport
+import os
 
 // dictionary_manager.py: the patterns of a dictionary entry.
 
@@ -10,7 +11,7 @@ let tashkeelPattern = "[\\u064B-\\u065F\\u0670\\u0640]*"
 /// `AR_ANY_PRECEDING`
 let arAnyPreceding = "[\\u0621-\\u064A\\u0670\\u0671\\u064B-\\u065F\\u0640]"
 
-/// The marks `build_flexible_regex` removes from an entry: `[ً-ٰٟـ]`.
+/// The marks `build_flexible_regex` removes from an entry: `[\u064B-\u065F\u0670\u0640]`.
 @inline(__always)
 func isFlexMark(_ c: Unicode.Scalar) -> Bool {
     (c.value >= 0x064B && c.value <= 0x065F) || c.value == 0x0670 || c.value == 0x0640
@@ -30,7 +31,10 @@ public struct FlexibleRegex: @unchecked Sendable {
     /// The pattern actually compiled: literals spelled `\uXXXX`, Python's `\s` and
     /// IGNORECASE classes written out, compiled case-sensitively.
     let icuPattern: String
-    let regex: PyRegex
+    /// Compiled on first use: the pre-filter skips most rules for a given text, so most of
+    /// them are never compiled, and loading the dictionaries stays fast.
+    let compiled: LazyRegex
+    var regex: PyRegex { compiled.regex }
     /// One class per character of the entry: a match uses at least one character of each,
     /// so a text without any of them cannot match (a pre-filter; it never changes results).
     let required: [[UInt32]]
@@ -55,7 +59,7 @@ public struct FlexibleRegex: @unchecked Sendable {
         self.hasPrefixGroup = hasPrefixGroup
         self.icuPattern = icuPattern
         self.required = required
-        self.regex = PyRegex(icuPattern)
+        self.compiled = LazyRegex(icuPattern)
     }
 
     static let leadArabic = "(?<!" + arAnyPreceding + ")"
@@ -64,9 +68,9 @@ public struct FlexibleRegex: @unchecked Sendable {
     /// The pattern parts of `build_flexible_regex`, without compiling.
     static func parts(_ orig: String) -> (python: String, icu: String, ignoreCase: Bool, required: [[UInt32]])? {
         // if not orig or not orig.strip(): return None
-        let stripped = orig.pyStrip
+        let stripped = orig.pyStripped
         if stripped.isEmpty { return nil }
-        // clean = re.sub(r"[ً-ٰٟـ]", "", orig.strip())
+        // clean = re.sub(r"[\u064B-\u065F\u0670\u0640]", "", orig.strip())
         let clean = stripped.unicodeScalars.filter { !isFlexMark($0) }
         guard let first = clean.first, let last = clean.last else { return nil }
 
@@ -178,7 +182,7 @@ public struct CompiledRule: Sendable {
         self.replacement = replacement
         self.pattern = pattern
         if asTemplate {
-            template = PyTemplate(replacement, groups: pattern.regex.groupCount,
+            template = PyTemplate(replacement, groups: pattern.hasPrefixGroup ? 1 : 0,
                                   names: pattern.hasPrefixGroup ? ["pre"] : [])
             addedScalars = template.literalScalars
         } else {
@@ -194,4 +198,23 @@ func scalarSet(_ s: String) -> Set<UInt32> {
     var set = Set<UInt32>(minimumCapacity: 64)
     for u in s.unicodeScalars { set.insert(u.value) }
     return set
+}
+
+/// A `PyRegex` compiled once, on first use, from any thread.
+final class LazyRegex: @unchecked Sendable {
+    let pattern: String
+    private let state = OSAllocatedUnfairLock<PyRegex?>(initialState: nil)
+
+    init(_ pattern: String) { self.pattern = pattern }
+
+    var regex: PyRegex {
+        state.withLock { r in
+            if let r { return r }
+            let compiled = PyRegex(pattern)
+            r = compiled
+            return compiled
+        }
+    }
+
+    var isCompiled: Bool { state.withLock { $0 != nil } }
 }

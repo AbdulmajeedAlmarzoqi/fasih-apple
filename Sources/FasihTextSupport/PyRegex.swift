@@ -44,6 +44,7 @@ public final class PyRegex: @unchecked Sendable {
         if flags.contains(.verbose) { options.insert(.allowCommentsAndWhitespace) }
         do {
             regex = try NSRegularExpression(pattern: translated, options: options)
+            fullRegex = try NSRegularExpression(pattern: "(?:" + translated + ")\\z", options: options)
         } catch {
             fatalError("PyRegex: cannot compile \(pattern.debugDescription) (ICU: \(translated.debugDescription)): \(error)")
         }
@@ -83,10 +84,9 @@ public final class PyRegex: @unchecked Sendable {
         return PyMatch(result: r, text: text)
     }
 
-    private lazy var fullRegex: NSRegularExpression = {
-        // (?:pattern)\z keeps every group number of the original pattern
-        try! NSRegularExpression(pattern: "(?:" + icuPattern + ")\\z", options: regex.options)
-    }()
+    /// `(?:pattern)\z` keeps every group number of the original pattern. Built with the
+    /// regex (not lazily: a shared static regex may be used from several threads at once).
+    private let fullRegex: NSRegularExpression
 
     /// `re.finditer`.
     public func finditer(_ string: String, _ pos: Int = 0, _ endpos: Int? = nil) -> [PyMatch] {
@@ -228,6 +228,8 @@ public final class PyRegex: @unchecked Sendable {
 
     // MARK: - pattern translation
 
+    /// Python's `\s` (`str.isspace`): ICU's lacks U+001C...U+001F.
+    static let spaceClass = "\\t\\n\\x{0B}\\f\\r\\x{1C}-\\x{1F} \\x{85}\\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}"
     /// Python's `\w`: letters, digits (any script) and the underscore. No marks.
     static let wordClass = "\\p{L}\\p{N}_"
     static let wordAhead = "(?=[\\p{L}\\p{N}_])"
@@ -254,6 +256,10 @@ public final class PyRegex: @unchecked Sendable {
                 case "B":
                     out += nonBoundary
                 case "Z": out += "\\z"
+                case "s": out += inClass ? spaceClass : "[" + spaceClass + "]"
+                case "S":
+                    precondition(!inClass, "PyRegex: \\S inside a character class is not supported: \(p)")
+                    out += "[^" + spaceClass + "]"
                 default:
                     out.unicodeScalars.append(c); out.unicodeScalars.append(n)
                 }

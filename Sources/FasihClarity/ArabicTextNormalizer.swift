@@ -222,67 +222,105 @@ public enum ArabicTextNormalizer {
         "أ": "أَلِفْ", "ب": "بَاءْ", "ج": "جِيمْ", "د": "دَالْ", "ه": "هَاءْ", "و": "وَاوْ", "ز": "زَايْ",
         "ح": "حَاءْ", "ط": "طَاءْ", "ي": "يَاءْ",
     ]
-    /// units after a number
-    static let unitRules: [(PyRegex, String)] = [
-        (#"كم\s*/\s*س(?:اعة)?"#, "كيلومتر في الساعة"), (#"كم"#, "كيلومتر"), (#"سم"#, "سنتيمتر"), (#"مم"#, "مليمتر"),
-        (#"كغ|كجم"#, "كيلوغرام"), (#"غ|جم"#, "غرام"), (#"مل"#, "مليلتر"), (#"ل"#, "لتر"), (#"م²"#, "متر مربع"),
-        (#"km/h"#, "كيلومتر في الساعة"), (#"kg"#, "كيلوغرام"), (#"km"#, "كيلومتر"), (#"cm"#, "سنتيمتر"),
-        (#"GB|غيغا"#, "غيغابايت"), (#"MB|ميغا"#, "ميغابايت"), (#"KB"#, "كيلوبايت"), (#"TB"#, "تيرابايت"),
-    ].map { (u, w) in
-        (pyre(#"(\d)\s*(?:"# + u + #")(?![\u0621-\u064Aa-zA-Z²/])"#), #"\1 "# + w)
+    struct UnitRule {
+        let rx: PyRegex
+        let template: String
+        /// the literals one of which every match contains (to skip the pass without them)
+        let literals: [String]
+    }
+
+    /// units after a number (the unit pattern, its word, and its literals)
+    static let unitRules: [UnitRule] = [
+        (#"كم\s*/\s*س(?:اعة)?"#, "كيلومتر في الساعة", ["كم"]), (#"كم"#, "كيلومتر", ["كم"]), (#"سم"#, "سنتيمتر", ["سم"]),
+        (#"مم"#, "مليمتر", ["مم"]), (#"كغ|كجم"#, "كيلوغرام", ["كغ", "كجم"]), (#"غ|جم"#, "غرام", ["غ", "جم"]),
+        (#"مل"#, "مليلتر", ["مل"]), (#"ل"#, "لتر", ["ل"]), (#"م²"#, "متر مربع", ["م²"]),
+        (#"km/h"#, "كيلومتر في الساعة", ["km/h"]), (#"kg"#, "كيلوغرام", ["kg"]), (#"km"#, "كيلومتر", ["km"]),
+        (#"cm"#, "سنتيمتر", ["cm"]), (#"GB|غيغا"#, "غيغابايت", ["GB", "غيغا"]), (#"MB|ميغا"#, "ميغابايت", ["MB", "ميغا"]),
+        (#"KB"#, "كيلوبايت", ["KB"]), (#"TB"#, "تيرابايت", ["TB"]),
+    ].map { (u, w, literals) in
+        UnitRule(rx: pyre(#"(\d)\s*(?:"# + u + #")(?![\u0621-\u064Aa-zA-Z²/])"#), template: #"\1 "# + w, literals: literals)
     }
     static let rxRange = pyre(#"(?<=\d)[-–](?=\d)(?!\d{1,2}[-/]\d)"#)
     static let rxSpaces = pyre(#"\s{2,}"#)
 
     /// The body of `normalize` inside its `try`.
+    ///
+    /// Not in the Python: a pass is skipped when the text lacks a character that every
+    /// match of its pattern contains (a digit, or a literal such as "%" or "$"). This
+    /// changes nothing in the result, only avoids running ICU over the whole text about a
+    /// hundred times when most patterns cannot match. No pass ever adds a digit, so a text
+    /// without digits stays without them.
     static func normalizeText(_ text: String, _ o: Options) throws -> String {
         var t = toAsciiDigits(text)
-        t = t.pyReplace("\u{066B}", ".").pyReplace("\u{066C}", ",")
+        t = t.fastReplace("\u{066B}", ".").fastReplace("\u{066C}", ",")
         // honorifics written as one sign or as a bracketed letter
         for (a, b) in honorifics {
-            t = t.pyReplace(a, b)
+            t = t.fastReplace(a, b)
         }
         // emoji presentation selectors and joiners carry no sound
-        t = rxJoiners.sub("", t)
+        if containsAny(t, "\u{FE0E}", "\u{FE0F}", "\u{200D}") {
+            t = rxJoiners.sub("", t)
+        }
+        let digits = containsDigit(t)
         // 1,250,000 -> 1250000 (groups of exactly three digits only)
-        t = rxThousands.sub(t) { m in m.value.pyReplace(",", "") }
+        if digits && t.fastContains(",") {
+            t = rxThousands.sub(t) { m in m.value.fastReplace(",", "") }
+        }
         // -5 at the start of a number (not a range like 3-5)
-        t = rxNegative.sub("سالب ", t)
-        // ص 45 / ج 2 / ع 3 before a number
-        t = rxPageRef.sub(t) { m in pageWords[m.group(1)!]! + " " + cardinal(m.group(2)!) }
-        // "و 11" -> "و11": the waw belongs to the number
-        t = rxWawSpace.sub("و", t)
+        if digits && containsAny(t, "-", "−") {
+            t = rxNegative.sub("سالب ", t)
+        }
+        if digits {
+            // ص 45 / ج 2 / ع 3 before a number
+            t = rxPageRef.sub(t) { m in pageWords[m.group(1)!]! + " " + cardinal(m.group(2)!) }
+            // "و 11" -> "و11": the waw belongs to the number
+            t = rxWawSpace.sub("و", t)
+        }
         // file names: تقرير_المبيعات_2025 -> words
-        t = rxUnderscore.sub(" ", t)
+        if t.fastContains("_") {
+            t = rxUnderscore.sub(" ", t)
+        }
         // "1 - 20" is a range too, unless the text is arithmetic
-        if !t.pyContains("=") {
+        if !t.fastContains("=") && digits && containsAny(t, " - ", " – ") {
             t = rxSpacedRange.sub(" إلى ", t)
         }
         // a version number after its word: الإصدار 2026.3 -> ألفان وستة وعشرون نقطة ثلاثة
-        t = rxVersionWord.sub(t) { m in
-            m.group(1)! + cardinal(m.group(2)!) + " نقطة " + cardinal(m.group(3)!)
+        if digits && t.fastContains(".") {
+            t = rxVersionWord.sub(t) { m in
+                m.group(1)! + cardinal(m.group(2)!) + " نقطة " + cardinal(m.group(3)!)
+            }
         }
         // list letters: "أ) صواب" -> "ألف، صواب"
-        t = rxListLetter.sub(t) { m in listLetters[m.group(1)!]! + "، " }
+        if containsAny(t, ")", ".", "-") {
+            t = rxListLetter.sub(t) { m in listLetters[m.group(1)!]! + "، " }
+        }
         // units after a number
-        for (rx, template) in unitRules {
-            t = rx.sub(template, t)
+        if digits {
+            for rule in unitRules where rule.literals.contains(where: { t.fastContains($0) }) {
+                t = rule.rx.sub(rule.template, t)
+            }
         }
         // 3-5 is a range
-        t = rxRange.sub(" إلى ", t)
+        if digits && containsAny(t, "-", "–") {
+            t = rxRange.sub(" إلى ", t)
+        }
         // Order is important — see the type's documentation.
         t = xAbbrev(t, o)
-        t = xDates(t, o)
-        t = xTimes(t, o)
-        t = try xCurrency(t, o)
-        t = xPercent(t, o)
-        t = xMath(t, o)
+        if digits {
+            t = xDates(t, o)
+            t = xTimes(t, o)
+            t = try xCurrency(t, o)
+            t = xPercent(t, o)
+            t = xMath(t, o)
+        }
         t = xRoman(t, o)
-        t = xOrdinals(t, o)
-        t = xPhone(t, o)
-        t = xNumbers(t, o)
+        if digits {
+            t = xOrdinals(t, o)
+            t = xPhone(t, o)
+            t = xNumbers(t, o)
+        }
         t = xSymbols(t, o)
-        return rxSpaces.sub(" ", t).pyStrip
+        return rxSpaces.sub(" ", t).fastStrip
     }
 
     // MARK: - individual transformers
@@ -312,12 +350,14 @@ public enum ArabicTextNormalizer {
     /// `_x_dates(t, opts)`
     static func xDates(_ t: String, _ o: Options) -> String {
         guard o.dates else { return t }
+        guard containsDigit(t) else { return t }
         var t = rxMonthNameDate.sub(t) { m in
             let d = digitsInt(m.group(1)!)
             guard 1 <= d && d <= 31 else { return m.value }
             let year = m.group(3).map { " " + cardinal($0, gen: true) } ?? ""
             return "\(ordinalDef(d)) من \(m.group(2)!)\(year)"
         }
+        guard containsAny(t, "/", "-") else { return t }
         t = rxNumericDate.sub(t) { m in
             let d = digitsInt(m.group(1)!)
             let mo = digitsInt(m.group(2)!)
@@ -362,6 +402,8 @@ public enum ArabicTextNormalizer {
     /// `_x_times(t, opts)`
     static func xTimes(_ t: String, _ o: Options) -> String {
         guard o.times else { return t }
+        // every pattern here has a colon
+        guard t.fastContains(":") && containsDigit(t) else { return t }
         var t = rxDuration3.sub(t) { m in
             duration(digitsInt(m.group(1)!), digitsInt(m.group(2)!), digitsInt(m.group(3)!))
         }
@@ -425,6 +467,7 @@ public enum ArabicTextNormalizer {
     static let noLetterBefore = #"(?<![\u0621-\u064A])"#
 
     struct CurrencyRule {
+        let symbol: String
         let unit: String
         /// amount then symbol
         let amountFirst: PyRegex
@@ -436,6 +479,7 @@ public enum ArabicTextNormalizer {
     static let currencyRules: [CurrencyRule] = longestFirst(currencies).map { sym, unit in
         let esym = pyEscape(sym)
         return CurrencyRule(
+            symbol: sym,
             unit: unit,
             amountFirst: pyre(noDigitBefore + #"(\d+(?:\.\d+)?)\s*"# + esym),
             symbolFirst: ["$", "£", "€", "¥"].contains(sym) ? pyre(esym + #"\s*(\d+(?:\.\d+)?)"#) : nil)
@@ -444,8 +488,9 @@ public enum ArabicTextNormalizer {
     /// `_x_currency(t, opts)`
     static func xCurrency(_ t: String, _ o: Options) throws -> String {
         guard o.currency else { return t }
+        guard containsDigit(t) else { return t }
         var t = t
-        for rule in currencyRules {
+        for rule in currencyRules where t.fastContains(rule.symbol) {
             t = try pySubThrowing(rule.amountFirst, t) { m in
                 try amountWords(m.group(1)!, rule.unit, gen: genAt(m.before))
             }
@@ -460,7 +505,7 @@ public enum ArabicTextNormalizer {
 
     /// `_amount_words(num, unit, gen)`
     static func amountWords(_ num: String, _ unit: String, gen: Bool = false) throws -> String {
-        if num.pyContains(".") {
+        if num.fastContains(".") {
             let parts = num.pySplit(".", maxsplit: 1)
             let whole = parts[0]
             let frac = parts[1]
@@ -481,14 +526,19 @@ public enum ArabicTextNormalizer {
     /// `_x_percent(t, opts)`
     static func xPercent(_ t: String, _ o: Options) -> String {
         guard o.percent else { return t }
-        var t = rxPercent.sub(t) { m in cardinalDec(m.group(1)!) + " بالمئة" }
-        t = rxPermille.sub(t) { m in cardinalDec(m.group(1)!) + " بالألف" }
+        var t = t
+        if t.fastContains("%") {
+            t = rxPercent.sub(t) { m in cardinalDec(m.group(1)!) + " بالمئة" }
+        }
+        if t.fastContains("‰") {
+            t = rxPermille.sub(t) { m in cardinalDec(m.group(1)!) + " بالألف" }
+        }
         return t
     }
 
     /// `_cardinal_dec(num)`
     static func cardinalDec(_ num: String) -> String {
-        if num.pyContains(".") {
+        if num.fastContains(".") {
             let parts = num.pySplit(".", maxsplit: 1)
             return "\(cardinal(parts[0])) فاصلة \(spellDigits(parts[1]))"
         }
@@ -527,27 +577,42 @@ public enum ArabicTextNormalizer {
     /// `_x_math(t, opts)`
     static func xMath(_ t: String, _ o: Options) -> String {
         guard o.math else { return t }
+        guard containsDigit(t) else { return t }
+        var t = t
         // only between digits, so we never touch a hyphen inside words
-        var t = rxPlus.sub(" زائد ", t)
-        t = rxMinus.sub(" ناقص ", t)
-        t = rxTimesSign.sub(" ضرب ", t)
-        t = rxDivide.sub(" قسمة ", t)
-        t = replaceSimpleFractions(t)
-        t = rxSlash.sub(" على ", t)
-        t = rxEquals.sub(" يساوي ", t)
+        if t.fastContains("+") {
+            t = rxPlus.sub(" زائد ", t)
+        }
+        if containsAny(t, "-", "−") {
+            t = rxMinus.sub(" ناقص ", t)
+        }
+        if containsAny(t, "×", "x") {
+            t = rxTimesSign.sub(" ضرب ", t)
+        }
+        if t.fastContains("÷") {
+            t = rxDivide.sub(" قسمة ", t)
+        }
+        if t.fastContains("/") {
+            t = replaceSimpleFractions(t)
+            t = rxSlash.sub(" على ", t)
+        }
+        if t.fastContains("=") {
+            t = rxEquals.sub(" يساوي ", t)
+        }
         return t
     }
 
     static let rxPhone = pyre(#"\+?\d[\d\s\-]{6,}\d"#)
+    static let rxNonDigit = pyre(#"\D"#)
 
     /// `_x_phone(t, opts)`: 7+ digit runs (optionally +country) read digit by digit
     static func xPhone(_ t: String, _ o: Options) -> String {
         guard o.phone else { return t }
+        guard containsDigit(t) else { return t }
         return rxPhone.sub(t) { m in
             let s = m.value
             let plus = s.pyStartsWith("+")
-            // re.sub(r"\D", "", s)
-            let digits = String(scalars: s.unicodeScalars.filter { $0.pyIsDecimal })
+            let digits = rxNonDigit.sub("", s)
             let out = spellDigits(digits)
             return plus ? ("زائد " + out) : out
         }
@@ -562,6 +627,7 @@ public enum ArabicTextNormalizer {
     /// feminine noun
     static func xOrdinals(_ t: String, _ o: Options) -> String {
         guard o.ordinals else { return t }
+        guard containsDigit(t) && t.fastContains("ال") else { return t }
         return rxOrdinal.sub(t) { m in
             let noun = m.group(1) ?? ""
             let fem = !noun.isEmpty && noun.pyRStrip.pyEndsWith("ة")
@@ -574,6 +640,7 @@ public enum ArabicTextNormalizer {
     /// `_x_roman(t, opts)`: only uppercase standalone tokens, to avoid hitting English words
     static func xRoman(_ t: String, _ o: Options) -> String {
         guard o.roman else { return t }
+        guard containsAny(t, "I", "V", "X") else { return t }
         return rxRoman.sub(t) { m in
             let tok = m.value
             if let v = roman[tok] {
@@ -588,21 +655,52 @@ public enum ArabicTextNormalizer {
     /// Python: `((?:^|[\u0621-\u064A]+)\s*)?(?<!\d)(\d+)(?!\d)(?=(\s*[\u0621-\u064A\u064B-\u0652]*))`,
     /// with the word before tried only from its start (`noLetterBefore`).
     static let rxInteger = pyre(#"((?:^|"# + noLetterBefore + #"[\u0621-\u064A]+)\s*)?(?<!\d)(\d+)(?!\d)(?=(\s*[\u0621-\u064A\u064B-\u0652]*))"#)
-    static let rxArabicRun = pyre("[\u{0621}-\u{064A}]+")
-    static let rxNounAfter = pyre(#"\s*([\u0621-\u064A\u064B-\u0652]+)"#)
+
+    /// The last match of `[\u0621-\u064A]+` in `s` (`re.findall(...)[-1]`), nil if none.
+    /// These small patterns run once per number on a few characters, so they are scanned
+    /// by hand rather than through ICU.
+    static func lastArabicRun(_ s: String) -> String? {
+        let sc = s.unicodeScalars
+        guard let last = sc.lastIndex(where: isArabicLetter) else { return nil }
+        var start = last
+        while start > sc.startIndex {
+            let p = sc.index(before: start)
+            guard isArabicLetter(sc[p]) else { break }
+            start = p
+        }
+        return String(sc[start...last])
+    }
+
+    /// Group 1 of `re.match(r"\s*([\u0621-\u064A\u064B-\u0652]+)", s)`, nil if no match:
+    /// the letters and harakat (U+0621..U+0652) right after any leading whitespace.
+    static func leadingVowelledWord(_ s: String) -> String? {
+        let sc = s.unicodeScalars
+        guard let start = sc.firstIndex(where: { !$0.pyIsSpace }) else { return nil }
+        let end = sc[start...].firstIndex(where: { !(0x0621...0x0652).contains($0.value) }) ?? sc.endIndex
+        return start < end ? String(sc[start..<end]) : nil
+    }
 
     /// `_x_numbers(t, opts)`
     static func xNumbers(_ t: String, _ o: Options) -> String {
         guard o.numbers else { return t }
+        guard containsDigit(t) else { return t }
+        var t = t
+        let dot = t.fastContains(".")
         // versions and addresses: 2.5.1 -> اثنان نقطة خمسة نقطة واحد
-        var t = rxVersionNumber.sub(t) { m in
+        if dot {
+            t = rxVersionNumber.sub(t) { m in
             m.value.pySplit(".").map { x in
                 !(x.pyLen > 1 && x.firstScalar == "0") ? cardinal(x) : spellDigits(x)
             }.joined(separator: " نقطة ")
+            }
         }
         // simple fractions
-        t = replaceSimpleFractions(t)
-        t = rxDecimal.sub(t) { m in cardinalDec(m.value) }
+        if t.fastContains("/") {
+            t = replaceSimpleFractions(t)
+        }
+        if dot {
+            t = rxDecimal.sub(t) { m in cardinalDec(m.value) }
+        }
         // look at the word before (case) and the word after (gender)
         t = rxInteger.sub(t) { m in intRepl(m) }
         return t
@@ -619,12 +717,14 @@ public enum ArabicTextNormalizer {
         if (s.pyLen > 1 && s.firstScalar == "0") || s.pyLen >= 10 {
             return before + spellDigits(s) + after
         }
-        let prev = rxArabicRun.findall(before)
-        let gen = !prev.isEmpty && genBefore.contains(prev[prev.count - 1])
-        let noun = rxNounAfter.match(follow)
+        // prev = re.findall("[\u0621-\u064A]+", before); gen = bool(prev) and prev[-1] in _GEN_BEFORE
+        let prev = lastArabicRun(before)
+        let gen = prev.map { genBefore.contains($0) } ?? false
+        // noun = re.match(r"\s*([\u0621-\u064A\u064B-\u0652]+)", follow)
+        let noun = leadingVowelledWord(follow)
         let n = digitsInt(s)
         // one and two follow their noun (كتاب واحد), so the next word says nothing
-        let fem = noun != nil && pyMod(n, 100) != 1 && pyMod(n, 100) != 2 ? nounGender(noun!.group(1)!, n) : false
+        let fem = noun != nil && pyMod(n, 100) != 1 && pyMod(n, 100) != 2 ? nounGender(noun!, n) : false
         return before + cardinal(s, fem: fem, gen: gen) + after
     }
 
@@ -634,12 +734,14 @@ public enum ArabicTextNormalizer {
     static func xSymbols(_ t: String, _ o: Options) -> String {
         guard o.symbols else { return t }
         var t = t
-        if t.pyContains("©") && t.pyContains("حقوق") {
-            t = t.pyReplace("©", " ")  // "جميع الحقوق محفوظة ©"
+        if t.fastContains("©") && t.fastContains("حقوق") {
+            t = t.fastReplace("©", " ")  // "جميع الحقوق محفوظة ©"
         }
-        t = rxRaqmHash.sub(#"\1"#, t)  // "رقم #4521"
-        for (sym, word) in symbols where t.pyContains(sym) {
-            t = t.pyReplace(sym, " \(word) ")
+        if t.fastContains("#") {
+            t = rxRaqmHash.sub(#"\1"#, t)  // "رقم #4521"
+        }
+        for (sym, word) in symbols where t.fastContains(sym) {
+            t = t.fastReplace(sym, " \(word) ")
         }
         return t
     }
@@ -651,7 +753,7 @@ public enum ArabicTextNormalizer {
     /// years: "632م" / "1990 م." / "1445هـ" -> ميلادي / هجري
     static let rxYearAD = pyre(#"(?<![\d:])(\d{3,4})\s*م(?=\.?(?:$|[\s.,،؛:!?؟)\]»]))"#)
     static let rxYearAH = pyre(#"(?<![\d:])(\d{3,4})\s*(?:هـ|ه)(?=\.?(?:$|[\s.,،؛:!?؟)\]»]))"#)
-    static let abbrevRules: [(PyRegex, String)] = longestFirst(abbreviations).map { ab, full in
+    static let abbrevRules: [(String, PyRegex, String)] = longestFirst(abbreviations).map { ab, full in
         let esc = pyEscape(ab)
         let pattern: String
         if ab.pyEndsWith(".") && ab.pyLen == 2 {
@@ -661,7 +763,7 @@ public enum ArabicTextNormalizer {
         } else {
             pattern = #"(?<!"# + abbrevWord + #")"# + esc + #"(?!"# + abbrevWord + #")"#
         }
-        return (pyre(pattern), full + " ")
+        return (ab, pyre(pattern), full + " ")
     }
     /// Python: ` +(?=[.,،؛:!?؟])`; `(?<! )` keeps it linear on long runs of spaces (a match
     /// that starts inside a run of spaces also exists from its start, and a match always
@@ -671,11 +773,18 @@ public enum ArabicTextNormalizer {
     /// `_x_abbrev(t, opts)`
     static func xAbbrev(_ t: String, _ o: Options) -> String {
         guard o.abbrev else { return t }
-        var t = rxYearAD.sub(#"\1 ميلادي"#, t)
-        t = rxYearAH.sub(#"\1 هجري"#, t)
-        for (rx, template) in abbrevRules {
+        var t = t
+        if containsDigit(t) {
+            if t.fastContains("م") {
+                t = rxYearAD.sub(#"\1 ميلادي"#, t)
+            }
+            if t.fastContains("ه") {
+                t = rxYearAH.sub(#"\1 هجري"#, t)
+            }
+        }
+        for (ab, rx, template) in abbrevRules where t.fastContains(ab) {
             t = rx.sub(template, t)
         }
-        return rxSpaceBeforePunctuation.sub("", t)
+        return t.fastContains(" ") ? rxSpaceBeforePunctuation.sub("", t) : t
     }
 }

@@ -1,0 +1,2206 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    " · Included": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · مضمَّن"
+          }
+        }
+      }
+    },
+    "%@ %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ (%@)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "%@ could not be installed: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تثبيت %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "%@ elapsed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انقضى %@"
+          }
+        }
+      }
+    },
+    "%@ is installed.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ثُبِّت %@."
+          }
+        }
+      }
+    },
+    "%@ is installed. It can now be chosen as the secondary voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ثُبِّت %@. يمكنك الآن اختياره صوتًا ثانويًا."
+          }
+        }
+      }
+    },
+    "%@ is now the app's voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصبح %@ صوت التطبيق."
+          }
+        }
+      }
+    },
+    "%@ is removed.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُزيل %@."
+          }
+        }
+      }
+    },
+    "%@ left": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتبقى %@"
+          }
+        }
+      }
+    },
+    "%@ of %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ من %2$@"
+          }
+        }
+      }
+    },
+    "%@ · %@ · %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "%@ · %@%@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@%3$@"
+          }
+        }
+      }
+    },
+    "%@, said as %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@، تُنطق %2$@"
+          }
+        }
+      }
+    },
+    "%@/s": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ في الثانية"
+          }
+        }
+      }
+    },
+    "%lld": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld"
+          }
+        }
+      }
+    },
+    "%lld Fasih voices are available to VoiceOver, Spoken Content and other apps. Choose one in the VoiceOver settings, under Speech.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات فصيح المتاحة لـ VoiceOver والمحتوى المنطوق والتطبيقات الأخرى: %lld. اختر أحدها من إعدادات VoiceOver، ضمن الكلام."
+          }
+        }
+      }
+    },
+    "%lld entries imported.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استُورد %lld من المدخلات."
+          }
+        }
+      }
+    },
+    "%lld installed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثبَّت: %lld"
+          }
+        }
+      }
+    },
+    "%lld voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأصوات: %lld"
+          }
+        }
+      }
+    },
+    "%lld%% done": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتمل %lld%%"
+          }
+        }
+      }
+    },
+    "About Fasih": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حول فصيح"
+          }
+        }
+      }
+    },
+    "Add Arabic to the Languages rotor to switch to it with a rotor gesture.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف العربية إلى دوّار اللغات لتنتقل إليها بإيماءة الدوّار."
+          }
+        }
+      }
+    },
+    "Add Entry": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة مدخل"
+          }
+        }
+      }
+    },
+    "Add a word as it is written and how it should be said, diacritized as much as needed.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف كلمة كما تُكتب، وكيف ينبغي أن تُنطق، مع التشكيل الذي تحتاجه."
+          }
+        }
+      }
+    },
+    "Alexander Linkov's voice catalogue, used for voices in other languages.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فهرس أصوات ألكسندر لينكوف، ومنه تأتي أصوات اللغات الأخرى."
+          }
+        }
+      }
+    },
+    "All Arabic voices speak at the same pace and loudness, so you can switch between them without readjusting VoiceOver.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تتكلم الأصوات العربية كلها بالسرعة نفسها وبمستوى الصوت نفسه، فيمكنك التبديل بينها دون إعادة ضبط VoiceOver."
+          }
+        }
+      }
+    },
+    "Arabic and English": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عربي وإنجليزي"
+          }
+        }
+      }
+    },
+    "Arabic first: numbers, symbols and Roman numerals in Arabic": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العربية أولًا: الأرقام والرموز والأرقام الرومانية بالعربية"
+          }
+        }
+      }
+    },
+    "Arabic goes to the Arabic voice and everything else to the secondary voice. Choose Elise to have Latin text read in French. VoiceOver chooses its Arabic voice in its own settings.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يقرأ الصوتُ العربي النصَّ العربي، ويقرأ الصوتُ الثانوي ما سواه. اختر إليز لتُقرأ النصوص اللاتينية بالفرنسية. أما VoiceOver فيختار صوته العربي من إعداداته."
+          }
+        }
+      }
+    },
+    "Arabic voices are offered to VoiceOver and Spoken Content. English and French voices read the non-Arabic parts of a text.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُتاح الأصوات العربية لـ VoiceOver والمحتوى المنطوق، وتقرأ الأصواتُ الإنجليزية والفرنسية الأجزاءَ غير العربية من النص."
+          }
+        }
+      }
+    },
+    "Arabic voices for VoiceOver, built on the RHVoice engine: non-neural speech synthesis (statistical HTS models and the WORLD vocoder) with neural diacritization.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات عربية لـ VoiceOver مبنية على محرك RHVoice: توليد كلام غير عصبي (نماذج HTS الإحصائية ومُرمِّز WORLD) مع تشكيل عصبي."
+          }
+        }
+      }
+    },
+    "Arabic voices for VoiceOver, with diacritization": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات عربية لـ VoiceOver، مع التشكيل"
+          }
+        }
+      }
+    },
+    "Automatic (a voice in the app's language, else English)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تلقائي (صوت بلغة التطبيق، وإلا فالإنجليزي)"
+          }
+        }
+      }
+    },
+    "Automatic: Latin text as written, by the secondary voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تلقائي: النص اللاتيني كما هو، بالصوت الثانوي"
+          }
+        }
+      }
+    },
+    "Barq (fastest)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برق (الأسرع)"
+          }
+        }
+      }
+    },
+    "Breathiness": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النَّفَس"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء"
+          }
+        }
+      }
+    },
+    "Cancel downloading %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء تنزيل %@"
+          }
+        }
+      }
+    },
+    "Cancelled.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُلغي."
+          }
+        }
+      }
+    },
+    "Check for Updates": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث عن تحديثات"
+          }
+        }
+      }
+    },
+    "Check for updates automatically": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث عن التحديثات تلقائيًا"
+          }
+        }
+      }
+    },
+    "Checking the system voices…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ فحص أصوات النظام…"
+          }
+        }
+      }
+    },
+    "Choose Fasih in VoiceOver": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار فصيح في VoiceOver"
+          }
+        }
+      }
+    },
+    "Choose Open VoiceOver Utility, then Speech.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر فتح «أداة VoiceOver المساعدة»، ثم الكلام."
+          }
+        }
+      }
+    },
+    "Choose Voice and pick a Fasih voice, for example Aseel (Fasih). If your device speaks another language, first choose Add New Language, then Arabic.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر الصوت، ثم اختر أحد أصوات فصيح، مثل «أسيل (فصيح)». وإن كانت لغة جهازك غير العربية فاختر أولًا «إضافة لغة جديدة» ثم العربية."
+          }
+        }
+      }
+    },
+    "Clarity": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوضوح"
+          }
+        }
+      }
+    },
+    "Clarity is how strongly the voice is sharpened by the postfilter. These settings rewrite the voices, a moment after the last change.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوضوح هو مقدار شحذ الصوت بالمرشح اللاحق. تُعاد كتابة الأصوات بهذه الإعدادات بعد لحظة من آخر تغيير."
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسح"
+          }
+        }
+      }
+    },
+    "Clear the text": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسح النص"
+          }
+        }
+      }
+    },
+    "Consonant repair": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إصلاح الحروف"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نُسخ"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسخ"
+          }
+        }
+      }
+    },
+    "Credits": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شكر وتقدير"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف"
+          }
+        }
+      }
+    },
+    "Deleted %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حُذف %@."
+          }
+        }
+      }
+    },
+    "Diacritize": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التشكيل"
+          }
+        }
+      }
+    },
+    "Diacritize Text": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تشكيل نص"
+          }
+        }
+      }
+    },
+    "Diacritized text": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نص مشكول"
+          }
+        }
+      }
+    },
+    "Diacritizer": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المشكِّل"
+          }
+        }
+      }
+    },
+    "Diacritizing…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التشكيل…"
+          }
+        }
+      }
+    },
+    "Dictionary": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "القاموس"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم"
+          }
+        }
+      }
+    },
+    "Done in %@ seconds.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتمل في %@ ثانية."
+          }
+        }
+      }
+    },
+    "Double-tap to edit. Swipe up or down for more actions.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط مرتين للتعديل. اسحب للأعلى أو للأسفل لمزيد من الإجراءات."
+          }
+        }
+      }
+    },
+    "Download": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل"
+          }
+        }
+      }
+    },
+    "Download cancelled.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُلغي التنزيل."
+          }
+        }
+      }
+    },
+    "Downloading %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل %@"
+          }
+        }
+      }
+    },
+    "Edit": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعديل"
+          }
+        }
+      }
+    },
+    "Edit Entry": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعديل مدخل"
+          }
+        }
+      }
+    },
+    "Entries match however the word is diacritized and with و ف ب ل ك attached, but never inside a longer word.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تطابق المدخلات الكلمةَ مهما كان تشكيلها، ومع اتصال و ف ب ل ك بها، لكنها لا تطابق جزءًا من كلمة أطول."
+          }
+        }
+      }
+    },
+    "Export (user-dic.json)…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصدير (user-dic.json)…"
+          }
+        }
+      }
+    },
+    "Fasih": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فصيح"
+          }
+        }
+      }
+    },
+    "Fasih %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فصيح %@"
+          }
+        }
+      }
+    },
+    "Fasih %@ is available": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتوفّر فصيح %@"
+          }
+        }
+      }
+    },
+    "Fasih and your voices are up to date.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فصيح وأصواتك محدَّثة."
+          }
+        }
+      }
+    },
+    "Fasih could not reach GitHub. Check your connection and try again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر على فصيح الوصول إلى GitHub. تحقق من اتصالك وحاول مجددًا."
+          }
+        }
+      }
+    },
+    "Fasih is ready for VoiceOver": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فصيح جاهز لـ VoiceOver"
+          }
+        }
+      }
+    },
+    "Fasih voices to download": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات فصيح للتنزيل"
+          }
+        }
+      }
+    },
+    "Fasih's voices are being registered": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تسجيل أصوات فصيح"
+          }
+        }
+      }
+    },
+    "Fasih's voices work from the lock screen too, before the device is first unlocked after a restart.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعمل أصوات فصيح من شاشة القفل أيضًا، حتى قبل أول فتح للجهاز بعد إعادة تشغيله."
+          }
+        }
+      }
+    },
+    "Fasih. Arabic voices for VoiceOver, with diacritization": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فصيح. أصوات عربية لـ VoiceOver، مع التشكيل"
+          }
+        }
+      }
+    },
+    "Female": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسائي"
+          }
+        }
+      }
+    },
+    "Finds newer versions of the voices you downloaded, once a day when the app opens.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يبحث عن إصدارات أحدث للأصوات التي نزّلتها، مرة في اليوم عند فتح التطبيق."
+          }
+        }
+      }
+    },
+    "For Speak Selection and Speak Screen, open Accessibility, then Spoken Content, then Voices, then Arabic.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لنطق التحديد ونطق الشاشة: افتح تسهيلات الاستخدام، ثم المحتوى المنطوق، ثم الأصوات، ثم العربية."
+          }
+        }
+      }
+    },
+    "For Spoken Content, open System Settings, Accessibility, Spoken Content, then System voice, Manage Voices, Arabic.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "للمحتوى المنطوق: افتح إعدادات النظام، ثم تسهيلات الاستخدام، ثم المحتوى المنطوق، ثم صوت النظام، ثم إدارة الأصوات، ثم العربية."
+          }
+        }
+      }
+    },
+    "Full case endings (classical reading)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإعراب الكامل (قراءة فصحى تامة)"
+          }
+        }
+      }
+    },
+    "Good to know": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معلومات مفيدة"
+          }
+        }
+      }
+    },
+    "Greeting": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحية"
+          }
+        }
+      }
+    },
+    "How to use Fasih with VoiceOver": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كيف تستخدم فصيح مع VoiceOver"
+          }
+        }
+      }
+    },
+    "How to use with VoiceOver": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاستخدام مع VoiceOver"
+          }
+        }
+      }
+    },
+    "If something does not work": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إن لم يعمل شيء كما ينبغي"
+          }
+        }
+      }
+    },
+    "If the voices do not appear, open Fasih once, wait a moment, and look again. Restarting the device also refreshes the list.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إن لم تظهر الأصوات، افتح فصيح مرة، وانتظر لحظة، ثم ابحث من جديد. وإعادة تشغيل الجهاز تحدّث القائمة أيضًا."
+          }
+        }
+      }
+    },
+    "If they do not appear in the VoiceOver settings, open Fasih once more or restart the device.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إن لم تظهر في إعدادات VoiceOver، افتح فصيح مرة أخرى أو أعد تشغيل الجهاز."
+          }
+        }
+      }
+    },
+    "Import from NVDA (user-dic.json)…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استيراد من NVDA (user-dic.json)…"
+          }
+        }
+      }
+    },
+    "Import or Export": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استيراد أو تصدير"
+          }
+        }
+      }
+    },
+    "In the Voices list, choose the language row for Arabic (or add it), then choose a Fasih voice, for example Aseel (Fasih).": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في قائمة الأصوات، اختر صف اللغة العربية (أو أضفه)، ثم اختر أحد أصوات فصيح، مثل «أسيل (فصيح)»."
+          }
+        }
+      }
+    },
+    "In use": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستخدَم"
+          }
+        }
+      }
+    },
+    "Include beta versions": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تضمين الإصدارات التجريبية"
+          }
+        }
+      }
+    },
+    "Install": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تثبيت"
+          }
+        }
+      }
+    },
+    "Install %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تثبيت %@"
+          }
+        }
+      }
+    },
+    "Installed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثبَّت"
+          }
+        }
+      }
+    },
+    "Installing %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تثبيت %@"
+          }
+        }
+      }
+    },
+    "Keep the harakat already in the text": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإبقاء على الحركات الموجودة في النص"
+          }
+        }
+      }
+    },
+    "Less": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أقل"
+          }
+        }
+      }
+    },
+    "Licences": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التراخيص"
+          }
+        }
+      }
+    },
+    "Listen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استماع"
+          }
+        }
+      }
+    },
+    "Listen to %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استمع إلى %@"
+          }
+        }
+      }
+    },
+    "Listen to a sample of %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استمع إلى عيّنة من %@"
+          }
+        }
+      }
+    },
+    "Loading the catalogue…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تحميل الفهرس…"
+          }
+        }
+      }
+    },
+    "Low": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "منخفض"
+          }
+        }
+      }
+    },
+    "Male": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رجالي"
+          }
+        }
+      }
+    },
+    "Mixed Arabic and Latin text": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النص المختلط بين العربية واللاتينية"
+          }
+        }
+      }
+    },
+    "Modulation postfilter": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مرشّح التعديل"
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المزيد"
+          }
+        }
+      }
+    },
+    "More actions": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مزيد من الإجراءات"
+          }
+        }
+      }
+    },
+    "Natural (recommended)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طبيعي (موصى به)"
+          }
+        }
+      }
+    },
+    "News": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خبر"
+          }
+        }
+      }
+    },
+    "No entries yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا مدخلات بعد"
+          }
+        }
+      }
+    },
+    "Not installed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير مثبَّت"
+          }
+        }
+      }
+    },
+    "Numbers and dates": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أرقام وتواريخ"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حسنًا"
+          }
+        }
+      }
+    },
+    "Off: case endings are dropped in the middle of a phrase, as most people read. On: full iʿrāb.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عند الإيقاف: تُسقط علامات الإعراب في وسط العبارة كما يقرأ أكثر الناس. عند التشغيل: إعراب كامل."
+          }
+        }
+      }
+    },
+    "Olga Yakovleva and contributors (LGPL); the English voice Bdl (CMU ARCTIC). WORLD vocoder: Masanori Morise (BSD).": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أولغا ياكوفليفا والمساهمون (LGPL)؛ والصوت الإنجليزي Bdl (CMU ARCTIC). مُرمِّز WORLD: ماسانوري موريسه (BSD)."
+          }
+        }
+      }
+    },
+    "On: text marked as English or French is read by Fasih's voices, as in NVDA. Off: VoiceOver reads it with its own voice for that language.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عند التشغيل: تقرأ أصوات فصيح النصَّ الموسوم بالإنجليزية أو الفرنسية، كما في NVDA. عند الإيقاف: يقرؤه VoiceOver بصوته الخاص بتلك اللغة."
+          }
+        }
+      }
+    },
+    "Open File…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح ملف…"
+          }
+        }
+      }
+    },
+    "Open System Settings, then Accessibility, then VoiceOver.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح إعدادات النظام، ثم تسهيلات الاستخدام، ثم VoiceOver."
+          }
+        }
+      }
+    },
+    "Open the Settings app, then Accessibility, then VoiceOver, then Speech.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح تطبيق الإعدادات، ثم تسهيلات الاستخدام، ثم VoiceOver، ثم الكلام."
+          }
+        }
+      }
+    },
+    "Other languages": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لغات أخرى"
+          }
+        }
+      }
+    },
+    "Paste": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لصق"
+          }
+        }
+      }
+    },
+    "Pausal ending (waqf) at end of sentences": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوقف (التسكين) في نهاية الجمل"
+          }
+        }
+      }
+    },
+    "Pitch": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طبقة الصوت"
+          }
+        }
+      }
+    },
+    "PlanetBlindTech's tashkeel engine, written by Shamseddin (GPL-3.0).": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "محرك التشكيل من كوكب المكفوفين التقني، كتبه شمس الدين (GPL-3.0)."
+          }
+        }
+      }
+    },
+    "Poetry": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شعر"
+          }
+        }
+      }
+    },
+    "Preparing the voices…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تجهيز الأصوات…"
+          }
+        }
+      }
+    },
+    "Progress": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التقدّم"
+          }
+        }
+      }
+    },
+    "Pronunciation Dictionary": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قاموس النطق"
+          }
+        }
+      }
+    },
+    "RHVoice voices by their authors, from the catalogue of Alexander Linkov's RHVoice Voice Manager.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات RHVoice لأصحابها، من فهرس «مدير أصوات RHVoice» لألكسندر لينكوف."
+          }
+        }
+      }
+    },
+    "RHVoice voices published for the RHVoice Voice Manager. An installed voice can read text in its language as Fasih's secondary voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات RHVoice المنشورة لـ«مدير أصوات RHVoice». يستطيع الصوت المثبَّت قراءة النص بلغته بوصفه الصوت الثانوي في فصيح."
+          }
+        }
+      }
+    },
+    "Rate": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السرعة"
+          }
+        }
+      }
+    },
+    "Rate boost": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مضاعفة السرعة"
+          }
+        }
+      }
+    },
+    "Rate, pitch and volume come from VoiceOver. Fasih's own settings (diacritizer, secondary voice, waqf, voice quality) apply to VoiceOver right away.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تأتي السرعة وطبقة الصوت ومستواه من VoiceOver. أما إعدادات فصيح (المشكِّل، والصوت الثانوي، والوقف، وجودة الصوت) فتسري على VoiceOver فورًا."
+          }
+        }
+      }
+    },
+    "Rawi (most accurate)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "راوي (الأدق)"
+          }
+        }
+      }
+    },
+    "Rawi is the most accurate on most text; Barq, PlanetBlindTech's diacritizer, is many times faster. Harakat you type yourself are always kept.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "راوي الأدق في أغلب النصوص، وبرق، مشكِّل كوكب المكفوفين التقني، أسرع منه بمرات كثيرة. والحركات التي تكتبها بنفسك تبقى دائمًا."
+          }
+        }
+      }
+    },
+    "Read emojis and symbols by name": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة الرموز التعبيرية والرموز بأسمائها"
+          }
+        }
+      }
+    },
+    "Read other languages with Fasih": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة اللغات الأخرى بأصوات فصيح"
+          }
+        }
+      }
+    },
+    "Reading": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "القراءة"
+          }
+        }
+      }
+    },
+    "Remind Me Later": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ذكّرني لاحقًا"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة"
+          }
+        }
+      }
+    },
+    "Remove %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة %@"
+          }
+        }
+      }
+    },
+    "Remove %@?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أتريد إزالة %@؟"
+          }
+        }
+      }
+    },
+    "Removes the breathy cough some voices make on ق ط ش, at the cost of a somewhat muffled sound.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يزيل السعلة النَّفَسية التي تصدرها بعض الأصوات على ق ط ش، مقابل صوت مكتوم قليلًا."
+          }
+        }
+      }
+    },
+    "Restore": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استعادة"
+          }
+        }
+      }
+    },
+    "Restore Default Settings": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استعادة الإعدادات الافتراضية"
+          }
+        }
+      }
+    },
+    "Restore the default settings?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أتريد استعادة الإعدادات الافتراضية؟"
+          }
+        }
+      }
+    },
+    "Restores part of the natural movement of the voice, so it sounds livelier and less muffled.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعيد جزءًا من حركة الصوت الطبيعية، فيبدو أكثر حيوية وأقل كتمانًا."
+          }
+        }
+      }
+    },
+    "Result": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النتيجة"
+          }
+        }
+      }
+    },
+    "Riad Assoum: Arabic number, date and currency reading, and keeping your own harakat.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riad Assoum: قراءة الأعداد والتواريخ والعملات بالعربية، والإبقاء على حركاتك."
+          }
+        }
+      }
+    },
+    "Riad Assoum: the voices, the Arabic and French languages for RHVoice, the training recipe, the engine changes and the NVDA add-on this app follows. GPL-3.0.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riad Assoum: الأصوات، واللغتان العربية والفرنسية لـ RHVoice، ووصفة التدريب، وتعديلات المحرك، وإضافة NVDA التي يتبعها هذا التطبيق. GPL-3.0."
+          }
+        }
+      }
+    },
+    "Sample texts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نصوص للتجربة"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ"
+          }
+        }
+      }
+    },
+    "Save…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ…"
+          }
+        }
+      }
+    },
+    "Say it as": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انطقها هكذا"
+          }
+        }
+      }
+    },
+    "Say it as (add diacritics where needed)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انطقها هكذا (أضف التشكيل حيث يلزم)"
+          }
+        }
+      }
+    },
+    "Screen reader": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قارئ الشاشة"
+          }
+        }
+      }
+    },
+    "Search entries": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث في المدخلات"
+          }
+        }
+      }
+    },
+    "Secondary voice (for non-Arabic text)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصوت الثانوي (للنصوص غير العربية)"
+          }
+        }
+      }
+    },
+    "Secondary voice first: numbers too": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصوت الثانوي أولًا: والأرقام أيضًا"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإعدادات"
+          }
+        }
+      }
+    },
+    "Share": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة"
+          }
+        }
+      }
+    },
+    "Sharpening (crisper sound)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الشحذ (صوت أوضح حدّة)"
+          }
+        }
+      }
+    },
+    "Skip This Version": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تخطّي هذا الإصدار"
+          }
+        }
+      }
+    },
+    "Speak": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انطق"
+          }
+        }
+      }
+    },
+    "Speaks the text with the chosen voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ينطق النص بالصوت المختار."
+          }
+        }
+      }
+    },
+    "Speech": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكلام"
+          }
+        }
+      }
+    },
+    "Speech in this app": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكلام داخل التطبيق"
+          }
+        }
+      }
+    },
+    "Start speaking without leading silence": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بدء الكلام دون صمت في أوله"
+          }
+        }
+      }
+    },
+    "Step %lld: ": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخطوة %lld: "
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف"
+          }
+        }
+      }
+    },
+    "Stop Speaking": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف الكلام"
+          }
+        }
+      }
+    },
+    "Stopped. The part done so far is in the result.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُوقف. الجزء الذي اكتمل موجود في النتيجة."
+          }
+        }
+      }
+    },
+    "Stops speaking.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوقف الكلام."
+          }
+        }
+      }
+    },
+    "Text in English and French is read inside the same sentence by Fasih's secondary voice, as in NVDA.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُقرأ النص الإنجليزي والفرنسي داخل الجملة نفسها بالصوت الثانوي في فصيح، كما في NVDA."
+          }
+        }
+      }
+    },
+    "Text to diacritize": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النص المراد تشكيله"
+          }
+        }
+      }
+    },
+    "Text to speak": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النص المراد نطقه"
+          }
+        }
+      }
+    },
+    "The RHVoice voice catalogue could not be reached.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر الوصول إلى فهرس أصوات RHVoice."
+          }
+        }
+      }
+    },
+    "The default pronunciation dictionary, user dictionary, emoji and symbol names, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0); the voices Zayd, Reem, Aisha and Aseel.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قاموس النطق الافتراضي، وقاموس المستخدم، وأسماء الرموز التعبيرية والرموز، وتنقية النص، وتصميم مرشح الصوت (rhvoice-arabic، GPL-3.0)؛ والأصوات زيد وريم وعائشة وأسيل."
+          }
+        }
+      }
+    },
+    "The downloaded file is damaged (checksum mismatch).": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملف المنزَّل تالف (لا يطابق المجموع الاختباري)."
+          }
+        }
+      }
+    },
+    "The file could not be read.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت قراءة الملف."
+          }
+        }
+      }
+    },
+    "The last word of a sentence is read in its pausal form.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُقرأ آخر كلمة في الجملة على الوقف."
+          }
+        }
+      }
+    },
+    "The server answered with error %lld.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ردّ الخادم بالخطأ %lld."
+          }
+        }
+      }
+    },
+    "The silence before the first sound is trimmed to 5 ms, so speech starts sooner.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُقصّ الصمت قبل أول صوت إلى 5 ملّي ثوانٍ، فيبدأ الكلام أسرع."
+          }
+        }
+      }
+    },
+    "The voice list could not be updated from the internet. Showing the list this version of Fasih knows.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تحديث قائمة الأصوات من الإنترنت. تُعرض القائمة التي يعرفها هذا الإصدار من فصيح."
+          }
+        }
+      }
+    },
+    "The voices come from public corpora and synthetic speech, each with its own licence (see Fasih's README). Nabil is for non-commercial use only. Evan's voice data is IBM's and is for personal, non-commercial use only.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأصوات مأخوذة من مدوّنات عامة ومن كلام مولَّد، ولكلٍّ منها ترخيصه (انظر ملف README لفصيح). نبيل للاستخدام غير التجاري فقط. وبيانات صوت إيفان ملك لشركة IBM، وهي للاستخدام الشخصي غير التجاري فقط."
+          }
+        }
+      }
+    },
+    "These apply when Fasih speaks in this app. VoiceOver brings its own rate, pitch and volume, which you set in VoiceOver.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسري هذه الإعدادات حين يتكلم فصيح داخل هذا التطبيق. أما VoiceOver فله سرعته وطبقته ومستوى صوته، وتضبطها من إعداداته."
+          }
+        }
+      }
+    },
+    "TigreGotico's Rawi v3 diacritizer (Apache-2.0), fine-tuned for Fasih.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشكِّل راوي الإصدار 3 من TigreGotico (Apache-2.0)، مُعاد تدريبه لفصيح."
+          }
+        }
+      }
+    },
+    "Try a voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جرّب صوتًا"
+          }
+        }
+      }
+    },
+    "Type or paste Arabic text, then choose Speak.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتب نصًا عربيًا أو الصقه، ثم اختر «انطق»."
+          }
+        }
+      }
+    },
+    "Update": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديث"
+          }
+        }
+      }
+    },
+    "Update %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديث %@"
+          }
+        }
+      }
+    },
+    "Update available": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتوفّر تحديث"
+          }
+        }
+      }
+    },
+    "Update the Voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديث الأصوات"
+          }
+        }
+      }
+    },
+    "Updates": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التحديثات"
+          }
+        }
+      }
+    },
+    "Use in the app": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدامه في التطبيق"
+          }
+        }
+      }
+    },
+    "Use with VoiceOver": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاستخدام مع VoiceOver"
+          }
+        }
+      }
+    },
+    "Very low": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "منخفض جدًا"
+          }
+        }
+      }
+    },
+    "Voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصوت"
+          }
+        }
+      }
+    },
+    "Voice quality": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جودة الصوت"
+          }
+        }
+      }
+    },
+    "Voice updates": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديثات الأصوات"
+          }
+        }
+      }
+    },
+    "VoiceOver": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VoiceOver"
+          }
+        }
+      }
+    },
+    "Voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأصوات"
+          }
+        }
+      }
+    },
+    "Voices in other languages": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات بلغات أخرى"
+          }
+        }
+      }
+    },
+    "Voices you download become available to VoiceOver straight away.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصبح الأصوات التي تنزّلها متاحة لـ VoiceOver فورًا."
+          }
+        }
+      }
+    },
+    "Volume": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستوى الصوت"
+          }
+        }
+      }
+    },
+    "Word or phrase as written": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكلمة أو العبارة كما تُكتب"
+          }
+        }
+      }
+    },
+    "Words you add to the pronunciation dictionary are said your way everywhere.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكلمات التي تضيفها إلى قاموس النطق تُنطق بطريقتك في كل مكان."
+          }
+        }
+      }
+    },
+    "You can download it again at any time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنك تنزيله مجددًا في أي وقت."
+          }
+        }
+      }
+    },
+    "Your voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصواتك"
+          }
+        }
+      }
+    },
+    "Your voices and your pronunciation dictionary are kept.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبقى أصواتك وقاموس النطق كما هي."
+          }
+        }
+      }
+    },
+    "فصيح": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فصيح"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

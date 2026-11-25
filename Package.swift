@@ -53,7 +53,7 @@ let package = Package(
         .target(name: "FasihKit", dependencies: ["FasihEngine", "FasihText"], path: "Sources/FasihKit"),
 
         .testTarget(name: "FasihEngineTests", dependencies: ["FasihEngine", "FasihText", "FasihKit"], path: "Tests/FasihEngineTests"),
-        .testTarget(name: "FasihTextTests", dependencies: ["FasihText", "FasihTextSupport"], path: "Tests/FasihTextTests"),
+        .testTarget(name: "FasihTextTests", dependencies: ["FasihText", "FasihTextSupport", "FasihPBT"], path: "Tests/FasihTextTests"),
         .testTarget(name: "FasihPBTTests", dependencies: ["FasihPBT", "FasihTextSupport"], path: "Tests/FasihPBTTests"),
         .testTarget(name: "FasihClarityTests", dependencies: ["FasihClarity", "FasihTextSupport"], path: "Tests/FasihClarityTests"),
         .testTarget(name: "CRHVoiceTests", dependencies: ["CRHVoice"], path: "Tests/CRHVoiceTests"),

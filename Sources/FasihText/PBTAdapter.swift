@@ -38,7 +38,7 @@ final class PBTAdapter: @unchecked Sendable {
     func replaceEmojis(_ text: String) -> String { manager.replaceEmojis(text) }
     func getSingleCharName(_ text: String) -> String { PBTTextNorm.getSingleCharName(text, dictionaries: manager) }
     func normalizePresentationForms(_ text: String) -> String { PBTTextNorm.normalizePresentationForms(text) }
-    func isPreDiacritizedSpelling(_ text: String) -> Bool { PBTTextNorm.isPreDiacritizedSpelling(text) }
+    func isPreDiacritizedSpelling(_ text: String) -> Bool { PBTTextNorm.isPreDiacritizedSpelling(text, dictionaries: manager) }
     func dedupeTanween(_ text: String) -> String { PBTTextNorm.dedupeTanween(text) }
     func fixBareHamzaVowel(_ text: String) -> String { PBTTextNorm.fixBareHamzaVowel(text) }
     func swapTanweenFathaAlif(_ text: String) -> String { PBTTextNorm.swapTanweenFathaAlif(text) }

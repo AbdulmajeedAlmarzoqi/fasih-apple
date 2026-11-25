@@ -1,0 +1,83 @@
+# Fasih for iPhone, iPad and Mac (فصيح)
+
+Fasih's Arabic voices as **system voices** on Apple devices: VoiceOver, Spoken Content
+(Speak Selection, Speak Screen) and any app that uses `AVSpeechSynthesizer` can speak with
+them. It is a port of [Fasih](https://github.com/riadassoum/Fasih), Riad Assoum's NVDA
+add-on: the same RHVoice engine with the WORLD vocoder and modulation postfilter, the same
+voices, the same Arabic text pipeline, and the same diacritizers, Rawi and Barq.
+
+## What it does (feature for feature with the NVDA add-on)
+
+| NVDA add-on | Here |
+|---|---|
+| Arabic voices Aseel and Riad bundled, Bdl (English) and Elise (French) | Bundled the same way, ready to speak even before the device's first unlock |
+| Tools > Fasih > Download voices: Fasih voice packs with Listen, Update available, Remove | Voices tab: the same catalogue (Fasih's `voices` release), samples, updates, removal; size, speed, time elapsed and left; checksum checked |
+| Download voices: every RHVoice Voice Manager voice by language | Voices tab > Voices in other languages |
+| Secondary voice (Automatic or any installed voice), language-tagged passages to a voice of that language | Settings > Voices; `xml:lang` in the system's SSML picks the voice |
+| Clarity, Breathiness, Sharpening, Modulation postfilter, Consonant repair | Settings > Voice quality (voices rewritten from the base model and patches, 1.5 s after the last change) |
+| Read emojis and symbols by name, Pausal ending, Full case endings, Mixed Arabic and Latin text, Diacritizer (Rawi / Barq), Start speaking without leading silence | Settings > Reading, and on the Listen tab |
+| Rate, Rate boost, Pitch, Volume | Settings > Speech in this app (VoiceOver brings its own) |
+| Tools > Fasih > Pronunciation dictionary (Add, Edit, Remove, Listen; matches with و ف ب ل ك attached) | Dictionary tab, same `user-dic.json` format, import from and export to NVDA |
+| Tools > Fasih > Diacritize text (paste, open .txt / .docx, Rawi or Barq, keep harakat, progress, Stop, copy, save) | Diacritize tab, plus Share and Listen |
+| Check for updates (daily, betas) | Settings > Updates: voice packs, and the app when its release repository is configured |
+| Text pipeline: ClaritySynth numbers/dates, PBT dictionaries, wasl, waqf, light case, script splitting, sentence-per-utterance, look-ahead limiter, silence gate | Ported line for line; checked against the original Python on golden files |
+
+## How it is built
+
+```
+Sources/
+  FasihTextSupport  Python `re` and `str` semantics for the port (PyRegex, PyString)
+  FasihPBT          PlanetBlindTech's dictionary_manager.py and pbt_textnorm.py
+  FasihClarity      ClaritySynth's ar_textnorm.py (numbers, dates, currency, times...)
+  FasihText         arabic_pipeline.py, ar_tashkeel.py, ar_g2p merge, ar_prep.py, fr_prep.py,
+                    the driver's script/sentence splitting, Rawi and Barq backends
+  CRawi             Rawi (two bidirectional LSTMs) computed with Accelerate: no ONNX Runtime
+  CBarq             Barq, PlanetBlindTech's C++ tashkeel engine
+  CRHVoice          RHVoice with Fasih's WORLD vocoder / modulation postfilter patch
+  FasihEngine       SSML reader, the NVDA driver's speech logic over RHVoice, output stage
+                    (silence gate, high-pass, +6 dB, look-ahead limiter), voice quality files
+  FasihKit          shared by the app and the extension: settings and dictionary in the App
+                    Group, the voice library, the engine host, system voices, ZIP reader
+App/
+  Fasih             the SwiftUI app (iPhone, iPad, Mac)
+  Synth             the AVSpeechSynthesisProviderAudioUnit extension (the system voice)
+Resources/          languages, bundled voices, models, dictionaries (Tools/resources)
+Tests/              unit, golden and end-to-end tests
+Tools/              reference harness, golden generator, resource and icon scripts
+```
+
+The extension is a speech-synthesis audio unit (`ausp`, extension point `com.apple.AudioUnit`).
+It lists Fasih's Arabic voices (primary language `ar-001`, and English and French as
+supported languages so mixed text stays in one voice, as in NVDA), turns the system's SSML
+into NVDA-style speech commands, runs the driver logic, and hands 24 kHz audio to the system,
+waiting for real samples rather than padding silence, and reporting SSML marks.
+
+## Building
+
+```bash
+cd App && xcodegen generate
+open Fasih.xcodeproj
+```
+
+Schemes: `Fasih` (iPhone and iPad) and `FasihMac`. The team is set in `App/project.yml`;
+the App Group is `group.com.abdulmajeedalmarzoqi.fasih`. On the Mac, the app must be in
+/Applications for the system to offer its voices.
+
+## Testing
+
+```bash
+swift test                          # everything (FasihKit package)
+swift test --filter PipelineTests   # the text pipeline against the original Python
+swift test -c release --filter EngineTests   # end to end, with timings; WAVs in .build-wav/
+```
+
+The golden files in `Tests/Golden` come from Fasih's original Python, run outside NVDA by
+`Tools/reference/build_reference.sh` and `Tools/golden/make_goldens.sh`.
+`Tools/rawi/verify_rawi.py` checks CRawi against ONNX Runtime.
+
+## Licences
+
+Fasih is GPL-3.0, and so is this port. RHVoice is LGPL/GPL (with its own App Store
+permission), Barq and PlanetBlindTech's components GPL-3.0, Rawi Apache-2.0, WORLD BSD.
+Each voice has its own licence (see Fasih's README): Nabil is for non-commercial use only,
+and Evan's voice data is IBM's, for personal, non-commercial use only.

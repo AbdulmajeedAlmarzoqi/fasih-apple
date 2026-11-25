@@ -154,8 +154,8 @@ public final class DictionaryManager: Sendable {
                     guard let t = fasihEntry(cp, tts) else { continue }
                     tts = t
                     d.phraseRules[cp] = tts
-                    let cleanCp = String(scalars: cp.unicodeScalars.filter { !isFlexMark($0) }).pyStrip
-                    if cleanCp.pyLen > 1 && !cp.pyEquals(tts) {
+                    let cleanCp = String(scalars: cp.unicodeScalars.filter { !isFlexMark($0) }).pyStripped
+                    if cleanCp.unicodeScalars.count > 1 && !cp.pyEquals(tts) {
                         rulesToCompile.append((cp, tts))
                     }
                 case "abbreviation": d.abbreviations[cp] = tts0
@@ -195,13 +195,12 @@ public final class DictionaryManager: Sendable {
             rulesToCompile.append((cp, tts))
         }
         // rules_to_compile.sort(key=lambda x: len(x[0].strip()), reverse=True): stable
-        let sorted = rulesToCompile.enumerated().sorted { a, b in
-            let la = a.element.0.pyStrip.pyLen, lb = b.element.0.pyStrip.pyLen
-            return la != lb ? la > lb : a.offset < b.offset
-        }
+        let sorted = rulesToCompile.enumerated()
+            .map { (len: $0.element.0.pyStripped.unicodeScalars.count, index: $0.offset, rule: $0.element) }
+            .sorted { a, b in a.len != b.len ? a.len > b.len : a.index < b.index }
         var rules: [CompiledRule] = []
         rules.reserveCapacity(sorted.count)
-        for (_, (cp, tts)) in sorted {
+        for (_, _, (cp, tts)) in sorted {
             if let pat = FlexibleRegex.build(cp) {
                 rules.append(CompiledRule(original: cp, replacement: tts, pattern: pat, asTemplate: true))
             }
@@ -215,11 +214,11 @@ public final class DictionaryManager: Sendable {
     /// word, so join the pieces again, keeping real word boundaries (before the article ال,
     /// or Latin).
     public static func fixSplit(_ cp: String, _ tts: String) -> String {
-        if cp.pyStrip.pyContains(" ") || !tts.pyStrip.pyContains(" ") {
+        if cp.pyStrippedContainsSpace || !tts.pyStrippedContainsSpace {
             return tts
         }
-        // re.fullmatch(r"[ء-يً-ْٰ]{3,}", cp.strip())
-        let c = cp.pyStrip.unicodeScalars
+        // re.fullmatch(r"[\u0621-\u064A\u064B-\u0652\u0670]{3,}", cp.strip())
+        let c = cp.pyStripped.unicodeScalars
         let plainArabic = c.count >= 3 && c.allSatisfy {
             ($0.value >= 0x0621 && $0.value <= 0x064A) || ($0.value >= 0x064B && $0.value <= 0x0652) || $0.value == 0x0670
         }
@@ -229,7 +228,7 @@ public final class DictionaryManager: Sendable {
         let parts = tts.pySplitSpace
         var out = parts[0]
         for piece in parts.dropFirst() {
-            // bare = re.sub(r"[ً-ْٰ]", "", piece)
+            // bare = re.sub(r"[\u064B-\u0652\u0670]", "", piece)
             let bare = String(scalars: piece.unicodeScalars.filter {
                 !(($0.value >= 0x064B && $0.value <= 0x0652) || $0.value == 0x0670)
             })
@@ -266,9 +265,9 @@ public final class DictionaryManager: Sendable {
         if Double(marks) < 0.5 * Double(letters) {
             return nil
         }
-        let cpS = cp.pyStrip
-        let single = !cpS.pyContains(" ") && !tts.pyStrip.pyContains(" ")
-        // re.fullmatch(r"[ء-يً-ْٰـ]+", cp.strip())
+        let cpS = cp.pyStripped
+        let single = !cpS.pyStrippedContainsSpace && !tts.pyStrippedContainsSpace
+        // re.fullmatch(r"[\u0621-\u064A\u064B-\u0652\u0670\u0640]+", cp.strip())
         if single && !cpS.isEmpty && cpS.unicodeScalars.allSatisfy({
             ($0.value >= 0x0621 && $0.value <= 0x0652) || $0.value == 0x0670 || $0.value == 0x0640
         }) {
@@ -369,6 +368,12 @@ public final class DictionaryManager: Sendable {
             }
         }
         return res
+    }
+
+    /// Compiles every default rule now (they are otherwise compiled on first use), for a
+    /// background preload. Results never depend on it.
+    public func compileAllRules() {
+        for rule in defaultRules { _ = rule.pattern.regex }
     }
 
     /// True when `text` is exactly one of the char, diacritic or symbol names
