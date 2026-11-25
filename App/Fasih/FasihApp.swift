@@ -11,7 +11,10 @@ struct FasihApp: App {
                 .environment(model)
                 .environment(model.speaker)
                 .environment(model.voiceStore)
-                .task { await model.updates.checkAutomatically(model: model) }
+                .task {
+                    if SelfTest.requested { await SelfTest.run(); return }
+                    await model.updates.checkAutomatically(model: model)
+                }
         }
         #if os(macOS)
         .defaultSize(width: 980, height: 720)

@@ -12,6 +12,7 @@
 		0B17FB363AAC83A6E0DEC86E /* FasihKit in Frameworks */ = {isa = PBXBuildFile; productRef = 25F529495F6A11F758C77249 /* FasihKit */; };
 		0B6C741B72F69FAF20B8AFCE /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C33F1B69913C5FBC04C34235 /* AVFoundation.framework */; };
 		0C6C864A8E386AE8E6D0EBA7 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED1410717D6CF2F898426F7 /* AboutView.swift */; };
+		110A52D181E1E460E84A6610 /* SelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF387E12F8CA8E172996F91 /* SelfTest.swift */; };
 		143454D08EED55607FFC4B3E /* FasihKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7CE120186008188390DC1FC9 /* FasihKit */; };
 		1A25AC18520B2E98510727B2 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802AF672E47913ADA7B8224D /* UpdateChecker.swift */; };
 		1CE114A9A4A41CD1C0AF192D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CF63E4BE6B5234D188791955 /* Assets.xcassets */; };
@@ -40,11 +41,13 @@
 		6A435D91143CD5C05EFE0CFB /* FasihSynth.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 94C5E83B1D52115B293C94E5 /* FasihSynth.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7933641BEEA785ECF368BD83 /* Speaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7963C86A9424E2ED6AC180 /* Speaker.swift */; };
 		7B34A5B0CFB0650CE3BF2AFC /* FasihKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7C56D219690BA7E247183FA1 /* FasihKit */; };
+		8679AC19A15E6585AC46F80B /* VoiceDescriptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30EEC050C2C81D5A755E6DAA /* VoiceDescriptions.swift */; };
 		8AA55E740B5624F738C8C2F0 /* VoiceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B65B81BBCF17EFEAB9E42E1 /* VoiceStore.swift */; };
 		8E2323E241AAC1563B91E63D /* FasihSynthAudioUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E22714AE223740ACE77174 /* FasihSynthAudioUnit.swift */; };
 		8E8E6D52E40DF24AE5EB1FEB /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D81B13D6C2BBBEA500E53966 /* InfoPlist.xcstrings */; };
 		9A223734CE0AB6867F4922CF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CF63E4BE6B5234D188791955 /* Assets.xcassets */; };
 		9CF24FBC8F7A3E92B90CA313 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 05E7270656D7BAF3EC0A652B /* Localizable.xcstrings */; };
+		A78D80478BC151FAC7DA6D89 /* VoiceDescriptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30EEC050C2C81D5A755E6DAA /* VoiceDescriptions.swift */; };
 		AC27869F6B66A8056D99EEB7 /* FasihData in Resources */ = {isa = PBXBuildFile; fileRef = 21D76A0F059B5EC85EEF8B9A /* FasihData */; };
 		B1801D9D2B1AAC7BA8014F09 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = D5178F28868753AC614B48E5 /* Models */; };
 		B25D7ADF99A222DF6C41C7F4 /* DiacritizeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DED6886479C9D766E733089 /* DiacritizeModel.swift */; };
@@ -67,6 +70,7 @@
 		F547756BEA3090F79E8D205E /* AccessibilityAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB7AB842009161291AFE9BEF /* AccessibilityAuditTests.swift */; };
 		F67BF241147973E927496C48 /* DictionaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37750A0E639D6E5964EB5978 /* DictionaryView.swift */; };
 		F9E0C70F54A296A4ACA78B81 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 05E7270656D7BAF3EC0A652B /* Localizable.xcstrings */; };
+		FA9D257A2CA4B0C5C3C9E150 /* SelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF387E12F8CA8E172996F91 /* SelfTest.swift */; };
 		FF5EA5434C66D9EAA7748FEC /* AudioUnitFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58BDC28CA1872C0712304987 /* AudioUnitFactory.swift */; };
 		FFF8C81CC1AF21A5C1CD752D /* FasihData in Resources */ = {isa = PBXBuildFile; fileRef = 21D76A0F059B5EC85EEF8B9A /* FasihData */; };
 /* End PBXBuildFile section */
@@ -129,7 +133,9 @@
 		2099196E8574DABE67766B95 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		21D76A0F059B5EC85EEF8B9A /* FasihData */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FasihData; path = ../Resources/FasihData; sourceTree = SOURCE_ROOT; };
 		2751C36338A32E211F65B493 /* FasihSynthMac.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FasihSynthMac.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		30EEC050C2C81D5A755E6DAA /* VoiceDescriptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceDescriptions.swift; sourceTree = "<group>"; };
 		37750A0E639D6E5964EB5978 /* DictionaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryView.swift; sourceTree = "<group>"; };
+		3BF387E12F8CA8E172996F91 /* SelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfTest.swift; sourceTree = "<group>"; };
 		3DED6886479C9D766E733089 /* DiacritizeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiacritizeModel.swift; sourceTree = "<group>"; };
 		41FB91554F88C780FE32EB9A /* DiacritizeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiacritizeView.swift; sourceTree = "<group>"; };
 		4E7963C86A9424E2ED6AC180 /* Speaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Speaker.swift; sourceTree = "<group>"; };
@@ -261,8 +267,10 @@
 				7676793D8EC51441B94EDF02 /* AppModel.swift */,
 				3DED6886479C9D766E733089 /* DiacritizeModel.swift */,
 				AB7BA1BFED69DDF1AD1735CF /* Downloader.swift */,
+				3BF387E12F8CA8E172996F91 /* SelfTest.swift */,
 				4E7963C86A9424E2ED6AC180 /* Speaker.swift */,
 				802AF672E47913ADA7B8224D /* UpdateChecker.swift */,
+				30EEC050C2C81D5A755E6DAA /* VoiceDescriptions.swift */,
 				7B65B81BBCF17EFEAB9E42E1 /* VoiceStore.swift */,
 			);
 			path = Model;
@@ -575,10 +583,12 @@
 				EAC59EACE14E123FEF98F42C /* FasihApp.swift in Sources */,
 				E647D35F3A3299F4B206073D /* ListenView.swift in Sources */,
 				C1E090091D0AD0BD770684D6 /* RootView.swift in Sources */,
+				FA9D257A2CA4B0C5C3C9E150 /* SelfTest.swift in Sources */,
 				4DF4C466D9645B965CE1F55A /* SettingsView.swift in Sources */,
 				DF5B7CDC2B382A9B35263CE5 /* SetupGuideView.swift in Sources */,
 				E40FA6014138E24747CF514B /* Speaker.swift in Sources */,
 				1A25AC18520B2E98510727B2 /* UpdateChecker.swift in Sources */,
+				8679AC19A15E6585AC46F80B /* VoiceDescriptions.swift in Sources */,
 				8AA55E740B5624F738C8C2F0 /* VoiceStore.swift in Sources */,
 				2EDA340E87FB70744D0AE35B /* VoicesView.swift in Sources */,
 			);
@@ -598,10 +608,12 @@
 				499A3DFF7E51B0F4525BCD14 /* FasihApp.swift in Sources */,
 				50C2BA46BBCF55AB254A37A7 /* ListenView.swift in Sources */,
 				233A50FEA05446568F37BCD5 /* RootView.swift in Sources */,
+				110A52D181E1E460E84A6610 /* SelfTest.swift in Sources */,
 				C6751070F91943090B9DF159 /* SettingsView.swift in Sources */,
 				44F3F1927E69B133DA929750 /* SetupGuideView.swift in Sources */,
 				7933641BEEA785ECF368BD83 /* Speaker.swift in Sources */,
 				C1CA039E95D28DC2C93F83AB /* UpdateChecker.swift in Sources */,
+				A78D80478BC151FAC7DA6D89 /* VoiceDescriptions.swift in Sources */,
 				4E0D4E4C83B519AB8303E78F /* VoiceStore.swift in Sources */,
 				DF2867184A2763AF27769980 /* VoicesView.swift in Sources */,
 			);
