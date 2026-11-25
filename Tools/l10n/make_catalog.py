@@ -41,8 +41,8 @@ json.dump(cat, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 info_values = {
     "CFBundleDisplayName": ("Fasih", "فصيح"),
     "CFBundleName": ("Fasih", "فصيح"),
-    "NSHumanReadableCopyright": ("© Riad Assoum and contributors. Licensed under GPL-3.0.",
-                                 "© Riad Assoum والمساهمون. مرخَّص بموجب GPL-3.0."),
+    "NSHumanReadableCopyright": ("© Riad Assoum and contributors. Apple version by Abdulmajeed Almarzoqi. Licensed under GPL-3.0.",
+                                 "حقوق النشر © Riad Assoum والمساهمون. نسخة Apple من تطوير Abdulmajeed Almarzoqi. مرخَّصة بموجب GPL-3.0."),
 }
 info = {"sourceLanguage": "en", "version": "1.0", "strings": {
     k: {"extractionState": "manual", "localizations": {"en": unit(en), "ar": unit(ar)}}

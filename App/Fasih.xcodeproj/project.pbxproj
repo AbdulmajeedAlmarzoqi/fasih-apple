@@ -676,7 +676,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Licensed under GPL-3.0.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Apple version by Abdulmajeed Almarzoqi. Licensed under GPL-3.0.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -700,7 +700,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Licensed under GPL-3.0.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Apple version by Abdulmajeed Almarzoqi. Licensed under GPL-3.0.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -980,7 +980,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Licensed under GPL-3.0.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Apple version by Abdulmajeed Almarzoqi. Licensed under GPL-3.0.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -1004,7 +1004,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Licensed under GPL-3.0.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© Riad Assoum and contributors. Apple version by Abdulmajeed Almarzoqi. Licensed under GPL-3.0.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

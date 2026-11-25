@@ -793,6 +793,26 @@
         }
       }
     },
+    "Developer": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المطوِّر"
+          }
+        }
+      }
+    },
+    "Developer of Fasih for iPhone, iPad and Mac: the app, the system voices for VoiceOver, and bringing Fasih to Apple platforms.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مطوِّر فصيح لأجهزة iPhone وiPad وMac: التطبيق، وأصوات النظام للتعليق الصوتي، ونقل فصيح إلى منصات Apple."
+          }
+        }
+      }
+    },
     "Diacritize": {
       "localizations": {
         "ar": {

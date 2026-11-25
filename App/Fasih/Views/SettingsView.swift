@@ -301,32 +301,59 @@ struct MacSettingsView: View {
 }
 #endif
 
-/// A 0–100 setting, shown and read as a percentage. VoiceOver adjusts it in steps of 5 with a
-/// swipe up or down.
+/// A 0–100 setting, shown and read as a percentage, adjusted by VoiceOver in steps of 5.
+///
+/// iPhone and iPad: one adjustable element (swipe up or down), as VoiceOver expects there.
+/// Mac: the native slider itself, so VoiceOver finds a real slider (VO-Up and VO-Down, or the
+/// arrow keys while interacting with it), labeled and with the percentage as its value.
 struct PercentSlider: View {
     let title: LocalizedStringKey
     @Binding var value: Int
 
     private var percent: String { (Double(value) / 100).formatted(.percent.precision(.fractionLength(0))) }
 
+    private var position: Binding<Double> {
+        Binding(get: { Double(value) }, set: { value = min(100, max(0, Int($0.rounded()))) })
+    }
+
+    private func adjust(_ direction: AccessibilityAdjustmentDirection) {
+        switch direction {
+        case .increment: value = min(100, (value / 5) * 5 + 5)
+        case .decrement: value = max(0, ((value + 4) / 5) * 5 - 5)
+        @unknown default: break
+        }
+    }
+
     var body: some View {
+        #if os(macOS)
+        LabeledContent {
+            HStack(spacing: 10) {
+                Slider(value: position, in: 0...100) { Text(title) }
+                    .labelsHidden()
+                    .accessibilityValue(Text(percent))
+                    .accessibilityAdjustableAction(adjust)
+                Text(percent)
+                    .monospacedDigit()
+                    .foregroundStyle(.fasihSecondary)
+                    .frame(minWidth: 44, alignment: .trailing)
+                    .accessibilityHidden(true)   // the slider's own value says it
+            }
+        } label: {
+            Text(title)
+        }
+        #else
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title)
                 Spacer()
                 Text(percent).monospacedDigit().foregroundStyle(.fasihSecondary)
             }
-            Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }), in: 0...100)
+            Slider(value: position, in: 0...100)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(Text(percent))
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: value = min(100, value + 5)
-            case .decrement: value = max(0, value - 5)
-            @unknown default: break
-            }
-        }
+        .accessibilityAdjustableAction(adjust)
+        #endif
     }
 }

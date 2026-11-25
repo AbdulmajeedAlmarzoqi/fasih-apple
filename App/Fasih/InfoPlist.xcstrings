@@ -42,13 +42,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "© Riad Assoum and contributors. Licensed under GPL-3.0."
+            "value": "© Riad Assoum and contributors. Apple version by Abdulmajeed Almarzoqi. Licensed under GPL-3.0."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "© Riad Assoum والمساهمون. مرخَّص بموجب GPL-3.0."
+            "value": "حقوق النشر © Riad Assoum والمساهمون. نسخة Apple من تطوير Abdulmajeed Almarzoqi. مرخَّصة بموجب GPL-3.0."
           }
         }
       }

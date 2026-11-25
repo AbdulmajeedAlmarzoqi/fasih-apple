@@ -16,6 +16,13 @@ enum Credits {
         String(localized: "Arabic voices for VoiceOver, built on the RHVoice engine: statistical speech synthesis (HTS models and the WORLD vocoder) with neural diacritization.")
     }
 
+    /// Who developed this app.
+    static var developer: Credit {
+        Credit(title: "Abdulmajeed Almarzoqi",
+               detail: String(localized: "Developer of Fasih for iPhone, iPad and Mac: the app, the system voices for VoiceOver, and bringing Fasih to Apple platforms."),
+               url: URL(string: "https://github.com/AbdulmajeedAlmarzoqi"))
+    }
+
     static var all: [Credit] {
         [
             Credit(title: String(localized: "Fasih"),
@@ -69,6 +76,11 @@ struct AboutView: View {
                 .padding(.vertical, 6)
             }
             Section {
+                CreditRow(credit: Credits.developer)
+            } header: {
+                Text("Developer")
+            }
+            Section {
                 ForEach(Credits.all) { CreditRow(credit: $0) }
             } header: {
                 Text("Acknowledgments")
@@ -111,7 +123,7 @@ enum AboutPanel {
         let bold: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize),
                                                    .foregroundColor: NSColor.labelColor]
         credits.append(NSAttributedString(string: Credits.summary + "\n\n", attributes: body))
-        for c in Credits.all {
+        for c in [Credits.developer] + Credits.all {
             var title = bold
             if let url = c.url { title[.link] = url }
             credits.append(NSAttributedString(string: c.title, attributes: title))

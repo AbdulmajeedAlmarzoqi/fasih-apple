@@ -334,6 +334,9 @@ AR = {
 
     # --- About ---
     "Acknowledgments": "شكر وتقدير",
+    "Developer": "المطوِّر",
+    "Developer of Fasih for iPhone, iPad and Mac: the app, the system voices for VoiceOver, and bringing Fasih to Apple platforms.":
+        "مطوِّر فصيح لأجهزة iPhone وiPad وMac: التطبيق، وأصوات النظام للتعليق الصوتي، ونقل فصيح إلى منصات Apple.",
     "Licenses": "التراخيص",
     "Barq": "برق",
     "RHVoice Voice Manager": "مدير أصوات RHVoice",
