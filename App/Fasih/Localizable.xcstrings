@@ -573,32 +573,32 @@
         }
       }
     },
-    "Check for Updates": {
+    "Check for Voice Updates": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "البحث عن تحديثات"
+            "value": "البحث عن تحديثات الأصوات"
           }
         }
       }
     },
-    "Check for Updates Automatically": {
+    "Check for Voice Updates Automatically": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "البحث عن التحديثات تلقائيًا"
+            "value": "البحث عن تحديثات الأصوات تلقائيًا"
           }
         }
       }
     },
-    "Check for Updates…": {
+    "Check for Voice Updates…": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "البحث عن تحديثات…"
+            "value": "البحث عن تحديثات الأصوات…"
           }
         }
       }
@@ -733,6 +733,16 @@
         }
       }
     },
+    "Contact: Abdulmajeed Almarzoqi": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التواصل: Abdulmajeed Almarzoqi"
+          }
+        }
+      }
+    },
     "Copied": {
       "localizations": {
         "ar": {
@@ -749,6 +759,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "نسخ"
+          }
+        }
+      }
+    },
+    "Data Fasih Collects": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البيانات التي يجمعها فصيح"
           }
         }
       }
@@ -803,12 +823,12 @@
         }
       }
     },
-    "Developer of Fasih for iPhone, iPad and Mac: the app, the system voices for VoiceOver, and bringing Fasih to Apple platforms.": {
+    "Developer of Fasih for iPhone, iPad and Mac: the app and its system voices for VoiceOver.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "مطوِّر فصيح لأجهزة iPhone وiPad وMac: التطبيق، وأصوات النظام للتعليق الصوتي، ونقل فصيح إلى منصات Apple."
+            "value": "مطوِّر فصيح لأجهزة iPhone وiPad وMac: التطبيق وأصواته في النظام للتعليق الصوتي."
           }
         }
       }
@@ -1023,16 +1043,6 @@
         }
       }
     },
-    "Fasih %@ Is Available": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يتوفر فصيح %@"
-          }
-        }
-      }
-    },
     "Fasih Is Ready for VoiceOver": {
       "localizations": {
         "ar": {
@@ -1053,16 +1063,6 @@
         }
       }
     },
-    "Fasih and your voices are up to date.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فصيح وأصواتك محدَّثة."
-          }
-        }
-      }
-    },
     "Fasih checks once a day, when the app opens, for newer versions of the voices you downloaded.": {
       "localizations": {
         "ar": {
@@ -1073,12 +1073,42 @@
         }
       }
     },
-    "Fasih couldn’t check for updates. Check your internet connection and try again.": {
+    "Fasih collects no information from anyone, including children. If this policy changes, the updated version is published with a new date.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تعذّر على فصيح البحث عن تحديثات. تحقق من اتصالك بالإنترنت وحاول مرة أخرى."
+            "value": "لا يجمع فصيح أي معلومات من أي شخص، بمن فيهم الأطفال. وإذا تغيّرت هذه السياسة، تُنشر النسخة المحدّثة بتاريخ جديد."
+          }
+        }
+      }
+    },
+    "Fasih connects to the internet only to download the voices you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يتصل فصيح بالإنترنت إلا لتنزيل الأصوات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ومن فهرس أصوات RHVoice."
+          }
+        }
+      }
+    },
+    "Fasih couldn’t check for voice updates. Check your internet connection and try again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر على فصيح البحث عن تحديثات الأصوات. تحقق من اتصالك بالإنترنت وحاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Fasih does not collect, store on any server, sell or share any personal information. It has no accounts, no advertising, no analytics and no tracking.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يجمع فصيح أي معلومات شخصية، ولا يخزّنها على أي خادم، ولا يبيعها ولا يشاركها. ليس فيه حسابات ولا إعلانات ولا تحليلات ولا تتبّع."
           }
         }
       }
@@ -1297,16 +1327,6 @@
         }
       }
     },
-    "Include Beta Versions": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تضمين الإصدارات التجريبية"
-          }
-        }
-      }
-    },
     "Included": {
       "localizations": {
         "ar": {
@@ -1337,12 +1357,32 @@
         }
       }
     },
+    "It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ويبحث أيضًا، مرة يوميًا أو عند طلبك، عن إصدارات أحدث من الأصوات التي نزّلتها، ويمكنك إيقاف ذلك من الإعدادات."
+          }
+        }
+      }
+    },
     "Keep Existing Diacritics": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "الإبقاء على التشكيل الموجود"
+          }
+        }
+      }
+    },
+    "Last updated: November 25, 2026": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر تحديث: ٢٥ نوفمبر ٢٠٢٦"
           }
         }
       }
@@ -1467,6 +1507,16 @@
         }
       }
     },
+    "Network Use": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام الشبكة"
+          }
+        }
+      }
+    },
     "New Entry…": {
       "localizations": {
         "ar": {
@@ -1543,6 +1593,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "موافق"
+          }
+        }
+      }
+    },
+    "On Your Device": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "على جهازك"
           }
         }
       }
@@ -1757,6 +1817,16 @@
         }
       }
     },
+    "Privacy Policy": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سياسة الخصوصية"
+          }
+        }
+      }
+    },
     "Progress": {
       "localizations": {
         "ar": {
@@ -1893,16 +1963,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "يقرأ آخر كلمة في كل جملة بالوقف."
-          }
-        }
-      }
-    },
-    "Remind Me Later": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ذكِّرني لاحقًا"
           }
         }
       }
@@ -2067,26 +2127,6 @@
         }
       }
     },
-    "Skip This Version": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تخطي هذا الإصدار"
-          }
-        }
-      }
-    },
-    "Software Update": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تحديث البرنامج"
-          }
-        }
-      }
-    },
     "Speak": {
       "localizations": {
         "ar": {
@@ -2123,6 +2163,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "التكلم"
+          }
+        }
+      }
+    },
+    "Speech for VoiceOver and other system features is generated on your device by Fasih’s speech extension.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكلام الذي يولّده فصيح للتعليق الصوتي وميزات النظام الأخرى يُولَّد على جهازك بواسطة امتداد النطق في فصيح."
           }
         }
       }
@@ -2267,6 +2317,16 @@
         }
       }
     },
+    "Text you speak, diacritize or open in Fasih is processed entirely on your device and is never sent anywhere.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النص الذي تنطقه أو تشكّله أو تفتحه في فصيح يُعالَج بالكامل على جهازك ولا يُرسَل إلى أي مكان."
+          }
+        }
+      }
+    },
     "The File Couldn’t Be Opened": {
       "localizations": {
         "ar": {
@@ -2373,6 +2433,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "فهرس الأصوات من إعداد Alexander Linkov، ومنه تأتي أصوات اللغات الأخرى."
+          }
+        }
+      }
+    },
+    "These requests contain no personal information. The servers that host these files may keep standard connection logs, such as IP addresses, under their own privacy policies.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تتضمن هذه الطلبات أي معلومات شخصية. وقد تحتفظ الخوادم التي تستضيف هذه الملفات بسجلات اتصال معتادة، مثل عناوين IP، وفق سياسات الخصوصية الخاصة بها."
           }
         }
       }
@@ -2497,16 +2567,6 @@
         }
       }
     },
-    "Updates": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "التحديثات"
-          }
-        }
-      }
-    },
     "Use Fasih with %@": {
       "localizations": {
         "ar": {
@@ -2603,6 +2663,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تحديثات الأصوات"
+          }
+        }
+      }
+    },
+    "Voice Updates Available": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تتوفر تحديثات للأصوات"
           }
         }
       }
@@ -2717,12 +2787,32 @@
         }
       }
     },
+    "Your settings and your pronunciation dictionary are stored on your device, in a container shared only by the Fasih app and its speech extension. Deleting the app deletes them.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعداداتك وقاموس النطق محفوظة على جهازك، في حاوية لا يشاركها إلا تطبيق فصيح وامتداد النطق الخاص به، وتُحذف بحذف التطبيق."
+          }
+        }
+      }
+    },
     "Your voices and your pronunciation dictionary will not be affected.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "لن تتأثر أصواتك ولا قاموس النطق."
+          }
+        }
+      }
+    },
+    "Your voices are up to date.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصواتك محدَّثة."
           }
         }
       }

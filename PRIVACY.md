@@ -1,0 +1,75 @@
+# Fasih Privacy Policy
+
+Last updated: November 25, 2026
+
+Fasih is an Arabic text-to-speech app for iPhone, iPad and Mac, with system voices for VoiceOver. This policy explains what happens to your information when you use it.
+
+## Data we collect
+
+None. Fasih does not collect, store on any server, sell or share any personal information. It has no accounts, no advertising, no analytics and no tracking.
+
+## On your device
+
+- Text you speak, diacritize or open in Fasih is processed entirely on your device and is never sent anywhere.
+- Speech for VoiceOver and other system features is generated on your device by Fasih's speech extension.
+- Your settings and your pronunciation dictionary are stored on your device, in a container shared only by the Fasih app and its speech extension. Deleting the app deletes them.
+
+## Network use
+
+Fasih connects to the internet only to:
+
+- download the voices you choose, and the list of available voices, from the Fasih project's releases on GitHub (github.com) and from the RHVoice voice catalog (rhvoice.kvark.crazedns.ru);
+- check, once a day or when you ask, whether newer versions of the voices you downloaded are available (you can turn this off in Settings).
+
+These requests contain no personal information. Like any website, the servers that host these files may keep standard connection logs (such as IP addresses) under their own privacy policies.
+
+## Children
+
+Fasih collects no information from anyone, including children.
+
+## Changes
+
+If this policy changes, the updated version will be published at the same address with a new date.
+
+## Contact
+
+Abdulmajeed Almarzoqi — https://github.com/AbdulmajeedAlmarzoqi
+
+---
+
+# سياسة الخصوصية لتطبيق فصيح
+
+آخر تحديث: ٢٥ نوفمبر ٢٠٢٦
+
+فصيح تطبيق لتحويل النص العربي إلى كلام على iPhone وiPad وMac، مع أصوات للتعليق الصوتي في النظام. توضّح هذه السياسة ما يحدث لمعلوماتك عند استخدامه.
+
+## البيانات التي نجمعها
+
+لا شيء. لا يجمع فصيح أي معلومات شخصية، ولا يخزّنها على أي خادم، ولا يبيعها ولا يشاركها. ليس فيه حسابات ولا إعلانات ولا تحليلات ولا تتبّع.
+
+## على جهازك
+
+- النص الذي تنطقه أو تشكّله أو تفتحه في فصيح يُعالَج بالكامل على جهازك ولا يُرسَل إلى أي مكان.
+- الكلام الذي يولّده فصيح للتعليق الصوتي وميزات النظام الأخرى يُولَّد على جهازك بواسطة امتداد النطق في فصيح.
+- إعداداتك وقاموس النطق محفوظة على جهازك، في حاوية لا يشاركها إلا تطبيق فصيح وامتداد النطق الخاص به، وتُحذف بحذف التطبيق.
+
+## استخدام الشبكة
+
+يتصل فصيح بالإنترنت فقط من أجل:
+
+- تنزيل الأصوات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ‏(github.com)، ومن فهرس أصوات RHVoice ‏(rhvoice.kvark.crazedns.ru)؛
+- البحث مرة يوميًا، أو عند طلبك، عن إصدارات أحدث من الأصوات التي نزّلتها (ويمكنك إيقاف ذلك من الإعدادات).
+
+لا تتضمن هذه الطلبات أي معلومات شخصية. وكأي موقع ويب، قد تحتفظ الخوادم التي تستضيف هذه الملفات بسجلات اتصال معتادة (مثل عناوين IP) وفق سياسات الخصوصية الخاصة بها.
+
+## الأطفال
+
+لا يجمع فصيح أي معلومات من أي شخص، بمن فيهم الأطفال.
+
+## التغييرات
+
+إذا تغيّرت هذه السياسة، تُنشر النسخة المحدّثة على العنوان نفسه بتاريخ جديد.
+
+## التواصل
+
+Abdulmajeed Almarzoqi — https://github.com/AbdulmajeedAlmarzoqi

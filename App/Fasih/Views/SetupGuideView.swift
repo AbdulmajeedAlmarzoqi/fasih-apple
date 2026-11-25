@@ -189,33 +189,20 @@ enum MacSystem {
 /// The guide in its own window on Mac (Help > Use Fasih with VoiceOver).
 enum GuideWindow {
     static let id = "guide"
+    static let privacyID = "privacy"
 }
 #endif
 
-/// What a check for updates found.
+/// What a check for voice updates found.
 struct UpdateSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
             List {
                 if let message = model.updates.message {
                     Text(message)
-                }
-                if let r = model.updates.appRelease {
-                    Section {
-                        Text(r.name).font(.headline)
-                        if !r.notes.isEmpty {
-                            Text(LocalizedStringKey(r.notes)).font(.callout)
-                        }
-                        Button("Download", systemImage: "arrow.down.circle") { openURL(r.url); dismiss() }
-                        Button("Skip This Version") { model.updates.skip(r, model: model); dismiss() }
-                        Button("Remind Me Later") { dismiss() }
-                    } header: {
-                        Text("Fasih \(r.version) Is Available")
-                    }
                 }
                 if !model.updates.packUpdates.isEmpty {
                     Section {
@@ -227,17 +214,17 @@ struct UpdateSheet: View {
                             dismiss()
                         }
                     } header: {
-                        Text("Voice Updates")
+                        Text("Voice Updates Available")
                     }
                 }
             }
-            .navigationTitle("Software Update")
+            .navigationTitle("Voice Updates")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
         #if os(macOS)
-        .frame(minWidth: 460, minHeight: 360)
+        .frame(minWidth: 460, minHeight: 320)
         #endif
     }
 }

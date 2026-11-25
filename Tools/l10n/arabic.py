@@ -56,7 +56,7 @@ AR = {
     "Speech": "التكلم",
     "Stop Speaking": "إيقاف التكلم",
     "About Fasih": "حول فصيح",
-    "Check for Updates…": "البحث عن تحديثات…",
+    "Check for Voice Updates…": "البحث عن تحديثات الأصوات…",
     "New Entry…": "مدخل جديد…",
     "Open…": "فتح…",
     "Save…": "حفظ…",
@@ -246,10 +246,8 @@ AR = {
     "Read Other Languages with Fasih": "قراءة اللغات الأخرى بفصيح",
     "When this is on, Fasih’s voices read text that VoiceOver identifies as English or French. When it is off, VoiceOver reads that text with its own voice for the language.":
         "عند تشغيل هذا الخيار، تقرأ أصوات فصيح النص الذي يتعرّف عليه التعليق الصوتي على أنه إنجليزي أو فرنسي. وعند إيقافه، يقرأ التعليق الصوتي ذلك النص بصوته الخاص بتلك اللغة.",
-    "Updates": "التحديثات",
-    "Check for Updates Automatically": "البحث عن التحديثات تلقائيًا",
-    "Include Beta Versions": "تضمين الإصدارات التجريبية",
-    "Check for Updates": "البحث عن تحديثات",
+    "Check for Voice Updates Automatically": "البحث عن تحديثات الأصوات تلقائيًا",
+    "Check for Voice Updates": "البحث عن تحديثات الأصوات",
     "Fasih checks once a day, when the app opens, for newer versions of the voices you downloaded.":
         "يبحث فصيح مرة واحدة يوميًا، عند فتح التطبيق، عن إصدارات أحدث من الأصوات التي نزّلتها.",
     "Reset Settings": "إعادة تعيين الإعدادات",
@@ -258,15 +256,12 @@ AR = {
     "Your voices and your pronunciation dictionary will not be affected.": "لن تتأثر أصواتك ولا قاموس النطق.",
 
     # --- updates ---
-    "Software Update": "تحديث البرنامج",
-    "Fasih %@ Is Available": "يتوفر فصيح %@",
-    "Skip This Version": "تخطي هذا الإصدار",
-    "Remind Me Later": "ذكِّرني لاحقًا",
     "Voice Updates": "تحديثات الأصوات",
+    "Voice Updates Available": "تتوفر تحديثات للأصوات",
     "Update Voices": "تحديث الأصوات",
-    "Fasih and your voices are up to date.": "فصيح وأصواتك محدَّثة.",
-    "Fasih couldn’t check for updates. Check your internet connection and try again.":
-        "تعذّر على فصيح البحث عن تحديثات. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
+    "Your voices are up to date.": "أصواتك محدَّثة.",
+    "Fasih couldn’t check for voice updates. Check your internet connection and try again.":
+        "تعذّر على فصيح البحث عن تحديثات الأصوات. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
 
     # --- Use Fasih with VoiceOver (Apple's Arabic labels) ---
     "Read & Speak": "القراءة والنطق",
@@ -332,11 +327,35 @@ AR = {
     "Fasih’s voices also work on the Lock Screen, even before you unlock your %@ for the first time after it restarts.":
         "تعمل أصوات فصيح أيضًا على شاشة القفل، حتى قبل أن تفتح قفل %@ لأول مرة بعد إعادة تشغيله.",
 
+    # --- Privacy Policy ---
+    "Privacy Policy": "سياسة الخصوصية",
+    "Data Fasih Collects": "البيانات التي يجمعها فصيح",
+    "Fasih does not collect, store on any server, sell or share any personal information. It has no accounts, no advertising, no analytics and no tracking.":
+        "لا يجمع فصيح أي معلومات شخصية، ولا يخزّنها على أي خادم، ولا يبيعها ولا يشاركها. ليس فيه حسابات ولا إعلانات ولا تحليلات ولا تتبّع.",
+    "On Your Device": "على جهازك",
+    "Text you speak, diacritize or open in Fasih is processed entirely on your device and is never sent anywhere.":
+        "النص الذي تنطقه أو تشكّله أو تفتحه في فصيح يُعالَج بالكامل على جهازك ولا يُرسَل إلى أي مكان.",
+    "Speech for VoiceOver and other system features is generated on your device by Fasih’s speech extension.":
+        "الكلام الذي يولّده فصيح للتعليق الصوتي وميزات النظام الأخرى يُولَّد على جهازك بواسطة امتداد النطق في فصيح.",
+    "Your settings and your pronunciation dictionary are stored on your device, in a container shared only by the Fasih app and its speech extension. Deleting the app deletes them.":
+        "إعداداتك وقاموس النطق محفوظة على جهازك، في حاوية لا يشاركها إلا تطبيق فصيح وامتداد النطق الخاص به، وتُحذف بحذف التطبيق.",
+    "Network Use": "استخدام الشبكة",
+    "Fasih connects to the internet only to download the voices you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog.":
+        "لا يتصل فصيح بالإنترنت إلا لتنزيل الأصوات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ومن فهرس أصوات RHVoice.",
+    "It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.":
+        "ويبحث أيضًا، مرة يوميًا أو عند طلبك، عن إصدارات أحدث من الأصوات التي نزّلتها، ويمكنك إيقاف ذلك من الإعدادات.",
+    "These requests contain no personal information. The servers that host these files may keep standard connection logs, such as IP addresses, under their own privacy policies.":
+        "لا تتضمن هذه الطلبات أي معلومات شخصية. وقد تحتفظ الخوادم التي تستضيف هذه الملفات بسجلات اتصال معتادة، مثل عناوين IP، وفق سياسات الخصوصية الخاصة بها.",
+    "Fasih collects no information from anyone, including children. If this policy changes, the updated version is published with a new date.":
+        "لا يجمع فصيح أي معلومات من أي شخص، بمن فيهم الأطفال. وإذا تغيّرت هذه السياسة، تُنشر النسخة المحدّثة بتاريخ جديد.",
+    "Contact: Abdulmajeed Almarzoqi": "التواصل: Abdulmajeed Almarzoqi",
+    "Last updated: November 25, 2026": "آخر تحديث: ٢٥ نوفمبر ٢٠٢٦",
+
     # --- About ---
     "Acknowledgments": "شكر وتقدير",
     "Developer": "المطوِّر",
-    "Developer of Fasih for iPhone, iPad and Mac: the app, the system voices for VoiceOver, and bringing Fasih to Apple platforms.":
-        "مطوِّر فصيح لأجهزة iPhone وiPad وMac: التطبيق، وأصوات النظام للتعليق الصوتي، ونقل فصيح إلى منصات Apple.",
+    "Developer of Fasih for iPhone, iPad and Mac: the app and its system voices for VoiceOver.":
+        "مطوِّر فصيح لأجهزة iPhone وiPad وMac: التطبيق وأصواته في النظام للتعليق الصوتي.",
     "Licenses": "التراخيص",
     "Barq": "برق",
     "RHVoice Voice Manager": "مدير أصوات RHVoice",

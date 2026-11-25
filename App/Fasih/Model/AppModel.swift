@@ -88,7 +88,6 @@ final class AppModel {
         var s = FasihSettings()
         s.voice = settings.voice
         s.checkForUpdatesAutomatically = settings.checkForUpdatesAutomatically
-        s.includeBetas = settings.includeBetas
         s.lastUpdateCheck = settings.lastUpdateCheck
         settings = s
     }

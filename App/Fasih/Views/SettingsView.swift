@@ -20,6 +20,7 @@ struct SettingsView: View {
             UpdateSettingsSection(settings: $model.settings)
             Section {
                 NavigationLink("Use Fasih with VoiceOver") { SetupGuideView() }
+                NavigationLink("Privacy Policy") { PrivacyPolicyView() }
                 NavigationLink("About Fasih") { AboutView() }
             }
             Section {
@@ -211,18 +212,17 @@ struct UpdateSettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle("Check for Updates Automatically", isOn: $settings.checkForUpdatesAutomatically)
-            Toggle("Include Beta Versions", isOn: $settings.includeBetas)
+            Toggle("Check for Voice Updates Automatically", isOn: $settings.checkForUpdatesAutomatically)
             LabeledContent {
                 if model.updates.checking { ProgressView().controlSize(.small) }
             } label: {
-                Button("Check for Updates") {
+                Button("Check for Voice Updates") {
                     Task { await model.updates.check(model: model, manual: true) }
                 }
                 .disabled(model.updates.checking)
             }
         } header: {
-            Text("Updates")
+            Text("Voice Updates")
         } footer: {
             Text("Fasih checks once a day, when the app opens, for newer versions of the voices you downloaded.")
                 .footnoteStyle()
@@ -289,7 +289,7 @@ struct MacSettingsView: View {
                 Form { QualitySettingsSection(settings: $model.settings) }
                     .formStyle(.grouped)
             }
-            Tab("Updates", systemImage: "arrow.triangle.2.circlepath") {
+            Tab("Voice Updates", systemImage: "arrow.triangle.2.circlepath") {
                 Form { UpdateSettingsSection(settings: $model.settings) }
                     .formStyle(.grouped)
             }

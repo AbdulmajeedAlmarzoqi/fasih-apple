@@ -19,7 +19,7 @@ enum Credits {
     /// Who developed this app.
     static var developer: Credit {
         Credit(title: "Abdulmajeed Almarzoqi",
-               detail: String(localized: "Developer of Fasih for iPhone, iPad and Mac: the app, the system voices for VoiceOver, and bringing Fasih to Apple platforms."),
+               detail: String(localized: "Developer of Fasih for iPhone, iPad and Mac: the app and its system voices for VoiceOver."),
                url: URL(string: "https://github.com/AbdulmajeedAlmarzoqi"))
     }
 
@@ -90,6 +90,9 @@ struct AboutView: View {
                     .font(.footnote)
             } header: {
                 Text("Licenses")
+            }
+            Section {
+                NavigationLink("Privacy Policy") { PrivacyPolicyView() }
             }
         }
         .navigationTitle("About Fasih")

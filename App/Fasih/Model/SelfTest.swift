@@ -1,3 +1,4 @@
+#if DEBUG
 import AVFoundation
 import FasihKit
 import Foundation
@@ -73,3 +74,4 @@ enum SelfTest {
         try? enc.encode(result).write(to: docs.appendingPathComponent("selftest.json"))
     }
 }
+#endif
