@@ -91,7 +91,8 @@ targets:
       path: Synth/FasihSynthMac.entitlements
       properties:
         com.apple.security.app-sandbox: true
-        com.apple.security.application-groups: [group.com.abdulmajeedalmarzoqi.fasih]
+        # macOS: a team-prefixed group, which needs no provisioning entitlement
+        com.apple.security.application-groups: [JLNFD3HP3G.com.abdulmajeedalmarzoqi.fasih]
   Fasih:
     templates: [App]
     templateAttributes: { synth: FasihSynth }
@@ -119,17 +120,30 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
         com.apple.security.files.user-selected.read-write: true
-        com.apple.security.application-groups: [group.com.abdulmajeedalmarzoqi.fasih]
+        com.apple.security.application-groups: [JLNFD3HP3G.com.abdulmajeedalmarzoqi.fasih]
     settings:
       base:
         PRODUCT_NAME: Fasih
         COMBINE_HIDPI_IMAGES: YES
+  FasihUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Fasih
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Fasih
+        PRODUCT_BUNDLE_IDENTIFIER: com.abdulmajeedalmarzoqi.fasih.uitests
 schemes:
   Fasih:
     build:
       targets:
         Fasih: all
         FasihSynth: all
+    test:
+      targets: [FasihUITests]
     run:
       config: Debug
     archive:

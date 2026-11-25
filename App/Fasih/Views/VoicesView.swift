@@ -24,7 +24,7 @@ struct VoicesView: View {
 
             Section {
                 if let error = store.catalogError {
-                    Label(error, systemImage: "wifi.exclamationmark").font(.footnote).foregroundStyle(.secondary)
+                    Label(error, systemImage: "wifi.exclamationmark").font(.footnote).foregroundStyle(.fasihSecondary)
                 }
                 ForEach(store.packs) { pack in
                     PackRow(pack: pack, onRemove: { confirmRemove = pack })
@@ -86,8 +86,9 @@ struct InstalledVoiceRow: View {
                             .background(Color.fasihAccent.opacity(0.18), in: .capsule)
                     }
                 }
-                Text("\(Format.language(voice.language)) · \(Format.gender(voice.gender))\(voice.bundled ? String(localized: " · Included") : "")")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                Text(([Format.language(voice.language), Format.gender(voice.gender)]
+                      + (voice.bundled ? [String(localized: "Included")] : [])).joined(separator: " · "))
+                    .font(.subheadline).foregroundStyle(.fasihSecondary)
             }
             Spacer(minLength: 8)
             Button {
@@ -144,7 +145,7 @@ struct PackRow: View {
                     Text(pack.displayName).font(.headline)
                     Text("\(Format.gender(pack.gender)) · \(Format.bytes(Int64(pack.size))) · \(statusText(state))")
                         .font(.subheadline).foregroundStyle(state == .updateAvailable ? Color.fasihAccent : .secondary)
-                    Text(pack.description).font(.footnote).foregroundStyle(.secondary).lineLimit(4)
+                    Text(pack.localizedDescription).font(.footnote).foregroundStyle(.fasihSecondary)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -211,7 +212,7 @@ struct DownloadProgressView: View {
                 } else {
                     ProgressView()
                 }
-                Text(detail(p)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                Text(detail(p)).font(.caption).foregroundStyle(.fasihSecondary).monospacedDigit()
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Downloading \(name)"))
@@ -245,7 +246,7 @@ struct VoiceAvatar: View {
     let female: Bool
 
     var body: some View {
-        Text(String(name.prefix(1)))
+        Image(systemName: "waveform")
             .font(.title3.bold())
             .foregroundStyle(.white)
             .frame(width: 44, height: 44)
@@ -262,7 +263,7 @@ struct CatalogLanguagesView: View {
     var body: some View {
         List {
             if let e = store.rhvoiceError {
-                Label(e, systemImage: "wifi.exclamationmark").foregroundStyle(.secondary)
+                Label(e, systemImage: "wifi.exclamationmark").foregroundStyle(.fasihSecondary)
             }
             ForEach(store.languages) { lang in
                 NavigationLink {
@@ -273,7 +274,7 @@ struct CatalogLanguagesView: View {
                         Spacer()
                         let n = lang.voices.filter { store.installedCatalog.contains(store.catalogKey(lang, $0)) }.count
                         Text(n > 0 ? String(localized: "\(n) installed") : String(localized: "\(lang.voices.count) voices"))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.fasihSecondary)
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -304,7 +305,7 @@ struct CatalogVoicesView: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(voice.name).font(.headline)
-                                Text(installed ? "Installed" : "Not installed").font(.subheadline).foregroundStyle(.secondary)
+                                Text(installed ? "Installed" : "Not installed").font(.subheadline).foregroundStyle(.fasihSecondary)
                             }
                             .accessibilityElement(children: .combine)
                             Spacer()

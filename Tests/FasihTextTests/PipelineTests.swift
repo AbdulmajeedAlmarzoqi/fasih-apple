@@ -35,3 +35,16 @@ final class PipelineTests: XCTestCase {
         measure { _ = p.process(text + String(Int.random(in: 0...99)), options: o) }
     }
 }
+
+/// A large real-world corpus: the add-ons' own Arabic documentation and translations.
+final class PipelineDocsTests: XCTestCase {
+    func run(_ golden: String, _ change: (inout ArabicPipeline.Options) -> Void = { _ in }) throws {
+        var o = ArabicPipeline.Options()
+        change(&o)
+        let p = PipelineTests.pipeline
+        try Golden.check(golden) { p.process($0, options: o) }
+    }
+    func testDocsRawi() throws { try run("pipeline_docs_rawi") }
+    func testDocsBarq() throws { try run("pipeline_docs_barq") { $0.diacritizer = .barq } }
+    func testDocsFullCaseArabic() throws { try run("pipeline_docs_fullcase_arabic") { $0.fullCase = true; $0.mixedPriority = .arabic } }
+}

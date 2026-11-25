@@ -69,6 +69,13 @@ final class ArabicTextNormalizerTests: XCTestCase {
         try checkNormalize("ar_textnorm.normalize.options")
     }
 
+    /// Seeded random lines made of the tokens the normalizer reacts to (numbers in four
+    /// scripts, dates, times, money, units, abbreviations, symbols), half of them mixed
+    /// with harakat, emoji, other digits and unusual spaces.
+    func testGoldenRandom() throws {
+        try checkNormalize("ar_textnorm.normalize.random")
+    }
+
     // MARK: - normalize with options
 
     func testGoldenHijriDates() throws {
@@ -150,7 +157,7 @@ final class ArabicTextNormalizerTests: XCTestCase {
             + "وبيع 3 سيارات و 12 كتابا خلال 20 دقيقة، والإصدار 2.5.1 صدر في 2 مايو 2024، "
             + "اتصل على +966 50 123 4567 أو اقرأ ص 45 من الفصل IV، المسافة 120 كم/س والوزن 2.5 كغ، "
             + "حضر 21 طالبة و 103 طلاب في القرن الـ21 منذ عام 1990م، "
-        let paragraph = String(repeating: sentence, count: 12)  // about 4,000 characters, 300 numbers
+        let paragraph = String(repeating: sentence, count: 12)  // about 3,500 characters, 300 numbers
         XCTAssertGreaterThan(paragraph.unicodeScalars.count, 3500)
         _ = ArabicTextNormalizer.normalize(paragraph)  // compile the regular expressions once
         let runs = 20
@@ -163,7 +170,7 @@ final class ArabicTextNormalizerTests: XCTestCase {
         XCTAssertGreaterThan(length, 0)
         print(String(format: "ArabicTextNormalizer: %.2f ms per %d-character paragraph", perCall * 1000, paragraph.unicodeScalars.count))
         #if !DEBUG
-        XCTAssertLessThan(perCall, 0.050, "normalize took \(perCall * 1000) ms for a 4,000-character paragraph")
+        XCTAssertLessThan(perCall, 0.050, "normalize took \(perCall * 1000) ms for a 3,500-character paragraph")
         #endif
         let short = "تم نسخ 3 عناصر إلى الحافظة"
         let t0 = Date()
@@ -175,6 +182,21 @@ final class ArabicTextNormalizerTests: XCTestCase {
         #if !DEBUG
         XCTAssertLessThan(perShort, 0.005, "normalize took \(perShort * 1000) ms for a short string")
         #endif
+    }
+
+    /// Long runs of digits, letters or spaces stay linear (Python's `re` takes seconds on
+    /// the first: its patterns retry `\d+` from every digit).
+    func testLongRunsStayFast() {
+        let inputs = [String(repeating: "1", count: 4400), "2" + String(repeating: "0", count: 4400) + ".5$",
+                      String(repeating: "ب", count: 4000) + " 5", "5" + String(repeating: " ", count: 4000) + "5",
+                      String(repeating: "الـ", count: 1300) + "5"]
+        for s in inputs {
+            let t0 = Date()
+            let out = ArabicTextNormalizer.normalize(s)
+            let dt = Date().timeIntervalSince(t0)
+            XCTAssertFalse(out.isEmpty)
+            XCTAssertLessThan(dt, 0.5, "normalize took \(dt * 1000) ms on a run of \(s.unicodeScalars.count) characters")
+        }
     }
 
     #if DEBUG

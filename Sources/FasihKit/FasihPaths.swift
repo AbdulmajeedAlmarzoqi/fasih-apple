@@ -11,7 +11,13 @@ import Foundation
 ///   starts the extension before the first unlock after a restart, when protected files
 ///   cannot be read, and a screen reader must speak from the lock screen.
 public final class FasihPaths: @unchecked Sendable {
+    /// The App Group shared by the app and the extension. On the Mac it is prefixed with the
+    /// team identifier (such groups need no provisioning entitlement there).
+    #if os(macOS)
+    public static let appGroup = "JLNFD3HP3G.com.abdulmajeedalmarzoqi.fasih"
+    #else
     public static let appGroup = "group.com.abdulmajeedalmarzoqi.fasih"
+    #endif
     public static let extensionName = "FasihSynth.appex"
     public static let shared = FasihPaths()
 

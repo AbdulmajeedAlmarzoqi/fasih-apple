@@ -18,6 +18,12 @@ extension Color {
     #endif
 }
 
+extension ShapeStyle where Self == Color {
+    /// Secondary text with more contrast than `.secondary` (at least 4.5:1 on the cards,
+    /// in light and dark mode).
+    static var fasihSecondary: Color { Color.primary.opacity(0.72) }
+}
+
 /// A rounded panel.
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
@@ -76,7 +82,7 @@ struct LabeledExplanation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-            Text(detail).font(.footnote).foregroundStyle(.secondary)
+            Text(detail).font(.footnote).foregroundStyle(.fasihSecondary)
         }
         .accessibilityElement(children: .combine)
     }

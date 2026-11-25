@@ -37,13 +37,21 @@ struct SettingsView: View {
 
     private func voiceSection(settings: Binding<FasihSettings>) -> some View {
         Section {
-            VoicePicker(selection: settings.voice)
+            Picker("Voice", selection: settings.voice) {
+                ForEach(VoiceLibrary.shared.arabicVoices) { v in Text(v.displayName).tag(v.name) }
+            }
+            #if os(iOS)
+            .pickerStyle(.navigationLink)
+            #endif
             Picker("Secondary voice (for non-Arabic text)", selection: settings.secondaryVoice) {
                 Text("Automatic (a voice in the app's language, else English)").tag(String?.none)
                 ForEach(model.secondaryChoices, id: \.name) { v in
                     Text("\(v.name) (\(Format.language(String(v.language.prefix(2)))))").tag(Optional(v.name))
                 }
             }
+            #if os(iOS)
+            .pickerStyle(.navigationLink)
+            #endif
         } header: {
             Text("Voices")
         } footer: {

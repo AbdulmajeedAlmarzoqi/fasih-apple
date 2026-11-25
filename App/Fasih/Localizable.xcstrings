@@ -581,6 +581,16 @@
         }
       }
     },
+    "Diacritize the Text": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شكِّل النص"
+          }
+        }
+      }
+    },
     "Diacritized text": {
       "localizations": {
         "ar": {
@@ -987,6 +997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تضمين الإصدارات التجريبية"
+          }
+        }
+      }
+    },
+    "Included": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مضمَّن"
           }
         }
       }
@@ -1647,6 +1667,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "قارئ الشاشة"
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بحث"
           }
         }
       }

@@ -203,7 +203,7 @@ extension ArabicTextNormalizer {
         فمن ففي لكل بكل
         """.pySplit)
 
-    /// `[ء-ي]`
+    /// `[\u0621-\u064A]`
     @inline(__always)
     static func isArabicLetter(_ c: Unicode.Scalar) -> Bool {
         c.value >= 0x0621 && c.value <= 0x064A
@@ -212,7 +212,7 @@ extension ArabicTextNormalizer {
     /// `_gen_at(t, start)`: genitive when the word just before position `start` is a
     /// preposition etc. `prefix` is `t[:start]`.
     ///
-    /// The Python searches `([ء-ي]+)\s*$` in the prefix; the leftmost match is
+    /// The Python searches `([\u0621-\u064A]+)\s*$` in the prefix; the leftmost match is
     /// the whole run of Arabic letters that only whitespace separates from the end, so the
     /// run is found here by scanning back from the end instead of from every position.
     static func genAt(_ prefix: String) -> Bool {

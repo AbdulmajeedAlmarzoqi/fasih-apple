@@ -101,19 +101,21 @@ struct ListenView: View {
 
 /// The header: the name, in calligraphy-like large type, over Fasih's colours.
 struct HeroHeader: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 56
+
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            LinearGradient(colors: [.fasihDeep, .fasihAccent], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(colors: [.fasihDeep, Color(red: 0.03, green: 0.33, blue: 0.29)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
             WaveDecoration()
-                .stroke(.white.opacity(0.18), lineWidth: 2)
+                .stroke(.white.opacity(0.10), lineWidth: 2)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text("فصيح")
-                    .font(.system(size: 56, weight: .bold, design: .serif))
+                    .font(.system(size: titleSize, weight: .bold, design: .serif))
                     .environment(\.layoutDirection, .rightToLeft)
                 Text("Arabic voices for VoiceOver, with diacritization")
                     .font(.headline)
-                    .opacity(0.92)
             }
             .foregroundStyle(.white)
             .padding(22)
@@ -159,16 +161,20 @@ struct SystemVoiceCard: View {
                     if let n = available, n > 0 {
                         Text("Fasih is ready for VoiceOver").font(.headline)
                         Text("\(n) Fasih voices are available to VoiceOver, Spoken Content and other apps. Choose one in the VoiceOver settings, under Speech.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(.fasihSecondary)
                     } else if available == 0 {
                         Text("Fasih's voices are being registered").font(.headline)
                         Text("If they do not appear in the VoiceOver settings, open Fasih once more or restart the device.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(.fasihSecondary)
                     } else {
                         Text("Checking the system voices…").font(.headline)
                     }
-                    NavigationLink("How to use Fasih with VoiceOver") { SetupGuideView() }
-                        .font(.subheadline.weight(.semibold))
+                    NavigationLink { SetupGuideView() } label: {
+                        Label("How to use Fasih with VoiceOver", systemImage: "questionmark.circle")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
+                    }
                 }
             }
             .accessibilityElement(children: .contain)

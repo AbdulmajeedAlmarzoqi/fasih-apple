@@ -6,7 +6,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.abdulmajeedalmarzoqi.fasih</string>
+		<string>JLNFD3HP3G.com.abdulmajeedalmarzoqi.fasih</string>
 	</array>
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>

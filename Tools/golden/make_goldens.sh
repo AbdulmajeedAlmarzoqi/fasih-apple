@@ -48,7 +48,7 @@ run driver.sentences $REF driver sentences < "$ALL"
 run driver.latin     $REF driver latin < "$C/mixed.txt"
 
 # ar_textnorm (Sources/FasihClarity): its own corpora, one per area
-for c in numbers dates misc hijri options; do
+for c in numbers dates misc hijri options random; do
   run "ar_textnorm.normalize.$c" $REF call arabic.ar_textnorm.normalize < "$C/ar_textnorm_$c.txt"
 done
 ARTN_ALL=$(mktemp); cat "$C"/ar_textnorm_{numbers,dates,misc}.txt > "$ARTN_ALL"
@@ -134,3 +134,9 @@ done
 # the user dictionary of Tests/Corpus/pbt_userdic (load_user_dictionary reads FASIH_REF_CONFIG)
 run dictionary_manager.apply_user_dictionary.pbt_userdic env FASIH_REF_CONFIG="$C/pbt_userdic" $REF call pbt.dictionary_manager.apply_user_dictionary < "$C/pbt_userdic.txt"
 run dictionary_manager.apply_user_dictionary.pbt_userdic_all env FASIH_REF_CONFIG="$C/pbt_userdic" $REF call pbt.dictionary_manager.apply_user_dictionary < "$ALL"
+
+# a large real-world corpus: the add-ons' own Arabic documentation and translations
+run pipeline_docs_rawi            $REF process --diacritizer rawi < "$C/docs_ar.txt"
+run pipeline_docs_barq            $REF process --diacritizer shams < "$C/docs_ar.txt"
+run pipeline_docs_fullcase_arabic $REF process --opt full_case=true --opt mixed_priority=arabic < "$C/docs_ar.txt"
+run ar_tashkeel.diacritize_strict.barq $REF call arabic.ar_tashkeel.diacritize_strict --diacritizer shams < "$ALL"

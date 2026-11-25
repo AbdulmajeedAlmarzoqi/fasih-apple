@@ -3,6 +3,8 @@ make_catalog.py turns this into App/Fasih/Localizable.xcstrings."""
 
 AR = {
     " · Included": " · مضمَّن",
+    "Included": "مضمَّن",
+    "Diacritize the Text": "شكِّل النص",
     "%@ %@": "%1$@ %2$@",
     "%@ (%@)": "%1$@ (%2$@)",
     "%@ could not be installed: %@": "تعذّر تثبيت %1$@: %2$@",
@@ -191,6 +193,7 @@ AR = {
     "Say it as (add diacritics where needed)": "انطقها هكذا (أضف التشكيل حيث يلزم)",
     "Screen reader": "قارئ الشاشة",
     "Search entries": "البحث في المدخلات",
+    "Search": "بحث",
     "Secondary voice (for non-Arabic text)": "الصوت الثانوي (للنصوص غير العربية)",
     "Secondary voice first: numbers too": "الصوت الثانوي أولًا: والأرقام أيضًا",
     "Settings": "الإعدادات",

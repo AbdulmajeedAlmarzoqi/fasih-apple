@@ -315,6 +315,7 @@ public final class PyRegex: @unchecked Sendable {
             case "{":
                 if validRepetition(s, at: i) {
                     out += "{"
+                    if i + 1 < s.count && s[i + 1] == "," { out += "0" }   // Python's {,n} is {0,n}
                 } else {
                     out += "\\{"
                 }

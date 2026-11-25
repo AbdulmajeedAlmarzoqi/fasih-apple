@@ -15,7 +15,7 @@ struct AboutView: View {
                     Text("فصيح").font(.system(size: 40, weight: .bold, design: .serif))
                     Text("Fasih \(version)").font(.headline)
                     Text("Arabic voices for VoiceOver, built on the RHVoice engine: non-neural speech synthesis (statistical HTS models and the WORLD vocoder) with neural diacritization.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.fasihSecondary)
                 }
                 .accessibilityElement(children: .combine)
                 .padding(.vertical, 6)
@@ -54,7 +54,7 @@ private struct Credit: View {
             } else {
                 Text(title).font(.headline)
             }
-            Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            Text(detail).font(.subheadline).foregroundStyle(.fasihSecondary)
         }
         .padding(.vertical, 2)
     }

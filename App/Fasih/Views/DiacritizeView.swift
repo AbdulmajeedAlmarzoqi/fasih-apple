@@ -45,7 +45,7 @@ struct DiacritizeView: View {
                                 inputFocused = false
                                 model.start()
                             } label: {
-                                Label("Diacritize", systemImage: "wand.and.stars").frame(maxWidth: .infinity)
+                                Label("Diacritize the Text", systemImage: "wand.and.stars").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.large)
@@ -61,7 +61,7 @@ struct DiacritizeView: View {
                         if model.running || !model.status.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
                                 ProgressView(value: model.progress)
-                                Text(model.status).font(.footnote).foregroundStyle(.secondary)
+                                Text(model.status).font(.footnote).foregroundStyle(.fasihSecondary)
                             }
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("Progress")

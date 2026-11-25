@@ -304,7 +304,8 @@ public enum ArabicTextNormalizer {
         if digits && containsAny(t, "-", "–") {
             t = rxRange.sub(" إلى ", t)
         }
-        // Order is important — see the type's documentation.
+        // Order is important: dates/times/currency must run before the bare-number pass so
+        // their digits are consumed with the right meaning.
         t = xAbbrev(t, o)
         if digits {
             t = xDates(t, o)
@@ -689,9 +690,9 @@ public enum ArabicTextNormalizer {
         // versions and addresses: 2.5.1 -> اثنان نقطة خمسة نقطة واحد
         if dot {
             t = rxVersionNumber.sub(t) { m in
-            m.value.pySplit(".").map { x in
-                !(x.pyLen > 1 && x.firstScalar == "0") ? cardinal(x) : spellDigits(x)
-            }.joined(separator: " نقطة ")
+                m.value.pySplit(".").map { x in
+                    !(x.pyLen > 1 && x.firstScalar == "0") ? cardinal(x) : spellDigits(x)
+                }.joined(separator: " نقطة ")
             }
         }
         // simple fractions

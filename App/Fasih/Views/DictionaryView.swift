@@ -23,13 +23,24 @@ struct DictionaryView: View {
     var body: some View {
         List {
             if model.dictionary.isEmpty {
-                ContentUnavailableView {
-                    Label("No entries yet", systemImage: "character.book.closed")
-                } description: {
+                VStack(spacing: 14) {
+                    Image(systemName: "character.book.closed")
+                        .font(.largeTitle)
+                        .foregroundStyle(Color.fasihAccent)
+                        .accessibilityHidden(true)
+                    Text("No entries yet").font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
                     Text("Add a word as it is written and how it should be said, diacritized as much as needed.")
-                } actions: {
-                    Button("Add Entry") { adding = true }.buttonStyle(.borderedProminent)
+                        .font(.body)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.fasihSecondary)
+                    Button("Add Entry") { adding = true }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 30)
+                .listRowBackground(Color.clear)
             } else {
                 Section {
                     ForEach(shown) { entry in
@@ -56,7 +67,7 @@ struct DictionaryView: View {
                 }
             }
         }
-        .searchable(text: $search, prompt: Text("Search entries"))
+        .searchable(text: $search, prompt: Text("Search"))
         .navigationTitle("Pronunciation Dictionary")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -119,9 +130,9 @@ struct EntryRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Text(entry.original).font(.headline)
-            Image(systemName: "arrow.left").foregroundStyle(.secondary).flipsForRightToLeftLayoutDirection(true)
+            Image(systemName: "arrow.left").foregroundStyle(.fasihSecondary).flipsForRightToLeftLayoutDirection(true)
                 .accessibilityHidden(true)
-            Text(entry.replacement).foregroundStyle(.secondary)
+            Text(entry.replacement).foregroundStyle(.fasihSecondary)
             Spacer()
         }
         .padding(.vertical, 2)
