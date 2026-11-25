@@ -1,0 +1,957 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		098D6F43290944D24A7019FE /* Text in Resources */ = {isa = PBXBuildFile; fileRef = 8B5BBBB0ADC903ECECE7320F /* Text */; };
+		09BCF915F8E4E7AAE6218F03 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C33F1B69913C5FBC04C34235 /* AVFoundation.framework */; };
+		0B17FB363AAC83A6E0DEC86E /* FasihKit in Frameworks */ = {isa = PBXBuildFile; productRef = 25F529495F6A11F758C77249 /* FasihKit */; };
+		0B6C741B72F69FAF20B8AFCE /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C33F1B69913C5FBC04C34235 /* AVFoundation.framework */; };
+		0C6C864A8E386AE8E6D0EBA7 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED1410717D6CF2F898426F7 /* AboutView.swift */; };
+		143454D08EED55607FFC4B3E /* FasihKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7CE120186008188390DC1FC9 /* FasihKit */; };
+		1A25AC18520B2E98510727B2 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802AF672E47913ADA7B8224D /* UpdateChecker.swift */; };
+		1CE114A9A4A41CD1C0AF192D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CF63E4BE6B5234D188791955 /* Assets.xcassets */; };
+		203EB46B0E6EA698C6C96CF3 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7676793D8EC51441B94EDF02 /* AppModel.swift */; };
+		2284550B633C9647B3DB869B /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB6743A907F078746382DF88 /* Accelerate.framework */; };
+		233A50FEA05446568F37BCD5 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9DAC8F30A968D512A91345 /* RootView.swift */; };
+		261936A06F8E92A11DD34B59 /* FasihSynthAudioUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E22714AE223740ACE77174 /* FasihSynthAudioUnit.swift */; };
+		2EDA340E87FB70744D0AE35B /* VoicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F5B734CD0F952E31AD16BF /* VoicesView.swift */; };
+		302737495798E5F54E97B611 /* Text in Resources */ = {isa = PBXBuildFile; fileRef = 8B5BBBB0ADC903ECECE7320F /* Text */; };
+		33DE66D6D541209E7F8BC090 /* Downloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB7BA1BFED69DDF1AD1735CF /* Downloader.swift */; };
+		370B9C452C8D264E50DD861F /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E09580B4127EB0E39BC569B /* Components.swift */; };
+		3C7E9460EC07AF19BAA6061A /* FasihSynthMac.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2751C36338A32E211F65B493 /* FasihSynthMac.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		3CB87AE66566A413FB1377D0 /* Downloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB7BA1BFED69DDF1AD1735CF /* Downloader.swift */; };
+		3D35EE4D335CDB1F3E7D9D54 /* DiacritizeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FB91554F88C780FE32EB9A /* DiacritizeView.swift */; };
+		426A1485745C75C977230D04 /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EC0121D2269C7DEEB382ED89 /* AudioToolbox.framework */; };
+		43B64BAA2FA89602C4124BA9 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E09580B4127EB0E39BC569B /* Components.swift */; };
+		44F3F1927E69B133DA929750 /* SetupGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8EA72E034AD4B008D6CF5FA /* SetupGuideView.swift */; };
+		499A3DFF7E51B0F4525BCD14 /* FasihApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C470403285811723081FE0E5 /* FasihApp.swift */; };
+		4DF4C466D9645B965CE1F55A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2099196E8574DABE67766B95 /* SettingsView.swift */; };
+		4E0D4E4C83B519AB8303E78F /* VoiceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B65B81BBCF17EFEAB9E42E1 /* VoiceStore.swift */; };
+		4F2FB2B43DC3DE850D01F7B8 /* FasihKit in Frameworks */ = {isa = PBXBuildFile; productRef = 027A5454434CE5CCA1802CFC /* FasihKit */; };
+		50C2BA46BBCF55AB254A37A7 /* ListenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4DAE2D716CA805D7B915FC /* ListenView.swift */; };
+		53FA20F37D1439B4CFC86475 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = D5178F28868753AC614B48E5 /* Models */; };
+		5F69049C9B8947C9657AC1DF /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EC0121D2269C7DEEB382ED89 /* AudioToolbox.framework */; };
+		6A435D91143CD5C05EFE0CFB /* FasihSynth.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 94C5E83B1D52115B293C94E5 /* FasihSynth.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7933641BEEA785ECF368BD83 /* Speaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7963C86A9424E2ED6AC180 /* Speaker.swift */; };
+		7B34A5B0CFB0650CE3BF2AFC /* FasihKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7C56D219690BA7E247183FA1 /* FasihKit */; };
+		8AA55E740B5624F738C8C2F0 /* VoiceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B65B81BBCF17EFEAB9E42E1 /* VoiceStore.swift */; };
+		8E2323E241AAC1563B91E63D /* FasihSynthAudioUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E22714AE223740ACE77174 /* FasihSynthAudioUnit.swift */; };
+		9A223734CE0AB6867F4922CF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CF63E4BE6B5234D188791955 /* Assets.xcassets */; };
+		AC27869F6B66A8056D99EEB7 /* FasihData in Resources */ = {isa = PBXBuildFile; fileRef = 21D76A0F059B5EC85EEF8B9A /* FasihData */; };
+		B1801D9D2B1AAC7BA8014F09 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = D5178F28868753AC614B48E5 /* Models */; };
+		B25D7ADF99A222DF6C41C7F4 /* DiacritizeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DED6886479C9D766E733089 /* DiacritizeModel.swift */; };
+		BA97E37D0D80D3AE45D4D061 /* DiacritizeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DED6886479C9D766E733089 /* DiacritizeModel.swift */; };
+		C1CA039E95D28DC2C93F83AB /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802AF672E47913ADA7B8224D /* UpdateChecker.swift */; };
+		C1E090091D0AD0BD770684D6 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9DAC8F30A968D512A91345 /* RootView.swift */; };
+		C308A468BCB3A60E10DF6E42 /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB6743A907F078746382DF88 /* Accelerate.framework */; };
+		C6751070F91943090B9DF159 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2099196E8574DABE67766B95 /* SettingsView.swift */; };
+		C6C58328681369080C6367FD /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED1410717D6CF2F898426F7 /* AboutView.swift */; };
+		CA1C7FDDC4A69794AA06FEA9 /* DictionaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37750A0E639D6E5964EB5978 /* DictionaryView.swift */; };
+		D1C339B3EAD1D16424CD5B40 /* AudioUnitFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58BDC28CA1872C0712304987 /* AudioUnitFactory.swift */; };
+		DF2867184A2763AF27769980 /* VoicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F5B734CD0F952E31AD16BF /* VoicesView.swift */; };
+		DF5B7CDC2B382A9B35263CE5 /* SetupGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8EA72E034AD4B008D6CF5FA /* SetupGuideView.swift */; };
+		E321C34FA2886E640577E95F /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7676793D8EC51441B94EDF02 /* AppModel.swift */; };
+		E40FA6014138E24747CF514B /* Speaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7963C86A9424E2ED6AC180 /* Speaker.swift */; };
+		E647D35F3A3299F4B206073D /* ListenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4DAE2D716CA805D7B915FC /* ListenView.swift */; };
+		E711EB622B542C38D918EF32 /* DiacritizeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FB91554F88C780FE32EB9A /* DiacritizeView.swift */; };
+		EAC59EACE14E123FEF98F42C /* FasihApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C470403285811723081FE0E5 /* FasihApp.swift */; };
+		F67BF241147973E927496C48 /* DictionaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37750A0E639D6E5964EB5978 /* DictionaryView.swift */; };
+		FF5EA5434C66D9EAA7748FEC /* AudioUnitFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58BDC28CA1872C0712304987 /* AudioUnitFactory.swift */; };
+		FFF8C81CC1AF21A5C1CD752D /* FasihData in Resources */ = {isa = PBXBuildFile; fileRef = 21D76A0F059B5EC85EEF8B9A /* FasihData */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		53BAA168F1763AE31634F3FB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 49627417404079DE71B1C2D6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C5F824322745440EEDE30CD7;
+			remoteInfo = FasihSynthMac;
+		};
+		6B1745740D20D5A198E7E97F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 49627417404079DE71B1C2D6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5B55459A408D81FE10D8AF40;
+			remoteInfo = FasihSynth;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D76E33A21A9130647E0B2DBD /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				3C7E9460EC07AF19BAA6061A /* FasihSynthMac.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ED9E472FD27F26712DBE77E6 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				6A435D91143CD5C05EFE0CFB /* FasihSynth.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		06265DFFFE2A3D2BB45A49CA /* Fasih.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Fasih.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0689999947D2B23941B14947 /* FasihMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FasihMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0E09580B4127EB0E39BC569B /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		1D4DAE2D716CA805D7B915FC /* ListenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListenView.swift; sourceTree = "<group>"; };
+		2099196E8574DABE67766B95 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		21D76A0F059B5EC85EEF8B9A /* FasihData */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FasihData; path = ../Resources/FasihData; sourceTree = SOURCE_ROOT; };
+		2751C36338A32E211F65B493 /* FasihSynthMac.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FasihSynthMac.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		37750A0E639D6E5964EB5978 /* DictionaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryView.swift; sourceTree = "<group>"; };
+		3DED6886479C9D766E733089 /* DiacritizeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiacritizeModel.swift; sourceTree = "<group>"; };
+		41FB91554F88C780FE32EB9A /* DiacritizeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiacritizeView.swift; sourceTree = "<group>"; };
+		4E7963C86A9424E2ED6AC180 /* Speaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Speaker.swift; sourceTree = "<group>"; };
+		58BDC28CA1872C0712304987 /* AudioUnitFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioUnitFactory.swift; sourceTree = "<group>"; };
+		59D196DA154422FC591E9C62 /* FasihApple */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FasihApple; path = ..; sourceTree = SOURCE_ROOT; };
+		61E22714AE223740ACE77174 /* FasihSynthAudioUnit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FasihSynthAudioUnit.swift; sourceTree = "<group>"; };
+		7676793D8EC51441B94EDF02 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		7B65B81BBCF17EFEAB9E42E1 /* VoiceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceStore.swift; sourceTree = "<group>"; };
+		802AF672E47913ADA7B8224D /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
+		8B5BBBB0ADC903ECECE7320F /* Text */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Text; path = ../Resources/Text; sourceTree = SOURCE_ROOT; };
+		94C5E83B1D52115B293C94E5 /* FasihSynth.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FasihSynth.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		9A45ED5E89CCFCBC306B9629 /* FasihMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FasihMac.entitlements; sourceTree = "<group>"; };
+		9E9DAC8F30A968D512A91345 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A5F5B734CD0F952E31AD16BF /* VoicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicesView.swift; sourceTree = "<group>"; };
+		AB7BA1BFED69DDF1AD1735CF /* Downloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Downloader.swift; sourceTree = "<group>"; };
+		C33F1B69913C5FBC04C34235 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		C470403285811723081FE0E5 /* FasihApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FasihApp.swift; sourceTree = "<group>"; };
+		C8EA72E034AD4B008D6CF5FA /* SetupGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupGuideView.swift; sourceTree = "<group>"; };
+		CF63E4BE6B5234D188791955 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D5178F28868753AC614B48E5 /* Models */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Models; path = ../Resources/Models; sourceTree = SOURCE_ROOT; };
+		D87F8D727F510B4F98A98634 /* Fasih.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Fasih.entitlements; sourceTree = "<group>"; };
+		DED1410717D6CF2F898426F7 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		EB6743A907F078746382DF88 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
+		EC0121D2269C7DEEB382ED89 /* AudioToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AudioToolbox.framework; path = System/Library/Frameworks/AudioToolbox.framework; sourceTree = SDKROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4320819FC212BEEC5B11E169 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0B17FB363AAC83A6E0DEC86E /* FasihKit in Frameworks */,
+				09BCF915F8E4E7AAE6218F03 /* AVFoundation.framework in Frameworks */,
+				426A1485745C75C977230D04 /* AudioToolbox.framework in Frameworks */,
+				C308A468BCB3A60E10DF6E42 /* Accelerate.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		847DE056E83655C54B6F098E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4F2FB2B43DC3DE850D01F7B8 /* FasihKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		93E3FAFE6183CDE6652EF9E5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7B34A5B0CFB0650CE3BF2AFC /* FasihKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BE73246F5E2E3C4694C4D6DD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				143454D08EED55607FFC4B3E /* FasihKit in Frameworks */,
+				0B6C741B72F69FAF20B8AFCE /* AVFoundation.framework in Frameworks */,
+				5F69049C9B8947C9657AC1DF /* AudioToolbox.framework in Frameworks */,
+				2284550B633C9647B3DB869B /* Accelerate.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		237566AAFADC104A5DBFD3A1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				06265DFFFE2A3D2BB45A49CA /* Fasih.app */,
+				0689999947D2B23941B14947 /* FasihMac.app */,
+				94C5E83B1D52115B293C94E5 /* FasihSynth.appex */,
+				2751C36338A32E211F65B493 /* FasihSynthMac.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		6F44E4F1F7754C277EDAB1A8 /* Fasih */ = {
+			isa = PBXGroup;
+			children = (
+				977092471321C54598FF840B /* Model */,
+				D8436BCD84D92E219D697C99 /* Views */,
+				CF63E4BE6B5234D188791955 /* Assets.xcassets */,
+				D87F8D727F510B4F98A98634 /* Fasih.entitlements */,
+				C470403285811723081FE0E5 /* FasihApp.swift */,
+				9A45ED5E89CCFCBC306B9629 /* FasihMac.entitlements */,
+			);
+			path = Fasih;
+			sourceTree = "<group>";
+		};
+		84BA363C7811EFD225CBA777 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				59D196DA154422FC591E9C62 /* FasihApple */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		9608A0C7B8369D95520A66C3 /* FasihApple */ = {
+			isa = PBXGroup;
+			children = (
+				D98A68E0714E852F48D01AF1 /* Resources */,
+			);
+			name = FasihApple;
+			path = ..;
+			sourceTree = "<group>";
+		};
+		977092471321C54598FF840B /* Model */ = {
+			isa = PBXGroup;
+			children = (
+				7676793D8EC51441B94EDF02 /* AppModel.swift */,
+				3DED6886479C9D766E733089 /* DiacritizeModel.swift */,
+				AB7BA1BFED69DDF1AD1735CF /* Downloader.swift */,
+				4E7963C86A9424E2ED6AC180 /* Speaker.swift */,
+				802AF672E47913ADA7B8224D /* UpdateChecker.swift */,
+				7B65B81BBCF17EFEAB9E42E1 /* VoiceStore.swift */,
+			);
+			path = Model;
+			sourceTree = "<group>";
+		};
+		C2C58681A4340086D8C1904E = {
+			isa = PBXGroup;
+			children = (
+				6F44E4F1F7754C277EDAB1A8 /* Fasih */,
+				9608A0C7B8369D95520A66C3 /* FasihApple */,
+				84BA363C7811EFD225CBA777 /* Packages */,
+				DC58E51898AA1F44B7BF1D1B /* Synth */,
+				F4F15E9D0CE38FFF4F66BF53 /* Frameworks */,
+				237566AAFADC104A5DBFD3A1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D8436BCD84D92E219D697C99 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				DED1410717D6CF2F898426F7 /* AboutView.swift */,
+				0E09580B4127EB0E39BC569B /* Components.swift */,
+				41FB91554F88C780FE32EB9A /* DiacritizeView.swift */,
+				37750A0E639D6E5964EB5978 /* DictionaryView.swift */,
+				1D4DAE2D716CA805D7B915FC /* ListenView.swift */,
+				9E9DAC8F30A968D512A91345 /* RootView.swift */,
+				2099196E8574DABE67766B95 /* SettingsView.swift */,
+				C8EA72E034AD4B008D6CF5FA /* SetupGuideView.swift */,
+				A5F5B734CD0F952E31AD16BF /* VoicesView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		D98A68E0714E852F48D01AF1 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				21D76A0F059B5EC85EEF8B9A /* FasihData */,
+				D5178F28868753AC614B48E5 /* Models */,
+				8B5BBBB0ADC903ECECE7320F /* Text */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		DC58E51898AA1F44B7BF1D1B /* Synth */ = {
+			isa = PBXGroup;
+			children = (
+				58BDC28CA1872C0712304987 /* AudioUnitFactory.swift */,
+				61E22714AE223740ACE77174 /* FasihSynthAudioUnit.swift */,
+			);
+			path = Synth;
+			sourceTree = "<group>";
+		};
+		F4F15E9D0CE38FFF4F66BF53 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				EB6743A907F078746382DF88 /* Accelerate.framework */,
+				EC0121D2269C7DEEB382ED89 /* AudioToolbox.framework */,
+				C33F1B69913C5FBC04C34235 /* AVFoundation.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5B55459A408D81FE10D8AF40 /* FasihSynth */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4ED9BDA5CDB533FEA2180A88 /* Build configuration list for PBXNativeTarget "FasihSynth" */;
+			buildPhases = (
+				8588AA34D5A311A04375A4CE /* Sources */,
+				80A358E84103F8BE064A1D46 /* Resources */,
+				BE73246F5E2E3C4694C4D6DD /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FasihSynth;
+			packageProductDependencies = (
+				7CE120186008188390DC1FC9 /* FasihKit */,
+			);
+			productName = FasihSynth;
+			productReference = 94C5E83B1D52115B293C94E5 /* FasihSynth.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		BAB8CCCDE2A88B005C1857F2 /* FasihMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8DEF35B3B6C10F8058C3E41C /* Build configuration list for PBXNativeTarget "FasihMac" */;
+			buildPhases = (
+				DDE288EE7CC746F91394415D /* Sources */,
+				80D0997B74A44F9DF7C5038C /* Resources */,
+				93E3FAFE6183CDE6652EF9E5 /* Frameworks */,
+				D76E33A21A9130647E0B2DBD /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				15BD0C5AE4ADEFE021A79A9A /* PBXTargetDependency */,
+			);
+			name = FasihMac;
+			packageProductDependencies = (
+				7C56D219690BA7E247183FA1 /* FasihKit */,
+			);
+			productName = FasihMac;
+			productReference = 0689999947D2B23941B14947 /* FasihMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C5F824322745440EEDE30CD7 /* FasihSynthMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C2E24198A0F11E9D645506D6 /* Build configuration list for PBXNativeTarget "FasihSynthMac" */;
+			buildPhases = (
+				51D293F3ED95CBF2617949EE /* Sources */,
+				58CE517849966D3DF5AFD68E /* Resources */,
+				4320819FC212BEEC5B11E169 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FasihSynthMac;
+			packageProductDependencies = (
+				25F529495F6A11F758C77249 /* FasihKit */,
+			);
+			productName = FasihSynthMac;
+			productReference = 2751C36338A32E211F65B493 /* FasihSynthMac.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		DBD174BAC4F9388E2F65E696 /* Fasih */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF92A1F2A2FCA602B641AAC8 /* Build configuration list for PBXNativeTarget "Fasih" */;
+			buildPhases = (
+				A8FA103A35FE8D7F1ACF0B9B /* Sources */,
+				764A754D12DEE0E335B3534B /* Resources */,
+				847DE056E83655C54B6F098E /* Frameworks */,
+				ED9E472FD27F26712DBE77E6 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3F834C986E1A8DFA98672A89 /* PBXTargetDependency */,
+			);
+			name = Fasih;
+			packageProductDependencies = (
+				027A5454434CE5CCA1802CFC /* FasihKit */,
+			);
+			productName = Fasih;
+			productReference = 06265DFFFE2A3D2BB45A49CA /* Fasih.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		49627417404079DE71B1C2D6 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					5B55459A408D81FE10D8AF40 = {
+						DevelopmentTeam = JLNFD3HP3G;
+						ProvisioningStyle = Automatic;
+					};
+					BAB8CCCDE2A88B005C1857F2 = {
+						DevelopmentTeam = JLNFD3HP3G;
+						ProvisioningStyle = Automatic;
+					};
+					C5F824322745440EEDE30CD7 = {
+						DevelopmentTeam = JLNFD3HP3G;
+						ProvisioningStyle = Automatic;
+					};
+					DBD174BAC4F9388E2F65E696 = {
+						DevelopmentTeam = JLNFD3HP3G;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = EFDCCA5AA991F34D7EF127E2 /* Build configuration list for PBXProject "Fasih" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = C2C58681A4340086D8C1904E;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				323F7CECC338F67FEADE4F29 /* XCLocalSwiftPackageReference ".." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 237566AAFADC104A5DBFD3A1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5B55459A408D81FE10D8AF40 /* FasihSynth */,
+				C5F824322745440EEDE30CD7 /* FasihSynthMac */,
+				DBD174BAC4F9388E2F65E696 /* Fasih */,
+				BAB8CCCDE2A88B005C1857F2 /* FasihMac */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		58CE517849966D3DF5AFD68E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FFF8C81CC1AF21A5C1CD752D /* FasihData in Resources */,
+				B1801D9D2B1AAC7BA8014F09 /* Models in Resources */,
+				098D6F43290944D24A7019FE /* Text in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		764A754D12DEE0E335B3534B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1CE114A9A4A41CD1C0AF192D /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		80A358E84103F8BE064A1D46 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AC27869F6B66A8056D99EEB7 /* FasihData in Resources */,
+				53FA20F37D1439B4CFC86475 /* Models in Resources */,
+				302737495798E5F54E97B611 /* Text in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		80D0997B74A44F9DF7C5038C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9A223734CE0AB6867F4922CF /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		51D293F3ED95CBF2617949EE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D1C339B3EAD1D16424CD5B40 /* AudioUnitFactory.swift in Sources */,
+				8E2323E241AAC1563B91E63D /* FasihSynthAudioUnit.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8588AA34D5A311A04375A4CE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FF5EA5434C66D9EAA7748FEC /* AudioUnitFactory.swift in Sources */,
+				261936A06F8E92A11DD34B59 /* FasihSynthAudioUnit.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A8FA103A35FE8D7F1ACF0B9B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0C6C864A8E386AE8E6D0EBA7 /* AboutView.swift in Sources */,
+				E321C34FA2886E640577E95F /* AppModel.swift in Sources */,
+				43B64BAA2FA89602C4124BA9 /* Components.swift in Sources */,
+				BA97E37D0D80D3AE45D4D061 /* DiacritizeModel.swift in Sources */,
+				E711EB622B542C38D918EF32 /* DiacritizeView.swift in Sources */,
+				F67BF241147973E927496C48 /* DictionaryView.swift in Sources */,
+				33DE66D6D541209E7F8BC090 /* Downloader.swift in Sources */,
+				EAC59EACE14E123FEF98F42C /* FasihApp.swift in Sources */,
+				E647D35F3A3299F4B206073D /* ListenView.swift in Sources */,
+				C1E090091D0AD0BD770684D6 /* RootView.swift in Sources */,
+				4DF4C466D9645B965CE1F55A /* SettingsView.swift in Sources */,
+				DF5B7CDC2B382A9B35263CE5 /* SetupGuideView.swift in Sources */,
+				E40FA6014138E24747CF514B /* Speaker.swift in Sources */,
+				1A25AC18520B2E98510727B2 /* UpdateChecker.swift in Sources */,
+				8AA55E740B5624F738C8C2F0 /* VoiceStore.swift in Sources */,
+				2EDA340E87FB70744D0AE35B /* VoicesView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DDE288EE7CC746F91394415D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C6C58328681369080C6367FD /* AboutView.swift in Sources */,
+				203EB46B0E6EA698C6C96CF3 /* AppModel.swift in Sources */,
+				370B9C452C8D264E50DD861F /* Components.swift in Sources */,
+				B25D7ADF99A222DF6C41C7F4 /* DiacritizeModel.swift in Sources */,
+				3D35EE4D335CDB1F3E7D9D54 /* DiacritizeView.swift in Sources */,
+				CA1C7FDDC4A69794AA06FEA9 /* DictionaryView.swift in Sources */,
+				3CB87AE66566A413FB1377D0 /* Downloader.swift in Sources */,
+				499A3DFF7E51B0F4525BCD14 /* FasihApp.swift in Sources */,
+				50C2BA46BBCF55AB254A37A7 /* ListenView.swift in Sources */,
+				233A50FEA05446568F37BCD5 /* RootView.swift in Sources */,
+				C6751070F91943090B9DF159 /* SettingsView.swift in Sources */,
+				44F3F1927E69B133DA929750 /* SetupGuideView.swift in Sources */,
+				7933641BEEA785ECF368BD83 /* Speaker.swift in Sources */,
+				C1CA039E95D28DC2C93F83AB /* UpdateChecker.swift in Sources */,
+				4E0D4E4C83B519AB8303E78F /* VoiceStore.swift in Sources */,
+				DF2867184A2763AF27769980 /* VoicesView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		15BD0C5AE4ADEFE021A79A9A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C5F824322745440EEDE30CD7 /* FasihSynthMac */;
+			targetProxy = 53BAA168F1763AE31634F3FB /* PBXContainerItemProxy */;
+		};
+		3F834C986E1A8DFA98672A89 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5B55459A408D81FE10D8AF40 /* FasihSynth */;
+			targetProxy = 6B1745740D20D5A198E7E97F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		3E4996135A004B27DD2956C7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CFBundleAllowMixedLocalizations = YES;
+				CODE_SIGN_ENTITLEMENTS = Fasih/FasihMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Fasih by Riad Assoum (GPL-3.0). Apple version: open source.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abdulmajeedalmarzoqi.fasih;
+				PRODUCT_NAME = Fasih;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		4B92136D14280E98F2FC1C5E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CFBundleAllowMixedLocalizations = YES;
+				CODE_SIGN_ENTITLEMENTS = Fasih/Fasih.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Fasih by Riad Assoum (GPL-3.0). Apple version: open source.";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIBackgroundModes = audio;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abdulmajeedalmarzoqi.fasih;
+				PRODUCT_NAME = Fasih;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		56112B1BD14C5A5DC5ABA8EE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = JLNFD3HP3G;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		797F2D07D030D576405451BB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Synth/FasihSynthMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Synth/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abdulmajeedalmarzoqi.fasih.synth;
+				PRODUCT_NAME = FasihSynth;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		A81AC535DEBC8224DE434BE2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Synth/FasihSynth.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Synth/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abdulmajeedalmarzoqi.fasih.synth;
+				PRODUCT_NAME = FasihSynth;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C560E86045C932B6CD95BB86 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = JLNFD3HP3G;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		E379B7BE27F42F683626EAE5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Synth/FasihSynth.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Synth/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abdulmajeedalmarzoqi.fasih.synth;
+				PRODUCT_NAME = FasihSynth;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E7982EE354A56744ACBA6299 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Synth/FasihSynthMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Synth/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abdulmajeedalmarzoqi.fasih.synth;
+				PRODUCT_NAME = FasihSynth;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		E7C0E2498CC38822F78219B8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CFBundleAllowMixedLocalizations = YES;
+				CODE_SIGN_ENTITLEMENTS = Fasih/FasihMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Fasih by Riad Assoum (GPL-3.0). Apple version: open source.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abdulmajeedalmarzoqi.fasih;
+				PRODUCT_NAME = Fasih;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		E935FF41D4D831B20FDCCB55 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CFBundleAllowMixedLocalizations = YES;
+				CODE_SIGN_ENTITLEMENTS = Fasih/Fasih.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Fasih by Riad Assoum (GPL-3.0). Apple version: open source.";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIBackgroundModes = audio;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abdulmajeedalmarzoqi.fasih;
+				PRODUCT_NAME = Fasih;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4ED9BDA5CDB533FEA2180A88 /* Build configuration list for PBXNativeTarget "FasihSynth" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E379B7BE27F42F683626EAE5 /* Debug */,
+				A81AC535DEBC8224DE434BE2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8DEF35B3B6C10F8058C3E41C /* Build configuration list for PBXNativeTarget "FasihMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E7C0E2498CC38822F78219B8 /* Debug */,
+				3E4996135A004B27DD2956C7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C2E24198A0F11E9D645506D6 /* Build configuration list for PBXNativeTarget "FasihSynthMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				797F2D07D030D576405451BB /* Debug */,
+				E7982EE354A56744ACBA6299 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EFDCCA5AA991F34D7EF127E2 /* Build configuration list for PBXProject "Fasih" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				56112B1BD14C5A5DC5ABA8EE /* Debug */,
+				C560E86045C932B6CD95BB86 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FF92A1F2A2FCA602B641AAC8 /* Build configuration list for PBXNativeTarget "Fasih" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4B92136D14280E98F2FC1C5E /* Debug */,
+				E935FF41D4D831B20FDCCB55 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		323F7CECC338F67FEADE4F29 /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		027A5454434CE5CCA1802CFC /* FasihKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FasihKit;
+		};
+		25F529495F6A11F758C77249 /* FasihKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FasihKit;
+		};
+		7C56D219690BA7E247183FA1 /* FasihKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FasihKit;
+		};
+		7CE120186008188390DC1FC9 /* FasihKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FasihKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 49627417404079DE71B1C2D6 /* Project object */;
+}

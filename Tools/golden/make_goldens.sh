@@ -46,3 +46,91 @@ run fr_prep.prepare $REF call fr_prep.prepare < "$C/french.txt"
 run driver.split     $REF driver split < "$ALL"
 run driver.sentences $REF driver sentences < "$ALL"
 run driver.latin     $REF driver latin < "$C/mixed.txt"
+
+# ar_textnorm (Sources/FasihClarity): its own corpora, one per area
+for c in numbers dates misc hijri options; do
+  run "ar_textnorm.normalize.$c" $REF call arabic.ar_textnorm.normalize < "$C/ar_textnorm_$c.txt"
+done
+ARTN_ALL=$(mktemp); cat "$C"/ar_textnorm_{numbers,dates,misc}.txt > "$ARTN_ALL"
+run ar_textnorm.fold_digits $REF call arabic.ar_textnorm.fold_digits < "$ARTN_ALL"; rm -f "$ARTN_ALL"
+# normalize(text, opts) with options: ref.py passes none, so the module is called directly
+ARTN_OPTS='import json, sys
+sys.path.insert(0, sys.argv[1])
+from fasih_ref.arabic import ar_textnorm
+opts = json.loads(sys.argv[2])
+for raw in sys.stdin.read().split("\n"):
+    if raw:
+        line = raw.replace("\\n", "\n")
+        sys.stdout.write(json.dumps({"in": line, "out": ar_textnorm.normalize(line, opts)}, ensure_ascii=False) + "\n")'
+artn() { local name=$1 opts=$2; run "ar_textnorm.normalize.opt_$name" "$ROOT/Tools/reference/build/venv/bin/python" -I -c "$ARTN_OPTS" "$ROOT/Tools/reference/build" "$opts"; }
+artn hijri '{"hijri": true}' < "$C/ar_textnorm_hijri.txt"
+artn hijri_dates '{"hijri": true}' < "$C/ar_textnorm_dates.txt"
+for k in numbers ordinals dates times currency percent phone symbols abbrev math roman; do
+  artn "no_$k" "{\"$k\": false}" < "$C/ar_textnorm_options.txt"
+done
+artn all_off '{"numbers": false, "ordinals": false, "dates": false, "times": false, "currency": false, "percent": false, "phone": false, "symbols": false, "abbrev": false, "math": false, "roman": false, "unknown": true}' < "$C/ar_textnorm_options.txt"
+# ar_textnorm's number words alone (private helpers; num2words' ordinal through _ordinal)
+for f in _ar_cardinal _cardinal _ordinal _ordinal_def _ordinal_definite; do
+  run "ar_textnorm.$f" $REF call arabic.ar_textnorm.$f < "$C/ar_textnorm_ints.txt"
+done
+
+# --- FasihPBT: corpora aimed at each function's branches (Tests/Corpus/pbt_*.txt) ---
+# pbtcall: what "ref.py call" cannot express (class methods, two arguments separated by a tab,
+# build_flexible_regex's compiled pattern as [pattern, ignorecase], parse_chars_with_diac's objects)
+PBT_CALL='
+import importlib, json, re, sys
+sys.path.insert(0, sys.argv[1])
+obj = importlib.import_module("fasih_ref.pbt." + sys.argv[2])
+for name in sys.argv[3].split("."):
+    obj = getattr(obj, name)
+def plain(v):
+    if isinstance(v, re.Pattern):
+        return [v.pattern, bool(v.flags & re.IGNORECASE)]
+    if isinstance(v, (list, tuple)):
+        return [plain(x) for x in v]
+    if hasattr(v, "base") and hasattr(v, "diac"):
+        return [v.base, v.diac]
+    return v
+for raw in sys.stdin.read().split("\n"):
+    if raw == "":
+        continue
+    line = raw.replace("\\n", "\n")
+    try:
+        out = plain(obj(*line.split("\t")))
+    except Exception as e:
+        out = {"error": type(e).__name__}
+    sys.stdout.write(json.dumps({"in": line, "out": out}, ensure_ascii=False) + "\n")
+'
+pbtcall() { "$ROOT/Tools/reference/build/venv/bin/python" -I -c "$PBT_CALL" "$ROOT/Tools/reference/build" "$@"; }
+for f in get_single_char_name is_pre_diacritized_spelling name_lone_diacritics; do
+  run "pbt_textnorm.$f.pbt_chars" $REF call pbt.pbt_textnorm.$f < "$C/pbt_chars.txt"
+done
+for f in normalize_presentation_forms normalize; do
+  run "pbt_textnorm.$f.pbt_forms" $REF call pbt.pbt_textnorm.$f < "$C/pbt_forms.txt"
+done
+for f in normalize fold_digits; do
+  run "pbt_textnorm.$f.pbt_norm" $REF call pbt.pbt_textnorm.$f < "$C/pbt_norm.txt"
+done
+for f in ArNorm.normalize LatinTransliterator.transliterate; do
+  run "pbt_textnorm.$f.pbt_norm" pbtcall pbt_textnorm $f < "$C/pbt_norm.txt"
+done
+for f in Num2WordsAr.to_cardinal Num2WordsAr.to_ordinal ArNorm.ordinal_definite ArNorm.get_diac_minute ArNorm.cardinal; do
+  run "pbt_textnorm.$f.pbt_numbers" pbtcall pbt_textnorm $f < "$C/pbt_numbers.txt"
+done
+for f in dedupe_tanween fix_bare_hamza_vowel swap_tanween_fatha_alif swap_shadda_harakah shadda_before_harakah harakah_before_shadda sukoonize_end_of_sentence; do
+  run "pbt_textnorm.$f.pbt_vowelled" $REF call pbt.pbt_textnorm.$f < "$C/pbt_vowelled.txt"
+done
+run pbt_textnorm.parse_chars_with_diac.pbt_vowelled pbtcall pbt_textnorm parse_chars_with_diac < "$C/pbt_vowelled.txt"
+run pbt_textnorm.fix_naa_pronoun.pbt_naa pbtcall pbt_textnorm fix_naa_pronoun < "$C/pbt_naa.txt"
+for f in replace_emojis get_emoji_or_symbol_name is_genuine_emoji_or_flag; do
+  run "dictionary_manager.$f.pbt_emoji" $REF call pbt.dictionary_manager.$f < "$C/pbt_emoji.txt"
+done
+run pbt_textnorm.get_single_char_name.pbt_emoji $REF call pbt.pbt_textnorm.get_single_char_name < "$C/pbt_emoji.txt"
+run dictionary_manager.apply_default_rules.pbt_rules $REF call pbt.dictionary_manager.apply_default_rules < "$C/pbt_rules.txt"
+run dictionary_manager.build_flexible_regex.pbt_flexible pbtcall dictionary_manager build_flexible_regex < "$C/pbt_flexible.txt"
+for f in _fix_split _fasih_entry; do
+  run "dictionary_manager.$f.pbt_entries" pbtcall dictionary_manager $f < "$C/pbt_entries.txt"
+done
+# the user dictionary of Tests/Corpus/pbt_userdic (load_user_dictionary reads FASIH_REF_CONFIG)
+run dictionary_manager.apply_user_dictionary.pbt_userdic env FASIH_REF_CONFIG="$C/pbt_userdic" $REF call pbt.dictionary_manager.apply_user_dictionary < "$C/pbt_userdic.txt"
+run dictionary_manager.apply_user_dictionary.pbt_userdic_all env FASIH_REF_CONFIG="$C/pbt_userdic" $REF call pbt.dictionary_manager.apply_user_dictionary < "$ALL"

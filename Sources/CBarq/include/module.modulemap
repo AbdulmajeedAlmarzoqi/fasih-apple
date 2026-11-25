@@ -1,0 +1,4 @@
+module CBarq {
+    header "barq.h"
+    export *
+}

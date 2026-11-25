@@ -1,0 +1,95 @@
+import FasihEngine
+import FasihKit
+import SwiftUI
+
+extension Color {
+    /// Fasih's colours: a deep green-teal, readable in light and dark mode and with
+    /// Increase Contrast (the asset catalogue holds the variants).
+    static let fasihAccent = Color("AccentColor")
+    static let fasihDeep = Color("FasihDeep")
+    #if os(iOS) || os(visionOS)
+    static let fasihBackground = Color(uiColor: .systemGroupedBackground)
+    static let fasihCard = Color(uiColor: .secondarySystemGroupedBackground)
+    static let fasihField = Color(uiColor: .tertiarySystemGroupedBackground)
+    #else
+    static let fasihBackground = Color(nsColor: .windowBackgroundColor)
+    static let fasihCard = Color(nsColor: .controlBackgroundColor)
+    static let fasihField = Color(nsColor: .textBackgroundColor)
+    #endif
+}
+
+/// A rounded panel.
+struct Card<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.fasihCard, in: .rect(cornerRadius: 22))
+    }
+}
+
+/// The choice of Fasih voice for the app's own speech.
+struct VoicePicker: View {
+    @Binding var selection: String
+    @Environment(VoiceStore.self) private var store
+
+    var body: some View {
+        let voices = VoiceLibrary.shared.arabicVoices
+        Picker(selection: $selection) {
+            ForEach(voices) { v in
+                Text(v.displayName).tag(v.name)
+            }
+        } label: {
+            Label("Voice", systemImage: "person.wave.2")
+        }
+        .id(store.revision)
+    }
+}
+
+/// "12.3 MB", "Female", etc.
+enum Format {
+    static func bytes(_ n: Int64) -> String { ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
+
+    static func duration(_ t: TimeInterval) -> String {
+        let f = DateComponentsFormatter()
+        f.allowedUnits = t >= 3600 ? [.hour, .minute, .second] : [.minute, .second]
+        f.unitsStyle = .abbreviated
+        return f.string(from: max(0, t)) ?? ""
+    }
+
+    static func gender(_ g: String) -> String {
+        g == "female" ? String(localized: "Female") : String(localized: "Male")
+    }
+
+    static func language(_ code: String) -> String {
+        Locale.current.localizedString(forLanguageCode: code) ?? code
+    }
+}
+
+/// A row title with an explanation under it, read as one element.
+struct LabeledExplanation: View {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+            Text(detail).font(.footnote).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// Plain buttons inside a list row each take only their own touches (on iOS a touch on
+    /// a row runs every button in it otherwise; VoiceOver activates one element either way).
+    func rowButtons() -> some View {
+        #if os(iOS) || os(visionOS)
+        buttonStyle(.borderless)
+        #else
+        self
+        #endif
+    }
+}

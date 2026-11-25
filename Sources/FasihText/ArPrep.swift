@@ -1,0 +1,174 @@
+import Foundation
+import FasihTextSupport
+
+/// Port of Fasih's `scripts/ar_prep.py`: Arabic text preparation shared by training and
+/// the add-on. Input: diacritized Arabic. Output: text for the RHVoice Arabic language.
+/// The one thing RHVoice's per-word rules cannot see is the neighbouring word, so
+/// connected-speech hamzat al-wasl is marked here: a word-initial bare alif (ا, no hamza)
+/// that follows another word in the same phrase becomes U+0671 (ٱ) and loses its vowel mark.
+public enum ArPrep {
+    static let alef = "\u{0627}", wasla = "\u{0671}"
+    /// `MARKS` inside a character class: U+064B..U+0652 and U+0670.
+    static let marks = "\u{064B}-\u{0652}\u{0670}"
+    static let rxWord = re("[\u{0621}-\u{064A}\u{0671}\u{064B}-\u{0652}\u{0670}\u{0640}]+")
+    static let rxPhraseBreak = re(#"[.,;:!?،؛؟۔()\[\]{}"«»\n\-–—]"#)
+
+    static let rxCompose: [(PyRegex, String)] = [
+        ("\u{0627}", "\u{0654}", "\u{0623}"), ("\u{0627}", "\u{0655}", "\u{0625}"), ("\u{0627}", "\u{0653}", "\u{0622}"),
+        ("\u{0648}", "\u{0654}", "\u{0624}"), ("\u{064A}", "\u{0654}", "\u{0626}"), ("\u{0649}", "\u{0654}", "\u{0626}"),
+    ].map { (t: (String, String, String)) in
+        (re(t.0 + "([" + marks + "]*)" + t.1), t.2 + #"\1"#)
+    }
+    static let rxUnreadable = re("[\u{0610}-\u{061A}\u{0653}-\u{065F}\u{06D6}-\u{06ED}]")
+    static let rxSunLam = re("(?<![\u{0621}-\u{064A}])((?:[\u{0648}\u{0641}\u{0628}\u{0643}][\u{064E}\u{0650}]?)?(?:[\u{0627}\u{0671}][\u{064E}]?\u{0644}|\u{0644}\u{0650}?\u{0644}))\u{0652}"
+                             + "([\u{062A}\u{062B}\u{062F}\u{0630}\u{0631}\u{0632}\u{0633}\u{0634}\u{0635}\u{0636}\u{0637}\u{0638}\u{0644}\u{0646}])([\u{064B}-\u{0652}]*)")
+    static let rxLoneMarks = re("(^|(?<=[^\u{0621}-\u{064A}\u{0671}\u{064B}-\u{0652}\u{0670}]))[\u{064B}-\u{0652}\u{0670}]+")
+    static let rxFinalYa = re("([\u{0628}-\u{063A}\u{0641}-\u{0648}])(?=\u{064A}(?![\u{0621}-\u{064A}\u{064B}-\u{0652}\u{0670}]))")
+
+    /// `normalize`.
+    public static func normalize(_ input: String) -> String {
+        var text = input
+        for (rx, repl) in rxCompose { text = rx.sub(repl, text) }
+        // other combining marks (Quranic signs, stray hamza/madda) are not readable by the voice
+        text = rxUnreadable.sub("", text)
+        text = text.pyReplace("\u{0640}", "")  // tatweel
+        // sukun written on the lam of the article before a sun letter (الْسَّلَام, لِلْتَّفَاعُل):
+        // the lam is not pronounced, so drop the sukun and make sure the sun letter has its shadda.
+        text = rxSunLam.sub(text) { m in
+            var marks = m.group(3) ?? ""
+            if !marks.unicodeScalars.contains("\u{0651}") { marks = "\u{0651}" + marks }
+            return (m.group(1) ?? "") + (m.group(2) ?? "") + marks
+        }
+        text = rxLoneMarks.sub("", text)  // marks with no letter
+        // a word-final ي after a consonant with no mark is the long vowel ī (في، الذي، التي):
+        // without the kasra it was read as the consonant y.
+        text = rxFinalYa.sub("\\1\u{0650}", text)
+        return text
+    }
+
+    static let rxEnd = re("([\u{0621}-\u{064A}\u{0671}][\u{0621}-\u{064A}\u{0671}\u{064B}-\u{0652}\u{0670}]*)(?=\\s*(?:[.!?\u{061F}\u{06D4}\\n]|$))")
+    static let rxTanAlif = re("\u{064B}\u{0627}$|\u{0627}\u{064B}$")
+    static let rxTanAlifSub = re("(\u{064B}\u{0627}|\u{0627}\u{064B})$")
+    static let rxTanYa = re("\u{064B}\u{0649}$|\u{0649}\u{064B}$")
+    static let rxTanYaSub = re("(\u{064B}\u{0649}|\u{0649}\u{064B})$")
+    static let rxTehMarbuta = re("\u{0629}[\u{064B}-\u{0652}]*$")
+    static let rxFinalMarks = re("[\u{064B}-\u{0652}]+$")
+    static let rxVowelsOnly = re("[\u{064B}-\u{0650}]")
+
+    /// `_waqf_word`: classical pause on one word: the final short vowel or tanween goes;
+    /// -atun/-atin/-atan -> -ah; -an (tanween fath + alif) -> -aa.
+    static func waqfWord(_ w: String) -> String {
+        if rxTanAlif.search(w) != nil { return rxTanAlifSub.sub("\u{064E}\u{0627}", w) }
+        if rxTanYa.search(w) != nil { return rxTanYaSub.sub("\u{064E}\u{0649}", w) }  // فَتًى -> فَتَى
+        if rxTehMarbuta.search(w) != nil { return rxTehMarbuta.sub("\u{0629}", w) }
+        // drop the final short vowel or tanween, whatever order it has with a shadda (حَقٌّ، ثُمَّ)
+        return rxFinalMarks.sub(w) { m in rxVowelsOnly.sub("", m.value) }
+    }
+
+    /// `pausal_ending`: waqf on the last word of each sentence.
+    public static func pausalEnding(_ text: String) -> String {
+        rxEnd.sub(text) { m in waqfWord(m.group(1) ?? "") }
+    }
+
+    static let rxPhraseEnd = re("([\u{0621}-\u{064A}\u{0671}][\u{0621}-\u{064A}\u{0671}\u{064B}-\u{0652}\u{0670}]*)(?=\\s*[,:\u{060C}\u{061B};])")
+    static let rxMarksClass = re("[" + marks + "]")
+    static let rxKafTaVowel = re("[\u{0643}\u{062A}][\u{064F}\u{0650}]$")
+    static let rxTanDammKasr = re("[\u{064C}\u{064D}]$")
+    static let rxTanFath = re("\u{064B}$")
+    static let rxFinalDammaKasra = re("\u{0651}?[\u{064F}\u{0650}]$")
+    static let rxShaddaDammaKasra = re("\u{0651}[\u{064F}\u{0650}]$")
+
+    /// `light_case`: everyday reading, no case endings in the middle of a phrase.
+    /// Tanween and a final damma or kasra are dropped, and a comma or colon is a pause like a
+    /// full stop. Kept: the vowel before hamzat al-wasl, words in ة, the feminine ـكِ ـتِ, fatha.
+    public static func lightCase(_ input: String) -> String {
+        let text = rxPhraseEnd.sub(input) { m in waqfWord(m.group(1) ?? "") }
+        let sc = text.scalars
+        func slice(_ a: Int, _ b: Int) -> String { a < b ? String(scalars: sc[a..<b]) : "" }
+        let words = rxWord.finditer(text)
+        var out = ""
+        var pos = 0
+        for (i, m) in words.enumerated() {
+            var w = m.value
+            let nxt: PyMatch? = i + 1 < words.count ? words[i + 1] : nil
+            let joined = nxt != nil && rxPhraseBreak.search(slice(m.end(), nxt!.start())) == nil
+            let nfirst = nxt.map { String($0.value.unicodeScalars.prefix(1)) } ?? ""
+            let beforeWasl = joined && (nfirst == alef || nfirst == wasla)
+            let bare = rxMarksClass.sub("", w)
+            if joined && !beforeWasl && bare.pyLen > 2 && !bare.pyEndsWith("\u{0629}") && rxKafTaVowel.search(w) == nil {
+                if rxTanDammKasr.search(w) != nil {
+                    w = w.py(nil, -1)  // tanween damm/kasr
+                } else if rxTanFath.search(w) != nil && !bare.pyEndsWith("\u{0627}") && !bare.pyEndsWith("\u{0649}") {
+                    w = w.py(nil, -1)  // tanween fath without alif
+                } else if rxFinalDammaKasra.search(w) != nil && rxShaddaDammaKasra.search(w) == nil {
+                    w = w.py(nil, -1)  // final damma / kasra
+                }
+            }
+            out += slice(pos, m.start()) + w
+            pos = m.end()
+        }
+        out += slice(pos, sc.count)
+        return out
+    }
+
+    static let rxPluralM = re("(هم|كم|تم)$")
+
+    /// `_helping_vowel`: two silent letters meet across hamzat al-wasl (مِنْ ٱلصَّبْرِ): fatha
+    /// after مِن, damma after the plural مْ (هُمْ، كُمْ، تُمْ), kasra otherwise.
+    static func helpingVowel(_ word: String) -> String {
+        guard word.pyEndsWith("\u{0652}") else { return word }
+        let bare = rxMarksClass.sub("", word)
+        let v: String
+        if ["من", "ومن", "فمن"].contains(bare) { v = "\u{064E}" }
+        else if rxPluralM.search(bare) != nil { v = "\u{064F}" }
+        else { v = "\u{0650}" }
+        return word.py(nil, -1) + v
+    }
+
+    static let rxLongVowelEnds = [re("\u{064E}[\u{0627}\u{0649}]\u{0652}?$"), re("\u{0650}\u{064A}\u{0652}?$"),
+                                  re("\u{064F}\u{0648}\u{0627}?\u{0652}?$")]
+
+    /// `_short_before_wasl`: a final long vowel is shortened before hamzat al-wasl
+    /// (بِهَذَا ٱلصَّوْتِ -> بِهَذَ ٱلصَّوْتِ). Only the spoken form changes.
+    static func shortBeforeWasl(_ word: String) -> String {
+        for rx in rxLongVowelEnds {
+            if let m = rx.search(word) { return word.py(nil, m.start() + 1) }
+        }
+        return word
+    }
+
+    static let rxLoneAlif = re("[" + alef + wasla + marks + "\u{0640}]+")
+    static let rxLeadingMarks = re("^[" + marks + "]+")
+
+    /// `mark_wasl`.
+    public static func markWasl(_ input: String) -> String {
+        let text = normalize(input)
+        let sc = text.scalars
+        func slice(_ a: Int, _ b: Int) -> String { a < b ? String(scalars: sc[a..<b]) : "" }
+        var out: [String] = []
+        var prevWord = false
+        var last: Int?
+        var pos = 0
+        for m in rxWord.finditer(text) {
+            let gap = slice(pos, m.start())
+            if rxPhraseBreak.search(gap) != nil { prevWord = false }
+            var w = m.value
+            if rxLoneAlif.fullmatch(w) != nil {
+                out.append(gap)  // a lone alif is a typo, not a word
+                pos = m.end()
+                continue
+            }
+            if prevWord && w.pyStartsWith(alef) {
+                w = wasla + rxLeadingMarks.sub("", w.py(1))
+                if let last { out[last] = shortBeforeWasl(helpingVowel(out[last])) }
+            }
+            out.append(gap)
+            out.append(w)
+            last = out.count - 1
+            prevWord = true
+            pos = m.end()
+        }
+        out.append(slice(pos, sc.count))
+        return out.joined()
+    }
+}

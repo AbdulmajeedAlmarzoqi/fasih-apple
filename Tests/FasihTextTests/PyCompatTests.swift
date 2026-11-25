@@ -1,5 +1,5 @@
 import XCTest
-@testable import FasihText
+@testable import FasihTextSupport
 
 final class PyCompatTests: XCTestCase {
     func testWordClassExcludesHarakat() {

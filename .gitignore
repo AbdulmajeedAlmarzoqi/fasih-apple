@@ -7,3 +7,7 @@ DerivedData/
 Tools/reference/build/
 build/
 *.o
+.build-*/
+.build-wav/
+.build-tools/
+Tests/Corpus/diacritized.generated.txt

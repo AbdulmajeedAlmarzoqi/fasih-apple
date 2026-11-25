@@ -1,0 +1,5 @@
+module CRHVoice {
+    header "RHVoice_common.h"
+    header "RHVoice.h"
+    export *
+}

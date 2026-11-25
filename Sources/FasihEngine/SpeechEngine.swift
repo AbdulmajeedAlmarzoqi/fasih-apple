@@ -1,0 +1,502 @@
+import CRHVoice
+import FasihText
+import FasihTextSupport
+import Foundation
+
+/// Where the engine's audio goes. Samples are 16-bit mono at `sampleRate`.
+public protocol SpeechSink: AnyObject {
+    /// Speech, already through the add-on's output stage.
+    func write(_ samples: [Int16])
+    /// A bookmark (SSML mark) reached at this point of the audio.
+    func mark(_ name: String)
+}
+
+/// A flag the engine polls between steps and in the audio callback.
+public final class CancelToken: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+    public init() {}
+    public var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+    public func cancel() { lock.lock(); cancelled = true; lock.unlock() }
+}
+
+/// A voice the engine has, as RHVoice lists it.
+public struct EngineVoice: Hashable, Sendable {
+    public let name: String
+    /// "ar", "en_US", "fr_FR"... (RHVoice's language and country).
+    public let language: String
+    public let isFemale: Bool
+    public var isArabic: Bool { language.lowercased().hasPrefix("ar") }
+}
+
+/// What the user chose in Fasih's settings that the engine needs for one utterance.
+public struct SpeakOptions: Sendable {
+    /// The secondary voice for non-Arabic text: nil is "Automatic".
+    public var secondaryVoice: String?
+    /// The app's language, for the automatic secondary voice (NVDA's own language in the add-on).
+    public var interfaceLanguage: String = Locale.preferredLanguages.first ?? "en"
+    public var pipeline = ArabicPipeline.Options()
+    /// "Start speaking without leading silence".
+    public var trimLeadingSilence = true
+    /// Base prosody, as RHVoice synth params (see `SynthParams`).
+    public var params = SynthParams()
+    public init() {}
+}
+
+/// RHVoice's synth params. The add-on sets the absolute values from NVDA's sliders
+/// (value / 50 - 1) and relative rate 2.5 for "rate boost"; for the system's requests the
+/// rate, pitch and volume come as factors of normal and go in the relative values, with the
+/// rate unclipped so VoiceOver's fast rates work.
+public struct SynthParams: Equatable, Sendable {
+    public var absoluteRate = 0.0, absolutePitch = 0.0, absoluteVolume = 0.0
+    public var relativeRate = 1.0, relativePitch = 1.0, relativeVolume = 1.0
+    public var dontClipRate = false
+    public init() {}
+
+    /// NVDA's sliders (0...100, 50 = the voice's default) and rate boost.
+    public static func nvda(rate: Int, pitch: Int, volume: Int, rateBoost: Bool) -> SynthParams {
+        var p = SynthParams()
+        p.absoluteRate = Double(rate) / 50 - 1
+        p.absolutePitch = Double(pitch) / 50 - 1
+        p.absoluteVolume = Double(volume) / 50 - 1
+        if rateBoost {
+            p.relativeRate = 2.5
+            p.dontClipRate = true
+        }
+        return p
+    }
+}
+
+/// Fasih's speech engine: the add-on's synth driver (`patch_driver.py` over RHVoice's NVDA
+/// driver) without NVDA. It owns one RHVoice engine and speaks one utterance at a time.
+public final class SpeechEngine: @unchecked Sendable {
+    public let sampleRate = 24000
+    private var engine: RHVoice_tts_engine?
+    private let lock = NSLock()        // one utterance at a time
+    public let pipeline: ArabicPipeline
+    public private(set) var voices: [EngineVoice] = []
+    private var languages: [String: String] = [:]   // voice name -> language
+    private var resourcePaths: [String]
+
+    /// `dataPath`: a writable folder RHVoice may use (it reads `RHVoice.conf` there, if any);
+    /// `resourcePaths`: one folder per language and per voice.
+    public init?(dataPath: String, resourcePaths: [String], pipeline: ArabicPipeline) {
+        self.pipeline = pipeline
+        self.resourcePaths = resourcePaths
+        guard let e = Self.makeEngine(dataPath: dataPath, resourcePaths: resourcePaths) else { return nil }
+        engine = e
+        loadVoices()
+    }
+
+    deinit {
+        if let engine { RHVoice_delete_tts_engine(engine) }
+    }
+
+    private static func makeEngine(dataPath: String, resourcePaths: [String]) -> RHVoice_tts_engine? {
+        var cPaths: [UnsafeMutablePointer<CChar>?] = resourcePaths.map { strdup($0) } + [nil]
+        defer { cPaths.forEach { free($0) } }
+        let data = strdup(dataPath), config = strdup(dataPath)
+        defer { free(data); free(config) }
+        return cPaths.withUnsafeMutableBufferPointer { buf -> RHVoice_tts_engine? in
+            buf.baseAddress!.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: buf.count) { paths in
+                var params = RHVoice_init_params()
+                params.data_path = UnsafePointer(data)
+                params.config_path = UnsafePointer(config)
+                params.resource_paths = paths
+                params.callbacks.set_sample_rate = { rate, user in
+                    guard let user else { return 1 }
+                    Unmanaged<MessageContext>.fromOpaque(user).takeUnretainedValue().sampleRate = Int(rate)
+                    return 1
+                }
+                params.callbacks.play_speech = { samples, count, user in
+                    guard let user, let samples else { return 1 }
+                    let ctx = Unmanaged<MessageContext>.fromOpaque(user).takeUnretainedValue()
+                    return ctx.play(UnsafeBufferPointer(start: samples, count: Int(count))) ? 1 : 0
+                }
+                params.callbacks.process_mark = { name, user in
+                    guard let user, let name else { return 1 }
+                    let ctx = Unmanaged<MessageContext>.fromOpaque(user).takeUnretainedValue()
+                    return ctx.mark(String(cString: name)) ? 1 : 0
+                }
+                params.callbacks.done = { user in
+                    guard let user else { return }
+                    Unmanaged<MessageContext>.fromOpaque(user).takeUnretainedValue().done()
+                }
+                return RHVoice_new_tts_engine(&params)
+            }
+        }
+    }
+
+    private func loadVoices() {
+        guard let engine else { return }
+        let n = Int(RHVoice_get_number_of_voices(engine))
+        guard let list = RHVoice_get_voices(engine) else { return }
+        var out: [EngineVoice] = []
+        for i in 0..<n {
+            let v = list[i]
+            let name = v.name.map { String(cString: $0) } ?? ""
+            var lang = v.language.map { String(cString: $0) } ?? ""
+            if let c = v.country.map({ String(cString: $0) }), !c.isEmpty { lang += "_" + c }
+            out.append(EngineVoice(name: name, language: lang, isFemale: v.gender == RHVoice_voice_gender_female))
+            languages[name] = lang
+        }
+        voices = out
+    }
+
+    public var arabicVoices: [EngineVoice] { voices.filter(\.isArabic) }
+
+    // MARK: - voices for non-Arabic text (driver: _secondary_profile, _voice_for_language)
+
+    /// `_secondary_profile`: the chosen secondary voice, or automatically a voice in the
+    /// interface language, then an English voice (the bundled Bdl first), then the first
+    /// non-Arabic voice. "" when there is none at all.
+    public func secondaryVoice(_ options: SpeakOptions) -> String {
+        if let sv = options.secondaryVoice, let v = voices.first(where: { $0.name == sv }), !v.isArabic { return sv }
+        var others = voices.filter { !$0.isArabic }.map(\.name)
+        others = others.filter { $0 == "Bdl" } + others.filter { $0 != "Bdl" }
+        let ui = String(options.interfaceLanguage.lowercased().prefix(2))
+        for want in [ui, "en"] where !want.isEmpty && want != "ar" {
+            if let p = others.first(where: { (languages[$0] ?? "").lowercased().hasPrefix(want) }) { return p }
+        }
+        return others.first ?? ""
+    }
+
+    /// `_voice_for_language`: an installed non-Arabic voice of this language, else nil.
+    func voiceForLanguage(_ lang: String?, options: SpeakOptions) -> String? {
+        let code = (lang ?? "").lowercased().replacingOccurrences(of: "-", with: "_").split(separator: "_").first.map(String.init) ?? ""
+        if code.isEmpty || code == "ar" { return nil }
+        let sec = secondaryVoice(options)
+        if !sec.isEmpty, (languages[sec] ?? "").lowercased().prefix(2) == code.prefix(2) { return sec }
+        return voices.first { !$0.isArabic && $0.language.lowercased().prefix(2) == code.prefix(2) }?.name
+    }
+
+    func isFrench(_ voice: String) -> Bool { (languages[voice] ?? "").lowercased().hasPrefix("fr") }
+
+    // MARK: - speaking (driver: speak / job)
+
+    /// Speaks one utterance with `primary` (an Arabic voice) and returns when it is done or
+    /// cancelled. Each finished segment (one voice) is spoken at once, while the next one is
+    /// still being prepared, and a cancel is noticed between every step.
+    public func speak(_ sequence: SpeechSequence, primary: String, options: SpeakOptions,
+                      sink: SpeechSink, cancel: CancelToken) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard engine != nil else { return }
+        let player = Player(sampleRate: sampleRate, sink: sink, cancel: cancel)
+        player.output.trimEnabled = options.trimLeadingSilence
+        player.output.beginUtterance()   // 1.3: no dead air before the first sound
+        let secondary = secondaryVoice(options)
+        var params = options.params
+        params.relativeRate *= sequence.rate
+        params.relativePitch *= sequence.pitch
+        params.relativeVolume *= sequence.volume
+        if sequence.rate > 1 { params.dontClipRate = true }
+
+        // the last pitch/rate/volume/char-mode command, re-sent when the voice changes
+        var state: [(String, SpeechItem)] = []
+        func setState(_ key: String, _ item: SpeechItem) {
+            if let i = state.firstIndex(where: { $0.0 == key }) { state[i].1 = item } else { state.append((key, item)) }
+        }
+        var curVoice: String?
+        var curItems: [SpeechItem] = []
+        var charMode = false
+        var latin = secondary
+        // a request marked with a language picks the voice for its Latin text
+        if let l = sequence.language, let v = voiceForLanguage(l, options: options) { latin = v }
+
+        func hasText(_ items: [SpeechItem]) -> Bool {
+            items.contains { if case .text(let t) = $0 { return !t.pyStrip.isEmpty } else { return false } }
+        }
+        func say(_ voice: String, _ items: [SpeechItem], final: Bool) {
+            if cancel.isCancelled { return }
+            speakMessage(voice: voice, items: items, final: final, params: params, player: player)
+        }
+        func emit(_ voice: String, _ item: SpeechItem) {
+            if curVoice != voice {
+                if curVoice == nil || !hasText(curItems) {
+                    curVoice = voice     // nothing to say yet: just relabel
+                } else {
+                    say(curVoice!, curItems, final: false)
+                    curVoice = voice
+                    curItems = state.map(\.1)
+                }
+            }
+            curItems.append(item)
+        }
+        func emitLatin(_ chunk: String) {
+            if latin.isEmpty {
+                emit(primary, .text(LatinTransliteration.toArabic(chunk)))
+            } else if isFrench(latin) {
+                emit(latin, .text(FrPrep.prepare(chunk)))
+            } else {
+                emit(latin, .text(chunk))
+            }
+        }
+        func emitRuns(_ text: String) {
+            for run in Segmentation.splitByScript(text) {
+                if run.isArabic { emit(primary, .text(run.text)) } else { emitLatin(run.text) }
+            }
+        }
+
+        for item in sequence.items {
+            if cancel.isCancelled { return }
+            switch item {
+            case .language(let l):
+                // an explicit language picks the voice for Latin text when one of that language
+                // is installed; otherwise, and for Arabic, the script decides
+                latin = voiceForLanguage(l, options: options) ?? secondary
+                continue
+            case .text(let text) where !charMode && (text.pyLen > 300 || Segmentation.sentences(text).count > 1):
+                // a long text is prepared and spoken sentence by sentence: speech starts after
+                // the first one, and a cancel stops the work at the next sentence
+                for piece in Segmentation.sentences(text) {
+                    if cancel.isCancelled { return }
+                    let new = pipeline.process(piece, diacritize: true, options: options.pipeline,
+                                               isCancelled: { cancel.isCancelled })
+                    emitRuns(new)
+                    if cancel.isCancelled { return }
+                    if hasText(curItems) {
+                        say(curVoice!, curItems, final: false)
+                        curItems = state.map(\.1)
+                    }
+                }
+                continue
+            case .text(let text):
+                let new = pipeline.process(text, diacritize: !charMode, options: options.pipeline, isCancelled: nil)
+                if cancel.isCancelled { return }
+                if charMode && new != text {
+                    // a letter/symbol name: read it as a word, then return to character mode
+                    emit(primary, .characterMode(false))
+                    emit(primary, .text(new))
+                    emit(primary, .characterMode(true))
+                    continue
+                }
+                emitRuns(new)
+                continue
+            case .characterMode(let on):
+                charMode = on
+                setState("char", item)
+            case .pitch:
+                setState("pitch", item)
+            case .rate:
+                setState("rate", item)
+            case .volume:
+                setState("volume", item)
+            case .mark, .pause:
+                break
+            }
+            if curVoice == nil { curVoice = primary }
+            curItems.append(item)
+        }
+        if cancel.isCancelled { return }
+        if let v = curVoice, hasText(curItems) || curItems.contains(where: { !$0.isText }) {
+            say(v, curItems, final: true)
+        }
+    }
+
+    /// `SpeakText.__call__`: one engine message for one voice.
+    private func speakMessage(voice: String, items: [SpeechItem], final: Bool, params: SynthParams, player: Player) {
+        guard let engine else { return }
+        let ssml = Self.ssml(items)
+        var p = RHVoice_synth_params()
+        let profile = strdup(voice)
+        defer { free(profile) }
+        p.voice_profile = UnsafePointer(profile)
+        p.absolute_rate = params.absoluteRate
+        p.absolute_pitch = params.absolutePitch
+        p.absolute_volume = params.absoluteVolume
+        p.relative_rate = params.relativeRate
+        p.relative_pitch = params.relativePitch
+        p.relative_volume = params.relativeVolume
+        p.punctuation_mode = RHVoice_punctuation_default
+        p.capitals_mode = RHVoice_capitals_default
+        p.flags = params.dontClipRate ? Int32(RHVoice_synth_flag_dont_clip_rate.rawValue) : 0
+        let ctx = MessageContext(player: player)
+        let user = Unmanaged.passUnretained(ctx).toOpaque()
+        let bytes = Array(ssml.utf8)
+        let msg = bytes.withUnsafeBufferPointer { b in
+            b.baseAddress!.withMemoryRebound(to: CChar.self, capacity: b.count) {
+                RHVoice_new_message(engine, $0, UInt32(b.count), RHVoice_message_ssml, &p, user)
+            }
+        }
+        guard let msg else { return }
+        player.newMessage(final: final)
+        _ = RHVoice_speak(msg)
+        RHVoice_delete_message(msg)
+        withExtendedLifetime(ctx) {}
+    }
+
+    /// NVDA's `speechXml.SsmlConverter` for the items of one message: text, prosody as
+    /// percentages, `say-as characters`, marks and breaks, balanced.
+    static func ssml(_ items: [SpeechItem]) -> String {
+        var pitch = 1.0, rate = 1.0, volume = 1.0
+        var chars = false
+        var out = #"<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis">"#
+        for item in items {
+            switch item {
+            case .text(let t):
+                guard !t.isEmpty else { continue }
+                var attrs: [String] = []
+                if pitch != 1 { attrs.append(#"pitch="\#(Int(pitch * 100))%""#) }
+                if rate != 1 { attrs.append(#"rate="\#(Int(rate * 100))%""#) }
+                if volume != 1 { attrs.append(#"volume="\#(Int(volume * 100))%""#) }
+                var piece = escape(t)
+                if chars { piece = #"<say-as interpret-as="characters">"# + piece + "</say-as>" }
+                if !attrs.isEmpty { piece = "<prosody " + attrs.joined(separator: " ") + ">" + piece + "</prosody>" }
+                out += piece
+            case .characterMode(let on): chars = on
+            case .pitch(let m): pitch = m
+            case .rate(let m): rate = m
+            case .volume(let m): volume = m
+            case .mark(let name): out += #"<mark name="\#(escape(name))"/>"#
+            case .pause(let ms): out += #"<break time="\#(ms)ms"/>"#
+            case .language: break
+            }
+        }
+        return out + "</speak>"
+    }
+
+    static func escape(_ s: String) -> String {
+        var o = ""
+        for c in s.unicodeScalars {
+            switch c {
+            case "&": o += "&amp;"
+            case "<": o += "&lt;"
+            case ">": o += "&gt;"
+            case "\"": o += "&quot;"
+            // characters XML 1.0 cannot carry
+            case "\u{0}"..."\u{8}", "\u{B}", "\u{C}", "\u{E}"..."\u{1F}", "\u{FFFE}", "\u{FFFF}": o += " "
+            default: o.unicodeScalars.append(c)
+            }
+        }
+        return o
+    }
+
+    // MARK: - warm-up
+
+    /// `_warm`: RHVoice reads a voice's model on its first use (about 0.2 s); a silent
+    /// utterance does it ahead, so the first thing said is not delayed.
+    public func warm(_ voiceNames: [String]) {
+        lock.lock()
+        defer { lock.unlock() }
+        let sink = NullSink()
+        let player = Player(sampleRate: sampleRate, sink: sink, cancel: CancelToken())
+        for v in voiceNames where !v.isEmpty {
+            let text = (languages[v] ?? "ar").hasPrefix("ar") ? "\u{0644}\u{0627}" : "a"
+            speakMessage(voice: v, items: [.text(text)], final: false, params: SynthParams(), player: player)
+        }
+    }
+}
+
+private final class NullSink: SpeechSink {
+    func write(_ samples: [Int16]) {}
+    func mark(_ name: String) {}
+}
+
+/// The driver's `AudioPlayer` for one utterance: the silence gate, the output stage, and
+/// the order in which audio and bookmarks reach the sink.
+final class Player {
+    let sink: SpeechSink
+    let cancel: CancelToken
+    let output = OutputStage(gainDB: 6.0)
+    private(set) var gate: SilenceGate
+    private var prev: [Int16]?
+    let outputRate: Int
+    private var resampler: Resampler?
+
+    init(sampleRate: Int, sink: SpeechSink, cancel: CancelToken) {
+        outputRate = sampleRate
+        gate = SilenceGate(sampleRate: sampleRate)
+        self.sink = sink
+        self.cancel = cancel
+    }
+
+    func setEngineRate(_ rate: Int) {
+        if gate.sampleRate != rate { gate = SilenceGate(sampleRate: rate) }
+        resampler = rate == outputRate ? nil : Resampler(from: rate, to: outputRate)
+    }
+
+    /// `on_new_message`.
+    func newMessage(final: Bool) {
+        gate.newMessage(final: final)
+        prev = nil
+        output.reset()
+    }
+
+    private func doPlay(_ data: [Int16]) {
+        guard !cancel.isCancelled else { return }
+        var d = data
+        if let r = resampler { d = r.process(d) }
+        let out = output.process(d)
+        if !out.isEmpty { sink.write(out) }
+    }
+
+    /// `play`: one buffer from the engine; false stops the engine (cancelled).
+    func play(_ samples: [Int16]) -> Bool {
+        if cancel.isCancelled { return false }
+        let data = gate.process(samples)
+        if data.isEmpty { return true }
+        if let p = prev { doPlay(p) }
+        prev = data
+        return !cancel.isCancelled
+    }
+
+    /// `on_index`: the audio before the bookmark, then the bookmark.
+    func reachMark(_ name: String) -> Bool {
+        if cancel.isCancelled { return false }
+        var data = prev ?? []
+        prev = nil
+        data += gate.releaseHeld()
+        if !data.isEmpty { doPlay(data) }
+        if !cancel.isCancelled { sink.mark(name) }
+        return !cancel.isCancelled
+    }
+
+    /// `on_done`: the rest of the message with what is kept of its final silence.
+    func done() {
+        let tail = gate.tail()
+        if let p = prev { doPlay(p + tail) }
+        prev = nil
+        if !cancel.isCancelled {
+            let rest = output.flush()
+            if !rest.isEmpty { sink.write(rest) }
+        }
+    }
+}
+
+/// The callbacks' view of one engine message.
+final class MessageContext {
+    let player: Player
+    var sampleRate = 24000 {
+        didSet { player.setEngineRate(sampleRate) }
+    }
+    init(player: Player) { self.player = player }
+    func play(_ b: UnsafeBufferPointer<Int16>) -> Bool { player.play(Array(b)) }
+    func mark(_ name: String) -> Bool { player.reachMark(name) }
+    func done() { player.done() }
+}
+
+/// Linear resampler for voices whose rate is not 24 kHz (some catalogue voices are 16 kHz).
+final class Resampler {
+    let ratio: Double
+    private var pos = 0.0
+    private var last: Int16 = 0
+    init(from: Int, to: Int) { ratio = Double(from) / Double(to) }
+    func process(_ input: [Int16]) -> [Int16] {
+        guard !input.isEmpty else { return [] }
+        var out: [Int16] = []
+        out.reserveCapacity(Int(Double(input.count) / ratio) + 2)
+        // positions are relative to `input`, with index -1 being the previous buffer's last sample
+        while pos < Double(input.count) - 1 {
+            let i = Int(pos.rounded(.down))
+            let f = pos - Double(i)
+            let a = i < 0 ? Double(last) : Double(input[i])
+            let b = Double(input[i + 1])
+            out.append(Int16(clamping: Int((a + (b - a) * f).rounded())))
+            pos += ratio
+        }
+        pos -= Double(input.count)
+        last = input[input.count - 1]
+        return out
+    }
+}

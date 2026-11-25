@@ -1,0 +1,525 @@
+diff --git a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
+index f5fadd2..e5c8114 100644
+--- a/src/core/CMakeLists.txt
++++ b/src/core/CMakeLists.txt
+@@ -35,7 +35,7 @@ endif()
+ add_library(RHVoice_core SHARED "${SRCFILES}")
+ set_target_properties(RHVoice_core PROPERTIES VERSION "${RHVOICE_VERSION}" SOVERSION "${RHVOICE_VERSION_MAJOR}")
+ set(libs2link "libhts_engine")
+-target_include_directories(RHVoice_core PUBLIC "${INCLUDE_DIR}" PRIVATE "${HTS_LABELS_KIT_INCLUDES}")
++target_include_directories(RHVoice_core PUBLIC "${INCLUDE_DIR}" PRIVATE "${HTS_LABELS_KIT_INCLUDES}" "${CMAKE_CURRENT_SOURCE_DIR}/world")
+ 
+ set(package_name "RHVoice_core")
+ 
+diff --git a/src/core/hts_vocoder_wrapper.cpp b/src/core/hts_vocoder_wrapper.cpp
+index eeadbe7..2a09be6 100644
+--- a/src/core/hts_vocoder_wrapper.cpp
++++ b/src/core/hts_vocoder_wrapper.cpp
+@@ -18,14 +18,23 @@
+ #include <iostream>
+ #include "core/hts_vocoder_wrapper.hpp"
+ #include "HTS_hidden.h"
++#include <cstring>
++#include "world/synthesisrealtime.h"
++#include <fstream>
++#include <complex>
++#include <cstdlib>
++#include <cstdio>
+ 
+ namespace RHVoice
+ {
+   hts_vocoder_wrapper::hts_vocoder_wrapper()
+   {}
+ 
+-  void hts_vocoder_wrapper::init(_HTS_Engine* e, pitch::editor* ed, double psh)
++  void hts_vocoder_wrapper::init(_HTS_Engine* e, pitch::editor* ed, double psh, const std::string& model_path)
+   {
++    ms_gain.clear();
++    if(!model_path.empty())
++      ms_load(model_path+"/ms_gain.txt");
+     vocoder.reset(new _HTS_Vocoder);
+     engine=e;
+     pitch_editor=ed;
+@@ -36,6 +45,11 @@ namespace RHVoice
+                            0,
+                            HTS_Engine_get_sampling_frequency(engine),
+                            HTS_Engine_get_fperiod(engine));
++    const char* fmt=HTS_Engine_get_fullcontext_label_format(engine);
++    world=(fmt!=nullptr && std::strstr(fmt, "WORLD")!=nullptr);
++    world_soft_unvoiced=(fmt!=nullptr && std::strstr(fmt, "WORLD1")!=nullptr);
++    if(world)
++      world_init();
+ }
+ 
+   void hts_vocoder_wrapper::clear()
+@@ -44,6 +58,7 @@ namespace RHVoice
+       return;
+     HTS_Vocoder_clear(vocoder.get());
+     vocoder.reset();
++    world_clear();
+     engine=nullptr;
+     pitch_editor=nullptr;
+     count=0;
+@@ -69,12 +84,22 @@ namespace RHVoice
+           ++l;
+       }
+     const auto m=i+n;
++    ms_filter();
++    static FILE* dump=std::getenv("RHVOICE_DUMP_MGC")?std::fopen(std::getenv("RHVOICE_DUMP_MGC"), "ab"):nullptr;
+     for(auto j=i; j<m; ++j)
+       {
+         frame_t f;
+         f.index=count;
+         auto spec=HTS_PStreamSet_get_parameter_vector(pss, 0, j);
+-        f.spec.assign(spec, spec+nspec);
++        if(!ms_spec.empty() && j<ms_spec.size())
++          f.spec=ms_spec[j];
++        else
++          f.spec.assign(spec, spec+nspec);
++        if(dump)
++          {
++            std::vector<float> fv(f.spec.begin(), f.spec.end());
++            std::fwrite(fv.data(), sizeof(float), fv.size(), dump);
++          }
+         f.lf0=HTS_NODATA;
+         if(HTS_PStreamSet_get_msd_flag(pss, 1, j) == TRUE)
+           {
+@@ -105,10 +130,130 @@ namespace RHVoice
+     do_synth();
+   }
+ 
++  void hts_vocoder_wrapper::ms_load(const std::string& path)
++  {
++    std::ifstream in(path);
++    if(!in)
++      return;
++    std::size_t d=0, k=0;
++    if(!(in>>d>>k>>ms_frame_rate) || d==0 || k<2)
++      return;
++    std::vector<std::vector<double>> g(d, std::vector<double>(k, 1.0));
++    for(auto& row: g)
++      for(auto& v: row)
++        if(!(in>>v))
++          return;
++    ms_step=(ms_frame_rate/2.0)/static_cast<double>(k-1);
++    ms_gain.swap(g);
++  }
++
++  namespace
++  {
++    void fft(std::vector<std::complex<double>>& a, bool inverse)
++    {
++      const std::size_t n=a.size();
++      for(std::size_t i=1, j=0; i<n; ++i)
++        {
++          std::size_t bit=n>>1;
++          for(; j&bit; bit>>=1)
++            j^=bit;
++          j^=bit;
++          if(i<j)
++            std::swap(a[i], a[j]);
++        }
++      for(std::size_t len=2; len<=n; len<<=1)
++        {
++          const double ang=2*M_PI/static_cast<double>(len)*(inverse?1:-1);
++          const std::complex<double> wl(std::cos(ang), std::sin(ang));
++          for(std::size_t i=0; i<n; i+=len)
++            {
++              std::complex<double> w(1);
++              for(std::size_t j=0; j<len/2; ++j)
++                {
++                  const auto u=a[i+j], v=a[i+j+len/2]*w;
++                  a[i+j]=u+v;
++                  a[i+j+len/2]=u-v;
++                  w*=wl;
++                }
++            }
++        }
++      if(inverse)
++        for(auto& x: a)
++          x/=static_cast<double>(n);
++    }
++  }
++
++  // The spectral trajectory of the whole generation window, each coefficient filtered in the
++  // modulation-frequency domain (mean kept, the window mirrored at both ends to avoid edges).
++  void hts_vocoder_wrapper::ms_filter()
++  {
++    ms_spec.clear();
++    if(ms_gain.empty())
++      return;
++    auto* pss=&engine->pss;
++    const std::size_t T=HTS_PStreamSet_get_total_frame(pss);
++    const std::size_t D=std::min<std::size_t>(HTS_PStreamSet_get_vector_length(pss, 0), ms_gain.size());
++    const std::size_t nspec=HTS_PStreamSet_get_vector_length(pss, 0);
++    if(T<8)
++      return;
++    ms_spec.resize(T);
++    for(std::size_t t=0; t<T; ++t)
++      {
++        auto v=HTS_PStreamSet_get_parameter_vector(pss, 0, t);
++        ms_spec[t].assign(v, v+nspec);
++      }
++    const std::size_t pad=std::min<std::size_t>(T-1, 64);
++    std::size_t n=1;
++    while(n<T+2*pad)
++      n<<=1;
++    std::vector<std::complex<double>> a(n);
++    const auto& g0=ms_gain[0];
++    for(std::size_t d=0; d<D; ++d)
++      {
++        double mean=0;
++        for(std::size_t t=0; t<T; ++t)
++          mean+=ms_spec[t][d];
++        mean/=static_cast<double>(T);
++        std::fill(a.begin(), a.end(), std::complex<double>(0));
++        for(std::size_t i=0; i<T+2*pad; ++i)
++          {
++            long t=static_cast<long>(i)-static_cast<long>(pad);
++            if(t<0) t=-t;
++            if(t>=static_cast<long>(T)) t=2*(static_cast<long>(T)-1)-t;
++            a[i]=ms_spec[t][d]-mean;
++          }
++        fft(a, false);
++        const auto& g=ms_gain[d];
++        for(std::size_t b=1; b<=n/2; ++b)
++          {
++            const double hz=ms_frame_rate*static_cast<double>(b)/static_cast<double>(n);
++            const double pos=hz/ms_step;
++            std::size_t k=static_cast<std::size_t>(pos);
++            double gain;
++            if(k+1>=g.size())
++              gain=g.back();
++            else
++              {
++                const double fr=pos-static_cast<double>(k);
++                gain=g[k]*(1-fr)+g[k+1]*fr;
++              }
++            a[b]*=gain;
++            if(b!=n-b)
++              a[n-b]*=gain;
++          }
++        fft(a, true);
++        for(std::size_t t=0; t<T; ++t)
++          ms_spec[t][d]=a[t+pad].real()+mean;
++      }
++    (void)g0;
++  }
++
+   void hts_vocoder_wrapper::finish()
+   {
+     pitch_editor->finish();
+     do_synth();
++    if(world && !engine->condition.stop)
++      world_flush();
+   }
+ 
+   void hts_vocoder_wrapper::do_synth()
+@@ -128,6 +273,12 @@ namespace RHVoice
+           }
+         if(f.voiced)
+           lf0+=pitch_shift;
++        if(world)
++          {
++            world_frame(f, lf0);
++            fq.pop();
++            continue;
++          }
+         HTS_Vocoder_synthesize(vocoder.get(),
+                                nspec - 1,
+                                lf0,
+@@ -142,4 +293,179 @@ namespace RHVoice
+         fq.pop();
+       }
+   }
++
++  // ======================= WORLD vocoder =======================
++  // Mel-cepstrum -> power spectrum: log|H| = sum_m c_m cos(m * warped(w)),
++  // band aperiodicity (7 bands, as linear power weights) -> per-bin amplitude.
++  // WORLD generates the aperiodic part pulse by pulse, i.e. pitch-synchronously.
++
++  void hts_vocoder_wrapper::world_init()
++  {
++    const int fs=HTS_Engine_get_sampling_frequency(engine);
++    const int fp=HTS_Engine_get_fperiod(engine);
++    const int nspec=HTS_ModelSet_get_vector_length(&engine->ms, 0);
++    const int nbap=HTS_ModelSet_get_vector_length(&engine->ms, 2);
++    const double alpha=engine->condition.alpha;
++    world_fft=(fs>32000)?2048:1024;
++    const int nb=world_fft/2+1;
++    world_cos.assign(nb*nspec, 0.0);
++    for(int k=0; k<nb; ++k)
++      {
++        const double w=M_PI*k/(nb-1);
++        const double ww=w+2.0*std::atan(alpha*std::sin(w)/(1.0-alpha*std::cos(w)));
++        for(int m=0; m<nspec; ++m)
++          world_cos[k*nspec+m]=std::cos(m*ww);
++      }
++    // band centres (Hz) of the 7-band set used by our voices; generic split otherwise
++    std::vector<double> cent;
++    if(nbap==7)
++      cent={500, 1500, 3000, 5000, 7000, 9000, 11000};
++    else
++      for(int i=0; i<nbap; ++i)
++        cent.push_back((i+0.5)*fs/2.0/nbap);
++    world_bapw.assign(nb*2, 0.0);   // for each bin: lower band index, weight of upper band
++    for(int k=0; k<nb; ++k)
++      {
++        const double f=0.5*fs*k/(nb-1);
++        int i=0;
++        while(i+1<nbap && cent[i+1]<f) ++i;
++        double t=0;
++        if(i+1<nbap && f>cent[i])
++          t=(f-cent[i])/(cent[i+1]-cent[i]);
++        if(t<0) t=0;
++        if(t>1) t=1;
++        world_bapw[2*k]=i;
++        world_bapw[2*k+1]=(i+1<nbap)?t:0.0;
++      }
++    auto* s=new WorldSynthesizer;
++    InitializeSynthesizer(fs, 1000.0*fp/fs, world_fft, fp, 4096, s);
++    ws=s;
++  }
++
++  void hts_vocoder_wrapper::world_clear()
++  {
++    if(ws!=nullptr)
++      {
++        auto* s=static_cast<WorldSynthesizer*>(ws);
++        DestroySynthesizer(s);
++        delete s;
++        ws=nullptr;
++      }
++    world_frames.clear();
++    world=false;
++  }
++
++  void hts_vocoder_wrapper::world_frame(const frame_t& f, double lf0)
++  {
++    auto* s=static_cast<WorldSynthesizer*>(ws);
++    const int nspec=f.spec.size();
++    const int nb=world_fft/2+1;
++    std::unique_ptr<world_frame_t> wf(new world_frame_t);
++    wf->f0[0]=f.voiced?std::exp(lf0):0.0;
++    // spectral envelope with cepstral postfilter (HTS-style beta, energy preserved)
++    std::vector<double> c(f.spec.begin(), f.spec.end());
++    const double beta=engine->condition.beta;
++    wf->sp.assign(nb, 0.0);
++    std::vector<double> la(nb, 0.0);
++    double e0=0, e1=0;
++    for(int k=0; k<nb; ++k)
++      {
++        double a=0;
++        for(int m=0; m<nspec; ++m) a+=c[m]*world_cos[k*nspec+m];
++        la[k]=a; e0+=std::exp(2*a);
++      }
++    if(beta!=0)
++      {
++        for(int k=0; k<nb; ++k)
++          {
++            double d=0;
++            for(int m=2; m<nspec; ++m) d+=beta*c[m]*world_cos[k*nspec+m];
++            la[k]+=d; e1+=std::exp(2*la[k]);
++          }
++        const double g=0.5*std::log(e0/e1);
++        for(int k=0; k<nb; ++k) la[k]+=g;
++      }
++    for(int k=0; k<nb; ++k)
++      wf->sp[k]=std::exp(2*la[k]);
++    if(!f.voiced && world_soft_unvoiced)
++      {
++        // Voiceless sounds have little energy below about 1 kHz. Where the model gives an
++        // unvoiced frame a vowel-like envelope (edges of ق ط ش next to a vowel), that low
++        // energy is heard as a breathy cough, so it is turned down smoothly: -18 dB at 0 Hz,
++        // -6 dB at 500 Hz, nothing above 1200 Hz.
++        for(int k=0; k<nb; ++k)
++          {
++            const double hz=k*static_cast<double>(HTS_Engine_get_sampling_frequency(engine))/world_fft;
++            if(hz>=1200.0) break;
++            const double x=hz/1200.0;
++            const double db=-18.0*(1.0-x)*(1.0-x);
++            wf->sp[k]*=std::pow(10.0, db/10.0);
++          }
++      }
++    // aperiodicity (amplitude): bap arrives as linear power weights
++    wf->ap.assign(nb, 1.0);
++    if(f.voiced)
++      {
++        const int nbap=f.bap.size();
++        for(int k=0; k<nb; ++k)
++          {
++            const int i=static_cast<int>(world_bapw[2*k]);
++            const double t=world_bapw[2*k+1];
++            const double lo=10.0*std::log10(std::max(f.bap[i], 1e-10));
++            const double hi=(i+1<nbap)?10.0*std::log10(std::max(f.bap[i+1], 1e-10)):lo;
++            const double db=(1-t)*lo+t*hi;
++            double a=std::pow(10.0, db/20.0);
++            if(a<0.001) a=0.001;
++            if(a>1) a=1;
++            wf->ap[k]=a;
++          }
++      }
++    wf->spp[0]=wf->sp.data();
++    wf->app[0]=wf->ap.data();
++    while(AddParameters(wf->f0, 1, wf->spp, wf->app, s)==0)
++      {
++        if(Synthesis2(s)==0)
++          {
++            if(IsLocked(s)) RefreshSynthesizer(s);
++            break;
++          }
++        world_drain();
++      }
++    wf->pointer=s->head_pointer;
++    world_frames.push_back(std::move(wf));
++    world_drain();
++  }
++
++  void hts_vocoder_wrapper::world_drain()
++  {
++    auto* s=static_cast<WorldSynthesizer*>(ws);
++    const double vol=engine->condition.volume;
++    while(Synthesis2(s)!=0)
++      {
++        for(int i=0; i<s->buffer_size; ++i)
++          {
++            double x=s->buffer[i]*vol;
++            if(x>32767) x=32767;
++            if(x<-32768) x=-32768;
++            HTS_Audio_write(&engine->audio, static_cast<short>(x));
++          }
++        if(engine->condition.stop)
++          return;
++      }
++    // frames whose buffers WORLD has released can go
++    while(!world_frames.empty() && world_frames.front()->pointer + 2 < s->current_pointer2)
++      world_frames.pop_front();
++  }
++
++  void hts_vocoder_wrapper::world_flush()
++  {
++    // push a little silence so the last real frames are synthesized
++    frame_t z;
++    z.voiced=false;
++    z.spec.assign(HTS_ModelSet_get_vector_length(&engine->ms, 0), 0.0);
++    z.spec[0]=-10.0;
++    z.bap.assign(HTS_ModelSet_get_vector_length(&engine->ms, 2), 1.0);
++    for(int i=0; i<8; ++i)
++      world_frame(z, 0.0);
++  }
+ }
+diff --git a/src/core/language.cpp b/src/core/language.cpp
+index 35e0b51..dcdfdcf 100644
+--- a/src/core/language.cpp
++++ b/src/core/language.cpp
+@@ -738,6 +738,12 @@ cfg.register_setting(lcfg.tok_sent);
+     auto& labeller=get_hts_labeller();
+     for(const auto& flag: lcfg.ph_flags.get())
+       labeller.define_ph_flag_feature(flag);
++    // every phoneme property can also be asked about as ext_<property> in a data-only language's labels
++    {
++      const phoneme_feature_set& phfs=get_phoneme_set().get_feature_set();
++      for(phoneme_feature_set::const_iterator it(phfs.begin());it!=phfs.end();++it)
++        labeller.define_extra_phonetic_feature(*it);
++    }
+   }
+ 
+   void language::register_default_features()
+diff --git a/src/core/str_hts_engine_impl.cpp b/src/core/str_hts_engine_impl.cpp
+index 3240baa..1ba7426 100644
+--- a/src/core/str_hts_engine_impl.cpp
++++ b/src/core/str_hts_engine_impl.cpp
+@@ -136,7 +136,7 @@ namespace RHVoice
+     check_units();
+     set_speed();
+     queue_labels();
+-    vocoder.init(engine.get(), &pitch_editor, pitch_shift);
++    vocoder.init(engine.get(), &pitch_editor, pitch_shift, model_path);
+     while(fill_lab_view())
+       {
+         HTS_Engine_refresh(engine.get());
+diff --git a/src/include/core/hts_vocoder_wrapper.hpp b/src/include/core/hts_vocoder_wrapper.hpp
+index ec29cb4..3b85c04 100644
+--- a/src/include/core/hts_vocoder_wrapper.hpp
++++ b/src/include/core/hts_vocoder_wrapper.hpp
+@@ -19,6 +19,7 @@
+ #include <memory>
+ #include <vector>
+ #include <queue>
++#include <deque>
+ #include "pitch.hpp"
+ 
+ struct _HTS_Vocoder;
+@@ -33,7 +34,7 @@ namespace RHVoice
+     hts_vocoder_wrapper(hts_vocoder_wrapper&)=delete;
+     hts_vocoder_wrapper& operator=(hts_vocoder_wrapper&)=delete;
+     ~hts_vocoder_wrapper();
+-    void init(_HTS_Engine*, pitch::editor*, double);
++    void init(_HTS_Engine*, pitch::editor*, double, const std::string& model_path=std::string());
+     void clear();
+     void synth(std::size_t i, std::size_t n);
+     void finish();
+@@ -56,6 +57,37 @@ namespace RHVoice
+     std::size_t count{0};
+     std::queue<frame_t> fq;
+     double pitch_shift{0};
++
++    // ---- modulation spectrum postfilter (Fasih): ms_gain.txt next to voice.data ----
++    // gains[d][k]: gain of the spectral trajectory of coefficient d at modulation frequency
++    // k*ms_step Hz (time-invariant MS postfilter, Takamichi et al. 2014)
++    std::vector<std::vector<double>> ms_gain;
++    double ms_step{1.0};
++    double ms_frame_rate{200.0};
++    std::vector<std::vector<double>> ms_spec;   // filtered spectral trajectory of the current window
++    void ms_load(const std::string& path);
++    void ms_filter();
++
++    // ---- WORLD vocoder (voices whose FULLCONTEXT_FORMAT contains "WORLD") ----
++    struct world_frame_t
++    {
++      int pointer{0};
++      double f0[1]{0};
++      std::vector<double> sp, ap;
++      double* spp[1]{nullptr};
++      double* app[1]{nullptr};
++    };
++    void world_init();
++    void world_frame(const frame_t& f, double lf0);
++    void world_drain();
++    void world_flush();
++    void world_clear();
++    bool world{false};
++    bool world_soft_unvoiced{false};   // FULLCONTEXT_FORMAT ends in WORLD1: turn down lows in unvoiced frames
++    void* ws{nullptr};
++    int world_fft{1024};
++    std::vector<double> world_cos, world_bapw;
++    std::deque<std::unique_ptr<world_frame_t>> world_frames;
+   };
+ }
+ #endif
+diff --git a/src/third-party/tclap/tclap/MultiArg.h b/src/third-party/tclap/tclap/MultiArg.h
+index 34bb2d7..c612a25 100644
+--- a/src/third-party/tclap/tclap/MultiArg.h
++++ b/src/third-party/tclap/tclap/MultiArg.h
+@@ -225,7 +225,7 @@ private:
+ 	/**
+ 	 * Prevent accidental copying
+ 	 */
+-	MultiArg<T>(const MultiArg<T>& rhs);
++	MultiArg(const MultiArg<T>& rhs);
+ 	MultiArg<T>& operator=(const MultiArg<T>& rhs);
+ 
+ };
+diff --git a/src/third-party/tclap/tclap/ValueArg.h b/src/third-party/tclap/tclap/ValueArg.h
+index 7ac2952..e4c120d 100644
+--- a/src/third-party/tclap/tclap/ValueArg.h
++++ b/src/third-party/tclap/tclap/ValueArg.h
+@@ -240,7 +240,7 @@ private:
+        /**
+         * Prevent accidental copying
+         */
+-       ValueArg<T>(const ValueArg<T>& rhs);
++       ValueArg(const ValueArg<T>& rhs);
+        ValueArg<T>& operator=(const ValueArg<T>& rhs);
+ };
+ 

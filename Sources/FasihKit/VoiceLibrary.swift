@@ -1,0 +1,210 @@
+import FasihEngine
+import Foundation
+
+/// A Fasih voice: bundled with the app or installed from Fasih's voice packs.
+public struct FasihVoice: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var name: String
+    public var nameArabic: String
+    public var gender: String
+    /// "ar", "en" or "fr".
+    public var language: String
+    public var description: String
+    public var version: String?
+    public var bundled: Bool
+
+    public var isArabic: Bool { language == "ar" }
+    public var isFemale: Bool { gender == "female" }
+
+    /// The name in the interface's language.
+    public var displayName: String {
+        (Locale.preferredLanguages.first ?? "").hasPrefix("ar") ? nameArabic : name
+    }
+}
+
+/// An entry of Fasih's published voice packs (voices.json of its "voices" release).
+public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var name: String
+    public var name_ar: String
+    public var gender: String
+    public var description: String
+    public var version: String
+    public var dataUrl: String
+    public var dataMd5: String
+    public var size: Int
+    public var language: String?
+    public var sample: Bool?
+
+    public var voice: FasihVoice {
+        FasihVoice(id: id, name: name, nameArabic: name_ar, gender: gender, language: language ?? (id == "evan" ? "en" : "ar"),
+                   description: description, version: version, bundled: false)
+    }
+}
+
+/// A voice of RHVoice's own catalogue (other languages), installed from the app.
+public struct CatalogVoiceInfo: Codable, Hashable, Sendable {
+    public var languageID: String
+    public var languageName: String
+    public var voiceID: String
+    public var voiceName: String
+    public var version: String
+    public var languageVersion: String
+
+    public init(languageID: String, languageName: String, voiceID: String, voiceName: String, version: String,
+                languageVersion: String) {
+        self.languageID = languageID
+        self.languageName = languageName
+        self.voiceID = voiceID
+        self.voiceName = voiceName
+        self.version = version
+        self.languageVersion = languageVersion
+    }
+}
+
+/// Everything installed, and the folders the engine is given for it.
+public final class VoiceLibrary: @unchecked Sendable {
+    public static let shared = VoiceLibrary()
+    let paths = FasihPaths.shared
+    private let lock = NSLock()
+
+    struct Catalog: Codable {
+        struct Bundled: Codable { var id, name, name_ar, gender, language, description: String }
+        var bundled: [Bundled]
+        var packs: PackList
+    }
+    public struct PackList: Codable, Sendable { public var version: Int; public var voices: [VoicePack] }
+
+    private lazy var catalog: Catalog? = {
+        guard let d = try? Data(contentsOf: paths.data.appendingPathComponent("catalog.json")) else { return nil }
+        return try? JSONDecoder().decode(Catalog.self, from: d)
+    }()
+
+    /// The voice packs as bundled (used when the network is not available).
+    public var bundledPackList: PackList { catalog?.packs ?? PackList(version: 1, voices: []) }
+
+    /// The voices bundled with the app (Aseel, Riad, Elise and the English Bdl).
+    public var bundledVoices: [FasihVoice] {
+        (catalog?.bundled ?? []).map {
+            FasihVoice(id: $0.id, name: $0.name, nameArabic: $0.name_ar, gender: $0.gender, language: $0.language,
+                       description: $0.description, version: nil, bundled: true)
+        }
+    }
+
+    /// Fasih voice packs installed from the app.
+    public var installedPacks: [VoicePack] {
+        let fm = FileManager.default
+        guard let dirs = try? fm.contentsOfDirectory(at: paths.packs, includingPropertiesForKeys: nil) else { return [] }
+        return dirs.compactMap { d in
+            guard let data = try? Data(contentsOf: d.appendingPathComponent("pack.json")),
+                  let p = try? JSONDecoder().decode(VoicePack.self, from: data),
+                  fm.fileExists(atPath: d.appendingPathComponent("variants/base.data").path) else { return nil }
+            return p
+        }.sorted { $0.name < $1.name }
+    }
+
+    /// RHVoice catalogue voices installed from the app.
+    public var installedCatalogVoices: [CatalogVoiceInfo] {
+        guard let dirs = try? FileManager.default.contentsOfDirectory(at: paths.catalogVoices, includingPropertiesForKeys: nil)
+        else { return [] }
+        return dirs.compactMap { d in
+            (try? Data(contentsOf: d.appendingPathComponent("info.json"))).flatMap { try? JSONDecoder().decode(CatalogVoiceInfo.self, from: $0) }
+        }
+    }
+
+    /// Every Fasih voice the user has, bundled first (Aseel, Riad), then the downloaded ones.
+    public var allVoices: [FasihVoice] { bundledVoices + installedPacks.map(\.voice) }
+    /// The voices offered to the system (VoiceOver, Spoken Content): the Arabic ones.
+    public var arabicVoices: [FasihVoice] { allVoices.filter(\.isArabic) }
+
+    // MARK: - engine folders
+
+    /// The source of a Fasih voice: its folder in the bundle, or its unpacked pack.
+    func source(of voice: FasihVoice) -> URL {
+        voice.bundled ? paths.data.appendingPathComponent("voices/\(voice.name)")
+                      : paths.packs.appendingPathComponent(voice.id)
+    }
+
+    /// The folder RHVoice reads a Fasih voice from, for these quality settings: the bundle
+    /// itself for a bundled voice at the default settings, else a copy written for them.
+    /// Writes the copy when it is missing or stale (`write: false` only looks).
+    public func engineFolder(for voice: FasihVoice, quality: VoiceQuality, write: Bool = true) -> URL? {
+        if voice.name == "Bdl" { return source(of: voice) }
+        if voice.bundled && quality == VoiceQuality() { return source(of: voice) }
+        let out = paths.builtVoices.appendingPathComponent(voice.name)
+        let pack = voice.bundled ? Self.bundledAsPack(source(of: voice)) : source(of: voice)
+        if VoiceWriter.isCurrent(output: out, quality: quality, packVersion: voice.version) { return out }
+        guard write else { return voice.bundled ? source(of: voice) : nil }
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            try VoiceWriter.write(pack: pack, output: out, quality: quality, packVersion: voice.version)
+            paths.unprotect(out, recursive: true)
+            return out
+        } catch {
+            // a bundled voice can always speak from the bundle, as it was trained
+            return voice.bundled ? source(of: voice) : nil
+        }
+    }
+
+    /// A bundled voice keeps its base model as 24000/voice.data (not duplicated in variants);
+    /// this presents it to VoiceWriter in a voice pack's layout through a folder of links.
+    static func bundledAsPack(_ dir: URL) -> URL {
+        let fm = FileManager.default
+        let tmp = FasihPaths.shared.caches.appendingPathComponent("bundled-" + dir.lastPathComponent)
+        try? fm.removeItem(at: tmp)
+        try? fm.createDirectory(at: tmp.appendingPathComponent("data/24000"), withIntermediateDirectories: true)
+        try? fm.createDirectory(at: tmp.appendingPathComponent("variants"), withIntermediateDirectories: true)
+        try? fm.createSymbolicLink(at: tmp.appendingPathComponent("data/voice.info"), withDestinationURL: dir.appendingPathComponent("voice.info"))
+        try? fm.createSymbolicLink(at: tmp.appendingPathComponent("data/24000/bpf.txt"), withDestinationURL: dir.appendingPathComponent("24000/bpf.txt"))
+        try? fm.createSymbolicLink(at: tmp.appendingPathComponent("variants/base.data"), withDestinationURL: dir.appendingPathComponent("24000/voice.data"))
+        if let files = try? fm.contentsOfDirectory(at: dir.appendingPathComponent("variants"), includingPropertiesForKeys: nil) {
+            for f in files {
+                try? fm.createSymbolicLink(at: tmp.appendingPathComponent("variants/" + f.lastPathComponent), withDestinationURL: f)
+            }
+        }
+        return tmp
+    }
+
+    /// Writes every voice for these settings (the add-on does it 1.5 s after the last change).
+    public func prepareAll(quality: VoiceQuality) {
+        for v in allVoices { _ = engineFolder(for: v, quality: quality) }
+    }
+
+    /// Whether any voice can take Sharpening (its patch built in): the setting is shown only then.
+    public var hasSharpening: Bool {
+        allVoices.contains { VoiceWriter.hasSharpening(pack: source(of: $0)) }
+    }
+
+    /// The folders given to RHVoice: languages, then voices.
+    public func resourcePaths(quality: VoiceQuality, write: Bool = true) -> [String] {
+        var out: [String] = []
+        for lang in ["Arabic", "English", "French"] {
+            out.append(paths.data.appendingPathComponent("languages/" + lang).path)
+        }
+        for v in allVoices {
+            if let f = engineFolder(for: v, quality: quality, write: write) { out.append(f.path) }
+        }
+        // RHVoice catalogue voices each come with their language; a language is given once
+        // (the newest copy), and English keeps Fasih's own (with its larger lexicon)
+        var languages: [String: (version: [Int], path: String)] = [:]
+        for c in installedCatalogVoices {
+            let d = paths.catalogVoices.appendingPathComponent("\(c.languageID)-\(c.voiceID)")
+            out.append(d.appendingPathComponent("data").path)
+            guard !["english", "arabic", "french"].contains(c.languageID.lowercased()) else { continue }
+            let v = c.languageVersion.split(separator: ".").map { Int($0) ?? 0 }
+            if let have = languages[c.languageID], !have.version.lexicographicallyPrecedes(v) { continue }
+            languages[c.languageID] = (v, d.appendingPathComponent("langdata").path)
+        }
+        out.insert(contentsOf: languages.values.map(\.path).sorted(), at: 3)
+        return out
+    }
+
+    /// Changes whenever the engine must be created again (voices installed or removed,
+    /// quality settings changed).
+    public func generation(quality: VoiceQuality) -> String {
+        let packs = installedPacks.map { "\($0.id)@\($0.version)" }.joined(separator: ",")
+        let cat = installedCatalogVoices.map { "\($0.languageID)-\($0.voiceID)@\($0.version)" }.joined(separator: ",")
+        return quality.stamp + "|" + packs + "|" + cat
+    }
+}

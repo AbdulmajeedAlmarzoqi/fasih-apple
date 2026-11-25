@@ -1,0 +1,45 @@
+import FasihPBT
+import Foundation
+
+/// The pipeline's view of PlanetBlindTech's components (`pbt/dictionary_manager.py` and
+/// `pbt/pbt_textnorm.py`, ported in FasihPBT): the default dictionary and emoji names,
+/// loaded once, and the user's pronunciation dictionary, which can be replaced at any time.
+final class PBTAdapter: @unchecked Sendable {
+    private let resources: URL
+    private let lock = NSLock()
+    private var user = UserDictionary(entries: [])
+    private lazy var dm: DictionaryManager = DictionaryManager(resourcesDirectory: resources)
+
+    init(resources: URL) { self.resources = resources }
+
+    /// Loads the default dictionaries (on first use otherwise).
+    var ready: Bool {
+        lock.lock(); defer { lock.unlock() }
+        _ = dm
+        return true
+    }
+
+    private var manager: DictionaryManager {
+        lock.lock(); defer { lock.unlock() }
+        return dm
+    }
+
+    func setUserEntries(_ entries: [(original: String, replacement: String)]) {
+        let u = UserDictionary(entries: entries.map { UserDictionaryEntry(original: $0.original, replacement: $0.replacement) })
+        lock.lock(); user = u; lock.unlock()
+    }
+
+    func applyUserDictionary(_ text: String) -> String {
+        lock.lock(); let u = user; lock.unlock()
+        return u.applyUserDictionary(text)
+    }
+
+    func applyDefaultRules(_ text: String) -> String { manager.applyDefaultRules(text) }
+    func replaceEmojis(_ text: String) -> String { manager.replaceEmojis(text) }
+    func getSingleCharName(_ text: String) -> String { PBTTextNorm.getSingleCharName(text, dictionaries: manager) }
+    func normalizePresentationForms(_ text: String) -> String { PBTTextNorm.normalizePresentationForms(text) }
+    func isPreDiacritizedSpelling(_ text: String) -> Bool { PBTTextNorm.isPreDiacritizedSpelling(text) }
+    func dedupeTanween(_ text: String) -> String { PBTTextNorm.dedupeTanween(text) }
+    func fixBareHamzaVowel(_ text: String) -> String { PBTTextNorm.fixBareHamzaVowel(text) }
+    func swapTanweenFathaAlif(_ text: String) -> String { PBTTextNorm.swapTanweenFathaAlif(text) }
+}

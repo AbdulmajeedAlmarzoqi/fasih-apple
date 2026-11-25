@@ -1,0 +1,65 @@
+# Porting Fasih's Python text pipeline to Swift
+
+Fasih's NVDA add-on prepares every piece of text in Python before RHVoice speaks it.
+On Apple platforms the same pipeline runs in Swift, inside the app and inside the
+speech-synthesis extension that VoiceOver loads. The Swift port must produce **exactly**
+the same text as the Python original, character for character; golden files made from
+the original prove it.
+
+## Where things are
+
+| Python (upstream, read-only) | Swift target |
+|---|---|
+| `upstream/Fasih/addon_src/pbt/dictionary_manager.py`, `pbt_textnorm.py` | `Sources/FasihPBT` |
+| `upstream/Fasih/third_party/claritysynth/ar_textnorm.py` (+ `lib_pure/num2words`, `hijridate`) | `Sources/FasihClarity` |
+| `upstream/Fasih/addon_src/arabic_pipeline.py`, `scripts/ar_prep.py`, `scripts/fr_prep.py`, claritysynth `ar_tashkeel.py` (as patched by `addon_src/patch_tashkeel.py`), `ar_g2p.py` `_merge_user_marks` (as patched by `patch_g2p.py`), the driver helpers in `addon_src/patch_driver.py` | `Sources/FasihText` |
+
+`upstream/` is `/Users/abdulmajeed/Downloads/fasih/upstream` (a sibling of this package).
+The patched Python as it actually runs is in `Tools/reference/build/fasih_ref/` (made by
+`Tools/reference/build_reference.sh`); when the upstream file and a patch disagree, that
+built copy is the truth.
+
+Data files the Python loads are copied to `Resources/Text/` (for example
+`Default-dic.json`, `emojis.json`). Swift code receives the folder URL explicitly (no
+`Bundle.module`): the app and the extension pass their bundle's resource folder, and
+tests pass `<package>/Resources/Text`.
+
+## Rules for the port
+
+1. **Code points, never Characters.** Python strings are sequences of code points. A Swift
+   `Character` is a grapheme cluster, and an Arabic letter with its harakat is one cluster.
+   Iterate `unicodeScalars` (or `String.scalars`), measure with `pyLen`, slice with
+   `s.py(a, b)`. `FasihTextSupport/PyString.swift` has `str` methods with Python semantics
+   (`pyStrip`, `pySplit`, `pyIsAlpha`, `pyCategory`, `pyReplace`, `nfc`/`nfd`, ...).
+2. **Regular expressions go through `PyRegex`** (`re(pattern, flags)`), never directly through
+   `NSRegularExpression` or Swift `Regex`. It rewrites `\w \W \b \B`, character-class
+   literals, stray braces and `(?P<..>)` so ICU behaves like Python's `re` (ICU's `\w`
+   matches harakat, Python's does not: this changes `\b` around every vowelled word).
+   Use its `sub` (Python templates `\1`, `\g<name>`), `search`, `match`, `fullmatch`,
+   `finditer`, `findall`, `split`. Positions (`start`/`end`) are code-point offsets.
+   Write patterns as Swift raw strings `#"..."#` when they contain backslashes; ICU
+   understands `َ`, `\x41`, `\U0001F600` like Python's `re` does.
+   Compile each regex once (`static let`), as the Python compiles at module level.
+3. **Same structure, same names.** Keep each Python function as a Swift function with the
+   same name in camelCase and a doc comment saying which Python function it ports. Keep the
+   original comments that explain *why*. Keep the order of steps exactly.
+4. **Module-level state** (dictionaries loaded once) becomes a `final class` whose data is
+   immutable after loading, so it can be shared between threads (`Sendable`). Options that
+   the Python keeps in module globals become explicit parameters or a value-type options struct.
+5. **No silent improvements.** If the Python has a quirk, port the quirk. If you find a real
+   bug, keep the Python behaviour, and write it down in your report.
+6. **Errors**: where the Python catches an exception and falls back, the Swift falls back the
+   same way (it never throws out of the pipeline). Python code that would raise on an input
+   the golden files contain must be matched by the same fallback result.
+7. **Tests**: each module has golden tests (`Tests/Golden/<module>.<function>.jsonl`, made by
+   `Tools/golden/make_goldens.sh` from `Tests/Corpus/*.txt`). Every case must pass. You may
+   add input lines to a corpus file of your own (`Tests/Corpus/<module>.txt`) and a line to
+   `make_goldens.sh` for them, but do not change the existing corpora or golden files.
+   The reference runs with `Tools/reference/build/venv/bin/python -I Tools/reference/ref.py call <module>.<function> < input.txt`.
+8. **Building in parallel with others**: other people work on other targets of this package
+   at the same time. Only edit files in your own target and test directories (and your own
+   corpus/golden additions). Build and test with your own scratch path, for example
+   `swift test --scratch-path .build-<yourname> --filter <YourTests>`, with
+   `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` set.
+9. **Performance matters**: this code runs between a VoiceOver key press and the first sound.
+   Avoid quadratic work on long strings, recompiling regexes, or rebuilding tables per call.

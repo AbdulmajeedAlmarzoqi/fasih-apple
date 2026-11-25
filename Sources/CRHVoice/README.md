@@ -1,0 +1,67 @@
+# CRHVoice
+
+Fasih's speech engine: RHVoice with Fasih's WORLD vocoder patch, built as a static C/C++ target with no audio
+output, no network code and no compiled-in data or config paths. Swift code does `import CRHVoice` and uses
+RHVoice's C API (`include/RHVoice.h`).
+
+Everything here except this file is produced by `vendor.sh`:
+
+```
+Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihApple/
+```
+
+## Where each part comes from
+
+| Path | Source |
+|---|---|
+| `rhvoice/src/core`, `rhvoice/src/include/core`, `rhvoice/src/hts_engine`, `rhvoice/src/lib/lib.cpp`, `include/RHVoice.h`, `include/RHVoice_common.h` | [RHVoice](https://github.com/RHVoice/RHVoice) at `60c82fb0aedb8daedbd8f2496c73aefc0740d4c2` (the commit in Fasih's `engine/RHVOICE_BASE_COMMIT`; version string 1.19.2), with Fasih's patch applied |
+| `rhvoice/src/core/world` | WORLD (Masanori Morise, BSD: `LICENSE-WORLD.txt`) from Fasih's `engine/world`, placed in `src/core/world` as Fasih's BUILD-NOTES.md says |
+| `rhvoice/src/third-party/utf8`, `rhvoice/src/third-party/rapidxml` | utfcpp and RapidXml (Boost Software License / MIT) from the same RHVoice commit |
+| `boost/boost` | The 440 Boost 1.79 headers the engine includes (only `boost/algorithm/string.hpp`, from `voice.cpp`, and what it pulls in), from RHVoice's boost submodules at the commits that RHVoice commit records. Boost Software License: `boost/LICENSE_1_0.txt` |
+| `rhvoice/patches/rhvoice-world-vocoder.patch` | Fasih at `189563d9f7ba43c73d5f1cb2af1384c5dcc9651b` ([riadassoum/Fasih](https://github.com/riadassoum/Fasih), GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), kept for reference |
+
+The patch applied cleanly (`git apply`) to the base commit. It adds the WORLD vocoder (used when a voice's
+`FULLCONTEXT_FORMAT` contains `WORLD`; `WORLD1` also softens the lows of unvoiced frames), the modulation-spectrum
+postfilter (read from `ms_gain.txt` next to `voice.data`), `ext_<property>` phoneme features for data-only languages,
+and two tclap fixes (tclap is not vendored: only RHVoice's command-line tools use it).
+
+## What differs from a plain RHVoice build
+
+- `rhvoice/src/core/config.h` and `rhvoice/src/include/core/config.h` are the `config.h.in` results: `CONFIG_PATH` and
+  `DATA_PATH` are empty, `ENABLE_SONIC 0` (as in Fasih's Windows DLL and RHVoice's own default builds),
+  `ENABLE_PKG 0` (no voice-download client, no curl), `VERSION` "1.19.2".
+- `RHVoice.h` and `RHVoice_common.h` moved to `include/` with a `module.modulemap`, so the module exposes no C++ header.
+- Not vendored: `src/audio` (playback), `src/pkg`, sonic, MAGE, CLDR, the command-line tools.
+- `units/` holds one file per compiled source. Each includes `units/third_party_warnings.h` and then the source file
+  in `rhvoice/src`, so the warnings below are silenced for this target only, without `unsafeFlags`.
+- Package.swift defines `_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION` (RHVoice derives from
+  `std::unary_function`/`std::binary_function`, removed in C++17) and `_LIBCPP_DISABLE_DEPRECATION_WARNINGS`.
+
+No vendored source file is edited.
+
+## Warnings
+
+Silenced in `units/third_party_warnings.h` after review; none is a problem for these builds:
+
+- `-Wshorten-64-to-32` (94): counts, lengths and sample rates stored in `int`/`unsigned`, all far below 2^31.
+- `-Wtautological-compare`: `is_msd[j] != is_msd[j]` in `HTS_model.c` (upstream hts_engine), only reached when one
+  engine loads several voice files; RHVoice loads one.
+- `-Wincompatible-pointer-types-discards-qualifiers`: `HTS_fwrite_little_endian`, big-endian path only.
+- `-Wlogical-op-parentheses`: `userdict.cpp`, the grouping is the intended one.
+- `-Wnull-character`: a NUL byte at the end of `hts_labeller.cpp`.
+- `-Wdeprecated-declarations`, `-Wdeprecated-builtins`: `sprintf` and `__has_trivial_copy` in Boost 1.79.
+
+## Using it
+
+- `RHVoice_init_params.config_path` must be a non-empty path (it may not exist): with no compiled-in path,
+  NULL or "" makes `RHVoice_new_tts_engine` return NULL. RHVoice only reads `RHVoice.conf` and `dicts/<Language>/` there.
+- Give either `data_path` (a directory with `languages/` and `voices/`) or `resource_paths` (NULL-terminated; each a
+  language directory with `language.info` or a voice directory with `voice.info`, anywhere, read-only is fine), or both.
+- A voice directory holds `voice.info`, `voice.params` (`beta`, `gain`, `rate`, ...) and `24000/` with `voice.data`,
+  `bpf.txt` and, for the modulation postfilter, `ms_gain.txt`.
+- `RHVoice_speak` is synchronous: every callback runs on the calling thread before it returns. Returning 0 from
+  `play_speech` stops synthesis at once (RHVoice_speak still returns 1; `done` is not called).
+- The environment variables `RHVOICE_DATA_PATH`/`RHVOICE_CONFIG_PATH` replace NULL paths, and `RHVOICE_DUMP_MGC`
+  (Fasih's debugging aid) appends spectra to the file it names; none is set in an app.
+
+`Tests/CRHVoiceTests` lays out Fasih's release data and exercises all of this.

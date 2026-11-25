@@ -1,0 +1,106 @@
+import Foundation
+
+/// Where Fasih's files are.
+///
+/// * The bundled data (languages, the bundled voices, the diacritizers' models, the
+///   dictionaries) lives in the speech extension's bundle, which VoiceOver loads; the app
+///   reads it from its embedded extension.
+/// * Everything written (settings, the pronunciation dictionary, downloaded voices, voices
+///   rewritten for other quality settings) lives in the App Group container, shared by the
+///   app and the extension. These files are written without data protection: VoiceOver
+///   starts the extension before the first unlock after a restart, when protected files
+///   cannot be read, and a screen reader must speak from the lock screen.
+public final class FasihPaths: @unchecked Sendable {
+    public static let appGroup = "group.com.abdulmajeedalmarzoqi.fasih"
+    public static let extensionName = "FasihSynth.appex"
+    public static let shared = FasihPaths()
+
+    /// For tests and command-line tools: the folders to use instead of the bundle's.
+    public static var overrideBundleData: URL?
+    public static var overrideSupport: URL?
+
+    /// The folder holding FasihData, Models and Text.
+    public lazy var resources: URL = {
+        if let o = Self.overrideBundleData { return o }
+        let main = Bundle.main
+        if main.bundleURL.pathExtension == "appex", let r = main.resourceURL { return r }
+        if let plugins = main.builtInPlugInsURL,
+           let ext = Bundle(url: plugins.appendingPathComponent(Self.extensionName)),
+           let r = ext.resourceURL, FileManager.default.fileExists(atPath: r.appendingPathComponent("FasihData").path) {
+            return r
+        }
+        return main.resourceURL ?? main.bundleURL
+    }()
+
+    public var data: URL { resources.appendingPathComponent("FasihData") }
+    public var models: URL { resources.appendingPathComponent("Models") }
+    public var text: URL { resources.appendingPathComponent("Text") }
+
+    /// Whether the App Group is available (it is not when an app is re-signed without it).
+    public private(set) lazy var hasAppGroup: Bool =
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup) != nil
+
+    /// `<group>/Library/Application Support/Fasih`.
+    public lazy var supportDirectory: URL = {
+        let fm = FileManager.default
+        let base: URL
+        if let o = Self.overrideSupport {
+            base = o
+        } else if let group = fm.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup) {
+            base = group.appendingPathComponent("Library/Application Support/Fasih", isDirectory: true)
+        } else {
+            base = (fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory)
+                .appendingPathComponent("Fasih", isDirectory: true)
+        }
+        createUnprotectedDirectory(base)
+        return base
+    }()
+
+    /// Voices written for non-default quality settings: one folder per voice.
+    public var builtVoices: URL { sub("Voices") }
+    /// Fasih voice packs downloaded from its "voices" release, as unpacked.
+    public var packs: URL { sub("Packs") }
+    /// RHVoice catalogue voices (other languages), as unpacked.
+    public var catalogVoices: URL { sub("RHVoice") }
+    /// A writable folder RHVoice may use as its data path.
+    public var engineData: URL { sub("Engine") }
+    public var caches: URL { sub("Caches") }
+
+    private func sub(_ name: String) -> URL {
+        let u = supportDirectory.appendingPathComponent(name, isDirectory: true)
+        createUnprotectedDirectory(u)
+        return u
+    }
+
+    public func createUnprotectedDirectory(_ url: URL) {
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: url.path) {
+            try? fm.createDirectory(at: url, withIntermediateDirectories: true)
+        }
+        unprotect(url)
+    }
+
+    /// Writes a file in one step, readable before the first unlock.
+    public func writeUnprotected(_ data: Data, to url: URL) {
+        createUnprotectedDirectory(url.deletingLastPathComponent())
+        #if os(iOS) || os(visionOS)
+        try? data.write(to: url, options: [.atomic, .noFileProtection])
+        #else
+        try? data.write(to: url, options: .atomic)
+        #endif
+        unprotect(url)
+    }
+
+    /// Takes data protection off a file or folder (and everything in a folder).
+    public func unprotect(_ url: URL, recursive: Bool = false) {
+        #if os(iOS) || os(visionOS)
+        let fm = FileManager.default
+        try? fm.setAttributes([.protectionKey: FileProtectionType.none], ofItemAtPath: url.path)
+        if recursive, let e = fm.enumerator(at: url, includingPropertiesForKeys: nil) {
+            for case let u as URL in e {
+                try? fm.setAttributes([.protectionKey: FileProtectionType.none], ofItemAtPath: u.path)
+            }
+        }
+        #endif
+    }
+}

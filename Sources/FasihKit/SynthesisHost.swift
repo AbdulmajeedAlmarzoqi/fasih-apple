@@ -1,0 +1,110 @@
+import FasihEngine
+import FasihText
+import Foundation
+import os
+
+let log = Logger(subsystem: "com.abdulmajeedalmarzoqi.fasih", category: "speech")
+
+/// The engine as one process uses it (the speech extension, or the app for its own speech).
+/// It is created on first use and created again when voices or quality settings change;
+/// requests are spoken one at a time on a dedicated high-priority queue.
+public final class SynthesisHost: @unchecked Sendable {
+    public static let shared = SynthesisHost()
+
+    private let queue = DispatchQueue(label: "com.abdulmajeedalmarzoqi.fasih.speech", qos: .userInteractive)
+    private let stateLock = NSLock()
+    private var engine: SpeechEngine?
+    private var generation = ""
+    private var pipeline: ArabicPipeline?
+    private var current: CancelToken?
+
+    private init() {}
+
+    /// The text pipeline (dictionaries, Rawi, Barq), loaded once per process.
+    public func textPipeline() -> ArabicPipeline {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        if let pipeline { return pipeline }
+        let p = ArabicPipeline(textResources: FasihPaths.shared.text, models: FasihPaths.shared.models)
+        let dict = PronunciationDictionary.shared
+        p.setUserDictionary(dict.entries.map { ($0.original, $0.replacement) }, stamp: dict.stamp)
+        pipeline = p
+        return p
+    }
+
+    /// The engine for the current voices and settings (created again if they changed).
+    public func currentEngine(settings: FasihSettings) -> SpeechEngine? {
+        let library = VoiceLibrary.shared
+        let gen = library.generation(quality: settings.quality)
+        stateLock.lock()
+        if let engine, gen == generation {
+            stateLock.unlock()
+            return engine
+        }
+        stateLock.unlock()
+        let pipeline = textPipeline()
+        let paths = library.resourcePaths(quality: settings.quality)
+        let started = Date()
+        let e = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: paths, pipeline: pipeline)
+        log.notice("engine created in \(Int(Date().timeIntervalSince(started) * 1000)) ms with \(e?.voices.count ?? 0) voices")
+        stateLock.lock()
+        engine = e
+        generation = gen
+        stateLock.unlock()
+        return e
+    }
+
+    /// Loads everything the first utterance needs, off the caller's thread: the text
+    /// pipeline (Rawi or Barq warmed with a word), the engine, and the voices about to speak.
+    public func preload(voice: String? = nil) {
+        queue.async {
+            let settings = SettingsStore.shared.current
+            let pipeline = self.textPipeline()
+            pipeline.preload(options: settings.pipelineOptions)
+            guard let engine = self.currentEngine(settings: settings) else { return }
+            let primary = voice ?? settings.voice
+            engine.warm([primary, engine.secondaryVoice(settings.speakOptions(forSystem: true))])
+        }
+    }
+
+    /// Speaks a request; `sink` receives the audio on the speech queue, then `completion`
+    /// runs (also when cancelled). Starting a request cancels the one before it.
+    @discardableResult
+    public func speak(_ sequence: SpeechSequence, voice: String?, secondaryVoice: String? = nil, forSystem: Bool, sink: SpeechSink,
+                      completion: @escaping @Sendable (Bool) -> Void) -> CancelToken {
+        let token = CancelToken()
+        stateLock.lock()
+        current?.cancel()
+        current = token
+        stateLock.unlock()
+        queue.async {
+            guard !token.isCancelled else { completion(false); return }
+            let settings = SettingsStore.shared.current
+            guard let engine = self.currentEngine(settings: settings) else { completion(false); return }
+            // the user's dictionary, rebuilt when the app changed it
+            let dict = PronunciationDictionary.shared
+            self.textPipeline().setUserDictionary(dict.entries.map { ($0.original, $0.replacement) }, stamp: dict.stamp)
+            let primary = Self.resolve(voice ?? settings.voice, in: engine)
+            var options = settings.speakOptions(forSystem: forSystem)
+            if let secondaryVoice { options.secondaryVoice = secondaryVoice }
+            engine.speak(sequence, primary: primary, options: options, sink: sink, cancel: token)
+            completion(!token.isCancelled)
+        }
+        return token
+    }
+
+    /// Stops what is being spoken.
+    public func cancel() {
+        stateLock.lock()
+        current?.cancel()
+        stateLock.unlock()
+    }
+
+    /// An Arabic voice the engine has: the one asked for, else Aseel, Riad, Jamal, else the first
+    /// (the add-on's fallback when a voice is not installed).
+    static func resolve(_ name: String, in engine: SpeechEngine) -> String {
+        let ar = engine.arabicVoices.map(\.name)
+        if ar.contains(name) { return name }
+        return ["Aseel", "Riad", "Jamal"].first(where: ar.contains) ?? ar.first ?? name
+    }
+}

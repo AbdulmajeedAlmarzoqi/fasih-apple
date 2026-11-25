@@ -5,14 +5,58 @@ import PackageDescription
 
 let package = Package(
     name: "FasihKit",
-    platforms: [.iOS(.v17), .macOS(.v14), .visionOS(.v1)],
+    platforms: [.iOS(.v18), .macOS(.v15), .visionOS(.v2)],
     products: [
         .library(name: "FasihText", targets: ["FasihText"]),
+        .library(name: "FasihEngine", targets: ["FasihEngine"]),
+        .library(name: "FasihKit", targets: ["FasihKit"]),
     ],
     targets: [
-        // Fasih's Arabic/French text pipeline, ported from the NVDA add-on's Python.
-        .target(name: "FasihText", path: "Sources/FasihText"),
-        .testTarget(name: "FasihTextTests", dependencies: ["FasihText"], path: "Tests/FasihTextTests"),
+        // Python `re` / `str` semantics for the ported code (PyRegex, PyString).
+        .target(name: "FasihTextSupport", path: "Sources/FasihTextSupport"),
+        // PlanetBlindTech's Arabic components (pbt/dictionary_manager.py, pbt/pbt_textnorm.py).
+        .target(name: "FasihPBT", dependencies: ["FasihTextSupport"], path: "Sources/FasihPBT"),
+        // ClaritySynth's Arabic text normalization (numbers, dates, currency: ar_textnorm.py).
+        .target(name: "FasihClarity", dependencies: ["FasihTextSupport"], path: "Sources/FasihClarity"),
+        // Rawi, the neural diacritizer (two bidirectional LSTM layers), computed with Accelerate.
+        .target(name: "CRawi", path: "Sources/CRawi",
+                cSettings: [.define("ACCELERATE_NEW_LAPACK"), .unsafeFlags(["-O3"])],
+                linkerSettings: [.linkedFramework("Accelerate")]),
+        // Barq, PlanetBlindTech's tashkeel engine (C++).
+        .target(name: "CBarq", path: "Sources/CBarq",
+                exclude: ["README.md", "LICENSE-GPL-3.0.txt"],
+                sources: ["src"],
+                cxxSettings: [.headerSearchPath("internal"), .unsafeFlags(["-O3", "-Wno-unused-parameter"])]),
+        // Fasih's own pipeline (arabic_pipeline.py, ar_prep.py, fr_prep.py, ar_tashkeel.py, driver helpers).
+        .target(name: "FasihText", dependencies: ["FasihTextSupport", "FasihPBT", "FasihClarity", "CRawi", "CBarq"],
+                path: "Sources/FasihText"),
+        // RHVoice with Fasih's WORLD vocoder / modulation postfilter patch (C API: include/RHVoice.h).
+        // Static, no audio output, no compiled-in paths; see Sources/CRHVoice/README.md.
+        .target(name: "CRHVoice", path: "Sources/CRHVoice",
+                // units/ has one file per RHVoice source: it silences reviewed third-party warnings, then
+                // #includes rhvoice/src/<same path> (no unsafeFlags needed). Both are made by vendor.sh.
+                sources: ["units"],
+                cSettings: [.headerSearchPath("rhvoice/src/include"), .headerSearchPath("rhvoice/src/hts_engine"),
+                            .headerSearchPath("rhvoice/src/core/world"), .headerSearchPath("rhvoice/src/third-party/utf8"),
+                            .headerSearchPath("rhvoice/src/third-party/rapidxml"), .headerSearchPath("boost")],
+                // RHVoice derives from std::unary_function / std::binary_function (removed in C++17)
+                // and std::iterator: keep them, without libc++'s deprecation warnings.
+                cxxSettings: [.define("_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION"),
+                              .define("_LIBCPP_DISABLE_DEPRECATION_WARNINGS")]),
+
+        // The speech engine: SSML from the system, Fasih's driver logic (voices per script,
+        // sentences as utterances), RHVoice, the audio output stage, voice files and settings.
+        .target(name: "FasihEngine", dependencies: ["FasihText", "FasihTextSupport", "CRHVoice"], path: "Sources/FasihEngine"),
+
+        // What the app and its speech extension share: settings and the pronunciation
+        // dictionary in the App Group, the voice library, the engine host, system voices.
+        .target(name: "FasihKit", dependencies: ["FasihEngine", "FasihText"], path: "Sources/FasihKit"),
+
+        .testTarget(name: "FasihEngineTests", dependencies: ["FasihEngine", "FasihText", "FasihKit"], path: "Tests/FasihEngineTests"),
+        .testTarget(name: "FasihTextTests", dependencies: ["FasihText", "FasihTextSupport"], path: "Tests/FasihTextTests"),
+        .testTarget(name: "FasihPBTTests", dependencies: ["FasihPBT", "FasihTextSupport"], path: "Tests/FasihPBTTests"),
+        .testTarget(name: "FasihClarityTests", dependencies: ["FasihClarity", "FasihTextSupport"], path: "Tests/FasihClarityTests"),
+        .testTarget(name: "CRHVoiceTests", dependencies: ["CRHVoice"], path: "Tests/CRHVoiceTests"),
     ],
     swiftLanguageModes: [.v5],
     cLanguageStandard: .c11,

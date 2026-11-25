@@ -1,0 +1,135 @@
+import FasihEngine
+import FasihText
+import Foundation
+
+/// Every setting of Fasih's NVDA add-on that applies on Apple platforms, in one value.
+/// Stored as JSON in the App Group container, so the app writes it and the speech
+/// extension (which VoiceOver loads) reads it.
+public struct FasihSettings: Codable, Equatable, Sendable {
+    /// The voice the app itself speaks with (VoiceOver picks its own in Settings).
+    public var voice: String = "Aseel"
+    /// Secondary voice for non-Arabic text; nil is "Automatic (a voice in the app's language, else English)".
+    public var secondaryVoice: String?
+    /// Rate, pitch, volume (0...100, 50 = the voice's default) and rate boost, for the app's
+    /// own speech; VoiceOver brings its own rate, pitch and volume.
+    public var rate: Int = 50
+    public var pitch: Int = 50
+    public var volume: Int = 50
+    public var rateBoost = false
+    /// Clarity, Breathiness, Sharpening, Consonant repair, Modulation postfilter.
+    public var quality = VoiceQuality()
+    /// Read emojis and symbols by name.
+    public var readEmojis = true
+    /// Pausal ending (waqf) at the end of sentences.
+    public var pausalEnding = true
+    /// Full case endings (classical reading).
+    public var fullCaseEndings = false
+    /// Mixed Arabic and Latin text.
+    public var mixedPriority: ArabicPipeline.MixedPriority = .auto
+    /// Diacritizer: Rawi (most accurate) or Barq (fastest).
+    public var diacritizer: DiacritizerKind = .rawi
+    /// Start speaking without leading silence.
+    public var trimLeadingSilence = true
+    /// Fasih's voices also read text the system marks as English, French... (as in NVDA);
+    /// off: VoiceOver reads it with its own voice for that language.
+    public var readOtherLanguages = true
+    /// Check for updates automatically (once a day), and offer beta versions.
+    public var checkForUpdatesAutomatically = true
+    public var includeBetas = false
+    /// Last automatic check, so it runs at most once a day.
+    public var lastUpdateCheck: Date?
+    /// A version the user chose to skip.
+    public var skippedVersion: String?
+
+    public init() {}
+
+    // Decoding tolerates settings written by an older or newer version: unknown keys are
+    // ignored and missing ones keep their defaults.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = FasihSettings()
+        func v<T: Decodable>(_ k: CodingKeys, _ def: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? nil ?? def }
+        voice = v(.voice, d.voice)
+        secondaryVoice = (try? c.decodeIfPresent(String.self, forKey: .secondaryVoice)) ?? nil
+        rate = v(.rate, d.rate)
+        pitch = v(.pitch, d.pitch)
+        volume = v(.volume, d.volume)
+        rateBoost = v(.rateBoost, d.rateBoost)
+        quality = v(.quality, d.quality)
+        readEmojis = v(.readEmojis, d.readEmojis)
+        pausalEnding = v(.pausalEnding, d.pausalEnding)
+        fullCaseEndings = v(.fullCaseEndings, d.fullCaseEndings)
+        mixedPriority = v(.mixedPriority, d.mixedPriority)
+        diacritizer = v(.diacritizer, d.diacritizer)
+        trimLeadingSilence = v(.trimLeadingSilence, d.trimLeadingSilence)
+        readOtherLanguages = v(.readOtherLanguages, d.readOtherLanguages)
+        checkForUpdatesAutomatically = v(.checkForUpdatesAutomatically, d.checkForUpdatesAutomatically)
+        includeBetas = v(.includeBetas, d.includeBetas)
+        lastUpdateCheck = (try? c.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)) ?? nil
+        skippedVersion = (try? c.decodeIfPresent(String.self, forKey: .skippedVersion)) ?? nil
+    }
+
+    /// The text pipeline's options (`arabic_pipeline.options`).
+    public var pipelineOptions: ArabicPipeline.Options {
+        var o = ArabicPipeline.Options()
+        o.readEmojis = readEmojis
+        o.pausalEnding = pausalEnding
+        o.fullCase = fullCaseEndings
+        o.mixedPriority = mixedPriority
+        o.diacritizer = diacritizer
+        return o
+    }
+
+    /// The engine's options for one utterance; `forSystem` requests carry their own prosody.
+    public func speakOptions(forSystem: Bool) -> SpeakOptions {
+        var o = SpeakOptions()
+        o.secondaryVoice = secondaryVoice
+        o.pipeline = pipelineOptions
+        o.trimLeadingSilence = trimLeadingSilence
+        o.params = forSystem ? SynthParams() : .nvda(rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost)
+        return o
+    }
+}
+
+/// The settings file, shared between the app and the extension.
+public final class SettingsStore: @unchecked Sendable {
+    public static let shared = SettingsStore()
+    private let lock = NSLock()
+    private var cached = FasihSettings()
+    private var cachedStamp: Date?
+
+    var url: URL { FasihPaths.shared.supportDirectory.appendingPathComponent("settings.json") }
+
+    /// The current settings, re-read when the file changed (another process wrote it).
+    public var current: FasihSettings {
+        lock.lock()
+        defer { lock.unlock() }
+        let date = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
+        if date != cachedStamp {
+            cachedStamp = date
+            if let data = try? Data(contentsOf: url), let s = try? JSONDecoder().decode(FasihSettings.self, from: data) {
+                cached = s
+            } else if date == nil {
+                cached = FasihSettings()
+            }
+        }
+        return cached
+    }
+
+    public func save(_ settings: FasihSettings) {
+        lock.lock()
+        defer { lock.unlock() }
+        cached = settings
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? enc.encode(settings) else { return }
+        FasihPaths.shared.writeUnprotected(data, to: url)
+        cachedStamp = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
+    }
+
+    public func update(_ change: (inout FasihSettings) -> Void) {
+        var s = current
+        change(&s)
+        save(s)
+    }
+}
