@@ -106,13 +106,37 @@ public struct ZipArchive {
         return try contents(of: e)
     }
 
-    /// Unpacks everything into `folder` (paths that would leave it are refused).
+    /// The components of an entry's path inside the archive, or nil when the path could
+    /// leave the destination folder: an absolute path, a `..` component, a drive letter
+    /// or a NUL. Backslashes count as separators, as Windows archivers write them.
+    ///
+    /// The check is made on the name alone. Comparing standardized file URLs instead is
+    /// unreliable: standardizing drops a leading `/private` only from paths that already
+    /// exist, so an existing folder in `/private/var/...` (every app container on iPhone
+    /// and iPad) and a file about to be created in it no longer share a prefix.
+    static func safeComponents(of path: String) -> [String]? {
+        if path.contains("\0") { return nil }
+        let normalized = path.replacingOccurrences(of: "\\", with: "/")
+        if normalized.hasPrefix("/") { return nil }
+        var parts: [String] = []
+        for part in normalized.split(separator: "/", omittingEmptySubsequences: true) {
+            if part == "." { continue }
+            if part == ".." { return nil }
+            // "C:" at the start: a Windows drive
+            if parts.isEmpty, part.count == 2, part.last == ":", part.first?.isLetter == true { return nil }
+            parts.append(String(part))
+        }
+        return parts
+    }
+
+    /// Unpacks everything into `folder` (entries whose paths would leave it are refused).
     public func extract(to folder: URL) throws {
         let fm = FileManager.default
-        let root = folder.standardizedFileURL.path
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         for e in entries {
-            let target = folder.appendingPathComponent(e.path).standardizedFileURL
-            guard target.path.hasPrefix(root + "/") || target.path == root else { throw ZipError.unsafePath(e.path) }
+            guard let parts = Self.safeComponents(of: e.path) else { throw ZipError.unsafePath(e.path) }
+            if parts.isEmpty { continue }   // the archive's own root
+            let target = parts.reduce(folder) { $0.appendingPathComponent($1) }
             if e.isDirectory {
                 try fm.createDirectory(at: target, withIntermediateDirectories: true)
                 continue
