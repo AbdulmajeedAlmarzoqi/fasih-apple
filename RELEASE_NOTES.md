@@ -1,5 +1,14 @@
 # Release Notes
 
+## Fasih 1.0 (3)
+
+This update improves spelling with VoiceOver on iOS 26 and earlier, so letters are no longer read with "hidden symbol" around them. It also includes the following improvements and bug fixes:
+
+- Percentages written with the Arabic percent sign, or with the sign before the number, are read correctly.
+- Digits that VoiceOver spells out are read one by one.
+- Fixes an issue where pressing Return didn't add a pronunciation dictionary entry on Mac.
+- Improves stability.
+
 ## Fasih 1.0 (2)
 
 This update fixes an issue that could prevent voices from downloading on iPhone and iPad.
@@ -11,6 +20,15 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 ---
 
 # ملاحظات الإصدار
+
+## فصيح 1.0 (3)
+
+يُحسّن هذا التحديث تهجئة الحروف مع التعليق الصوتي في iOS 26 والإصدارات الأقدم، فلم تعد الحروف تُقرأ وحولها عبارة "رمز مخفي". ويتضمن أيضًا التحسينات وإصلاحات الأخطاء التالية:
+
+- قراءة النسب المئوية قراءة صحيحة عند كتابتها بعلامة النسبة العربية أو بكتابة العلامة قبل الرقم.
+- قراءة الأرقام التي يتهجّاها التعليق الصوتي رقمًا رقمًا.
+- إصلاح مشكلة كانت تمنع إضافة مدخل إلى قاموس النطق بالضغط على مفتاح الإدخال على Mac.
+- تحسين الثبات.
 
 ## فصيح 1.0 (2)
 

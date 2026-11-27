@@ -7,7 +7,7 @@ extension Color {
     /// Increase Contrast (the asset catalogue holds the variants).
     static let fasihAccent = Color("AccentColor")
     static let fasihDeep = Color("FasihDeep")
-    #if os(iOS) || os(visionOS)
+    #if os(iOS)
     static let fasihBackground = Color(uiColor: .systemGroupedBackground)
     static let fasihCard = Color(uiColor: .secondarySystemGroupedBackground)
     static let fasihField = Color(uiColor: .tertiarySystemGroupedBackground)
@@ -25,9 +25,10 @@ extension View {
 }
 
 extension ShapeStyle where Self == Color {
-    /// Secondary text with more contrast than `.secondary` (at least 4.5:1 on the cards,
-    /// in light and dark mode).
-    static var fasihSecondary: Color { Color.primary.opacity(0.72) }
+    /// Secondary text with more contrast than `.secondary`: at least 4.5:1 on the cards, in
+    /// light and dark mode, also for the thin strokes of Arabic-Indic digits and dotted
+    /// abbreviations (م.ب.) at subheadline size.
+    static var fasihSecondary: Color { Color.primary.opacity(0.8) }
 }
 
 /// A rounded panel.
@@ -98,7 +99,7 @@ extension View {
     /// Plain buttons inside a list row each take only their own touches (on iOS a touch on
     /// a row runs every button in it otherwise; VoiceOver activates one element either way).
     func rowButtons() -> some View {
-        #if os(iOS) || os(visionOS)
+        #if os(iOS)
         buttonStyle(.borderless)
         #else
         self

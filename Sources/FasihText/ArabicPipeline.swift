@@ -103,6 +103,42 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// hyphen): the voice read them as breaks inside a word.
     static let invisible = re("[\u{00AD}\u{061C}\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{2064}\u{2066}-\u{2069}\u{FEFF}]")
     static let tatweel = "\u{0640}"
+
+    /// Whether `c` is one of the `invisible` characters.
+    public static func isInvisible(_ c: Unicode.Scalar) -> Bool {
+        switch c.value {
+        case 0x00AD, 0x061C, 0x200B...0x200F, 0x202A...0x202E, 0x2060...0x2064, 0x2066...0x2069, 0xFEFF: return true
+        default: return false
+        }
+    }
+
+    /// Direction isolates and embeddings (U+2066 to U+2069, U+202A to U+202E): they only
+    /// enclose other text.
+    public static func isDirectionWrapper(_ c: Unicode.Scalar) -> Bool {
+        (0x2066...0x2069).contains(c.value) || (0x202A...0x202E).contains(c.value)
+    }
+
+    /// The direction marks (LRM, RLM, ALM).
+    public static func isDirectionMark(_ c: Unicode.Scalar) -> Bool {
+        c.value == 0x200E || c.value == 0x200F || c.value == 0x061C
+    }
+
+    static let digitClass = "0-9\u{0660}-\u{0669}\u{06F0}-\u{06F9}"
+    static let arabicPercentAfter = re("(?<=[\(digitClass)])(\\s*)\u{066A}")
+    static let arabicPercentBefore = re("\u{066A}(?=\\s*[\(digitClass)])")
+    static let percentFirst = re("(?<![\(digitClass).,\u{066B}\u{066C}%])%\\s?([\(digitClass)]+(?:[.\u{066B}][\(digitClass)]+)?)(?![\(digitClass).,\u{066B}\u{066C}]|\\s*%)")
+
+    /// Percentages as Arabic text writes them: the Arabic percent sign (٥٠٪, as iOS shows a
+    /// battery level in Arabic) is read like %, and a sign typed before the number (%50, as
+    /// right-to-left typing often leaves it) is read after it: "خمسون بالمئة", never
+    /// "بالمئة خمسون".
+    static func percentSigns(_ text: String) -> String {
+        guard text.pyContains("\u{066A}") || text.pyContains("%") else { return text }
+        var out = arabicPercentAfter.sub("\\1%", text)
+        out = arabicPercentBefore.sub("%", out)
+        return percentFirst.sub("\\1%", out)
+    }
+
     /// Names said when the cursor lands on one of them alone (sent raw, they hung the engine).
     static let invisibleNames: [String: String] = [
         "\u{200C}": "مَانِعُ ٱلْوَصْل", "\u{200D}": "وَاصِل", "\u{200B}": "مَسَافَةٌ صِفْرِيَّة",
@@ -262,6 +298,7 @@ public final class ArabicPipeline: @unchecked Sendable {
         }
         var out = Self.step(pbt.applyUserDictionary, text)
         out = Self.step(pbt.applyDefaultRules, out)
+        out = Self.percentSigns(out)
         // single characters (cursor movement, spelling): name them
         if (charRequest || out.pyStrip.pyLen == 1) && Self.latinOrDigitAlone.fullmatch(out) == nil {
             // Arabic letters, harakat and symbols get spoken names; Latin letters stay for the English voice
@@ -278,6 +315,16 @@ public final class ArabicPipeline: @unchecked Sendable {
             // ("secondary voice first" leaves them to the secondary voice, as the setting says)
             if options.mixedPriority == .secondary { return out }
             if Self.anyDigit.search(out) != nil && Self.anyLatin.search(out) == nil {
+                // a digit alone has the name of its Arabic-Indic form: "0" is صِفْر, never the
+                // month صَفَر the diacritizer makes of a lone صفر
+                let digit = out.pyStrip
+                if digit.pyLen == 1, let v = digit.unicodeScalars.first?.value, (0x30...0x39).contains(v),
+                   let indic = Unicode.Scalar(0x0660 + v - 0x30) {
+                    let name = Self.step(pbt.getSingleCharName, String(indic))
+                    if name != String(indic) {
+                        return Self.step(ArPrep.markWasl, Self.step(ArPrep.pausalEnding, Self.alifFatha(name)))
+                    }
+                }
                 let num = ArabicTextNormalizer.normalize(out)
                 if Self.arabicAny.search(num) == nil { return out }
                 out = num  // continue: diacritize the number words like any Arabic text

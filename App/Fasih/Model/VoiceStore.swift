@@ -112,7 +112,7 @@ final class VoiceStore {
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-\(pack.id)-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         let id = pack.id
-        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size)], folder: work) { p in
+        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size)], folder: work) { [weak self] p in
             Task { @MainActor [weak self] in
                 if case .downloading = self?.phases[id] { self?.phases[id] = .downloading(p) }
             }
@@ -203,7 +203,7 @@ final class VoiceStore {
         try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         let d = Downloader(items: [.init(key: "data", url: dataURL, md5Base64: voice.dataMd5, expectedSize: nil),
                                    .init(key: "langdata", url: langURL, md5Base64: lang.dataMd5, expectedSize: nil)],
-                           folder: work) { p in
+                           folder: work) { [weak self] p in
             Task { @MainActor [weak self] in
                 if case .downloading = self?.phases[key] { self?.phases[key] = .downloading(p) }
             }

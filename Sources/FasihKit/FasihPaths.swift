@@ -89,7 +89,7 @@ public final class FasihPaths: @unchecked Sendable {
     /// Writes a file in one step, readable before the first unlock.
     public func writeUnprotected(_ data: Data, to url: URL) {
         createUnprotectedDirectory(url.deletingLastPathComponent())
-        #if os(iOS) || os(visionOS)
+        #if os(iOS)
         try? data.write(to: url, options: [.atomic, .noFileProtection])
         #else
         try? data.write(to: url, options: .atomic)
@@ -99,7 +99,7 @@ public final class FasihPaths: @unchecked Sendable {
 
     /// Takes data protection off a file or folder (and everything in a folder).
     public func unprotect(_ url: URL, recursive: Bool = false) {
-        #if os(iOS) || os(visionOS)
+        #if os(iOS)
         let fm = FileManager.default
         try? fm.setAttributes([.protectionKey: FileProtectionType.none], ofItemAtPath: url.path)
         if recursive, let e = fm.enumerator(at: url, includingPropertiesForKeys: nil) {

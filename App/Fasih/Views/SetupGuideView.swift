@@ -90,7 +90,7 @@ struct SetupGuideView: View {
             return steps
         case .iPad:
             return phoneSteps(open: "Open Settings, tap Accessibility in the sidebar, tap VoiceOver, then tap Speech.")
-        case .iPhone, .visionPro:
+        case .iPhone:
             return phoneSteps(open: "Open Settings, tap Accessibility, tap VoiceOver, then tap Speech.")
         }
     }
@@ -118,7 +118,7 @@ struct SetupGuideView: View {
         case .iPad:
             return ["Open Settings, tap Accessibility in the sidebar, then tap \(feature).",
                     "Tap Voices, tap Arabic, then choose a Fasih voice."]
-        case .iPhone, .visionPro:
+        case .iPhone:
             return ["Open Settings, tap Accessibility, then tap \(feature).",
                     "Tap Voices, tap Arabic, then choose a Fasih voice."]
         }
@@ -137,8 +137,6 @@ struct SetupGuideView: View {
             DeviceKind.hasHomeButton
                 ? "Ask Siri to “Turn on VoiceOver,” or triple-click the Home button if you set up the Accessibility Shortcut."
                 : "Ask Siri to “Turn on VoiceOver,” or triple-click the top button if you set up the Accessibility Shortcut."
-        case .visionPro:
-            "Ask Siri to “Turn on VoiceOver,” or triple-click the Digital Crown if you set up the Accessibility Shortcut."
         }
     }
 }

@@ -19,6 +19,7 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `rhvoice/src/third-party/utf8`, `rhvoice/src/third-party/rapidxml` | utfcpp and RapidXml (Boost Software License / MIT) from the same RHVoice commit |
 | `boost/boost` | The 440 Boost 1.79 headers the engine includes (only `boost/algorithm/string.hpp`, from `voice.cpp`, and what it pulls in), from RHVoice's boost submodules at the commits that RHVoice commit records. Boost Software License: `boost/LICENSE_1_0.txt` |
 | `rhvoice/patches/rhvoice-world-vocoder.patch` | Fasih at `189563d9f7ba43c73d5f1cb2af1384c5dcc9651b` ([riadassoum/Fasih](https://github.com/riadassoum/Fasih), GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), kept for reference |
+| `rhvoice/patches/fasih-apple-msd-bounds.patch` | This project's fix to `src/hts_engine/HTS_pstream.c`, applied after Fasih's patch (see below) |
 
 The patch applied cleanly (`git apply`) to the base commit. It adds the WORLD vocoder (used when a voice's
 `FULLCONTEXT_FORMAT` contains `WORLD`; `WORLD1` also softens the lows of unvoiced frames), the modulation-spectrum
@@ -26,6 +27,11 @@ postfilter (read from `ms_gain.txt` next to `voice.data`), `ext_<property>` phon
 and two tclap fixes (tclap is not vendored: only RHVoice's command-line tools use it).
 
 ## What differs from a plain RHVoice build
+
+- `fasih-apple-msd-bounds.patch`: when an utterance continues from a previous part, `HTS_PStreamSet_create` read
+  the MSD flag of window frames before the first frame (or past the last) without checking the range, one byte
+  outside the array. The byte was whatever lay there, and a process crashed (EXC_BAD_ACCESS) when the array
+  began on a new page. Frames outside the range now count as boundaries, as in the branch below it.
 
 - `rhvoice/src/core/config.h` and `rhvoice/src/include/core/config.h` are the `config.h.in` results: `CONFIG_PATH` and
   `DATA_PATH` are empty, `ENABLE_SONIC 0` (as in Fasih's Windows DLL and RHVoice's own default builds),

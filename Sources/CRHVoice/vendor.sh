@@ -12,6 +12,9 @@ WORK=${3:-$HERE/../../.build-rhvoice-work}
 mkdir -p "$WORK"; WORK=$(cd "$WORK" && pwd)
 BASE=$(tr -d '[:space:]' < "$FASIH/engine/RHVOICE_BASE_COMMIT")
 PATCH=$FASIH/engine/rhvoice-world-vocoder.patch
+# this project's own fix, applied after Fasih's patch (README.md); kept aside, as step 5 replaces rhvoice/
+OWN_PATCH=$WORK/fasih-apple-msd-bounds.patch
+cp "$HERE/rhvoice/patches/fasih-apple-msd-bounds.patch" "$OWN_PATCH"
 VERSION=1.19.2   # getVersionFromGit("RHVOICE" "1.19.2") in RHVoice's CMakeLists.txt at $BASE
 
 # 1. RHVoice at the base commit, Fasih's patch, WORLD in src/core/world (BUILD-NOTES.md)
@@ -21,7 +24,7 @@ git -C "$RHV" archive "$BASE" src/core src/hts_engine src/include src/lib src/th
   src/third-party/rapidxml src/third-party/tclap LICENSE.md LICENSE_APPLE_APP_STORE.md licenses/gpl-2.0.txt \
   licenses/gpl-3.0.txt doc/en/License.md | tar -x -C "$SRC"
 (cd "$SRC" && git init -q && git add -A && git -c user.name=vendor -c user.email=vendor@localhost commit -qm base \
-  && git apply "$PATCH")
+  && git apply "$PATCH" && git apply "$OWN_PATCH")
 mkdir -p "$SRC/src/core/world"; cp -R "$FASIH/engine/world/." "$SRC/src/core/world/"
 
 # 2. configure_file() results (src/core/config.h.in, src/include/core/config.h.in): no fixed paths,
@@ -63,8 +66,7 @@ S=$SRC/src
 FLAGS=(-I"$S/include" -I"$S/hts_engine" -I"$S/core/world" -I"$S/third-party/utf8" -I"$S/third-party/rapidxml")
 DEPS=$WORK/boost-deps.txt; : > "$DEPS"
 for spec in macosx:arm64-apple-macos14 macosx:x86_64-apple-macos14 iphoneos:arm64-apple-ios17 \
-            iphonesimulator:arm64-apple-ios17-simulator iphonesimulator:x86_64-apple-ios17-simulator \
-            xros:arm64-apple-xros1 xrsimulator:arm64-apple-xros1-simulator; do
+            iphonesimulator:arm64-apple-ios17-simulator iphonesimulator:x86_64-apple-ios17-simulator; do
   sdk=${spec%%:*}; triple=${spec#*:}
   for std in c++17 c++20; do
     for f in "$S"/core/*.cpp "$S"/lib/lib.cpp; do
@@ -98,7 +100,7 @@ cp -R "$S/third-party/utf8" "$S/third-party/rapidxml" "$HERE/rhvoice/src/third-p
 cp "$SRC/LICENSE.md" "$SRC/LICENSE_APPLE_APP_STORE.md" "$HERE/rhvoice/"
 cp "$SRC/licenses/gpl-2.0.txt" "$SRC/licenses/gpl-3.0.txt" "$HERE/rhvoice/licenses/"
 cp "$SRC/doc/en/License.md" "$HERE/rhvoice/doc/en/"
-cp "$PATCH" "$HERE/rhvoice/patches/"
+cp "$PATCH" "$OWN_PATCH" "$HERE/rhvoice/patches/"
 cp "$FASIH/LICENSE" "$HERE/rhvoice/patches/LICENSE-Fasih-GPL-3.0.txt"
 while read -r f; do
   rel=${f#"$BOOST_FULL"/*/include/}

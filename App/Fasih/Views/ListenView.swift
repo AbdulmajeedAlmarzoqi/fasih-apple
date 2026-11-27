@@ -170,7 +170,7 @@ struct TextActionsMenu: View {
     }
 
     private func paste() {
-        #if os(iOS) || os(visionOS)
+        #if os(iOS)
         if let s = UIPasteboard.general.string { text = s }
         #else
         if let s = NSPasteboard.general.string(forType: .string) { text = s }

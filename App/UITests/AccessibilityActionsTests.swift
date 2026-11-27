@@ -8,10 +8,9 @@ final class AccessibilityActionsTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-FasihAXDump", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        let tabs = app.tabBars.buttons
-        XCTAssertTrue(tabs.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tab("Listen").waitForExistence(timeout: 10))
 
-        app.tabBars.buttons["Dictionary"].tap()
+        app.tab("Dictionary").tap()
         sleep(1)
         let add = app.buttons["Add Entry"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5))
@@ -24,9 +23,9 @@ final class AccessibilityActionsTests: XCTestCase {
         app.buttons["Add"].firstMatch.tap()
         sleep(3)
 
-        app.tabBars.buttons["Voices"].tap()
+        app.tab("Voices").tap()
         sleep(4)
-        app.tabBars.buttons["Listen"].tap()
+        app.tab("Listen").tap()
         sleep(3)
     }
 }

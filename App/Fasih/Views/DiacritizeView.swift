@@ -218,7 +218,7 @@ struct DiacritizeView: View {
     }
 
     private func paste() {
-        #if os(iOS) || os(visionOS)
+        #if os(iOS)
         if let s = UIPasteboard.general.string { model.input = s }
         #else
         if let s = NSPasteboard.general.string(forType: .string) { model.input = s }
@@ -226,7 +226,7 @@ struct DiacritizeView: View {
     }
 
     private func copy() {
-        #if os(iOS) || os(visionOS)
+        #if os(iOS)
         UIPasteboard.general.string = model.output
         #else
         NSPasteboard.general.clearContents()

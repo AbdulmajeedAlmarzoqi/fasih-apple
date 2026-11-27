@@ -26,7 +26,13 @@ struct DictionaryView: View {
 
     var body: some View {
         content
+            #if os(iOS)
+            // the search field under the title, not a button in the bar: on iPad with iPadOS 27
+            // the floating tab bar leaves room for two buttons there, and Add Entry must be one
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search"))
+            #else
             .searchable(text: $search, prompt: Text("Search"))
+            #endif
             .navigationTitle("Pronunciation Dictionary")
             .toolbar { toolbar }
             .sheet(isPresented: $adding) {
@@ -158,8 +164,13 @@ struct DictionaryView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
+            #if os(macOS)
+            // ⌘N is the menu bar's New Entry… on Mac
+            Button("Add Entry", systemImage: "plus") { adding = true }
+            #else
             Button("Add Entry", systemImage: "plus") { adding = true }
                 .keyboardShortcut("n", modifiers: .command)
+            #endif
         }
         #if os(macOS)
         ToolbarItem {
@@ -257,11 +268,25 @@ struct EntryEditor: View {
         NavigationStack {
             Form {
                 #if os(macOS)
+                // the label in its own column, and given to the field, so VoiceOver says which
+                // field it is (a plain TextField in a Mac form has no accessibility label)
                 Section {
-                    TextField("Word or Phrase", text: $original, prompt: Text("As written"))
-                        .focused($focus, equals: .original)
-                    TextField("Pronunciation", text: $replacement, prompt: Text("As it should be spoken"))
-                        .focused($focus, equals: .replacement)
+                    LabeledContent {
+                        TextField("Word or Phrase", text: $original, prompt: Text("As written"))
+                            .labelsHidden()
+                            .focused($focus, equals: .original)
+                            .onSubmit(submit)
+                    } label: {
+                        Text("Word or Phrase")
+                    }
+                    LabeledContent {
+                        TextField("Pronunciation", text: $replacement, prompt: Text("As it should be spoken"))
+                            .labelsHidden()
+                            .focused($focus, equals: .replacement)
+                            .onSubmit(submit)
+                    } label: {
+                        Text("Pronunciation")
+                    }
                 } footer: {
                     footer
                 }
@@ -271,6 +296,8 @@ struct EntryEditor: View {
                         .focused($focus, equals: .original)
                         .font(.title3)
                         .accessibilityLabel("Word or Phrase")
+                        .submitLabel(.next)
+                        .onSubmit(submit)
                 } header: {
                     Text("Word or Phrase")
                 }
@@ -279,6 +306,8 @@ struct EntryEditor: View {
                         .focused($focus, equals: .replacement)
                         .font(.title3)
                         .accessibilityLabel("Pronunciation")
+                        .submitLabel(.done)
+                        .onSubmit(submit)
                 } header: {
                     Text("Pronunciation")
                 } footer: {
@@ -300,14 +329,8 @@ struct EntryEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(entry == nil ? "Add" : "Done") {
-                        let o = original.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let r = replacement.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !o.isEmpty, !r.isEmpty else { return }
-                        onSave(DictionaryEntry(original: o, replacement: r))
-                        dismiss()
-                    }
-                    .disabled(!canSave)
+                    Button(entry == nil ? "Add" : "Done", action: save)
+                        .disabled(!canSave)
                 }
             }
             .onAppear {
@@ -323,6 +346,24 @@ struct EntryEditor: View {
 
     private var footer: some View {
         Text("Add diacritics to the pronunciation wherever they change how the word is read.")
+    }
+
+    private func save() {
+        let o = original.trimmingCharacters(in: .whitespacesAndNewlines)
+        let r = replacement.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !o.isEmpty, !r.isEmpty else { return }
+        onSave(DictionaryEntry(original: o, replacement: r))
+        dismiss()
+    }
+
+    /// Return in a field: saves once both are filled, otherwise goes to the empty one. (On
+    /// Mac, Return in a text field of a sheet does not reach the sheet's default button.)
+    private func submit() {
+        if canSave {
+            save()
+        } else {
+            focus = original.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .original : .replacement
+        }
     }
 }
 

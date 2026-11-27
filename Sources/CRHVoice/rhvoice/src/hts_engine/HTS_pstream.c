@@ -425,7 +425,9 @@ HTS_Boolean HTS_PStreamSet_create(HTS_PStreamSet * pss, HTS_SStreamSet * sss, do
 															prev_first_bound = TRUE;
 											 }
                      	 for (shift = pst->win_l_width[k]; shift <= pst->win_r_width[k]; shift++)
-                        	if ( pst->msd_flag[frame + shift] != TRUE) {
+                        	/* Fasih for Apple: a window frame outside this utterance (in the previous
+                        	   part) has no flag here; it was read from before or after the array */
+                        	if ((int) frame + shift < 0 || (int) pss->total_frame <= (int) frame + shift || pst->msd_flag[frame + shift] != TRUE) {
                           	prev_msd_bound = TRUE;
                            	break;
                         	}

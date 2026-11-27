@@ -24,7 +24,7 @@ final class Speaker {
     init() {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
-        #if os(iOS) || os(visionOS)
+        #if os(iOS)
         // once, before the engine first starts: changing it later reconfigures the engine
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         #endif
@@ -36,7 +36,7 @@ final class Speaker {
     }
 
     private func start() {
-        #if os(iOS) || os(visionOS)
+        #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
         if !engine.isRunning {
@@ -119,7 +119,7 @@ final class Speaker {
     /// Plays a recorded sample (a voice pack's Listen button).
     func play(file: URL) {
         stop()
-        #if os(iOS) || os(visionOS)
+        #if os(iOS)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif

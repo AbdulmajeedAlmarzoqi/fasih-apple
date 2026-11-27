@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "FasihKit",
-    platforms: [.iOS(.v18), .macOS(.v15), .visionOS(.v2)],
+    platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
         .library(name: "FasihText", targets: ["FasihText"]),
         .library(name: "FasihEngine", targets: ["FasihEngine"]),

@@ -42,6 +42,7 @@
 		4F2FB2B43DC3DE850D01F7B8 /* FasihKit in Frameworks */ = {isa = PBXBuildFile; productRef = 027A5454434CE5CCA1802CFC /* FasihKit */; };
 		50C2BA46BBCF55AB254A37A7 /* ListenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4DAE2D716CA805D7B915FC /* ListenView.swift */; };
 		53FA20F37D1439B4CFC86475 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = D5178F28868753AC614B48E5 /* Models */; };
+		578887253F92A37C69FF2EA2 /* Tabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = D739FC3237CE8B4E1CE728F2 /* Tabs.swift */; };
 		5F69049C9B8947C9657AC1DF /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EC0121D2269C7DEEB382ED89 /* AudioToolbox.framework */; };
 		61F9A8F7DEFE93FF0CB8ABD5 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 527F8C5396987FC9CA7FAA54 /* PrivacyInfo.xcprivacy */; };
 		625EAA9AAB1C9179D0B662E9 /* SpeakButtonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1321565A0132A0CEEA314A7 /* SpeakButtonTests.swift */; };
@@ -61,6 +62,7 @@
 		AC27869F6B66A8056D99EEB7 /* FasihData in Resources */ = {isa = PBXBuildFile; fileRef = 21D76A0F059B5EC85EEF8B9A /* FasihData */; };
 		B1801D9D2B1AAC7BA8014F09 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = D5178F28868753AC614B48E5 /* Models */; };
 		B25D7ADF99A222DF6C41C7F4 /* DiacritizeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DED6886479C9D766E733089 /* DiacritizeModel.swift */; };
+		B9F4F436865431B4F18458AD /* DictionaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D78ADFD3B05E0998ABC02B /* DictionaryTests.swift */; };
 		BA97E37D0D80D3AE45D4D061 /* DiacritizeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DED6886479C9D766E733089 /* DiacritizeModel.swift */; };
 		C1CA039E95D28DC2C93F83AB /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802AF672E47913ADA7B8224D /* UpdateChecker.swift */; };
 		C1E090091D0AD0BD770684D6 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9DAC8F30A968D512A91345 /* RootView.swift */; };
@@ -142,6 +144,7 @@
 		06265DFFFE2A3D2BB45A49CA /* Fasih.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Fasih.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0689999947D2B23941B14947 /* FasihMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FasihMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0E09580B4127EB0E39BC569B /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		10D78ADFD3B05E0998ABC02B /* DictionaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryTests.swift; sourceTree = "<group>"; };
 		1D4DAE2D716CA805D7B915FC /* ListenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListenView.swift; sourceTree = "<group>"; };
 		2099196E8574DABE67766B95 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		21D76A0F059B5EC85EEF8B9A /* FasihData */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FasihData; path = ../Resources/FasihData; sourceTree = SOURCE_ROOT; };
@@ -178,6 +181,7 @@
 		CB7AB842009161291AFE9BEF /* AccessibilityAuditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityAuditTests.swift; sourceTree = "<group>"; };
 		CF63E4BE6B5234D188791955 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D5178F28868753AC614B48E5 /* Models */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Models; path = ../Resources/Models; sourceTree = SOURCE_ROOT; };
+		D739FC3237CE8B4E1CE728F2 /* Tabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tabs.swift; sourceTree = "<group>"; };
 		D81B13D6C2BBBEA500E53966 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		D87F8D727F510B4F98A98634 /* Fasih.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Fasih.entitlements; sourceTree = "<group>"; };
 		DBBFAB0F4F539D496078D758 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -262,9 +266,11 @@
 			children = (
 				E38D39696CF5A3EA1CFF5113 /* AccessibilityActionsTests.swift */,
 				CB7AB842009161291AFE9BEF /* AccessibilityAuditTests.swift */,
+				10D78ADFD3B05E0998ABC02B /* DictionaryTests.swift */,
 				B3D87804D8DE1CABA26DF4F3 /* ScreenshotTests.swift */,
 				C1321565A0132A0CEEA314A7 /* SpeakButtonTests.swift */,
 				4233BD0D7FBFB7D6BE4D0B5B /* SystemSettingsLabelsTests.swift */,
+				D739FC3237CE8B4E1CE728F2 /* Tabs.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -581,9 +587,11 @@
 			files = (
 				357CD05311C689C7DD547B5B /* AccessibilityActionsTests.swift in Sources */,
 				F547756BEA3090F79E8D205E /* AccessibilityAuditTests.swift in Sources */,
+				B9F4F436865431B4F18458AD /* DictionaryTests.swift in Sources */,
 				EC2BA41266CB2733002FFA52 /* ScreenshotTests.swift in Sources */,
 				625EAA9AAB1C9179D0B662E9 /* SpeakButtonTests.swift in Sources */,
 				02216072E71CA01E1E40C310 /* SystemSettingsLabelsTests.swift in Sources */,
+				578887253F92A37C69FF2EA2 /* Tabs.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -774,7 +782,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = JLNFD3HP3G;
@@ -920,7 +928,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = JLNFD3HP3G;

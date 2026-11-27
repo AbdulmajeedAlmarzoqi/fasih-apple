@@ -311,8 +311,6 @@ AR = {
         "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو انقر ثلاث مرات على زر الشاشة الرئيسية إذا كنت قد أعددت اختصار تسهيلات الاستخدام.",
     "Ask Siri to “Turn on VoiceOver,” or triple-click the top button if you set up the Accessibility Shortcut.":
         "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو انقر ثلاث مرات على الزر العلوي إذا كنت قد أعددت اختصار تسهيلات الاستخدام.",
-    "Ask Siri to “Turn on VoiceOver,” or triple-click the Digital Crown if you set up the Accessibility Shortcut.":
-        "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو اضغط ثلاث مرات على التاج الرقمي إذا كنت قد أعددت اختصار تسهيلات الاستخدام.",
     "Good to Know": "معلومات مفيدة",
     "VoiceOver sets the speaking rate, pitch and volume. Fasih’s own settings, such as the diacritizer and voice quality, apply to VoiceOver as soon as you change them.":
         "يحدد التعليق الصوتي سرعة الكلام وحدة الصوت ومستواه. أما إعدادات فصيح الخاصة، مثل أداة التشكيل وجودة الصوت، فتُطبَّق على التعليق الصوتي فور تغييرها.",

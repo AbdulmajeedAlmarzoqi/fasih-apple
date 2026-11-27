@@ -75,7 +75,13 @@ final class DiacritizeModel {
         output = ""
         status = String(localized: "Diacritizing…")
         let started = Date()
-        Task.detached(priority: .userInitiated) { [weak self] in
+        // progress and the result come back to the main actor through these (the detached
+        // work holds no reference to the model)
+        let report: @MainActor (Double) -> Void = { [weak self] p in self?.update(progress: p) }
+        let complete: @MainActor (String, Bool, Double) -> Void = { [weak self] result, cancelled, seconds in
+            self?.finish(result: result, cancelled: cancelled, seconds: seconds)
+        }
+        Task.detached(priority: .userInitiated) {
             let pipeline = SynthesisHost.shared.textPipeline()
             let backend = pipeline.backend(kind)
             var out: [String] = []
@@ -93,12 +99,12 @@ final class DiacritizeModel {
                 if Date().timeIntervalSince(last) > 0.3 {
                     last = Date()
                     let pct = Double(done) / Double(total)
-                    await MainActor.run { self?.update(progress: pct) }
+                    await report(pct)
                 }
             }
             let result = out.joined()
             let secs = Date().timeIntervalSince(started)
-            await MainActor.run { self?.finish(result: result, cancelled: flag.isSet, seconds: secs) }
+            await complete(result, flag.isSet, secs)
         }
     }
 

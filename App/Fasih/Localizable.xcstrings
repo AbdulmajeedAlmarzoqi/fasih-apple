@@ -453,16 +453,6 @@
         }
       }
     },
-    "Ask Siri to “Turn on VoiceOver,” or triple-click the Digital Crown if you set up the Accessibility Shortcut.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو اضغط ثلاث مرات على التاج الرقمي إذا كنت قد أعددت اختصار تسهيلات الاستخدام."
-          }
-        }
-      }
-    },
     "Ask Siri to “Turn on VoiceOver,” or triple-click the Home button if you set up the Accessibility Shortcut.": {
       "localizations": {
         "ar": {

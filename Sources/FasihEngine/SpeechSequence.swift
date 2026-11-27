@@ -232,7 +232,8 @@ public enum SSMLReader {
                 }
             case "say-as":
                 let kind = (attributes["interpret-as"] ?? "").lowercased()
-                sayAs.append(["characters", "spell-out", "letters", "verbatim", "spell"].contains(kind))
+                // spelled: letters, and digits read one by one (2026: two, zero, two, six)
+                sayAs.append(["characters", "spell-out", "letters", "verbatim", "spell", "digits"].contains(kind))
             case "break":
                 let ms = SSMLReader.breakMilliseconds(attributes)
                 if ms > 0 { items.append(.pause(ms)) }

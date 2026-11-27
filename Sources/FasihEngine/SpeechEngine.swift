@@ -238,7 +238,7 @@ public final class SpeechEngine: @unchecked Sendable {
             }
         }
 
-        for item in sequence.items {
+        for item in Self.droppingInvisiblePieces(sequence.items) {
             if cancel.isCancelled { return }
             switch item {
             case .language(let l):
@@ -261,17 +261,33 @@ public final class SpeechEngine: @unchecked Sendable {
                     }
                 }
                 continue
-            case .text(let text):
-                let new = pipeline.process(text, diacritize: !charMode, options: options.pipeline, isCancelled: nil)
-                if cancel.isCancelled { return }
-                if charMode && new != text {
-                    // a letter/symbol name: read it as a word, then return to character mode
+            case .text(let text) where charMode:
+                // spelling: character by character. Arabic letters, digits and symbols are
+                // said by name, as words; Latin letters are spelled by the Latin voice.
+                var names: [String] = []
+                func sayNames() {
+                    guard !names.isEmpty else { return }
                     emit(primary, .characterMode(false))
-                    emit(primary, .text(new))
+                    emit(primary, .text(" " + names.joined(separator: " ") + " "))
                     emit(primary, .characterMode(true))
-                    continue
+                    names = []
                 }
-                emitRuns(new)
+                for piece in Self.spelledCharacters(text) {
+                    if cancel.isCancelled { return }
+                    let name = pipeline.process(piece, diacritize: false, options: options.pipeline, isCancelled: nil)
+                    if name != piece && !name.pyStrip.isEmpty {
+                        names.append(name.pyStrip)
+                    } else {
+                        sayNames()
+                        emitRuns(piece)
+                    }
+                }
+                sayNames()
+                continue
+            case .text(let text):
+                let new = pipeline.process(text, diacritize: true, options: options.pipeline, isCancelled: nil)
+                if cancel.isCancelled { return }
+                emitRuns(Self.keepingEdges(of: text, new))
                 continue
             case .characterMode(let on):
                 charMode = on
@@ -294,10 +310,68 @@ public final class SpeechEngine: @unchecked Sendable {
         }
     }
 
+    /// VoiceOver before iOS 27 and macOS 27 encloses what it says, a spelled letter too, in
+    /// direction isolates and marks (U+2066 to U+2069, U+200E, U+200F) that arrive as pieces
+    /// of their own: `<lang>⁨</lang><lang>ب</lang>⁩`. Each lone piece was named, so a letter
+    /// was spelled "hidden symbol, B, hidden symbol". Such pieces are dropped when the
+    /// utterance has anything visible to say. When it has nothing else, the one character
+    /// enclosed by the others is kept so it is still named (moving onto a direction mark),
+    /// and isolates alone say nothing. A lone invisible character is named as before.
+    static func droppingInvisiblePieces(_ items: [SpeechItem]) -> [SpeechItem] {
+        func content(_ item: SpeechItem) -> [Unicode.Scalar] {
+            guard case .text(let t) = item else { return [] }
+            return t.unicodeScalars.filter { !$0.properties.isWhitespace }
+        }
+        let pieces = items.indices.filter { !content(items[$0]).isEmpty }
+        guard pieces.count > 1 else { return items }
+        let hidden = Set(pieces.filter { content(items[$0]).allSatisfy(ArabicPipeline.isInvisible) })
+        guard !hidden.isEmpty else { return items }
+        var keep: (index: Int, char: Unicode.Scalar)?
+        if hidden.count == pieces.count {
+            // the enclosed character: anything but a mark, else a mark; never an isolate
+            let candidates = pieces.flatMap { i in content(items[i]).map { (index: i, char: $0) } }
+                .filter { !ArabicPipeline.isDirectionWrapper($0.char) }
+            keep = candidates.first { !ArabicPipeline.isDirectionMark($0.char) } ?? candidates.first
+        }
+        var out: [SpeechItem] = []
+        out.reserveCapacity(items.count)
+        for (i, item) in items.enumerated() {
+            if hidden.contains(i) {
+                if let keep, keep.index == i { out.append(.text(String(keep.char))) }
+                continue
+            }
+            out.append(item)
+        }
+        return out
+    }
+
+    /// The characters of a spelled piece, each to be named on its own: whitespace and
+    /// invisible characters are left out when there is anything else.
+    static func spelledCharacters(_ text: String) -> [String] {
+        let visible = text.filter { c in
+            !c.isWhitespace && !c.unicodeScalars.allSatisfy(ArabicPipeline.isInvisible)
+        }
+        return visible.isEmpty ? [text] : visible.map(String.init)
+    }
+
+    /// The spaces around `original` kept around `new`: a name the pipeline returns for a lone
+    /// character has none, and the next piece must not run into it.
+    static func keepingEdges(of original: String, _ new: String) -> String {
+        var out = new
+        if original.first?.isWhitespace == true && out.first?.isWhitespace != true { out = " " + out }
+        if original.last?.isWhitespace == true && out.last?.isWhitespace != true { out += " " }
+        return out
+    }
+
+    /// Sees each message (voice and SSML) before RHVoice speaks it. For tests only; nil
+    /// otherwise.
+    nonisolated(unsafe) public static var messageObserver: ((_ voice: String, _ ssml: String) -> Void)?
+
     /// `SpeakText.__call__`: one engine message for one voice.
     private func speakMessage(voice: String, items: [SpeechItem], final: Bool, params: SynthParams, player: Player) {
         guard let engine else { return }
         let ssml = Self.ssml(items)
+        Self.messageObserver?(voice, ssml)
         var p = RHVoice_synth_params()
         let profile = strdup(voice)
         defer { free(profile) }
