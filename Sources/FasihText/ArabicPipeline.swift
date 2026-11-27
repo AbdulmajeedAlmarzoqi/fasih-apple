@@ -104,23 +104,23 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let invisible = re("[\u{00AD}\u{061C}\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{2064}\u{2066}-\u{2069}\u{FEFF}]")
     static let tatweel = "\u{0640}"
 
-    /// Whether `c` is one of the `invisible` characters.
+    /// Whether `c` is never seen, so never spoken: the `invisible` characters, and every
+    /// other character Unicode marks as default ignorable (variation selectors, tags...).
     public static func isInvisible(_ c: Unicode.Scalar) -> Bool {
         switch c.value {
         case 0x00AD, 0x061C, 0x200B...0x200F, 0x202A...0x202E, 0x2060...0x2064, 0x2066...0x2069, 0xFEFF: return true
-        default: return false
+        default: return c.properties.isDefaultIgnorableCodePoint
         }
     }
 
-    /// Direction isolates and embeddings (U+2066 to U+2069, U+202A to U+202E): they only
-    /// enclose other text.
-    public static func isDirectionWrapper(_ c: Unicode.Scalar) -> Bool {
-        (0x2066...0x2069).contains(c.value) || (0x202A...0x202E).contains(c.value)
-    }
-
-    /// The direction marks (LRM, RLM, ALM).
-    public static func isDirectionMark(_ c: Unicode.Scalar) -> Bool {
-        c.value == 0x200E || c.value == 0x200F || c.value == 0x061C
+    /// Whether `text` has nothing to say but invisible characters (spaces aside).
+    public static func isInvisibleOnly(_ text: String) -> Bool {
+        var any = false
+        for c in text.unicodeScalars where !c.properties.isWhitespace {
+            guard isInvisible(c) else { return false }
+            any = true
+        }
+        return any
     }
 
     static let digitClass = "0-9\u{0660}-\u{0669}\u{06F0}-\u{06F9}"

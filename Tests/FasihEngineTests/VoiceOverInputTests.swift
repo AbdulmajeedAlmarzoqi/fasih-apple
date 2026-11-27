@@ -50,13 +50,56 @@ final class VoiceOverInputTests: XCTestCase {
         XCTAssertFalse(out.contains(Self.hidden), out)
     }
 
-    func testInvisibleCharacterAloneIsNamed() throws {
-        XCTAssertTrue(try said("&#x2068;").contains(Self.hidden))
-        XCTAssertTrue(try said("&#x200F;").contains("ٱلْيَمِين"))
-        // a direction mark between isolates: the mark is named, the isolates are not
-        let out = try said(#"<say-as interpret-as="characters"><lang xml:lang="ar">&#x2068;</lang><lang xml:lang="ar-SA">&#x200F;</lang>&#x2069;</say-as>"#)
-        XCTAssertTrue(out.contains("ٱلْيَمِين"), out)
-        XCTAssertFalse(out.contains(Self.hidden), out)
+    /// The names the text pipeline has for invisible characters, none of which may be said.
+    static let invisibleNames = ["خَفِيّ", "عَلَامَة", "مَانِع", "وَاصِل", "صِفْرِيَّة", "شَرْطَة"]
+
+    /// The text RHVoice is given for `ssml`, without its markup.
+    func spokenText(_ ssml: String) throws -> String {
+        try messages(ssml).map { m in
+            let body = m.split(separator: ":", maxSplits: 1).last.map(String.init) ?? ""
+            return body.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+        }.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Invisible characters are never spoken: alone, spelled, between isolates, after a sentence.
+    func testInvisibleCharactersAreNeverSpoken() throws {
+        let invisible = ["&#x2068;", "&#x2069;", "&#x200F;", "&#x200E;", "&#x061C;", "&#xFEFF;", "&#x200B;",
+                         "&#x200C;", "&#x200D;", "&#x00AD;", "&#x2060;", "&#xFE0F;", "&#x202B;"]
+        for c in invisible {
+            for ssml in [c, " \(c) ", #"<say-as interpret-as="characters">\#(c)</say-as>"#,
+                         #"<say-as interpret-as="characters"><lang xml:lang="ar">&#x2068;</lang><lang xml:lang="ar-SA">\#(c)</lang>&#x2069;</say-as>"#,
+                         "<voice>\(c)</voice><voice>\(c)</voice>"] {
+                let out = try spokenText(ssml)
+                XCTAssertEqual(out, "", "\(ssml) -> \(out)")
+            }
+        }
+        // after a sentence, and around a label: only the visible text
+        for ssml in ["مرحبا بكم في فصيح. &#x200F;", "&#x200F;مرحبا بكم في فصيح.&#x200F; &#x2069;"] {
+            let out = try spokenText(ssml)
+            XCTAssertTrue(out.contains("فَصِيح"), "\(ssml) -> \(out)")
+            for name in Self.invisibleNames { XCTAssertFalse(out.contains(name), "\(ssml) -> \(out)") }
+            XCTAssertFalse(out.unicodeScalars.contains(where: ArabicPipeline.isInvisible), "\(ssml) -> \(out)")
+        }
+    }
+
+    /// RHVoice hung spelling some symbols (✓ ✗ №) and private-use characters (icon fonts,
+    /// SF Symbols): such a symbol is said by its Unicode name, a private-use character not at all.
+    func testSpelledSymbolsAndPrivateUseCharacters() throws {
+        let spell = { (c: String) in #"<say-as interpret-as="characters">\#(c)</say-as>"# }
+        XCTAssertEqual(try spokenText(spell("✓")), "check mark")
+        XCTAssertEqual(try spokenText(spell("✗")), "ballot x")
+        XCTAssertEqual(try spokenText(spell("№")), "numero sign")
+        XCTAssertTrue(try spokenText(spell("تم ✓")).hasSuffix("check mark"))
+        for c in ["&#x100002;", "&#xE000;", "&#xF8FF;", "&#xFFFD;"] {
+            XCTAssertEqual(try spokenText(spell(c)), "", c)
+            XCTAssertEqual(try spokenText(c), "", c)
+        }
+        let label = try spokenText("زر &#x100002;")
+        XCTAssertTrue(label.contains("زِرّ"), label)
+        XCTAssertFalse(label.unicodeScalars.contains { $0.properties.generalCategory == .privateUse }, label)
+        // punctuation keeps its Arabic name
+        XCTAssertEqual(try spokenText(spell(",")), "فَاصِلَة")
+        XCTAssertEqual(try spokenText(spell("؟")), "عَلَامَةُ ٱسْتِفْهَام")
     }
 
     func testSpelledLatinLetterBetweenIsolates() throws {

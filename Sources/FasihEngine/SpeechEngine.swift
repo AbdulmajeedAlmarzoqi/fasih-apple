@@ -238,7 +238,7 @@ public final class SpeechEngine: @unchecked Sendable {
             }
         }
 
-        for item in Self.droppingInvisiblePieces(sequence.items) {
+        for item in Self.speakablePieces(sequence.items) {
             if cancel.isCancelled { return }
             switch item {
             case .language(let l):
@@ -249,7 +249,7 @@ public final class SpeechEngine: @unchecked Sendable {
             case .text(let text) where !charMode && (text.pyLen > 300 || Segmentation.sentences(text).count > 1):
                 // a long text is prepared and spoken sentence by sentence: speech starts after
                 // the first one, and a cancel stops the work at the next sentence
-                for piece in Segmentation.sentences(text) {
+                for piece in Segmentation.sentences(text) where !ArabicPipeline.isInvisibleOnly(piece) {
                     if cancel.isCancelled { return }
                     let new = pipeline.process(piece, diacritize: true, options: options.pipeline,
                                                isCancelled: { cancel.isCancelled })
@@ -277,6 +277,14 @@ public final class SpeechEngine: @unchecked Sendable {
                     let name = pipeline.process(piece, diacritize: false, options: options.pipeline, isCancelled: nil)
                     if name != piece && !name.pyStrip.isEmpty {
                         names.append(name.pyStrip)
+                    } else if let unicodeName = Self.symbolName(piece) {
+                        // a symbol with no Arabic name: RHVoice hangs spelling some of them
+                        // (✓ ✗ №), so its Unicode name is read as words ("check mark")
+                        sayNames()
+                        let voice = latin.isEmpty ? primary : latin
+                        emit(voice, .characterMode(false))
+                        emitLatin(" " + unicodeName + " ")
+                        emit(voice, .characterMode(true))
                     } else {
                         sayNames()
                         emitRuns(piece)
@@ -310,48 +318,60 @@ public final class SpeechEngine: @unchecked Sendable {
         }
     }
 
-    /// VoiceOver before iOS 27 and macOS 27 encloses what it says, a spelled letter too, in
-    /// direction isolates and marks (U+2066 to U+2069, U+200E, U+200F) that arrive as pieces
-    /// of their own: `<lang>⁨</lang><lang>ب</lang>⁩`. Each lone piece was named, so a letter
-    /// was spelled "hidden symbol, B, hidden symbol". Such pieces are dropped when the
-    /// utterance has anything visible to say. When it has nothing else, the one character
-    /// enclosed by the others is kept so it is still named (moving onto a direction mark),
-    /// and isolates alone say nothing. A lone invisible character is named as before.
-    static func droppingInvisiblePieces(_ items: [SpeechItem]) -> [SpeechItem] {
-        func content(_ item: SpeechItem) -> [Unicode.Scalar] {
-            guard case .text(let t) = item else { return [] }
-            return t.unicodeScalars.filter { !$0.properties.isWhitespace }
-        }
-        let pieces = items.indices.filter { !content(items[$0]).isEmpty }
-        guard pieces.count > 1 else { return items }
-        let hidden = Set(pieces.filter { content(items[$0]).allSatisfy(ArabicPipeline.isInvisible) })
-        guard !hidden.isEmpty else { return items }
-        var keep: (index: Int, char: Unicode.Scalar)?
-        if hidden.count == pieces.count {
-            // the enclosed character: anything but a mark, else a mark; never an isolate
-            let candidates = pieces.flatMap { i in content(items[i]).map { (index: i, char: $0) } }
-                .filter { !ArabicPipeline.isDirectionWrapper($0.char) }
-            keep = candidates.first { !ArabicPipeline.isDirectionMark($0.char) } ?? candidates.first
-        }
-        var out: [SpeechItem] = []
-        out.reserveCapacity(items.count)
-        for (i, item) in items.enumerated() {
-            if hidden.contains(i) {
-                if let keep, keep.index == i { out.append(.text(String(keep.char))) }
-                continue
+    /// Invisible characters are never spoken, anywhere: direction marks and isolates,
+    /// joiners, the zero-width space, the soft hyphen, the byte order mark and every other
+    /// default-ignorable character. Inside text the pipeline removes them; a piece that is
+    /// nothing but such characters is dropped here, also when it is the whole utterance
+    /// (moving onto one says nothing). VoiceOver before iOS 27 and macOS 27 sends isolates
+    /// and marks as pieces of their own around what it says, a spelled letter too
+    /// (`<lang>⁨</lang><lang>ب</lang>⁩`), which was spelled "hidden symbol, B, hidden symbol".
+    ///
+    /// Characters with nothing to say are removed from all text first: private-use
+    /// characters (icon fonts, SF Symbols), unassigned code points and U+FFFD.
+    static func speakablePieces(_ items: [SpeechItem]) -> [SpeechItem] {
+        items.compactMap { item in
+            guard case .text(var text) = item else { return item }
+            if text.unicodeScalars.contains(where: isUnspeakable) {
+                text = String(String.UnicodeScalarView(text.unicodeScalars.filter { !isUnspeakable($0) }))
             }
-            out.append(item)
+            if text.isEmpty || ArabicPipeline.isInvisibleOnly(text) { return nil }
+            return .text(text)
         }
-        return out
+    }
+
+    /// A private-use character (an icon font's or SF Symbols' glyph), an unassigned code
+    /// point, a noncharacter or the replacement character: nothing a voice can say, and
+    /// RHVoice hung spelling them.
+    static func isUnspeakable(_ c: Unicode.Scalar) -> Bool {
+        switch c.properties.generalCategory {
+        case .privateUse, .unassigned, .surrogate: return true
+        default: return c.value == 0xFFFD || c.properties.isNoncharacterCodePoint
+        }
+    }
+
+    /// The Unicode name, in lowercase words, of a spelled symbol or punctuation mark (not a
+    /// letter, digit or mark), or nil.
+    static func symbolName(_ piece: String) -> String? {
+        guard let c = piece.unicodeScalars.first else { return nil }
+        switch c.properties.generalCategory {
+        case .mathSymbol, .currencySymbol, .modifierSymbol, .otherSymbol, .connectorPunctuation, .dashPunctuation,
+             .openPunctuation, .closePunctuation, .initialPunctuation, .finalPunctuation, .otherPunctuation:
+            guard let name = c.properties.name, !name.isEmpty else { return nil }
+            return name.lowercased()
+        default:
+            return nil
+        }
     }
 
     /// The characters of a spelled piece, each to be named on its own: whitespace and
-    /// invisible characters are left out when there is anything else.
+    /// invisible characters are left out (a piece with nothing else gives nothing to say,
+    /// except spaces, which are passed on as they are).
     static func spelledCharacters(_ text: String) -> [String] {
         let visible = text.filter { c in
             !c.isWhitespace && !c.unicodeScalars.allSatisfy(ArabicPipeline.isInvisible)
         }
-        return visible.isEmpty ? [text] : visible.map(String.init)
+        if visible.isEmpty { return ArabicPipeline.isInvisibleOnly(text) ? [] : [text] }
+        return visible.map(String.init)
     }
 
     /// The spaces around `original` kept around `new`: a name the pipeline returns for a lone
