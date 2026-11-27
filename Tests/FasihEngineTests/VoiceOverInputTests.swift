@@ -151,14 +151,14 @@ final class VoiceOverInputTests: XCTestCase {
         return best * 10
     }
 
-    /// Between two sentences: 200 ms divided by the rate, never less than 55 ms; a mark that
-    /// ends the first adds its own pause (a question mark: 320 ms divided by the rate, at least
-    /// 110 ms).
+    /// Between two sentences: the sentence's own ending and 50 ms divided by the rate (at least
+    /// 10 ms); a mark that ends the first adds its own pause (a question mark: 200 ms divided by
+    /// the rate, at least 70 ms).
     func testPauseBetweenSentencesIsHeard() throws {
-        XCTAssertGreaterThanOrEqual(try gapMs("<s>موافق</s><s>زر</s>"), 200)
+        XCTAssertGreaterThanOrEqual(try gapMs("<s>موافق</s><s>زر</s>"), 120)
         XCTAssertGreaterThanOrEqual(try gapMs(#"<prosody rate="190%"><s>موافق</s><s>زر</s></prosody>"#), 100)
         XCTAssertGreaterThanOrEqual(try gapMs(#"<prosody rate="400%"><s>موافق</s><s>زر</s></prosody>"#), 55)
-        XCTAssertGreaterThanOrEqual(try gapMs(#"<prosody rate="400%"><s>موافق؟</s><s>زر</s></prosody>"#), 95)
+        XCTAssertGreaterThanOrEqual(try gapMs(#"<prosody rate="400%"><s>موافق؟</s><s>زر</s></prosody>"#), 90)
         XCTAssertLessThan(try gapMs(#"<lang xml:lang="ar-SA">موافق</lang><lang xml:lang="ar-SA">زر</lang>"#), 100)
     }
 
@@ -166,13 +166,13 @@ final class VoiceOverInputTests: XCTestCase {
     /// that keeps it heard; not inside a number, a time or an address, not at the end.
     func testClauseMarksStayHeardAtHighRates() throws {
         let fast = try messages(#"<prosody rate="400%">واتساب، الآن، أحمد</prosody>"#).joined()
-        XCTAssertEqual(fast.components(separatedBy: #"<break time="55ms"/>"#).count - 1, 2, fast)
-        XCTAssertTrue(try messages(#"<prosody rate="400%">الموعد: غدا</prosody>"#).joined().contains(#"<break time="70ms"/>"#))
+        XCTAssertEqual(fast.components(separatedBy: #"<break time="40ms"/>"#).count - 1, 2, fast)
+        XCTAssertTrue(try messages(#"<prosody rate="400%">الموعد: غدا</prosody>"#).joined().contains(#"<break time="50ms"/>"#))
         XCTAssertFalse(try messages("واتساب، الآن، أحمد").joined().contains("<break"))
         for text in ["1,000.50", "12:30", "https://example.com", "مرحبا،"] {
             XCTAssertFalse(try messages(#"<prosody rate="400%">\#(text)</prosody>"#).joined().contains("<break"), text)
         }
-        XCTAssertGreaterThanOrEqual(try gapMs(#"<prosody rate="400%">واتساب، الآن</prosody>"#), 45)
+        XCTAssertGreaterThanOrEqual(try gapMs(#"<prosody rate="400%">واتساب، الآن</prosody>"#), 30)
     }
 
     func testSpelledLatinLetterBetweenIsolates() throws {

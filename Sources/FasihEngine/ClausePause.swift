@@ -2,9 +2,8 @@ import Foundation
 
 /// The pauses that keep the parts of what VoiceOver says apart, as a listener hears them.
 ///
-/// A voice pauses at a comma for about 180 ms at the normal rate and divides that by the
-/// speaking rate, so at VoiceOver's top rates a comma is no longer than the gaps inside a word
-/// and a list runs together. And a voice cannot pause after the last thing it is given: a mark
+/// A voice divides its pause at a comma by the speaking rate, so at VoiceOver's top rates a
+/// comma is no longer than the gaps inside a word and a list runs together. And a voice cannot pause after the last thing it is given: a mark
 /// that ends one message (the voice changes after it, or a sentence ends there) is a pause
 /// the engine has to make. Each kind of mark gets a pause that follows the rate but never
 /// falls below what is still heard. Two sentences (VoiceOver's `<s>`: an element's name, its
@@ -19,10 +18,12 @@ public enum ClausePause {
         case sentenceEnd
     }
 
-    /// Between two sentences: about what a voice leaves between sentences of its own at the
-    /// normal rate, and the shortest pause that keeps them apart at any rate.
-    static let sentenceMilliseconds = 200.0
-    static let sentenceFloorMilliseconds = 55.0
+    /// Added between two sentences, at the normal rate and at the least. Kept short, so moving
+    /// through items stays brisk: each sentence ends as a message of its own, and its natural
+    /// ending already parts it from the next (about 110 ms at the normal rate, 145 ms at
+    /// VoiceOver's usual 190%, 65 ms at 400%).
+    static let sentenceMilliseconds = 50.0
+    static let sentenceFloorMilliseconds = 10.0
 
     public static func kind(of scalar: Unicode.Scalar) -> Kind? {
         switch scalar {
@@ -33,12 +34,13 @@ public enum ClausePause {
         }
     }
 
-    /// The pause at the normal rate, and the shortest pause still heard at any rate.
+    /// The pause at the normal rate, and the shortest pause still heard at any rate: short
+    /// enough to keep reading fluent, long enough to keep the parts apart.
     static func timing(of kind: Kind) -> (normal: Double, floor: Double) {
         switch kind {
-        case .comma: return (180, 55)
-        case .semicolonOrColon: return (220, 70)
-        case .sentenceEnd: return (320, 110)
+        case .comma: return (120, 40)
+        case .semicolonOrColon: return (150, 50)
+        case .sentenceEnd: return (200, 70)
         }
     }
 
