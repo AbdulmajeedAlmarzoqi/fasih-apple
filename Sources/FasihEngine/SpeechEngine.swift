@@ -2,6 +2,7 @@ import CRHVoice
 import FasihText
 import FasihTextSupport
 import Foundation
+import NaturalLanguage
 
 /// Where the engine's audio goes. Samples are 16-bit mono at `sampleRate`.
 public protocol SpeechSink: AnyObject {
@@ -170,7 +171,29 @@ public final class SpeechEngine: @unchecked Sendable {
         return voices.first { !$0.isArabic && $0.language.lowercased().prefix(2) == code.prefix(2) }?.name
     }
 
+    static func isArabicLetter(_ c: Unicode.Scalar) -> Bool {
+        c.properties.isAlphabetic && ((0x0600...0x06FF).contains(c.value) || (0x0750...0x077F).contains(c.value)
+            || (0x08A0...0x08FF).contains(c.value) || (0xFB50...0xFDFF).contains(c.value) || (0xFE70...0xFEFF).contains(c.value))
+    }
+
     func isFrench(_ voice: String) -> Bool { (languages[voice] ?? "").lowercased().hasPrefix("fr") }
+
+    /// The installed voice for the language of a run of Latin text that is not marked with
+    /// a language, recognized on the device (NaturalLanguage) among the languages of the
+    /// installed voices: a French sentence goes to Elise, an English one to the English
+    /// voice, whatever the secondary voice is. Nil when the run is too short to tell, the
+    /// recognition is not confident, or there is only one language to choose from.
+    func recognizedVoice(_ text: String, options: SpeakOptions) -> String? {
+        let candidates = Set(voices.filter { !$0.isArabic }.map { String($0.language.lowercased().prefix(2)) })
+        guard candidates.count > 1 else { return nil }
+        guard text.unicodeScalars.filter({ $0.properties.isAlphabetic }).count >= 12 else { return nil }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.languageConstraints = candidates.map { NLLanguage(rawValue: $0) }
+        recognizer.processString(text)
+        guard let (language, confidence) = recognizer.languageHypotheses(withMaximum: 1).first, confidence >= 0.8
+        else { return nil }
+        return voiceForLanguage(language.rawValue, options: options)
+    }
 
     // MARK: - speaking (driver: speak / job)
 
@@ -201,8 +224,16 @@ public final class SpeechEngine: @unchecked Sendable {
         var curItems: [SpeechItem] = []
         var charMode = false
         var latin = secondary
-        // a request marked with a language picks the voice for its Latin text
-        if let l = sequence.language, let v = voiceForLanguage(l, options: options) { latin = v }
+        // Text marked with a language Fasih has a voice for (what is typed on an English
+        // keyboard, a page in French) is read in that language, its numbers too; otherwise
+        // the script decides, and the language of a long Latin run is recognized.
+        var foreign = false
+        if let l = sequence.language, let v = voiceForLanguage(l, options: options) { latin = v; foreign = true }
+        func pipelineOptions() -> ArabicPipeline.Options {
+            var o = options.pipeline
+            if foreign { o.mixedPriority = .secondary }   // numbers and symbols in that language
+            return o
+        }
 
         func hasText(_ items: [SpeechItem]) -> Bool {
             items.contains { if case .text(let t) = $0 { return !t.pyStrip.isEmpty } else { return false } }
@@ -224,17 +255,22 @@ public final class SpeechEngine: @unchecked Sendable {
             curItems.append(item)
         }
         func emitLatin(_ chunk: String) {
-            if latin.isEmpty {
+            // the language of an unmarked run, when it is long enough to tell
+            let voice = foreign ? latin : (recognizedVoice(chunk, options: options) ?? latin)
+            if voice.isEmpty {
                 emit(primary, .text(LatinTransliteration.toArabic(chunk)))
-            } else if isFrench(latin) {
-                emit(latin, .text(FrPrep.prepare(chunk)))
+            } else if isFrench(voice) {
+                emit(voice, .text(FrPrep.prepare(chunk)))
             } else {
-                emit(latin, .text(chunk))
+                emit(voice, .text(chunk))
             }
         }
         func emitRuns(_ text: String) {
             for run in Segmentation.splitByScript(text) {
-                if run.isArabic { emit(primary, .text(run.text)) } else { emitLatin(run.text) }
+                // in text marked with another language, digits and symbols with no Arabic
+                // letter beside them are that language's too ("25%" typed on an English keyboard)
+                let arabic = run.isArabic && (!foreign || run.text.unicodeScalars.contains { Self.isArabicLetter($0) })
+                if arabic { emit(primary, .text(run.text)) } else { emitLatin(run.text) }
             }
         }
 
@@ -244,14 +280,20 @@ public final class SpeechEngine: @unchecked Sendable {
             case .language(let l):
                 // an explicit language picks the voice for Latin text when one of that language
                 // is installed; otherwise, and for Arabic, the script decides
-                latin = voiceForLanguage(l, options: options) ?? secondary
+                if let v = voiceForLanguage(l, options: options) {
+                    latin = v
+                    foreign = true
+                } else {
+                    latin = secondary
+                    foreign = false
+                }
                 continue
             case .text(let text) where !charMode && (text.pyLen > 300 || Segmentation.sentences(text).count > 1):
                 // a long text is prepared and spoken sentence by sentence: speech starts after
                 // the first one, and a cancel stops the work at the next sentence
                 for piece in Segmentation.sentences(text) where !ArabicPipeline.isInvisibleOnly(piece) {
                     if cancel.isCancelled { return }
-                    let new = pipeline.process(piece, diacritize: true, options: options.pipeline,
+                    let new = pipeline.process(piece, diacritize: true, options: pipelineOptions(),
                                                isCancelled: { cancel.isCancelled })
                     emitRuns(new)
                     if cancel.isCancelled { return }
@@ -272,19 +314,37 @@ public final class SpeechEngine: @unchecked Sendable {
                     emit(primary, .characterMode(true))
                     names = []
                 }
+                /// Words said by the Latin voice in the middle of spelling.
+                func sayWordsInLatin(_ words: String) {
+                    sayNames()
+                    let voice = latin.isEmpty ? primary : latin
+                    emit(voice, .characterMode(false))
+                    emitLatin(" " + words + " ")
+                    emit(voice, .characterMode(true))
+                }
                 for piece in Self.spelledCharacters(text) {
                     if cancel.isCancelled { return }
-                    let name = pipeline.process(piece, diacritize: false, options: options.pipeline, isCancelled: nil)
+                    if foreign && !latin.isEmpty {
+                        // marked with another language (typing on an English keyboard): its voice
+                        // spells letters, digits and ASCII punctuation ("comma"); other symbols
+                        // are said by their Unicode name
+                        if piece.unicodeScalars.allSatisfy(\.isASCII) {
+                            sayNames()
+                            emitRuns(piece)
+                            continue
+                        }
+                        if let unicodeName = Self.symbolName(piece) {
+                            sayWordsInLatin(unicodeName)
+                            continue
+                        }
+                    }
+                    let name = pipeline.process(piece, diacritize: false, options: pipelineOptions(), isCancelled: nil)
                     if name != piece && !name.pyStrip.isEmpty {
                         names.append(name.pyStrip)
                     } else if let unicodeName = Self.symbolName(piece) {
                         // a symbol with no Arabic name: RHVoice hangs spelling some of them
                         // (✓ ✗ №), so its Unicode name is read as words ("check mark")
-                        sayNames()
-                        let voice = latin.isEmpty ? primary : latin
-                        emit(voice, .characterMode(false))
-                        emitLatin(" " + unicodeName + " ")
-                        emit(voice, .characterMode(true))
+                        sayWordsInLatin(unicodeName)
                     } else {
                         sayNames()
                         emitRuns(piece)
@@ -293,7 +353,7 @@ public final class SpeechEngine: @unchecked Sendable {
                 sayNames()
                 continue
             case .text(let text):
-                let new = pipeline.process(text, diacritize: true, options: options.pipeline, isCancelled: nil)
+                let new = pipeline.process(text, diacritize: true, options: pipelineOptions(), isCancelled: nil)
                 if cancel.isCancelled { return }
                 emitRuns(Self.keepingEdges(of: text, new))
                 continue

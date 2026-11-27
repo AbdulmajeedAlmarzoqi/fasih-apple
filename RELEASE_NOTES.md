@@ -7,6 +7,7 @@ This update improves spelling with VoiceOver on iOS 26 and earlier, so letters a
 - Percentages written with the Arabic percent sign, or with the sign before the number, are read correctly.
 - Digits that VoiceOver spells out are read one by one.
 - VoiceOver pauses between an item's name and its type, as in "OK, button".
+- With Read Other Languages with Fasih turned on, Fasih also reads what you type on an English or French keyboard, and recognizes English and French sentences to read each with the right voice.
 - Fixes an issue that prevented adding pronunciation dictionary entries on Mac.
 - Fixes an issue where Command-W didn't close windows on Mac.
 - Fixes an issue where spelling some symbols, such as ✓, could stop speech.
@@ -31,6 +32,7 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 - قراءة النسب المئوية قراءة صحيحة عند كتابتها بعلامة النسبة العربية أو بكتابة العلامة قبل الرقم.
 - قراءة الأرقام التي يتهجّاها التعليق الصوتي رقمًا رقمًا.
 - يتوقف التعليق الصوتي وقفة قصيرة بين اسم العنصر ونوعه، مثل "موافق، زر".
+- عند تشغيل "قراءة اللغات الأخرى بفصيح"، يقرأ فصيح أيضًا ما تكتبه بلوحة المفاتيح الإنجليزية أو الفرنسية، ويتعرّف على الجمل الإنجليزية والفرنسية ليقرأ كلًّا منها بالصوت المناسب.
 - إصلاح مشكلة كانت تمنع إضافة مدخلات إلى قاموس النطق على Mac.
 - إصلاح مشكلة كانت تمنع إغلاق النوافذ بالأمر Command-W على Mac.
 - إصلاح مشكلة قد توقف النطق عند تهجئة بعض الرموز مثل ✓.

@@ -233,6 +233,7 @@ final class VoiceStore {
                 downloads[key] = nil
                 refreshInstalled()
                 revision += 1
+                AVSpeechSynthesisProviderVoice.updateSpeechVoices()   // its language becomes one of Fasih's
                 announce(String(localized: "\(voice.name) is ready to use. You can now choose it as the secondary voice."))
             } catch {
                 downloads[key] = nil
@@ -251,6 +252,7 @@ final class VoiceStore {
         if settings.secondaryVoice == voice.name { settings.secondaryVoice = nil }
         refreshInstalled()
         revision += 1
+        AVSpeechSynthesisProviderVoice.updateSpeechVoices()
         announce(String(localized: "\(voice.name) was deleted."))
     }
 

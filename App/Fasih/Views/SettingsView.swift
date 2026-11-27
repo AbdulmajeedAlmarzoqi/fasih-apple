@@ -198,7 +198,7 @@ struct VoiceOverSettingsSection: View {
         Section {
             Toggle(isOn: $settings.readOtherLanguages) {
                 LabeledExplanation(title: "Read Other Languages with Fasih",
-                                   detail: "When this is on, Fasih’s voices read text that VoiceOver identifies as English or French. When it is off, VoiceOver reads that text with its own voice for the language.")
+                                   detail: "When this is on, Fasih’s voices also read English, French and the languages of the voices you download, including what you type on a keyboard in those languages. When it is off, VoiceOver reads that text with its own voice for the language.")
             }
         } header: {
             Text("VoiceOver")

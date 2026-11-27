@@ -244,8 +244,8 @@ AR = {
         "راوي هو الأدق في تشكيل معظم النصوص، أما برق من كوكب المكفوفين التقني فأسرع منه بأضعاف. ويُحتفظ دائمًا بعلامات التشكيل التي تكتبها بنفسك.",
     "VoiceOver": "التعليق الصوتي",
     "Read Other Languages with Fasih": "قراءة اللغات الأخرى بفصيح",
-    "When this is on, Fasih’s voices read text that VoiceOver identifies as English or French. When it is off, VoiceOver reads that text with its own voice for the language.":
-        "عند تشغيل هذا الخيار، تقرأ أصوات فصيح النص الذي يتعرّف عليه التعليق الصوتي على أنه إنجليزي أو فرنسي. وعند إيقافه، يقرأ التعليق الصوتي ذلك النص بصوته الخاص بتلك اللغة.",
+    "When this is on, Fasih’s voices also read English, French and the languages of the voices you download, including what you type on a keyboard in those languages. When it is off, VoiceOver reads that text with its own voice for the language.":
+        "عند تشغيل هذا الخيار، تقرأ أصوات فصيح أيضًا النص الإنجليزي والفرنسي ولغات الأصوات التي تنزّلها، بما في ذلك ما تكتبه بلوحة مفاتيح تلك اللغات. وعند إيقافه، يقرأ التعليق الصوتي ذلك النص بصوته الخاص بتلك اللغة.",
     "Check for Voice Updates Automatically": "البحث عن تحديثات الأصوات تلقائيًا",
     "Check for Voice Updates": "البحث عن تحديثات الأصوات",
     "Fasih checks once a day, when the app opens, for newer versions of the voices you downloaded.":
