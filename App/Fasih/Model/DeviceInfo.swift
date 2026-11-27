@@ -35,16 +35,35 @@ enum DeviceKind: Sendable {
     /// True where VoiceOver is set up in the Settings app (iPhone, iPad).
     var usesSettingsApp: Bool { self != .mac }
 
-    /// An iPhone or iPad with a Home button has no bottom safe area (the Home indicator of
-    /// newer models needs one).
-    @MainActor static var hasHomeButton: Bool {
-        #if os(iOS)
-        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
-        return (window?.safeAreaInsets.bottom ?? 1) == 0
-        #else
-        return false
-        #endif
+    /// True on an iPhone or iPad with a Home button. These are the models that run iOS and
+    /// iPadOS 18, Fasih's earliest release: iPhone SE (2nd and 3rd generation), iPad (7th to
+    /// 9th generation), iPad Air (3rd generation) and iPad mini (5th generation). Apple makes
+    /// no new models with a Home button, so the list is complete.
+    static let hasHomeButton = homeButtonModels.contains(modelIdentifier)
+
+    private static let homeButtonModels: Set<String> = [
+        "iPhone12,8", "iPhone14,6",   // iPhone SE (2nd, 3rd generation)
+        "iPad7,11", "iPad7,12",       // iPad (7th generation)
+        "iPad11,6", "iPad11,7",       // iPad (8th generation)
+        "iPad12,1", "iPad12,2",       // iPad (9th generation)
+        "iPad11,3", "iPad11,4",       // iPad Air (3rd generation)
+        "iPad11,1", "iPad11,2",       // iPad mini (5th generation)
+    ]
+
+    /// The hardware model, such as "iPhone14,6"; in Simulator, the simulated model.
+    private static var modelIdentifier: String {
+        if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated }
+        var system = utsname()
+        uname(&system)
+        return withUnsafeBytes(of: system.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
+}
+
+/// How a foldable iPhone (iPhone Duo) stands: closed, using its outer display, or open (fully
+/// or partly), using its inner display. `none` on a device without a hinge, and before iOS
+/// 27.1, which reports the hinge.
+enum Fold: Equatable, Sendable {
+    case none, closed, open
 }
 
 /// Whether the device's own language is Arabic. VoiceOver speaks the device's language with

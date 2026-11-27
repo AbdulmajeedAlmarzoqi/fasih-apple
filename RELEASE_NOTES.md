@@ -4,6 +4,7 @@
 
 This update improves spelling with VoiceOver on iOS 26 and earlier, so letters are no longer read with "hidden symbol" around them. Invisible characters are never read aloud. It also includes the following improvements and bug fixes:
 
+- Supports iPhone Duo. When it’s open, and on iPad in landscape, Fasih’s screens show two columns side by side that stay clear of the fold, and the VoiceOver guide describes where iPhone Duo’s buttons are.
 - Percentages written with the Arabic percent sign, or with the sign before the number, are read correctly.
 - Digits that VoiceOver spells out are read one by one.
 - VoiceOver pauses between an item's name and its type, as in "OK, button".
@@ -30,6 +31,7 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 
 يُحسّن هذا التحديث تهجئة الحروف مع التعليق الصوتي في iOS 26 والإصدارات الأقدم، فلم تعد الحروف تُقرأ وحولها عبارة "رمز مخفي"، ولم تعد الرموز غير المرئية تُنطق أبدًا. ويتضمن أيضًا التحسينات وإصلاحات الأخطاء التالية:
 
+- دعم iPhone Duo: عندما يكون مفتوحًا، وعلى iPad في الوضع الأفقي، تعرض شاشات فصيح عمودين جنبًا إلى جنب بعيدًا عن موضع الطي، ويصف دليل التعليق الصوتي أماكن أزرار iPhone Duo.
 - قراءة النسب المئوية قراءة صحيحة عند كتابتها بعلامة النسبة العربية أو بكتابة العلامة قبل الرقم.
 - قراءة الأرقام التي يتهجّاها التعليق الصوتي رقمًا رقمًا.
 - يتوقف التعليق الصوتي وقفة قصيرة بين اسم العنصر ونوعه، مثل "موافق، زر".

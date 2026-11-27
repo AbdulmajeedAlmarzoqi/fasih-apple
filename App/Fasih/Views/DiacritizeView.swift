@@ -114,9 +114,10 @@ struct DiacritizeView: View {
         .background(.bar)
     }
     #else
-    /// On iPhone and iPad: a grouped form with the text, the options and the result.
+    /// On iPhone and iPad: a grouped form with the text, the options and the result. Where
+    /// there is room (the open iPhone Duo, iPad), the result stands beside the text.
     private var layout: some View {
-        Form {
+        PairedSections {
             Section {
                 editor(text: $model.input, label: "Text to Diacritize")
                     .focused($inputFocused)
@@ -161,6 +162,7 @@ struct DiacritizeView: View {
                 Text("Rawi is the most accurate diacritizer for most text. Barq, by PlanetBlindTech, is many times faster. Diacritics you type yourself are always kept.")
                     .footnoteStyle()
             }
+        } secondary: {
             Section {
                 editor(text: $model.output, label: "Result")
                     .accessibilityFocused($resultFocused)
@@ -178,7 +180,6 @@ struct DiacritizeView: View {
                 Text("Result")
             }
         }
-        .formStyle(.grouped)
         .scrollDismissesKeyboard(.interactively)
     }
     #endif

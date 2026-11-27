@@ -27,7 +27,7 @@ struct PhoneListenView: View {
 
     var body: some View {
         @Bindable var model = model
-        Form {
+        PairedSections {
             Section {
                 HeroHeader()
                     .listRowInsets(EdgeInsets())
@@ -48,6 +48,7 @@ struct PhoneListenView: View {
             } header: {
                 Text("Try a Voice")
             }
+        } secondary: {
             Section {
                 SystemVoiceStatus()
                 NavigationLink {
@@ -64,7 +65,6 @@ struct PhoneListenView: View {
                 Text("Reading")
             }
         }
-        .formStyle(.grouped)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Fasih")
         .toolbar {

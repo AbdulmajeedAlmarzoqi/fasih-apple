@@ -31,6 +31,86 @@ extension ShapeStyle where Self == Color {
     static var fasihSecondary: Color { Color.primary.opacity(0.8) }
 }
 
+/// The sections of a form or list, in two groups. Where the width is compact (iPhone, the
+/// closed iPhone Duo), in portrait, and on Mac they make one form or list. Where the width is
+/// regular and the space is wider than it is tall (the open iPhone Duo in landscape, iPad in
+/// landscape) the two groups stand side by side, and the system divides them evenly at the
+/// fold of a partially open iPhone Duo, so no line of text or button lies across it. In
+/// portrait the fold runs across the screen and one form simply scrolls past it.
+struct PairedSections<Primary: View, Secondary: View>: View {
+    enum Kind { case form, list }
+
+    var kind = Kind.form
+    @ViewBuilder var primary: Primary
+    @ViewBuilder var secondary: Secondary
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    var body: some View {
+        #if os(iOS)
+        if #available(iOS 27.1, *), sizeClass == .regular {
+            // the reader takes all the space either way, so its size doesn't depend on the choice
+            GeometryReader { proxy in
+                if proxy.size.width > proxy.size.height {
+                    ArrangementView {
+                        container { primary }
+                    } secondary: {
+                        container { secondary }
+                    }
+                    .arrangementViewStyle(.split.axes(.horizontal))
+                    // the space at the fold, between the two groups
+                    .background(Color.fasihBackground)
+                } else {
+                    single
+                }
+            }
+        } else {
+            single
+        }
+        #else
+        single
+        #endif
+    }
+
+    private var single: some View {
+        container {
+            primary
+            secondary
+        }
+    }
+
+    @ViewBuilder
+    private func container(@ViewBuilder _ content: () -> some View) -> some View {
+        switch kind {
+        case .form: Form { content() }.formStyle(.grouped)
+        case .list: List { content() }
+        }
+    }
+}
+
+#if os(iOS)
+extension View {
+    /// Keeps a view that fills the screen, such as an empty state, on the leading side of the
+    /// fold of a partially open iPhone Duo, so its centred content doesn't lie across it.
+    func keepsClearOfFold() -> some View { modifier(FoldClearance()) }
+}
+
+private struct FoldClearance: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 27.1, *) {
+            // the reader's own frame doesn't change with the padding inside it
+            GeometryReader { proxy in
+                let fold = proxy.reservedRegions(kind: .division).first(where: \.isActive)
+                content.padding(.trailing, fold.map { max(0, proxy.size.width - $0.frame.minX) } ?? 0)
+            }
+        } else {
+            content
+        }
+    }
+}
+#endif
+
 /// A rounded panel.
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content

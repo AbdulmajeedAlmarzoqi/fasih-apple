@@ -11,10 +11,11 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var model = model
-        Form {
+        PairedSections {
             VoiceSettingsSection(settings: $model.settings)
             SpeechSettingsSection(settings: $model.settings)
             QualitySettingsSection(settings: $model.settings)
+        } secondary: {
             ReadingSettingsSection(settings: $model.settings)
             VoiceOverSettingsSection(settings: $model.settings)
             UpdateSettingsSection(settings: $model.settings)
@@ -27,7 +28,6 @@ struct SettingsView: View {
                 Button("Reset Settings", role: .destructive) { confirmReset = true }
             }
         }
-        .formStyle(.grouped)
         .navigationTitle("Settings")
         .resetSettingsConfirmation(isPresented: $confirmReset)
     }

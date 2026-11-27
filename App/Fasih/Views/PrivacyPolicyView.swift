@@ -3,7 +3,7 @@ import SwiftUI
 /// Fasih's privacy policy, in the app's language (the same text as PRIVACY.md).
 struct PrivacyPolicyView: View {
     var body: some View {
-        List {
+        PairedSections(kind: .list) {
             Section {
                 Text("Fasih does not collect, store on any server, sell or share any personal information. It has no accounts, no advertising, no analytics and no tracking.")
             } header: {
@@ -16,6 +16,7 @@ struct PrivacyPolicyView: View {
             } header: {
                 Text("On Your Device")
             }
+        } secondary: {
             Section {
                 Bulleted("Fasih connects to the internet only to download the voices you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog.")
                 Bulleted("It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.")

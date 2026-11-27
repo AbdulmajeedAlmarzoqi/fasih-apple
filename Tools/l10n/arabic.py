@@ -315,6 +315,10 @@ AR = {
         "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو انقر ثلاث مرات على زر الشاشة الرئيسية إذا كنت قد أعددت اختصار تسهيلات الاستخدام.",
     "Ask Siri to “Turn on VoiceOver,” or triple-click the top button if you set up the Accessibility Shortcut.":
         "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو انقر ثلاث مرات على الزر العلوي إذا كنت قد أعددت اختصار تسهيلات الاستخدام.",
+    "Ask Siri to “Turn on VoiceOver,” or triple-click the side button if you set up the Accessibility Shortcut. On iPhone Duo, the side button is the Touch ID button on the right edge, above Camera Control. The volume buttons are on the top edge.":
+        "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو انقر ثلاث مرات على الزر الجانبي إذا كنت قد أعددت اختصار تسهيلات الاستخدام. في iPhone Duo، الزر الجانبي هو زر بصمة الإصبع على الحافة اليمنى، فوق التحكم بالكاميرا، أما أزرار مستوى الصوت فعلى الحافة العلوية.",
+    "On iPhone Duo, the tab bar and the buttons of each screen are along the side of the screen next to the front camera. When it’s open in portrait, they are at the top and bottom, as on other iPhone models.":
+        "في iPhone Duo، يكون شريط علامات التبويب وأزرار كل شاشة على جانب الشاشة المجاور للكاميرا الأمامية. وعندما يكون مفتوحًا في الوضع الرأسي، تكون في أعلى الشاشة وأسفلها كما في طرز iPhone الأخرى.",
     "Good to Know": "معلومات مفيدة",
     "The dictionary has no entries to export.": "لا توجد في القاموس مدخلات لتصديرها.",
     "There is no result to save yet.": "لا توجد نتيجة لحفظها بعد.",

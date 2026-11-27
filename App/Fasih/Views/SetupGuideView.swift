@@ -9,9 +9,11 @@ import AppKit
 struct SetupGuideView: View {
     private let device = DeviceKind.current
     private let arabicDevice = DeviceLanguage.isArabic
+    /// On iPhone Duo, whether it is open: the steps follow what Settings shows on each display.
+    @State private var fold = Fold.none
 
     var body: some View {
-        List {
+        PairedSections(kind: .list) {
             Section {
                 // ids unique across sections (a Mac list reuses rows with the same id)
                 ForEach(voiceOverSteps.indices, id: \.self) { i in
@@ -42,7 +44,7 @@ struct SetupGuideView: View {
                 Text("\(SystemNames.spokenContent) reads selected text or the whole screen aloud.")
                     .footnoteStyle()
             }
-
+        } secondary: {
             Section {
                 Bullet(turnOnVoiceOver)
             } header: {
@@ -54,6 +56,9 @@ struct SetupGuideView: View {
                 Bullet("English and French words in an Arabic sentence are read by Fasih’s secondary voice, without a pause.")
                 Bullet("Words in your pronunciation dictionary are pronounced your way wherever Fasih speaks.")
                 Bullet("Voices you download are available to VoiceOver right away.")
+                if fold != .none {
+                    Bullet("On iPhone Duo, the tab bar and the buttons of each screen are along the side of the screen next to the front camera. When it’s open in portrait, they are at the top and bottom, as on other iPhone models.")
+                }
             } header: {
                 Text("Good to Know")
             }
@@ -68,6 +73,8 @@ struct SetupGuideView: View {
         .navigationTitle("Set Up Fasih")
         #if os(macOS)
         .listStyle(.inset)
+        #else
+        .modifier(FoldReader(fold: $fold))
         #endif
     }
 
@@ -92,7 +99,10 @@ struct SetupGuideView: View {
         case .iPad:
             return phoneSteps(open: "Open Settings, tap Accessibility in the sidebar, tap VoiceOver, then tap Speech.")
         case .iPhone:
-            return phoneSteps(open: "Open Settings, tap Accessibility, tap VoiceOver, then tap Speech.")
+            // the open iPhone Duo shows Settings with a sidebar, as iPad does
+            return phoneSteps(open: fold == .open
+                ? "Open Settings, tap Accessibility in the sidebar, tap VoiceOver, then tap Speech."
+                : "Open Settings, tap Accessibility, tap VoiceOver, then tap Speech.")
         }
     }
 
@@ -120,7 +130,9 @@ struct SetupGuideView: View {
             return ["Open Settings, tap Accessibility in the sidebar, then tap \(feature).",
                     "Tap Voices, tap Arabic, then choose a Fasih voice."]
         case .iPhone:
-            return ["Open Settings, tap Accessibility, then tap \(feature).",
+            return [fold == .open
+                        ? "Open Settings, tap Accessibility in the sidebar, then tap \(feature)."
+                        : "Open Settings, tap Accessibility, then tap \(feature).",
                     "Tap Voices, tap Arabic, then choose a Fasih voice."]
         }
     }
@@ -131,9 +143,14 @@ struct SetupGuideView: View {
         case .mac:
             "Press Command-F5. On a Mac or Magic Keyboard with Touch ID, you can also hold down Command while you quickly press Touch ID three times."
         case .iPhone:
-            DeviceKind.hasHomeButton
-                ? "Ask Siri to “Turn on VoiceOver,” or triple-click the Home button if you set up the Accessibility Shortcut."
-                : "Ask Siri to “Turn on VoiceOver,” or triple-click the side button if you set up the Accessibility Shortcut."
+            if fold != .none {
+                // iPhone Duo's buttons are not where they are on other iPhone models
+                "Ask Siri to “Turn on VoiceOver,” or triple-click the side button if you set up the Accessibility Shortcut. On iPhone Duo, the side button is the Touch ID button on the right edge, above Camera Control. The volume buttons are on the top edge."
+            } else if DeviceKind.hasHomeButton {
+                "Ask Siri to “Turn on VoiceOver,” or triple-click the Home button if you set up the Accessibility Shortcut."
+            } else {
+                "Ask Siri to “Turn on VoiceOver,” or triple-click the side button if you set up the Accessibility Shortcut."
+            }
         case .iPad:
             DeviceKind.hasHomeButton
                 ? "Ask Siri to “Turn on VoiceOver,” or triple-click the Home button if you set up the Accessibility Shortcut."
@@ -160,6 +177,24 @@ private struct Step: View {
         .accessibilityLabel(Text("Step \(number): \(Text(text))"))
     }
 }
+
+#if os(iOS)
+/// Keeps `fold` up to date with the device's hinge (iPhone Duo, from iOS 27.1).
+private struct FoldReader: ViewModifier {
+    @Binding var fold: Fold
+
+    func body(content: Content) -> some View {
+        if #available(iOS 27.1, *) {
+            content.onHingeChange { _, context in
+                guard let hinge = context.hinge else { return fold = .none }
+                fold = hinge.status == .closed ? .closed : .open
+            }
+        } else {
+            content
+        }
+    }
+}
+#endif
 
 private struct Bullet: View {
     let text: LocalizedStringKey

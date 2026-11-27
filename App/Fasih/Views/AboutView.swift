@@ -63,7 +63,7 @@ enum Credits {
 /// About Fasih (Settings on iPhone and iPad; the standard About panel on Mac).
 struct AboutView: View {
     var body: some View {
-        List {
+        PairedSections(kind: .list) {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     // the app's name in the app's language
@@ -80,6 +80,7 @@ struct AboutView: View {
             } header: {
                 Text("Developer")
             }
+        } secondary: {
             Section {
                 ForEach(Credits.all) { CreditRow(credit: $0) }
             } header: {

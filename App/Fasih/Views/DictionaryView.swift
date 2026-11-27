@@ -89,6 +89,9 @@ struct DictionaryView: View {
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
             }
+            #if os(iOS)
+            .keepsClearOfFold()
+            #endif
             .background(Color.fasihBackground)
         } else {
             #if os(macOS)

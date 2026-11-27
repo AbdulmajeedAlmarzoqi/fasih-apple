@@ -11,7 +11,7 @@ struct VoicesView: View {
     @State private var confirmRemove: VoicePack?
 
     var body: some View {
-        List {
+        PairedSections(kind: .list) {
             Section {
                 // ids unique across sections: an installed voice and its pack share an id,
                 // and a Mac list reuses rows with the same id
@@ -24,7 +24,7 @@ struct VoicesView: View {
                 Text(String(localized: "Arabic voices are available to VoiceOver and \(SystemNames.spokenContent) on this \(DeviceKind.current.name). English and French voices read the parts of a text that are not in Arabic."))
                     .footnoteStyle()
             }
-
+        } secondary: {
             Section {
                 if let error = store.catalogError {
                     Label(error, systemImage: "wifi.exclamationmark").font(.footnote).foregroundStyle(.fasihSecondary)
