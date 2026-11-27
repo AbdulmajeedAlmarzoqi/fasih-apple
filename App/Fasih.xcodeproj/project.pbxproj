@@ -743,6 +743,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.abdulmajeedalmarzoqi.fasih;
 				PRODUCT_NAME = Fasih;
 				SDKROOT = iphoneos;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -1051,6 +1052,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.abdulmajeedalmarzoqi.fasih;
 				PRODUCT_NAME = Fasih;
 				SDKROOT = iphoneos;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;

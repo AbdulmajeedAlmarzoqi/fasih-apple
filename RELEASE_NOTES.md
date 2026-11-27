@@ -2,17 +2,19 @@
 
 ## Fasih 1.0 (3)
 
-This update improves spelling with VoiceOver on iOS 26 and earlier, so letters are no longer read with "hidden symbol" around them. Invisible characters are never read aloud. It also includes the following improvements and bug fixes:
+This update adds support for iPhone Duo and improves spelling with VoiceOver. It also includes the following improvements and bug fixes:
 
-- Supports iPhone Duo. When it’s open, and on iPad in landscape, Fasih’s screens show two columns side by side that stay clear of the fold, and the VoiceOver guide describes where iPhone Duo’s buttons are.
-- Percentages written with the Arabic percent sign, or with the sign before the number, are read correctly.
-- Digits that VoiceOver spells out are read one by one.
-- VoiceOver pauses between an item's name and its type, as in "OK, button".
-- With Read Other Languages with Fasih turned on, Fasih also reads what you type on an English or French keyboard, and recognizes English and French sentences to read each with the right voice.
+- Support for iPhone Duo, with a layout that takes advantage of the larger inner display. On iPad, Fasih also shows two columns in landscape.
+- Letters are spelled clearly with VoiceOver on iOS 26 and earlier, without "hidden symbol" read around them.
+- Invisible characters are never read aloud.
+- With Read Other Languages with Fasih turned on, Fasih reads what you type on an English or French keyboard, and reads English and French sentences with the matching voice.
+- Percentages and digits are read correctly.
+- New voices you download are available in their correct language, and any downloaded voice can play a sample.
+- The voice update screen shows each voice's size and download progress.
+- The VoiceOver setup guide includes instructions for iPhone Duo.
 - Fixes an issue that prevented adding pronunciation dictionary entries on Mac.
 - Fixes an issue where Command-W didn't close windows on Mac.
-- Fixes an issue where spelling some symbols, such as ✓, could stop speech.
-- The voice update screen shows each voice's size and download progress, and any downloaded voice can play a sample.
+- Fixes an issue where spelling some symbols could stop speech.
 - Improves stability.
 
 ## Fasih 1.0 (2)
@@ -29,17 +31,19 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 
 ## فصيح 1.0 (3)
 
-يُحسّن هذا التحديث تهجئة الحروف مع التعليق الصوتي في iOS 26 والإصدارات الأقدم، فلم تعد الحروف تُقرأ وحولها عبارة "رمز مخفي"، ولم تعد الرموز غير المرئية تُنطق أبدًا. ويتضمن أيضًا التحسينات وإصلاحات الأخطاء التالية:
+يضيف هذا التحديث دعم iPhone Duo ويحسّن التهجئة مع التعليق الصوتي. ويتضمن أيضًا التحسينات وإصلاحات الأخطاء التالية:
 
-- دعم iPhone Duo: عندما يكون مفتوحًا، وعلى iPad في الوضع الأفقي، تعرض شاشات فصيح عمودين جنبًا إلى جنب بعيدًا عن موضع الطي، ويصف دليل التعليق الصوتي أماكن أزرار iPhone Duo.
-- قراءة النسب المئوية قراءة صحيحة عند كتابتها بعلامة النسبة العربية أو بكتابة العلامة قبل الرقم.
-- قراءة الأرقام التي يتهجّاها التعليق الصوتي رقمًا رقمًا.
-- يتوقف التعليق الصوتي وقفة قصيرة بين اسم العنصر ونوعه، مثل "موافق، زر".
-- عند تشغيل "قراءة اللغات الأخرى بفصيح"، يقرأ فصيح أيضًا ما تكتبه بلوحة المفاتيح الإنجليزية أو الفرنسية، ويتعرّف على الجمل الإنجليزية والفرنسية ليقرأ كلًّا منها بالصوت المناسب.
+- دعم iPhone Duo بتصميم يستفيد من الشاشة الداخلية الأكبر، وعرض فصيح في عمودين على iPad في الوضع الأفقي.
+- تهجئة واضحة للحروف مع التعليق الصوتي في iOS 26 والإصدارات الأقدم، دون قراءة عبارة "رمز مخفي" حولها.
+- عدم نطق الرموز غير المرئية أبدًا.
+- عند تشغيل "قراءة اللغات الأخرى بفصيح"، يقرأ فصيح ما تكتبه بلوحة المفاتيح الإنجليزية أو الفرنسية، ويقرأ الجمل الإنجليزية والفرنسية بالصوت المناسب.
+- قراءة صحيحة للنسب المئوية والأرقام.
+- توفّر الأصوات الجديدة التي تنزّلها بلغتها الصحيحة، وإمكانية تشغيل عينة من أي صوت منزَّل.
+- عرض حجم كل صوت وتقدّم تنزيله في شاشة تحديث الأصوات.
+- تعليمات خاصة بـ iPhone Duo في دليل إعداد التعليق الصوتي.
 - إصلاح مشكلة كانت تمنع إضافة مدخلات إلى قاموس النطق على Mac.
 - إصلاح مشكلة كانت تمنع إغلاق النوافذ بالأمر Command-W على Mac.
-- إصلاح مشكلة قد توقف النطق عند تهجئة بعض الرموز مثل ✓.
-- تعرض شاشة تحديث الأصوات حجم كل صوت وتقدّم تنزيله، ويمكن تشغيل عينة من أي صوت منزَّل.
+- إصلاح مشكلة قد توقف النطق عند تهجئة بعض الرموز.
 - تحسين الثبات.
 
 ## فصيح 1.0 (2)
