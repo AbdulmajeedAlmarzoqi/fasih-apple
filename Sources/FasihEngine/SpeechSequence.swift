@@ -18,6 +18,9 @@ public enum SpeechItem: Equatable, Sendable {
     case mark(String)
     /// NVDA's BreakCommand: a pause in milliseconds (SSML `break`).
     case pause(Int)
+    /// The boundary between two sentences or paragraphs (SSML `s`, `p`): what comes before is
+    /// spoken on its own, and the engine keeps the two apart (`ClausePause`).
+    case sentenceBreak
 
     var isText: Bool { if case .text = self { return true } else { return false } }
 }
@@ -160,12 +163,18 @@ public enum SSMLReader {
         private var base: Prosody?
         private var requestLanguage: String?
         private var emitted = (prosody: Prosody(), lang: String?.none, chars: false, langSet: false)
-        /// A sentence or paragraph ended: the next one is set apart by a phrase break (see
-        /// `breakBetweenSentences`): nil, or whether the one that ended was spelled.
-        private var sentenceEndedSpelled: Bool?
         private var items: [SpeechItem] = []
 
         func finish() -> SpeechSequence {
+            // nothing follows the last sentence
+            if let lastText = items.lastIndex(where: \.isText) {
+                items = items.enumerated().filter { i, item in
+                    if case .sentenceBreak = item { return i < lastText }
+                    return true
+                }.map(\.1)
+            } else {
+                items.removeAll { $0 == .sentenceBreak }
+            }
             if emitted.chars { items.append(.characterMode(false)) }
             let b = base ?? prosody
             return SpeechSequence(items: items, rate: b.rate, pitch: b.pitch, volume: b.volume,
@@ -197,11 +206,10 @@ public enum SSMLReader {
 
         private func addText(_ s: String) {
             guard !s.isEmpty else { return }
-            if !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                if let spelled = sentenceEndedSpelled {
-                    sentenceEndedSpelled = nil
-                    breakBetweenSentences(spelled: spelled)
-                }
+            if s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                // spaces between two sentences are no text of either
+                if case .sentenceBreak? = items.last { return }
+            } else {
                 sync()
             }
             if case .text(let prev)? = items.last {
@@ -211,50 +219,11 @@ public enum SSMLReader {
             }
         }
 
-        /// Whether anything has been said yet.
-        private var hasText: Bool {
-            items.contains { item in
-                if case .text(let t) = item { return !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-                return false
-            }
-        }
-
-        /// Punctuation after which RHVoice already makes a phrase break.
-        static let pausing: Set<Character> = [".", ",", ";", ":", "!", "?", "…", "،", "؛", "؟", "۔", "。", "、"]
-
-        /// A phrase break between two sentences or paragraphs, as Apple's voices make (about
-        /// 260 ms with Majed at the normal rate; none at a `lang` or `voice` boundary). VoiceOver
-        /// sends the parts of an announcement, such as a label and its trait, as sentences of
-        /// their own, which were joined by a line break and read without one ("موافق زر",
-        /// not "موافق، زر"). RHVoice pauses only at punctuation, so the sentence gets a comma
-        /// ("،" after Arabic) and a short break, and the pause follows the speaking rate. A spelled sentence, where
-        /// a comma would be spelled too, gets a pause instead. Nothing is added after the last
-        /// sentence, nor where the text or an explicit break already makes a pause.
-        private func breakBetweenSentences(spelled: Bool) {
-            var i = items.count - 1
-            while i >= 0 {
-                switch items[i] {
-                case .text(let t) where !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
-                    let body = String(t.reversed().drop { $0.isWhitespace }.reversed())
-                    let tail = String(t.dropFirst(body.count))
-                    guard let last = body.last, !Self.pausing.contains(last) else { return }
-                    if spelled {
-                        items.append(.pause(Int(250 / max(prosody.rate, 1))))
-                    } else {
-                        let arabic = last.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) || (0x0750...0x077F).contains($0.value) || (0x08A0...0x08FF).contains($0.value) || (0xFB50...0xFDFF).contains($0.value) || (0xFE70...0xFEFF).contains($0.value) }
-                        items[i] = .text(body + (arabic ? "،" : ",") + (tail.isEmpty ? " " : tail))
-                        // RHVoice's comma pause is shorter than Apple's sentence break, the more
-                        // so at VoiceOver's rates: a short break, shorter as the rate rises, makes
-                        // up the rest (about 140 ms in all at 190%, 290 ms at the normal rate)
-                        items.append(.pause(Int(150 / max(prosody.rate, 1))))
-                    }
-                    return
-                case .pause:
-                    return   // an explicit break is there already
-                default:
-                    i -= 1
-                }
-            }
+        /// The start or end of a sentence or paragraph: what was said so far is a sentence of
+        /// its own (only after text, once).
+        private func sentenceBoundary() {
+            guard case .text(let t)? = items.last, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            items.append(.sentenceBreak)
         }
 
         /// A word break, unless the text already ends with one.
@@ -279,7 +248,14 @@ public enum SSMLReader {
                 if let r = attributes["rate"] { prosody.rate = SSMLReader.rateFactor(r, base: prosody.rate) }
                 if let p = attributes["pitch"] { prosody.pitch = SSMLReader.pitchFactor(p, base: prosody.pitch) }
                 if let v = attributes["volume"] { prosody.volume = SSMLReader.volumeFactor(v, base: prosody.volume) }
-            case "lang", "voice", "s", "p", "sentence", "paragraph":
+            case "s", "p", "sentence", "paragraph":
+                sentenceBoundary()
+                langStack.append(lang)
+                if let l = attributes["xml:lang"] ?? attributes["lang"] {
+                    lang = l
+                    if requestLanguage == nil && items.allSatisfy({ !$0.isText }) { requestLanguage = l }
+                }
+            case "lang", "voice":
                 langStack.append(lang)
                 if let l = attributes["xml:lang"] ?? attributes["lang"] {
                     lang = l
@@ -290,6 +266,8 @@ public enum SSMLReader {
                 // spelled: letters, and digits read one by one (2026: two, zero, two, six)
                 sayAs.append(["characters", "spell-out", "letters", "verbatim", "spell", "digits"].contains(kind))
             case "break":
+                // a pause VoiceOver asks for takes the place of the one between sentences
+                if case .sentenceBreak? = items.last { items.removeLast() }
                 let ms = SSMLReader.breakMilliseconds(attributes)
                 if ms > 0 { items.append(.pause(ms)) }
             case "mark":
@@ -313,11 +291,12 @@ public enum SSMLReader {
                 if let l = langStack.popLast() { lang = l }
                 // VoiceOver sends each item (a label, its role, a spelled letter) as its own
                 // element with no space between: "In" + "list view" must not run together.
-                // A sentence or paragraph also ends its utterance piece.
-                let element = name.lowercased()
-                let sentence = ["s", "p", "sentence", "paragraph"].contains(element)
-                gap(sentence ? "\n" : " ")
-                if sentence, hasText { sentenceEndedSpelled = emitted.chars }
+                // A sentence or paragraph ends as a sentence of its own.
+                if ["s", "p", "sentence", "paragraph"].contains(name.lowercased()) {
+                    sentenceBoundary()
+                } else {
+                    gap(" ")
+                }
             case "say-as":
                 _ = sayAs.popLast()
             case "sub":

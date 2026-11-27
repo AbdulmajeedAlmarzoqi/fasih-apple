@@ -242,15 +242,54 @@ public final class SpeechEngine: @unchecked Sendable {
             if cancel.isCancelled { return }
             speakMessage(voice: voice, items: items, final: final, params: params, player: player)
         }
+
+        // The pause the engine makes before the next message (ClausePause): between two
+        // sentences, and after a mark that ends a message, which its voice cannot pause after.
+        var rateFactor = 1.0          // the last rate change inside the utterance
+        var pendingPause = 0.0        // milliseconds, as heard
+        func currentRate() -> Double { max(0.25, params.relativeRate * rateFactor) }
+        func planPause(after said: [SpeechItem], sentence: Bool) {
+            // a pause VoiceOver asked for at the end already separates them
+            let last = said.last { item in
+                switch item {
+                case .text(let t): return !t.pyStrip.isEmpty
+                case .pause: return true
+                default: return false
+                }
+            }
+            if case .pause? = last {
+                pendingPause = 0
+                return
+            }
+            let rate = currentRate()
+            var heard = sentence ? ClausePause.sentenceMilliseconds(rate: rate) : 0
+            let text = said.compactMap { if case .text(let t) = $0 { return t } else { return nil } }.joined()
+            if let kind = ClausePause.trailingKind(of: text) {
+                // less what the voice keeps of its own silence between two messages
+                heard = max(heard, Double(ClausePause.heardMilliseconds(kind, rate: rate) - SilenceGate.keptBetweenMessages))
+            }
+            pendingPause = max(pendingPause, heard)
+        }
+        /// Says what was gathered as a message of its own, with the pause that follows it.
+        func flush(sentence: Bool) {
+            guard let v = curVoice, hasText(curItems) else { return }
+            let said = curItems
+            say(v, said, final: false)
+            curItems = state.map(\.1)
+            planPause(after: said, sentence: sentence)
+        }
         func emit(_ voice: String, _ item: SpeechItem) {
             if curVoice != voice {
                 if curVoice == nil || !hasText(curItems) {
                     curVoice = voice     // nothing to say yet: just relabel
                 } else {
-                    say(curVoice!, curItems, final: false)
+                    flush(sentence: false)
                     curVoice = voice
-                    curItems = state.map(\.1)
                 }
+            }
+            if case .text(let t) = item, !t.pyStrip.isEmpty, !hasText(curItems), pendingPause >= 1 {
+                player.silence(milliseconds: pendingPause)
+                pendingPause = 0
             }
             curItems.append(item)
         }
@@ -297,10 +336,7 @@ public final class SpeechEngine: @unchecked Sendable {
                                                isCancelled: { cancel.isCancelled })
                     emitRuns(new)
                     if cancel.isCancelled { return }
-                    if hasText(curItems) {
-                        say(curVoice!, curItems, final: false)
-                        curItems = state.map(\.1)
-                    }
+                    flush(sentence: false)   // the full stop that ends it is our pause to make
                 }
                 continue
             case .text(let text) where charMode:
@@ -362,10 +398,15 @@ public final class SpeechEngine: @unchecked Sendable {
                 setState("char", item)
             case .pitch:
                 setState("pitch", item)
-            case .rate:
+            case .rate(let m):
+                rateFactor = m
                 setState("rate", item)
             case .volume:
                 setState("volume", item)
+            case .sentenceBreak:
+                // what was said so far is a sentence of its own; the pause comes before the next
+                flush(sentence: true)
+                continue
             case .mark, .pause:
                 break
             }
@@ -450,7 +491,7 @@ public final class SpeechEngine: @unchecked Sendable {
     /// `SpeakText.__call__`: one engine message for one voice.
     private func speakMessage(voice: String, items: [SpeechItem], final: Bool, params: SynthParams, player: Player) {
         guard let engine else { return }
-        let ssml = Self.ssml(items)
+        let ssml = Self.ssml(items, rate: params.relativeRate)
         Self.messageObserver?(voice, ssml)
         var p = RHVoice_synth_params()
         let profile = strdup(voice)
@@ -482,7 +523,9 @@ public final class SpeechEngine: @unchecked Sendable {
 
     /// NVDA's `speechXml.SsmlConverter` for the items of one message: text, prosody as
     /// percentages, `say-as characters`, marks and breaks, balanced.
-    static func ssml(_ items: [SpeechItem]) -> String {
+    /// One engine message. `rate`: the utterance's rate, for the breaks after clause marks
+    /// that keep them heard at high rates (`ClausePause.breakMilliseconds`).
+    static func ssml(_ items: [SpeechItem], rate baseRate: Double = 1) -> String {
         var pitch = 1.0, rate = 1.0, volume = 1.0
         var chars = false
         var out = #"<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis">"#
@@ -494,7 +537,7 @@ public final class SpeechEngine: @unchecked Sendable {
                 if pitch != 1 { attrs.append(#"pitch="\#(Int(pitch * 100))%""#) }
                 if rate != 1 { attrs.append(#"rate="\#(Int(rate * 100))%""#) }
                 if volume != 1 { attrs.append(#"volume="\#(Int(volume * 100))%""#) }
-                var piece = escape(t)
+                var piece = chars ? escape(t) : ClausePause.withBreaks(t, rate: baseRate * rate, escape: escape)
                 if chars { piece = #"<say-as interpret-as="characters">"# + piece + "</say-as>" }
                 if !attrs.isEmpty { piece = "<prosody " + attrs.joined(separator: " ") + ">" + piece + "</prosody>" }
                 out += piece
@@ -504,7 +547,7 @@ public final class SpeechEngine: @unchecked Sendable {
             case .volume(let m): volume = m
             case .mark(let name): out += #"<mark name="\#(escape(name))"/>"#
             case .pause(let ms): out += #"<break time="\#(ms)ms"/>"#
-            case .language: break
+            case .language, .sentenceBreak: break
             }
         }
         return out + "</speak>"
@@ -556,6 +599,7 @@ final class Player {
     private(set) var gate: SilenceGate
     private var prev: [Int16]?
     let outputRate: Int
+    private(set) var wroteAudio = false
     private var resampler: Resampler?
 
     init(sampleRate: Int, sink: SpeechSink, cancel: CancelToken) {
@@ -582,7 +626,10 @@ final class Player {
         var d = data
         if let r = resampler { d = r.process(d) }
         let out = output.process(d)
-        if !out.isEmpty { sink.write(out) }
+        if !out.isEmpty {
+            sink.write(out)
+            wroteAudio = true
+        }
     }
 
     /// `play`: one buffer from the engine; false stops the engine (cancelled).
@@ -604,6 +651,13 @@ final class Player {
         if !data.isEmpty { doPlay(data) }
         if !cancel.isCancelled { sink.mark(name) }
         return !cancel.isCancelled
+    }
+
+    /// A pause the engine makes between two messages (`ClausePause`), once something has been
+    /// heard: never before the first sound.
+    func silence(milliseconds: Double) {
+        guard !cancel.isCancelled, wroteAudio, milliseconds >= 1 else { return }
+        sink.write([Int16](repeating: 0, count: Int(Double(outputRate) * milliseconds / 1000)))
     }
 
     /// `on_done`: the rest of the message with what is kept of its final silence.

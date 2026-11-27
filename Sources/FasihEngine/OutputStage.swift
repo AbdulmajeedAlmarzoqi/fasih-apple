@@ -58,9 +58,12 @@ public final class SilenceGate {
         return held
     }
 
+    /// Milliseconds of a message's final silence kept when another message follows.
+    static let keptBetweenMessages = 15
+
     /// `_tail`: what is kept of the silence that ended the message.
     public func tail() -> [Int16] {
-        let keep = sampleRate * (final ? 60 : 15) / 1000
+        let keep = sampleRate * (final ? 60 : Self.keptBetweenMessages) / 1000
         defer { held = [] }
         return Array(held.prefix(keep))
     }
