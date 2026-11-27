@@ -11,6 +11,8 @@ final class UpdateChecker {
     private(set) var checking = false
     private(set) var packUpdates: [VoicePack] = []
     private(set) var message: String?
+    /// The update screen's "Update Voices" was chosen: the screen shows each voice's progress.
+    private(set) var updating = false
     var showResult = false
 
     /// Once a day when the app starts.
@@ -21,7 +23,7 @@ final class UpdateChecker {
     }
 
     func check(model: AppModel, manual: Bool) async {
-        guard !checking else { return }
+        guard !checking, !updating else { return }
         checking = true
         defer { checking = false }
         await model.voiceStore.loadFasihCatalog()
@@ -38,8 +40,17 @@ final class UpdateChecker {
         }
     }
 
+    /// Downloads every update; the screen stays open with their progress (the downloads go on
+    /// if it is closed).
     func updatePacks(model: AppModel) {
+        updating = true
         for p in packUpdates { model.voiceStore.install(p, quality: model.settings.quality) }
+    }
+
+    /// The update screen was closed.
+    func closed() {
+        updating = false
         packUpdates = []
+        message = nil
     }
 }

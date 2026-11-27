@@ -11,6 +11,7 @@ This update improves spelling with VoiceOver on iOS 26 and earlier, so letters a
 - Fixes an issue that prevented adding pronunciation dictionary entries on Mac.
 - Fixes an issue where Command-W didn't close windows on Mac.
 - Fixes an issue where spelling some symbols, such as ✓, could stop speech.
+- The voice update screen shows each voice's size and download progress, and any downloaded voice can play a sample.
 - Improves stability.
 
 ## Fasih 1.0 (2)
@@ -36,6 +37,7 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 - إصلاح مشكلة كانت تمنع إضافة مدخلات إلى قاموس النطق على Mac.
 - إصلاح مشكلة كانت تمنع إغلاق النوافذ بالأمر Command-W على Mac.
 - إصلاح مشكلة قد توقف النطق عند تهجئة بعض الرموز مثل ✓.
+- تعرض شاشة تحديث الأصوات حجم كل صوت وتقدّم تنزيله، ويمكن تشغيل عينة من أي صوت منزَّل.
 - تحسين الثبات.
 
 ## فصيح 1.0 (2)

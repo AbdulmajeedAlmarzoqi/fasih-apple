@@ -2,7 +2,8 @@ import FasihKit
 import Foundation
 
 /// Arabic descriptions of Fasih's voices (its catalogue has English ones only), from the
-/// add-on's README. The English description is used for a voice not listed here.
+/// add-on's README. A voice not listed here uses the Arabic description its voice list gives
+/// (`description_ar`), else its English one.
 enum VoiceDescriptions {
     static let arabic: [String: String] = [
         "aseel": "صوت رجالي درّبه كوكب المكفوفين التقني بوصفة فصيح، على نحو 12 ساعة من صوت الأستاذ أصيل بشير وبموافقته. الصوت الافتراضي.",
@@ -34,12 +35,12 @@ enum VoiceDescriptions {
 
 extension VoicePack {
     var localizedDescription: String {
-        VoiceDescriptions.arabicInterface ? (VoiceDescriptions.arabic[id] ?? description) : description
+        VoiceDescriptions.arabicInterface ? (VoiceDescriptions.arabic[id] ?? description_ar ?? description) : description
     }
 }
 
 extension FasihVoice {
     var localizedDescription: String {
-        VoiceDescriptions.arabicInterface ? (VoiceDescriptions.arabic[id] ?? description) : description
+        VoiceDescriptions.arabicInterface ? (VoiceDescriptions.arabic[id] ?? descriptionArabic ?? description) : description
     }
 }

@@ -913,6 +913,16 @@
         }
       }
     },
+    "Download size: %@ — your voices keep working while they update.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حجم التنزيل: %@، وتبقى أصواتك تعمل أثناء تحديثها."
+          }
+        }
+      }
+    },
     "Downloaded": {
       "localizations": {
         "ar": {
@@ -2577,6 +2587,26 @@
         }
       }
     },
+    "Updated": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التحديث"
+          }
+        }
+      }
+    },
+    "Updating…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحديث…"
+          }
+        }
+      }
+    },
     "Use Fasih with %@": {
       "localizations": {
         "ar": {
@@ -2633,6 +2663,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإصدار %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "Version %@ · %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإصدار %1$@ · %2$@"
           }
         }
       }

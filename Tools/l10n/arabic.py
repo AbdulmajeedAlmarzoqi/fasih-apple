@@ -44,6 +44,10 @@ AR = {
     "%@, used in this app": "%@، مستخدم في هذا التطبيق",
     "Step %lld: %@": "الخطوة %1$lld: %2$@",
     "Version %@ (%@)": "الإصدار %1$@ (%2$@)",
+    "Version %@ · %@": "الإصدار %1$@ · %2$@",
+    "Download size: %@ — your voices keep working while they update.": "حجم التنزيل: %@، وتبقى أصواتك تعمل أثناء تحديثها.",
+    "Updating…": "جارٍ التحديث…",
+    "Updated": "تم التحديث",
     "Finished in %@.": "اكتمل خلال %@.",
 
     # --- app and sections ---

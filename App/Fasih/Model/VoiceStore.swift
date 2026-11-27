@@ -55,7 +55,7 @@ final class VoiceStore {
             let (data, resp) = try await URLSession.shared.data(from: Self.fasihCatalogURL)
             guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let list = try JSONDecoder().decode(VoiceLibrary.PackList.self, from: data)
-            packs = list.voices.map { var p = $0; p.language = p.id == "evan" ? "en" : "ar"; return p }
+            packs = list.voices
             catalogError = nil
         } catch {
             packs = VoiceLibrary.shared.bundledPackList.voices
@@ -158,8 +158,10 @@ final class VoiceStore {
         guard fm.fileExists(atPath: staging.appendingPathComponent("variants/base.data").path) else {
             throw ZipArchive.ZipError.damaged("variants/base.data")
         }
+        // the language its own voice.info names: a new English or French voice is not offered
+        // to the system as an Arabic one
         var p = pack
-        p.language = pack.id == "evan" ? "en" : "ar"
+        p.language = VoiceLibrary.languageCode(ofPackAt: staging) ?? pack.assumedLanguage
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         try enc.encode(p).write(to: staging.appendingPathComponent("pack.json"))

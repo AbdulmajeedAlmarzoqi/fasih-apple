@@ -1,3 +1,4 @@
+import FasihKit
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -194,7 +195,20 @@ enum GuideWindow {
 /// What a check for voice updates found.
 struct UpdateSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(VoiceStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+
+    private var updates: [VoicePack] { model.updates.packUpdates }
+    private var totalSize: String { Format.bytes(Int64(updates.reduce(0) { $0 + $1.size })) }
+    private var allDone: Bool { model.updates.updating && updates.allSatisfy { store.state(of: $0) == .installed } }
+    private var inProgress: Bool {
+        model.updates.updating && updates.contains { p in
+            switch store.phases[p.id] {
+            case .downloading?, .installing?: return true
+            default: return false
+            }
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -202,17 +216,27 @@ struct UpdateSheet: View {
                 if let message = model.updates.message {
                     Text(message)
                 }
-                if !model.updates.packUpdates.isEmpty {
+                if !updates.isEmpty {
                     Section {
-                        ForEach(model.updates.packUpdates) { p in
-                            Text("\(p.displayName) \(p.version)")
-                        }
-                        Button("Update Voices", systemImage: "arrow.triangle.2.circlepath") {
-                            model.updates.updatePacks(model: model)
-                            dismiss()
+                        ForEach(updates) { p in
+                            UpdateRow(pack: p, updating: model.updates.updating)
                         }
                     } header: {
                         Text("Voice Updates Available")
+                    } footer: {
+                        Text("Download size: \(totalSize) — your voices keep working while they update.")
+                            .footnoteStyle()
+                    }
+                    Section {
+                        if allDone {
+                            Label("Your voices are up to date.", systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(Color.fasihAccent)
+                        } else {
+                            Button(inProgress ? "Updating…" : "Update Voices", systemImage: "arrow.triangle.2.circlepath") {
+                                model.updates.updatePacks(model: model)
+                            }
+                            .disabled(inProgress)
+                        }
                     }
                 }
             }
@@ -221,8 +245,42 @@ struct UpdateSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .onDisappear { model.updates.closed() }
         #if os(macOS)
-        .frame(minWidth: 460, minHeight: 320)
+        .frame(minWidth: 460, minHeight: 360)
         #endif
+    }
+}
+
+/// One voice of the update screen: its new version and size, then its progress.
+private struct UpdateRow: View {
+    let pack: VoicePack
+    let updating: Bool
+    @Environment(VoiceStore.self) private var store
+
+    var body: some View {
+        let phase = store.phases[pack.id] ?? .idle
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(pack.displayName).font(.headline)
+                    Text("Version \(pack.version) · \(Format.bytes(Int64(pack.size)))")
+                        .font(.subheadline).foregroundStyle(.fasihSecondary)
+                }
+                Spacer()
+                if updating && store.state(of: pack) == .installed {
+                    Label("Updated", systemImage: "checkmark.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(Color.fasihAccent)
+                        .accessibilityLabel(Text("Updated"))
+                } else if case .installing = phase {
+                    ProgressView().accessibilityLabel(Text("Installing \(pack.displayName)"))
+                }
+            }
+            .accessibilityElement(children: .combine)
+            // its own element, so VoiceOver follows the progress
+            DownloadProgressView(phase: phase, name: pack.displayName)
+        }
+        .padding(.vertical, 2)
     }
 }

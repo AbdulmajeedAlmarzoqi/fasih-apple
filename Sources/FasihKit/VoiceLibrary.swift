@@ -12,6 +12,8 @@ public struct FasihVoice: Codable, Hashable, Identifiable, Sendable {
     public var description: String
     public var version: String?
     public var bundled: Bool
+    /// The Arabic description, when the voice list gives one (`description_ar`).
+    public var descriptionArabic: String? = nil
 
     public var isArabic: Bool { language == "ar" }
     public var isFemale: Bool { gender == "female" }
@@ -35,10 +37,17 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
     public var size: Int
     public var language: String?
     public var sample: Bool?
+    /// The Arabic description, when the voice list gives one.
+    public var description_ar: String?
+
+    /// The language of a pack the voice list does not say: Evan is English, the others Arabic.
+    /// A pack's own `voice.info` says it for sure once it is downloaded
+    /// (`VoiceLibrary.languageCode(ofPackAt:)`).
+    public var assumedLanguage: String { language ?? (id == "evan" ? "en" : "ar") }
 
     public var voice: FasihVoice {
-        FasihVoice(id: id, name: name, nameArabic: name_ar, gender: gender, language: language ?? (id == "evan" ? "en" : "ar"),
-                   description: description, version: version, bundled: false)
+        FasihVoice(id: id, name: name, nameArabic: name_ar, gender: gender, language: assumedLanguage,
+                   description: description, version: version, bundled: false, descriptionArabic: description_ar)
     }
 }
 
@@ -89,6 +98,31 @@ public final class VoiceLibrary: @unchecked Sendable {
             FasihVoice(id: $0.id, name: $0.name, nameArabic: $0.name_ar, gender: $0.gender, language: $0.language,
                        description: $0.description, version: nil, bundled: true)
         }
+    }
+
+    /// The language a voice pack's `data/voice.info` names ("language=Arabic"), as an ISO
+    /// 639-1 code, or nil when it cannot be read.
+    public static func languageCode(ofPackAt folder: URL) -> String? {
+        guard let info = try? String(contentsOf: folder.appendingPathComponent("data/voice.info"), encoding: .utf8)
+        else { return nil }
+        for line in info.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2, parts[0].lowercased() == "language" { return code(forLanguageName: parts[1]) }
+        }
+        return nil
+    }
+
+    /// "Arabic" → "ar", "English" → "en", "Brazilian-Portuguese"... by the language's English name.
+    static func code(forLanguageName name: String) -> String? {
+        // RHVoice's names that are not a language's plain English name
+        let known = ["arabic": "ar", "english": "en", "french": "fr", "brazilian-portuguese": "pt"]
+        let lower = name.lowercased()
+        if let code = known[lower] { return code }
+        let english = Locale(identifier: "en")
+        for code in Locale.LanguageCode.isoLanguageCodes.map(\.identifier) where code.count == 2 {
+            if english.localizedString(forLanguageCode: code)?.lowercased() == lower { return code }
+        }
+        return nil
     }
 
     /// Fasih voice packs installed from the app.

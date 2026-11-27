@@ -131,14 +131,21 @@ struct InstalledVoiceRow: View {
         AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(voice.displayName) in this app.")).post()
     }
 
-    private func playSample() {
+    private func playSample() { speaker.playSample(of: voice) }
+}
+
+extension Speaker {
+    /// A few words in the voice's own language, spoken by that voice: the sample of any voice
+    /// the user has, also one that came with no recorded sample.
+    func playSample(of voice: FasihVoice) {
         switch voice.language {
         case "ar":
-            speaker.speak("مرحبًا، أنا \(voice.nameArabic)، أحد أصوات فصيح. يسعدني أن أقرأ لك.", voice: voice.name)
+            let one = voice.isFemale ? "إحدى" : "أحد"
+            speak("مرحبًا، أنا \(voice.nameArabic)، \(one) أصوات فصيح. يسعدني أن أقرأ لك.", voice: voice.name)
         case "fr":
-            speaker.speak("Bonjour, je suis \(voice.name), la voix française de Fasih.", secondary: voice.name)
+            speak("Bonjour, je suis \(voice.name), une voix française de Fasih.", secondary: voice.name)
         default:
-            speaker.speak("Hello, I am \(voice.name), an English voice of Fasih.", secondary: voice.name)
+            speak("Hello, I am \(voice.name), a voice of Fasih.", secondary: voice.name)
         }
     }
 }
@@ -184,10 +191,15 @@ struct PackRow: View {
         .padding(.vertical, 4)
     }
 
+    /// The recorded sample that came with the app, or once the voice is downloaded, the voice
+    /// itself saying a few words (a new voice has no recorded sample).
     @ViewBuilder
     private var sampleButton: some View {
         if let sample = store.sampleURL(for: pack) {
             Button { speaker.play(file: sample) } label: { Label("Play Sample", systemImage: "play.circle") }
+                .accessibilityLabel(Text("Play Sample, \(pack.displayName)"))
+        } else if let installed = store.installed[pack.id] {
+            Button { speaker.playSample(of: installed.voice) } label: { Label("Play Sample", systemImage: "play.circle") }
                 .accessibilityLabel(Text("Play Sample, \(pack.displayName)"))
         }
     }
