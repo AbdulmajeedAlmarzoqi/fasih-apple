@@ -7,6 +7,19 @@ import Observation
 import SwiftUI
 
 /// The app's state: the settings (shared with the speech extension), the voices, speech.
+/// The menu bar's commands that a section carries out.
+enum MenuCommand: Equatable {
+    case newEntry, importDictionary, exportDictionary, openText, saveResult
+
+    /// The section that carries the command out.
+    var section: AppSection {
+        switch self {
+        case .newEntry, .importDictionary, .exportDictionary: .dictionary
+        case .openText, .saveResult: .diacritize
+        }
+    }
+}
+
 @MainActor @Observable
 final class AppModel {
     let speaker = Speaker()
@@ -30,6 +43,12 @@ final class AppModel {
             }
         }
     }
+
+    /// A command chosen in the menu bar on Mac, for the section it belongs to: the window
+    /// shows that section, and the section carries it out and clears it. The commands are
+    /// always enabled, so their shortcuts (⌘N, ⌘O, ⌘S) always work: a menu item enabled
+    /// through a focused value stayed disabled for its shortcut until the menu was opened.
+    var menuCommand: MenuCommand?
 
     /// The pronunciation dictionary's entries.
     var dictionary: [DictionaryEntry] {

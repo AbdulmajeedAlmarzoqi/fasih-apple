@@ -53,6 +53,10 @@ struct RootView: View {
             .sheet(isPresented: $updates.showResult) {
                 UpdateSheet()
             }
+            // a menu bar command shows its section, which then carries it out
+            .onChange(of: model.menuCommand) { _, command in
+                if let command, section != command.section { section = command.section }
+            }
     }
 
     #if os(macOS)

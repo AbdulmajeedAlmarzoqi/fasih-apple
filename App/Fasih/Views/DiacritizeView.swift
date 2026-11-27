@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// Diacritize text: harakat for Arabic text of any length, with Rawi or Barq.
 struct DiacritizeView: View {
     @State private var model = DiacritizeModel()
+    @Environment(AppModel.self) private var app
     @Environment(Speaker.self) private var speaker
     @State private var importing = false
     @State private var exporting = false
@@ -32,8 +33,23 @@ struct DiacritizeView: View {
             } message: {
                 Text(readError ?? "")
             }
-            .focusedSceneValue(\.diacritizeActions, DiacritizeActions(open: { importing = true },
-                                                                      save: model.output.isEmpty ? nil : { exporting = true }))
+            .onChange(of: app.menuCommand, initial: true) { _, command in perform(command) }
+    }
+
+    /// A command from the menu bar (see MenuCommand).
+    private func perform(_ command: MenuCommand?) {
+        guard let command, command.section == .diacritize else { return }
+        app.menuCommand = nil
+        switch command {
+        case .openText: importing = true
+        case .saveResult:
+            if model.output.isEmpty {
+                AccessibilityNotification.Announcement(String(localized: "There is no result to save yet.")).post()
+            } else {
+                exporting = true
+            }
+        default: break
+        }
     }
 
     // MARK: - layouts
@@ -234,16 +250,6 @@ struct DiacritizeView: View {
         #endif
         AccessibilityNotification.Announcement(String(localized: "Copied")).post()
     }
-}
-
-/// What the Diacritize pane's commands in the menu bar act on.
-struct DiacritizeActions {
-    var open: () -> Void
-    var save: (() -> Void)?
-}
-
-extension FocusedValues {
-    @Entry var diacritizeActions: DiacritizeActions?
 }
 
 /// A UTF-8 text file for Save, with a byte-order mark so that Windows programs also read the

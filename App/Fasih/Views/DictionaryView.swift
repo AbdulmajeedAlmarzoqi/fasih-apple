@@ -9,8 +9,9 @@ import UniformTypeIdentifiers
 struct DictionaryView: View {
     @Environment(AppModel.self) private var model
     @Environment(Speaker.self) private var speaker
-    @State private var editing: DictionaryEntry?
-    @State private var adding = false
+    /// The entry editor's sheet: a new entry, or one being edited. One sheet for both: a view
+    /// with two `.sheet` modifiers presents only one of them on Mac (Add Entry did nothing).
+    @State private var editor: EditorSheet?
     @State private var search = ""
     @State private var importing = false
     @State private var exporting = false
@@ -35,11 +36,8 @@ struct DictionaryView: View {
             #endif
             .navigationTitle("Pronunciation Dictionary")
             .toolbar { toolbar }
-            .sheet(isPresented: $adding) {
-                EntryEditor(entry: nil) { save($0, replacing: nil) }
-            }
-            .sheet(item: $editing) { entry in
-                EntryEditor(entry: entry) { save($0, replacing: entry) }
+            .sheet(item: $editor) { sheet in
+                EntryEditor(entry: sheet.entry) { save($0, replacing: sheet.entry) }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { importFile($0) }
             .fileExporter(isPresented: $exporting, document: DictionaryDocument(entries: model.dictionary), contentType: .json,
@@ -47,8 +45,24 @@ struct DictionaryView: View {
             .alert(importResult ?? "", isPresented: Binding(get: { importResult != nil }, set: { if !$0 { importResult = nil } })) {
                 Button("OK", role: .cancel) {}
             }
-            .focusedSceneValue(\.dictionaryActions, DictionaryActions(add: { adding = true }, import: { importing = true },
-                                                                    export: model.dictionary.isEmpty ? nil : { exporting = true }))
+            .onChange(of: model.menuCommand, initial: true) { _, command in perform(command) }
+    }
+
+    /// A command from the menu bar (see MenuCommand).
+    private func perform(_ command: MenuCommand?) {
+        guard let command, command.section == .dictionary else { return }
+        model.menuCommand = nil
+        switch command {
+        case .newEntry: editor = .new
+        case .importDictionary: importing = true
+        case .exportDictionary:
+            if model.dictionary.isEmpty {
+                AccessibilityNotification.Announcement(String(localized: "The dictionary has no entries to export.")).post()
+            } else {
+                exporting = true
+            }
+        default: break
+        }
     }
 
     @ViewBuilder
@@ -67,7 +81,7 @@ struct DictionaryView: View {
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Color.fasihSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Add Entry") { adding = true }
+                    Button("Add Entry") { editor = .new }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                 }
@@ -95,14 +109,14 @@ struct DictionaryView: View {
         .contextMenu(forSelectionType: DictionaryEntry.ID.self) { ids in
             if ids.count == 1, let entry = entry(ids.first) {
                 Button("Play") { speaker.speak(entry.replacement) }
-                Button("Edit…") { editing = entry }
+                Button("Edit…") { editor = .edit(entry) }
                 Divider()
             }
             if !ids.isEmpty {
                 Button("Delete") { delete(ids) }
             }
         } primaryAction: { ids in
-            if ids.count == 1, let entry = entry(ids.first) { editing = entry }
+            if ids.count == 1, let entry = entry(ids.first) { editor = .edit(entry) }
         }
         .onDeleteCommand { delete(selection) }
         .safeAreaInset(edge: .bottom) {
@@ -132,19 +146,19 @@ struct DictionaryView: View {
         List {
             Section {
                 ForEach(shown) { entry in
-                    Button { editing = entry } label: { EntryRow(entry: entry) }
+                    Button { editor = .edit(entry) } label: { EntryRow(entry: entry) }
                         .tint(.primary)
                         .accessibilityHint("Edits the entry.")
                         .swipeActions(edge: .trailing) {
                             Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
-                            Button("Edit", systemImage: "pencil") { editing = entry }.tint(.fasihAccent)
+                            Button("Edit", systemImage: "pencil") { editor = .edit(entry) }.tint(.fasihAccent)
                         }
                         .swipeActions(edge: .leading) {
                             Button("Play", systemImage: "play.fill") { speaker.speak(entry.replacement) }.tint(.blue)
                         }
                         .contextMenu {
                             Button("Play", systemImage: "play") { speaker.speak(entry.replacement) }
-                            Button("Edit", systemImage: "pencil") { editing = entry }
+                            Button("Edit", systemImage: "pencil") { editor = .edit(entry) }
                             Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
                         }
                 }
@@ -166,9 +180,9 @@ struct DictionaryView: View {
         ToolbarItem(placement: .primaryAction) {
             #if os(macOS)
             // ⌘N is the menu bar's New Entry… on Mac
-            Button("Add Entry", systemImage: "plus") { adding = true }
+            Button("Add Entry", systemImage: "plus") { editor = .new }
             #else
-            Button("Add Entry", systemImage: "plus") { adding = true }
+            Button("Add Entry", systemImage: "plus") { editor = .new }
                 .keyboardShortcut("n", modifiers: .command)
             #endif
         }
@@ -219,15 +233,23 @@ struct DictionaryView: View {
     }
 }
 
-/// What the Dictionary's commands in the menu bar act on.
-struct DictionaryActions {
-    var add: () -> Void
-    var `import`: () -> Void
-    var export: (() -> Void)?
-}
+/// What the entry editor's sheet shows.
+enum EditorSheet: Identifiable {
+    case new
+    case edit(DictionaryEntry)
 
-extension FocusedValues {
-    @Entry var dictionaryActions: DictionaryActions?
+    var id: String {
+        switch self {
+        case .new: "new"
+        case .edit(let entry): "edit-" + entry.id
+        }
+    }
+
+    /// The entry being edited, or nil for a new one.
+    var entry: DictionaryEntry? {
+        if case .edit(let entry) = self { return entry }
+        return nil
+    }
 }
 
 struct EntryRow: View {
@@ -378,3 +400,4 @@ struct DictionaryDocument: FileDocument {
         FileWrapper(regularFileWithContents: PronunciationDictionary.encode(entries))
     }
 }
+

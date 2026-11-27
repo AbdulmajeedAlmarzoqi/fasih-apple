@@ -57,8 +57,6 @@ struct FasihApp: App {
 /// Save, the dictionary's Import and Export, speech, and Help.
 struct FasihCommands: Commands {
     let model: AppModel
-    @FocusedValue(\.dictionaryActions) private var dictionary
-    @FocusedValue(\.diacritizeActions) private var diacritize
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -71,25 +69,22 @@ struct FasihCommands: Commands {
                 Task { await model.updates.check(model: model, manual: true) }
             }
         }
+        // each command shows its section, which carries it out (MenuCommand)
         CommandGroup(replacing: .newItem) {
-            Button("New Entry…") { dictionary?.add() }
+            Button("New Entry…") { model.menuCommand = .newEntry }
                 .keyboardShortcut("n", modifiers: .command)
-                .disabled(dictionary == nil)
             Divider()
-            Button("Open…") { diacritize?.open() }
+            Button("Open…") { model.menuCommand = .openText }
                 .keyboardShortcut("o", modifiers: .command)
-                .disabled(diacritize == nil)
         }
-        CommandGroup(replacing: .saveItem) {
-            Button("Save…") { diacritize?.save?() }
+        // after Close (⌘W), which the save group holds: replacing the group removed Close
+        CommandGroup(after: .saveItem) {
+            Button("Save…") { model.menuCommand = .saveResult }
                 .keyboardShortcut("s", modifiers: .command)
-                .disabled(diacritize?.save == nil)
         }
         CommandGroup(replacing: .importExport) {
-            Button("Import Dictionary…") { dictionary?.import() }
-                .disabled(dictionary == nil)
-            Button("Export Dictionary…") { dictionary?.export?() }
-                .disabled(dictionary?.export == nil)
+            Button("Import Dictionary…") { model.menuCommand = .importDictionary }
+            Button("Export Dictionary…") { model.menuCommand = .exportDictionary }
         }
         CommandGroup(replacing: .help) {
             Button("Use Fasih with VoiceOver") { openWindow(id: GuideWindow.id) }

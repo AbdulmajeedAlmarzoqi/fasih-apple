@@ -312,6 +312,8 @@ AR = {
     "Ask Siri to “Turn on VoiceOver,” or triple-click the top button if you set up the Accessibility Shortcut.":
         "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو انقر ثلاث مرات على الزر العلوي إذا كنت قد أعددت اختصار تسهيلات الاستخدام.",
     "Good to Know": "معلومات مفيدة",
+    "The dictionary has no entries to export.": "لا توجد في القاموس مدخلات لتصديرها.",
+    "There is no result to save yet.": "لا توجد نتيجة لحفظها بعد.",
     "VoiceOver sets the speaking rate, pitch and volume. Fasih’s own settings, such as the diacritizer and voice quality, apply to VoiceOver as soon as you change them.":
         "يحدد التعليق الصوتي سرعة الكلام وحدة الصوت ومستواه. أما إعدادات فصيح الخاصة، مثل أداة التشكيل وجودة الصوت، فتُطبَّق على التعليق الصوتي فور تغييرها.",
     "English and French words in an Arabic sentence are read by Fasih’s secondary voice, without a pause.":

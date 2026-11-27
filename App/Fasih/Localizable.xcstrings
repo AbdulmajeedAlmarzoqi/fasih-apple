@@ -2357,6 +2357,16 @@
         }
       }
     },
+    "The dictionary has no entries to export.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد في القاموس مدخلات لتصديرها."
+          }
+        }
+      }
+    },
     "The download was canceled.": {
       "localizations": {
         "ar": {
@@ -2423,6 +2433,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "فهرس الأصوات من إعداد Alexander Linkov، ومنه تأتي أصوات اللغات الأخرى."
+          }
+        }
+      }
+    },
+    "There is no result to save yet.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد نتيجة لحفظها بعد."
           }
         }
       }
