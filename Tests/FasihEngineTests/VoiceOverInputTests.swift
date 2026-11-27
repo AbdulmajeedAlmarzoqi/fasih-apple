@@ -58,7 +58,9 @@ final class VoiceOverInputTests: XCTestCase {
         try messages(ssml).map { m in
             let body = m.split(separator: ":", maxSplits: 1).last.map(String.init) ?? ""
             return body.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-        }.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        }.joined(separator: " ")
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Invisible characters are never spoken: alone, spelled, between isolates, after a sentence.
@@ -100,6 +102,53 @@ final class VoiceOverInputTests: XCTestCase {
         // punctuation keeps its Arabic name
         XCTAssertEqual(try spokenText(spell(",")), "فَاصِلَة")
         XCTAssertEqual(try spokenText(spell("؟")), "عَلَامَةُ ٱسْتِفْهَام")
+    }
+
+    /// VoiceOver sends the parts of an announcement (a label, its trait) as sentences of their
+    /// own: they are set apart by a phrase break, as Apple's voices do ("موافق، زر").
+    func testPhraseBreakBetweenSentences() throws {
+        for ssml in ["<s>موافق</s><s>زر</s>",
+                     #"<s><lang xml:lang="ar-SA">موافق</lang></s><s><lang xml:lang="ar-SA">زر</lang></s>"#,
+                     #"<prosody rate="190%"><s><lang xml:lang="ar-SA">موافق</lang></s><s><lang xml:lang="ar-SA">زر</lang></s></prosody>"#] {
+            XCTAssertEqual(try spokenText(ssml), "مُوَافِق، زِرّ", ssml)
+        }
+        XCTAssertEqual(try spokenText("<s>OK</s><s>button</s>"), "OK, button")
+        XCTAssertEqual(try spokenText("<p>موافق</p><p>زر</p>"), "مُوَافِق، زِرّ")
+        // nothing after the last sentence, nor where there is a pause already
+        XCTAssertEqual(try spokenText("<s>زر موافق</s>"), "زِرّ مُوَافِق")
+        XCTAssertFalse(try spokenText("<s>موافق.</s><s>زر</s>").contains("،"))
+        XCTAssertFalse(try said(#"<s>موافق</s><break time="300ms"/><s>زر</s>"#).contains("،"))
+        // a lang or voice boundary is no sentence: no pause there, as with Apple's voices
+        XCTAssertEqual(try spokenText(#"<lang xml:lang="ar-SA">موافق</lang><lang xml:lang="ar-SA">زر</lang>"#), "مُوَافِق زِرّ")
+        // spelled sentences get a pause, not a comma that would be spelled
+        let spelled = try said(#"<s><say-as interpret-as="characters">ب</say-as></s><s><say-as interpret-as="characters">ت</say-as></s>"#)
+        XCTAssertTrue(spelled.contains("<break"), spelled)
+        XCTAssertFalse(spelled.contains("فَاصِلَة"), spelled)
+    }
+
+    /// The phrase break is heard: a silence of at least 100 ms between the two words.
+    func testPhraseBreakIsHeard() throws {
+        func gapMs(_ ssml: String) throws -> Int {
+            let engine = try XCTUnwrap(SynthesisHost.shared.currentEngine(settings: FasihSettings()))
+            let sink = EngineTests.Collect()
+            engine.speak(SSMLReader.read("<speak>" + ssml + "</speak>"), primary: "Aseel", options: SpeakOptions(),
+                         sink: sink, cancel: CancelToken())
+            let frame = 240
+            var loud: [Bool] = []
+            var i = 0
+            while i + frame <= sink.samples.count {
+                var sum = 0.0
+                for j in i..<(i + frame) { sum += Double(sink.samples[j]) * Double(sink.samples[j]) }
+                loud.append((sum / Double(frame)).squareRoot() > 300)
+                i += frame
+            }
+            guard let first = loud.firstIndex(of: true), let last = loud.lastIndex(of: true) else { return 0 }
+            var best = 0, run = 0
+            for k in first...last { if loud[k] { run = 0 } else { run += 1; best = max(best, run) } }
+            return best * 10
+        }
+        XCTAssertGreaterThanOrEqual(try gapMs("<s>موافق</s><s>زر</s>"), 100)
+        XCTAssertLessThan(try gapMs(#"<lang xml:lang="ar-SA">موافق</lang><lang xml:lang="ar-SA">زر</lang>"#), 100)
     }
 
     func testSpelledLatinLetterBetweenIsolates() throws {

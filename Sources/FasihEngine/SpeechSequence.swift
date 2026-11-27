@@ -160,6 +160,9 @@ public enum SSMLReader {
         private var base: Prosody?
         private var requestLanguage: String?
         private var emitted = (prosody: Prosody(), lang: String?.none, chars: false, langSet: false)
+        /// A sentence or paragraph ended: the next one is set apart by a phrase break (see
+        /// `breakBetweenSentences`): nil, or whether the one that ended was spelled.
+        private var sentenceEndedSpelled: Bool?
         private var items: [SpeechItem] = []
 
         func finish() -> SpeechSequence {
@@ -194,11 +197,63 @@ public enum SSMLReader {
 
         private func addText(_ s: String) {
             guard !s.isEmpty else { return }
-            if !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { sync() }
+            if !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if let spelled = sentenceEndedSpelled {
+                    sentenceEndedSpelled = nil
+                    breakBetweenSentences(spelled: spelled)
+                }
+                sync()
+            }
             if case .text(let prev)? = items.last {
                 items[items.count - 1] = .text(prev + s)
             } else {
                 items.append(.text(s))
+            }
+        }
+
+        /// Whether anything has been said yet.
+        private var hasText: Bool {
+            items.contains { item in
+                if case .text(let t) = item { return !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                return false
+            }
+        }
+
+        /// Punctuation after which RHVoice already makes a phrase break.
+        static let pausing: Set<Character> = [".", ",", ";", ":", "!", "?", "…", "،", "؛", "؟", "۔", "。", "、"]
+
+        /// A phrase break between two sentences or paragraphs, as Apple's voices make (about
+        /// 260 ms with Majed at the normal rate; none at a `lang` or `voice` boundary). VoiceOver
+        /// sends the parts of an announcement, such as a label and its trait, as sentences of
+        /// their own, which were joined by a line break and read without one ("موافق زر",
+        /// not "موافق، زر"). RHVoice pauses only at punctuation, so the sentence gets a comma
+        /// ("،" after Arabic) and a short break, and the pause follows the speaking rate. A spelled sentence, where
+        /// a comma would be spelled too, gets a pause instead. Nothing is added after the last
+        /// sentence, nor where the text or an explicit break already makes a pause.
+        private func breakBetweenSentences(spelled: Bool) {
+            var i = items.count - 1
+            while i >= 0 {
+                switch items[i] {
+                case .text(let t) where !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
+                    let body = String(t.reversed().drop { $0.isWhitespace }.reversed())
+                    let tail = String(t.dropFirst(body.count))
+                    guard let last = body.last, !Self.pausing.contains(last) else { return }
+                    if spelled {
+                        items.append(.pause(Int(250 / max(prosody.rate, 1))))
+                    } else {
+                        let arabic = last.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) || (0x0750...0x077F).contains($0.value) || (0x08A0...0x08FF).contains($0.value) || (0xFB50...0xFDFF).contains($0.value) || (0xFE70...0xFEFF).contains($0.value) }
+                        items[i] = .text(body + (arabic ? "،" : ",") + (tail.isEmpty ? " " : tail))
+                        // RHVoice's comma pause is shorter than Apple's sentence break, the more
+                        // so at VoiceOver's rates: a short break, shorter as the rate rises, makes
+                        // up the rest (about 140 ms in all at 190%, 290 ms at the normal rate)
+                        items.append(.pause(Int(150 / max(prosody.rate, 1))))
+                    }
+                    return
+                case .pause:
+                    return   // an explicit break is there already
+                default:
+                    i -= 1
+                }
             }
         }
 
@@ -260,7 +315,9 @@ public enum SSMLReader {
                 // element with no space between: "In" + "list view" must not run together.
                 // A sentence or paragraph also ends its utterance piece.
                 let element = name.lowercased()
-                gap(["s", "p", "sentence", "paragraph"].contains(element) ? "\n" : " ")
+                let sentence = ["s", "p", "sentence", "paragraph"].contains(element)
+                gap(sentence ? "\n" : " ")
+                if sentence, hasText { sentenceEndedSpelled = emitted.chars }
             case "say-as":
                 _ = sayAs.popLast()
             case "sub":
