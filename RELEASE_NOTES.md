@@ -1,5 +1,24 @@
 # Release Notes
 
+## Fasih 2.0 (4)
+
+Fasih 2.0 introduces premium voices made from real recorded speech, a redesigned Voices screen with the new Voice Store, and the Barq 3 diacritizer. This update also includes the following improvements and bug fixes:
+
+- Five premium voices, Aseel, Haytham, Jamal, Leen and Zayd, made from real recordings for the most natural speech.
+- Two new voices: Haytham and Leen.
+- The new Voice Store, with search by name, filters for premium or compact and male or female voices, and sorting by name or size.
+- Play a sample of any voice before you download it.
+- Downloaded voices move to Installed Voices, where you can use, update or delete them.
+- With VoiceOver, each voice is a single item: double-tap to play or stop its sample, and use its actions to download, update or delete it.
+- Words and sentences are highlighted as Fasih’s voices read them in Speak Screen and Speak Selection.
+- VoiceOver’s Detect Languages setting now decides who reads other languages: VoiceOver’s own voices when it’s on, Fasih’s voices when it’s off.
+- Barq 3, a much faster diacritizer that makes fewer mistakes.
+- Voice descriptions appear in Arabic for all voices.
+- Words written with letters such as پ, چ and گ are read correctly.
+- Fasih checks for enough free space before downloading a voice, and downloaded voices no longer take up space in your iCloud backup.
+- Fixes an issue where a sentence could be skipped if it contained an unusual word.
+- Fixes an issue that prevented premium voices from installing.
+
 ## Fasih 1.0 (3)
 
 This update adds support for iPhone Duo and improves spelling with VoiceOver. It also includes the following improvements and bug fixes:
@@ -28,6 +47,25 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 ---
 
 # ملاحظات الإصدار
+
+## فصيح 2.0 (4)
+
+يقدّم فصيح 2.0 أصواتًا ممتازة مبنية على كلام مسجَّل حقيقي، وشاشة أصوات بتصميم جديد مع متجر الأصوات، وأداة التشكيل برق 3. ويتضمن هذا التحديث أيضًا التحسينات وإصلاحات الأخطاء التالية:
+
+- خمسة أصوات ممتازة: أصيل وهيثم وجمال ولين وزيد، مبنية على تسجيلات حقيقية لنطق أكثر طبيعية.
+- صوتان جديدان: هيثم ولين.
+- متجر الأصوات الجديد، مع البحث بالاسم، والتصفية حسب الأصوات الممتازة أو المدمجة والرجالية أو النسائية، والترتيب حسب الاسم أو الحجم.
+- إمكانية تشغيل عينة من أي صوت قبل تنزيله.
+- انتقال الأصوات المنزَّلة إلى «الأصوات المثبَّتة»، حيث يمكنك استخدامها أو تحديثها أو حذفها.
+- مع التعليق الصوتي، يصبح كل صوت عنصرًا واحدًا: اضغط عليه مرتين لتشغيل عينته أو إيقافها، واستخدم الإجراءات لتنزيله أو تحديثه أو حذفه.
+- إبراز الكلمات والجمل أثناء قراءتها بأصوات فصيح في «نطق الشاشة» و«نطق التحديد».
+- أصبح خيار «اكتشاف اللغات» في التعليق الصوتي يحدد من يقرأ اللغات الأخرى: أصوات التعليق الصوتي عند تشغيله، وأصوات فصيح عند إيقافه.
+- برق 3، أداة تشكيل أسرع بكثير وأقل أخطاءً.
+- عرض وصف كل صوت بالعربية.
+- قراءة صحيحة للكلمات المكتوبة بحروف مثل پ وچ وگ.
+- التحقق من توفّر مساحة كافية قبل تنزيل أي صوت، وعدم احتساب الأصوات المنزَّلة ضمن نسخة iCloud الاحتياطية.
+- إصلاح مشكلة قد تؤدي إلى تخطي جملة كاملة إذا احتوت على كلمة غير مألوفة.
+- إصلاح مشكلة كانت تمنع تثبيت الأصوات الممتازة.
 
 ## فصيح 1.0 (3)
 
