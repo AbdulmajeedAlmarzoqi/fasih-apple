@@ -2023,16 +2023,6 @@
         }
       }
     },
-    "Read Other Languages with Fasih": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "قراءة اللغات الأخرى بفصيح"
-          }
-        }
-      }
-    },
     "Reading": {
       "localizations": {
         "ar": {
@@ -2963,6 +2953,26 @@
         }
       }
     },
+    "VoiceOver’s Detect Languages setting (in VoiceOver’s Speech settings) decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحدد خيار «اكتشاف اللغات» (في إعدادات الكلام في التعليق الصوتي) مَن يقرأ الإنجليزية والفرنسية وغيرهما من اللغات. فعند تشغيله، ينتقل التعليق الصوتي إلى صوته الخاص بكل لغة، وعند إيقافه، يقرؤها فصيح بأصواته لهذه اللغات، بما فيها ما تكتبه."
+          }
+        }
+      }
+    },
+    "VoiceOver’s Detect Languages setting decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحدد خيار «اكتشاف اللغات» في التعليق الصوتي مَن يقرأ الإنجليزية والفرنسية وغيرهما من اللغات. فعند تشغيله، ينتقل التعليق الصوتي إلى صوته الخاص بكل لغة، وعند إيقافه، يقرؤها فصيح بأصواته لهذه اللغات، بما فيها ما تكتبه."
+          }
+        }
+      }
+    },
     "Voices": {
       "localizations": {
         "ar": {
@@ -2999,16 +3009,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "مستوى الصوت"
-          }
-        }
-      }
-    },
-    "When this is on, Fasih’s voices also read English, French and the languages of the voices you download, including what you type on a keyboard in those languages. When it is off, VoiceOver reads that text with its own voice for the language.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عند تشغيل هذا الخيار، تقرأ أصوات فصيح أيضًا النص الإنجليزي والفرنسي ولغات الأصوات التي تنزّلها، بما في ذلك ما تكتبه بلوحة مفاتيح تلك اللغات. وعند إيقافه، يقرأ التعليق الصوتي ذلك النص بصوته الخاص بتلك اللغة."
           }
         }
       }

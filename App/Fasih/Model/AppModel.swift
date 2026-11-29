@@ -34,9 +34,6 @@ final class AppModel {
             guard settings != oldValue else { return }
             SettingsStore.shared.save(settings)
             if settings.quality != oldValue.quality { scheduleQuality() }
-            if settings.readOtherLanguages != oldValue.readOtherLanguages {
-                AVSpeechSynthesisProviderVoice.updateSpeechVoices()
-            }
             if settings.diacritizer != oldValue.diacritizer || settings.voice != oldValue.voice
                 || settings.secondaryVoice != oldValue.secondaryVoice {
                 SynthesisHost.shared.preload(voice: settings.voice)

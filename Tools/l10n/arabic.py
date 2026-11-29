@@ -188,6 +188,12 @@ AR = {
     "Premium voices are made of real recorded speech and take more space. Compact voices are smaller and quicker to download. All Arabic voices speak at the same rate and volume, so you can switch between them without adjusting VoiceOver again.":
         "الأصوات الممتازة مبنية على كلام مسجَّل حقيقي وتشغل مساحة أكبر، أما الأصوات المدمجة فأصغر حجمًا وأسرع تنزيلًا. وتتحدث الأصوات العربية جميعها بالسرعة ومستوى الصوت نفسيهما، لذا يمكنك التبديل بينها دون إعادة ضبط التعليق الصوتي.",
 
+    # --- VoiceOver: other languages ---
+    "VoiceOver’s Detect Languages setting (in VoiceOver’s Speech settings) decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type.":
+        "يحدد خيار «اكتشاف اللغات» (في إعدادات الكلام في التعليق الصوتي) مَن يقرأ الإنجليزية والفرنسية وغيرهما من اللغات. فعند تشغيله، ينتقل التعليق الصوتي إلى صوته الخاص بكل لغة، وعند إيقافه، يقرؤها فصيح بأصواته لهذه اللغات، بما فيها ما تكتبه.",
+    "VoiceOver’s Detect Languages setting decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type.":
+        "يحدد خيار «اكتشاف اللغات» في التعليق الصوتي مَن يقرأ الإنجليزية والفرنسية وغيرهما من اللغات. فعند تشغيله، ينتقل التعليق الصوتي إلى صوته الخاص بكل لغة، وعند إيقافه، يقرؤها فصيح بأصواته لهذه اللغات، بما فيها ما تكتبه.",
+
     # --- Diacritize ---
     "Text to Diacritize": "النص المراد تشكيله",
     "Diacritizer": "أداة التشكيل",
@@ -265,9 +271,6 @@ AR = {
     "Shortens the silence before speech to 5 milliseconds, so speech starts sooner.":
         "يقصّر الصمت الذي يسبق الكلام إلى ٥ أجزاء من الألف من الثانية، فيبدأ الكلام أسرع.",
     "VoiceOver": "التعليق الصوتي",
-    "Read Other Languages with Fasih": "قراءة اللغات الأخرى بفصيح",
-    "When this is on, Fasih’s voices also read English, French and the languages of the voices you download, including what you type on a keyboard in those languages. When it is off, VoiceOver reads that text with its own voice for the language.":
-        "عند تشغيل هذا الخيار، تقرأ أصوات فصيح أيضًا النص الإنجليزي والفرنسي ولغات الأصوات التي تنزّلها، بما في ذلك ما تكتبه بلوحة مفاتيح تلك اللغات. وعند إيقافه، يقرأ التعليق الصوتي ذلك النص بصوته الخاص بتلك اللغة.",
     "Check for Voice Updates Automatically": "البحث عن تحديثات الأصوات تلقائيًا",
     "Check for Voice Updates": "البحث عن تحديثات الأصوات",
     "Fasih checks once a day, when the app opens, for newer versions of the voices you downloaded.":

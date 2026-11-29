@@ -30,9 +30,6 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     public var diacritizer: DiacritizerKind = .rawi
     /// Start speaking without leading silence.
     public var trimLeadingSilence = true
-    /// Fasih's voices also read text the system marks as English, French... (as in NVDA);
-    /// off: VoiceOver reads it with its own voice for that language.
-    public var readOtherLanguages = true
     /// Check for updates automatically (once a day), and offer beta versions.
     public var checkForUpdatesAutomatically = true
     public var includeBetas = false
@@ -62,7 +59,6 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         mixedPriority = v(.mixedPriority, d.mixedPriority)
         diacritizer = v(.diacritizer, d.diacritizer)
         trimLeadingSilence = v(.trimLeadingSilence, d.trimLeadingSilence)
-        readOtherLanguages = v(.readOtherLanguages, d.readOtherLanguages)
         checkForUpdatesAutomatically = v(.checkForUpdatesAutomatically, d.checkForUpdatesAutomatically)
         includeBetas = v(.includeBetas, d.includeBetas)
         lastUpdateCheck = (try? c.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)) ?? nil

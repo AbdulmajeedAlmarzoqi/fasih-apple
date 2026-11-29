@@ -191,18 +191,25 @@ struct ReadingSettingsSection: View {
     }
 }
 
+/// Who reads other languages: VoiceOver's Detect Languages setting decides (Fasih's voices
+/// are offered as Arabic voices only, see `SystemVoices.providerVoices`).
 struct VoiceOverSettingsSection: View {
     @Binding var settings: FasihSettings
 
     var body: some View {
         Section {
-            Toggle(isOn: $settings.readOtherLanguages) {
-                LabeledExplanation(title: "Read Other Languages with Fasih",
-                                   detail: "When this is on, Fasih’s voices also read English, French and the languages of the voices you download, including what you type on a keyboard in those languages. When it is off, VoiceOver reads that text with its own voice for the language.")
-            }
+            LabeledExplanation(title: "Other Languages", detail: detail)
         } header: {
             Text("VoiceOver")
         }
+    }
+
+    private var detail: LocalizedStringKey {
+        #if os(macOS)
+        "VoiceOver’s Detect Languages setting decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type."
+        #else
+        "VoiceOver’s Detect Languages setting (in VoiceOver’s Speech settings) decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type."
+        #endif
     }
 }
 

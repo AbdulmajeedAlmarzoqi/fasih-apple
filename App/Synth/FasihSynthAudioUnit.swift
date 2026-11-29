@@ -40,8 +40,7 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
 
     public override var speechVoices: [AVSpeechSynthesisProviderVoice] {
         get {
-            let settings = SettingsStore.shared.current
-            let voices = SystemVoices.providerVoices(readOtherLanguages: settings.readOtherLanguages)
+            let voices = SystemVoices.providerVoices()
             log.notice("speechVoices -> \(voices.count)")
             return voices
         }

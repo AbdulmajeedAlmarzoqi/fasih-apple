@@ -48,21 +48,15 @@ final class LanguageTests: XCTestCase {
         XCTAssertTrue(short.contains { $0.hasPrefix("Bdl:") }, "\(short)")
     }
 
-    /// With Read Other Languages on, English and French (and installed catalog languages)
-    /// are primary languages of every Fasih voice, Arabic first; off, only Arabic.
+    /// Fasih's voices are Arabic voices only, so VoiceOver's Detect Languages decides who
+    /// reads other languages: a language a voice listed would be one VoiceOver never switched
+    /// away from.
     func testDeclaredLanguages() throws {
-        let langs = SystemVoices.otherLanguages(engineVoices: [EngineVoice(name: "Anna", language: "ru_RU", isFemale: true)])
-        XCTAssertEqual(langs.primary, ["en-US", "fr-FR", "ru-RU"])
-        XCTAssertTrue(langs.supported.contains("en") && langs.supported.contains("en-GB") && langs.supported.contains("ru"))
-        let on = SystemVoices.providerVoices(readOtherLanguages: true)
-        XCTAssertFalse(on.isEmpty)
-        for v in on {
-            XCTAssertEqual(v.primaryLanguages.first, "ar-001")
-            XCTAssertTrue(v.primaryLanguages.contains("en-US") && v.primaryLanguages.contains("fr-FR"), "\(v.primaryLanguages)")
-        }
-        for v in SystemVoices.providerVoices(readOtherLanguages: false) {
+        let voices = SystemVoices.providerVoices()
+        XCTAssertFalse(voices.isEmpty)
+        for v in voices {
             XCTAssertEqual(v.primaryLanguages, ["ar-001"])
-            XCTAssertFalse(v.supportedLanguages.contains("en-US"))
+            XCTAssertTrue((v.primaryLanguages + v.supportedLanguages).allSatisfy { $0.hasPrefix("ar") }, "\(v.supportedLanguages)")
         }
     }
 }
