@@ -41,19 +41,14 @@ def emit(obj):
 
 
 def _driver_ns():
-    """The helper functions the patched NVDA driver defines (script split, sentences)."""
+    """The helper functions Fasih's NVDA driver defines (script split, sentences)."""
     import re
-    import subprocess
-    import tempfile
     import types
     import unicodedata
     upstream = os.environ.get("FASIH_UPSTREAM", os.path.join(HERE, "..", "..", "..", "upstream", "Fasih"))
-    with tempfile.TemporaryDirectory() as tmp:
-        out = os.path.join(tmp, "d.py")
-        subprocess.run([sys.executable, os.path.join(upstream, "addon_src", "patch_driver.py"),
-                        os.path.join(upstream, "third_party", "rhvoice-nvda-driver", "__init__.py"), out],
-                       check=True, stdout=subprocess.DEVNULL)
-        src = open(out, encoding="utf-8").read()
+    # the driver is real source since Fasih 2.0 (no longer a patch of RHVoice's driver)
+    with open(os.path.join(upstream, "addon_src", "synthDrivers", "fasih", "__init__.py"), encoding="utf-8") as f:
+        src = f.read()
     a = src.index("_AR_RANGES = ")
     b = src.index("class SynthDriver(SynthDriver):", a)
     ns = {"unicodedata": unicodedata, "re": re, "_": lambda t: t, "os": os,

@@ -10,7 +10,7 @@ public enum ArPrep {
     static let alef = "\u{0627}", wasla = "\u{0671}"
     /// `MARKS` inside a character class: U+064B..U+0652 and U+0670.
     static let marks = "\u{064B}-\u{0652}\u{0670}"
-    static let rxWord = re("[\u{0621}-\u{064A}\u{0671}\u{064B}-\u{0652}\u{0670}\u{0640}]+")
+    static let rxWord = re("[\u{0621}-\u{064A}\u{0671}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{064B}-\u{0652}\u{0670}\u{0640}]+")  // پ چ ژ ڤ ڨ گ ک ی are letters too
     static let rxPhraseBreak = re(#"[.,;:!?،؛؟۔()\[\]{}"«»\n\-–—]"#)
 
     static let rxCompose: [(PyRegex, String)] = [
@@ -20,10 +20,10 @@ public enum ArPrep {
         (re(t.0 + "([" + marks + "]*)" + t.1), t.2 + #"\1"#)
     }
     static let rxUnreadable = re("[\u{0610}-\u{061A}\u{0653}-\u{065F}\u{06D6}-\u{06ED}]")
-    static let rxSunLam = re("(?<![\u{0621}-\u{064A}])((?:[\u{0648}\u{0641}\u{0628}\u{0643}][\u{064E}\u{0650}]?)?(?:[\u{0627}\u{0671}][\u{064E}]?\u{0644}|\u{0644}\u{0650}?\u{0644}))\u{0652}"
+    static let rxSunLam = re("(?<![\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}])((?:[\u{0648}\u{0641}\u{0628}\u{0643}][\u{064E}\u{0650}]?)?(?:[\u{0627}\u{0671}][\u{064E}]?\u{0644}|\u{0644}\u{0650}?\u{0644}))\u{0652}"
                              + "([\u{062A}\u{062B}\u{062F}\u{0630}\u{0631}\u{0632}\u{0633}\u{0634}\u{0635}\u{0636}\u{0637}\u{0638}\u{0644}\u{0646}])([\u{064B}-\u{0652}]*)")
-    static let rxLoneMarks = re("(^|(?<=[^\u{0621}-\u{064A}\u{0671}\u{064B}-\u{0652}\u{0670}]))[\u{064B}-\u{0652}\u{0670}]+")
-    static let rxFinalYa = re("([\u{0628}-\u{063A}\u{0641}-\u{0648}])(?=\u{064A}(?![\u{0621}-\u{064A}\u{064B}-\u{0652}\u{0670}]))")
+    static let rxLoneMarks = re("(^|(?<=[^\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{0671}\u{064B}-\u{0652}\u{0670}]))[\u{064B}-\u{0652}\u{0670}]+")
+    static let rxFinalYa = re("([\u{0628}-\u{063A}\u{0641}-\u{0648}])(?=\u{064A}(?![\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{064B}-\u{0652}\u{0670}]))")
 
     /// `normalize`.
     public static func normalize(_ input: String) -> String {
@@ -46,7 +46,7 @@ public enum ArPrep {
         return text
     }
 
-    static let rxEnd = re("([\u{0621}-\u{064A}\u{0671}][\u{0621}-\u{064A}\u{0671}\u{064B}-\u{0652}\u{0670}]*)(?=\\s*(?:[.!?\u{061F}\u{06D4}\\n]|$))")
+    static let rxEnd = re("([\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{0671}][\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{0671}\u{064B}-\u{0652}\u{0670}]*)(?=\\s*(?:[.!?\u{061F}\u{06D4}\\n]|$))")
     static let rxTanAlif = re("\u{064B}\u{0627}$|\u{0627}\u{064B}$")
     static let rxTanAlifSub = re("(\u{064B}\u{0627}|\u{0627}\u{064B})$")
     static let rxTanYa = re("\u{064B}\u{0649}$|\u{0649}\u{064B}$")
@@ -70,7 +70,7 @@ public enum ArPrep {
         rxEnd.sub(text) { m in waqfWord(m.group(1) ?? "") }
     }
 
-    static let rxPhraseEnd = re("([\u{0621}-\u{064A}\u{0671}][\u{0621}-\u{064A}\u{0671}\u{064B}-\u{0652}\u{0670}]*)(?=\\s*[,:\u{060C}\u{061B};])")
+    static let rxPhraseEnd = re("([\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{0671}][\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{0671}\u{064B}-\u{0652}\u{0670}]*)(?=\\s*[,:\u{060C}\u{061B};])")
     static let rxMarksClass = re("[" + marks + "]")
     static let rxKafTaVowel = re("[\u{0643}\u{062A}][\u{064F}\u{0650}]$")
     static let rxTanDammKasr = re("[\u{064C}\u{064D}]$")

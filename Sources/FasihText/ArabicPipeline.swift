@@ -266,7 +266,25 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// `_engine_punct`: the engine only knows Latin ? and ; as sentence ends (with ؟ and ؛ a
     /// question got a comma's pause and no question intonation).
     static func enginePunct(_ s: String) -> String {
-        s.pyTranslate(["\u{061F}": "?", "\u{061B}": ";", "\u{2026}": "..."])
+        s.isEmpty ? s : engineSafe(s).pyTranslate(["\u{061F}": "?", "\u{061B}": ";", "\u{2026}": "..."])
+    }
+
+    /// `_RARE`, `_BAD_WASL`, `_BAD_ZH`: inputs the engine cannot pronounce, which make it drop
+    /// the whole sentence, not just the word: alef wasla straight after a letter that has no
+    /// vowel (پٱلجبوب), tatweel next to some letters, the rare letters U+063B-U+063F, and ژ or ڨ
+    /// after an alef or under a shadda (read as the nearest letters the engine always reads).
+    static let rareLetters: [Unicode.Scalar: String?] = [
+        "\u{063B}": "\u{0643}", "\u{063C}": "\u{0643}", "\u{063D}": "\u{064A}",
+        "\u{063E}": "\u{064A}", "\u{063F}": "\u{064A}", "\u{0640}": nil,
+    ]
+    static let badWasl = re("(?<=[\u{0621}-\u{064A}\u{0671}-\u{06D3}])\u{0671}")
+    static let badZh = re("(?<=[\u{0627}\u{0671}])[\u{0698}\u{06A8}]|[\u{0698}\u{06A8}](?=\u{0651})")
+
+    /// `_engine_safe`.
+    static func engineSafe(_ s: String) -> String {
+        if s.isEmpty { return s }
+        let safe = badWasl.sub("\u{0627}", s.pyTranslate(rareLetters))
+        return badZh.sub(safe) { $0.value == "\u{0698}" ? "\u{062C}" : "\u{06AF}" }
     }
 
     // MARK: - the pipeline
@@ -293,7 +311,7 @@ public final class ArabicPipeline: @unchecked Sendable {
         if Self.invisible.search(text) != nil || text.pyContains(Self.tatweel) {
             let new = Self.cleanInvisible(text)
             if new != text && new.pyStrip.isEmpty { return new }
-            if Self.invisibleNames.values.contains(new) { return Self.step(ArPrep.markWasl, new) }
+            if Self.invisibleNames.values.contains(new) { return Self.engineSafe(Self.step(ArPrep.markWasl, new)) }
             text = new
         }
         var out = Self.step(pbt.applyUserDictionary, text)
@@ -305,7 +323,7 @@ public final class ArabicPipeline: @unchecked Sendable {
             let name = out.pyStrip.isEmpty ? out : Self.step(pbt.getSingleCharName, out)
             if name != out {
                 // a name is said on its own, so in its pausal form (شَدَّة, not شَدَّةٌ)
-                return Self.step(ArPrep.markWasl, Self.step(ArPrep.pausalEnding, Self.alifFatha(name)))
+                return Self.engineSafe(Self.step(ArPrep.markWasl, Self.step(ArPrep.pausalEnding, Self.alifFatha(name))))
             }
         }
         if options.readEmojis { out = Self.step(pbt.replaceEmojis, out) }
@@ -322,7 +340,7 @@ public final class ArabicPipeline: @unchecked Sendable {
                    let indic = Unicode.Scalar(0x0660 + v - 0x30) {
                     let name = Self.step(pbt.getSingleCharName, String(indic))
                     if name != String(indic) {
-                        return Self.step(ArPrep.markWasl, Self.step(ArPrep.pausalEnding, Self.alifFatha(name)))
+                        return Self.engineSafe(Self.step(ArPrep.markWasl, Self.step(ArPrep.pausalEnding, Self.alifFatha(name))))
                     }
                 }
                 let num = ArabicTextNormalizer.normalize(out)

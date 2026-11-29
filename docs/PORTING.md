@@ -12,7 +12,7 @@ the original prove it.
 |---|---|
 | `upstream/Fasih/addon_src/pbt/dictionary_manager.py`, `pbt_textnorm.py` | `Sources/FasihPBT` |
 | `upstream/Fasih/third_party/claritysynth/ar_textnorm.py` (+ `lib_pure/num2words`, `hijridate`) | `Sources/FasihClarity` |
-| `upstream/Fasih/addon_src/arabic_pipeline.py`, `scripts/ar_prep.py`, `scripts/fr_prep.py`, claritysynth `ar_tashkeel.py` (as patched by `addon_src/patch_tashkeel.py`), `ar_g2p.py` `_merge_user_marks` (as patched by `patch_g2p.py`), the driver helpers in `addon_src/patch_driver.py` | `Sources/FasihText` |
+| `upstream/Fasih/addon_src/arabic_pipeline.py`, `scripts/ar_prep.py`, `scripts/fr_prep.py`, `addon_src/arabic/ar_tashkeel.py`, `addon_src/arabic/ar_g2p.py` `_merge_user_marks`, the driver helpers in `addon_src/synthDrivers/fasih/__init__.py` (real source since Fasih 2.0; patches of claritysynth and RHVoice's driver before) | `Sources/FasihText` |
 
 `upstream/` is `/Users/abdulmajeed/Downloads/fasih/upstream` (a sibling of this package).
 The patched Python as it actually runs is in `Tools/reference/build/fasih_ref/` (made by
