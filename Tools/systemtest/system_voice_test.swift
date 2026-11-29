@@ -21,7 +21,7 @@ for v in fasih { print("  \(v.name) | \(v.identifier) | \(v.language) | quality 
 // FASIH_VOICE picks another voice by part of its name (e.g. "Haytham Premium")
 let wanted = ProcessInfo.processInfo.environment["FASIH_VOICE"]
 guard let voice = (wanted.flatMap { w in fasih.first { $0.name.contains(w) } })
-        ?? fasih.first(where: { $0.name.contains("Aseel") || $0.name.contains("أسيل") }) ?? fasih.first else {
+        ?? fasih.first(where: { $0.name.contains("Aseel") || $0.name.contains("أصيل") }) ?? fasih.first else {
     print("FAIL: no Fasih voice is registered with the system"); exit(1)
 }
 

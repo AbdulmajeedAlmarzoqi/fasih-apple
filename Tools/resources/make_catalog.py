@@ -8,7 +8,7 @@ import urllib.request
 
 repo, out, names = sys.argv[1], sys.argv[2], sys.argv[3:]
 DESCRIPTIONS = {
-    "Aseel": ("أسيل", "male", "A male voice trained by PlanetBlindTech with Fasih's recipe, on about 12 hours made from the voice of Mr. Aseel Bashir, with his consent. The default voice."),
+    "Aseel": ("أصيل", "male", "A male voice trained by PlanetBlindTech with Fasih's recipe, on about 12 hours made from the voice of Mr. Aseel Bashir, with his consent. The default voice."),
     "Riad": ("رياض", "male", "Riad Assoum's own voice: about 3.5 hours generated from a clip of his voice with SILMA TTS (Apache-2.0), trained like the other voices."),
     "Elise": ("إليز", "female", "A young female French voice, the first French voice for RHVoice, trained on the SIWIS French Speech Synthesis Database (CC BY 4.0). Fasih's voice for French text."),
     "Bdl": ("بي دي إل", "male", "RHVoice's English voice Bdl (CMU ARCTIC), matched to Aseel's loudness. Fasih's voice for English text."),
