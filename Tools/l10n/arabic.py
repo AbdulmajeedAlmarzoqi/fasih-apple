@@ -227,8 +227,6 @@ AR = {
     "Removes the breathy noise some voices make on ق ط ش. The voice may sound slightly muffled.":
         "يزيل صوت النَّفَس الذي تُصدره بعض الأصوات عند نطق ق ط ش، وقد يصبح الصوت مكتومًا قليلًا.",
     "Preparing Voices…": "جارٍ تجهيز الأصوات…",
-    "Clarity sets how strongly the postfilter sharpens the voice. Changes are applied to all voices, including VoiceOver’s, a moment after you make them.":
-        "يحدد الوضوح شدة تأثير المرشِّح اللاحق في صفاء الصوت. وتُطبَّق التغييرات على جميع الأصوات، بما فيها أصوات التعليق الصوتي، بعد لحظات من إجرائها.",
     "Read Emoji and Symbols": "قراءة الرموز التعبيرية والرموز",
     "Pausal Form at Sentence End": "الوقف في نهاية الجملة",
     "Reads the last word of each sentence in its pausal form (waqf).": "يقرأ آخر كلمة في كل جملة بالوقف.",
@@ -244,8 +242,6 @@ AR = {
     "Trim Leading Silence": "حذف الصمت في البداية",
     "Shortens the silence before speech to 5 milliseconds, so speech starts sooner.":
         "يقصّر الصمت الذي يسبق الكلام إلى ٥ أجزاء من الألف من الثانية، فيبدأ الكلام أسرع.",
-    "Rawi is the most accurate diacritizer for most text. Barq, by PlanetBlindTech, is many times faster. Diacritics you type yourself are always kept.":
-        "راوي هو الأدق في تشكيل معظم النصوص، أما برق من كوكب المكفوفين التقني فأسرع منه بأضعاف. ويُحتفظ دائمًا بعلامات التشكيل التي تكتبها بنفسك.",
     "VoiceOver": "التعليق الصوتي",
     "Read Other Languages with Fasih": "قراءة اللغات الأخرى بفصيح",
     "When this is on, Fasih’s voices also read English, French and the languages of the voices you download, including what you type on a keyboard in those languages. When it is off, VoiceOver reads that text with its own voice for the language.":
@@ -348,8 +344,6 @@ AR = {
     "Your settings and your pronunciation dictionary are stored on your device, in a container shared only by the Fasih app and its speech extension. Deleting the app deletes them.":
         "إعداداتك وقاموس النطق محفوظة على جهازك، في حاوية لا يشاركها إلا تطبيق فصيح وامتداد النطق الخاص به، وتُحذف بحذف التطبيق.",
     "Network Use": "استخدام الشبكة",
-    "Fasih connects to the internet only to download the voices you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog.":
-        "لا يتصل فصيح بالإنترنت إلا لتنزيل الأصوات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ومن فهرس أصوات RHVoice.",
     "It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.":
         "ويبحث أيضًا، مرة يوميًا أو عند طلبك، عن إصدارات أحدث من الأصوات التي نزّلتها، ويمكنك إيقاف ذلك من الإعدادات.",
     "These requests contain no personal information. The servers that host these files may keep standard connection logs, such as IP addresses, under their own privacy policies.":
@@ -357,7 +351,6 @@ AR = {
     "Fasih collects no information from anyone, including children. If this policy changes, the updated version is published with a new date.":
         "لا يجمع فصيح أي معلومات من أي شخص، بمن فيهم الأطفال. وإذا تغيّرت هذه السياسة، تُنشر النسخة المحدّثة بتاريخ جديد.",
     "Contact: Abdulmajeed Almarzoqi": "التواصل: Abdulmajeed Almarzoqi",
-    "Last updated: November 25, 2026": "آخر تحديث: ٢٥ نوفمبر ٢٠٢٦",
 
     # --- About ---
     "Acknowledgments": "شكر وتقدير",
@@ -367,16 +360,8 @@ AR = {
     "Licenses": "التراخيص",
     "Barq": "برق",
     "RHVoice Voice Manager": "مدير أصوات RHVoice",
-    "Arabic voices for VoiceOver, built on the RHVoice engine: statistical speech synthesis (HTS models and the WORLD vocoder) with neural diacritization.":
-        "أصوات عربية للتعليق الصوتي مبنية على محرك RHVoice: توليد كلام إحصائي (نماذج HTS ومُرمِّز WORLD الصوتي) مع تشكيل بالشبكات العصبية.",
-    "By Riad Assoum: the voices, the Arabic and French languages for RHVoice, the training recipe and the engine improvements. GPL-3.0.":
-        "من تطوير Riad Assoum: الأصوات، واللغتان العربية والفرنسية في RHVoice، وطريقة التدريب، وتحسينات المحرك. الترخيص: GPL-3.0.",
     "The Rawi v3 diacritizer by TigreGotico, fine-tuned for Fasih. Apache-2.0.":
         "أداة التشكيل راوي (الإصدار 3) من TigreGotico، بعد تحسينها لفصيح. الترخيص: Apache-2.0.",
-    "The tashkeel engine by PlanetBlindTech, written by Shamseddin. GPL-3.0.":
-        "محرك التشكيل من كوكب المكفوفين التقني، من برمجة Shamseddin. الترخيص: GPL-3.0.",
-    "The default pronunciation dictionary, the names of emoji and symbols, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0), and the voices Zayd, Reem, Aisha and Aseel.":
-        "قاموس النطق الافتراضي، وأسماء الرموز التعبيرية والرموز، وتنقية النص، وتصميم مرشِّح الصوت (rhvoice-arabic، الترخيص: GPL-3.0)، والأصوات زيد وريم وعائشة وأصيل.",
     "By Riad Assoum: reading of Arabic numbers, dates and currencies, and keeping the diacritics you type.":
         "من تطوير Riad Assoum: قراءة الأعداد والتواريخ والعملات العربية، والحفاظ على علامات التشكيل التي تكتبها.",
     "By Olga Yakovleva and contributors, with the English voice Bdl (CMU ARCTIC). LGPL. The WORLD vocoder is by Masanori Morise. BSD.":
@@ -385,4 +370,34 @@ AR = {
         "فهرس الأصوات من إعداد Alexander Linkov، ومنه تأتي أصوات اللغات الأخرى.",
     "Each voice is made from public recordings or synthetic speech and has its own license, listed in Fasih’s documentation. Nabil is for noncommercial use only. Evan’s voice data belongs to IBM and is for personal, noncommercial use only.":
         "صُنع كل صوت من تسجيلات عامة أو من كلام مُولَّد، ولكل صوت ترخيصه الخاص المذكور في وثائق فصيح. صوت نبيل للاستخدام غير التجاري فقط. وبيانات صوت إيفان مملوكة لشركة IBM، وهو للاستخدام الشخصي غير التجاري فقط.",
+    # --- Fasih 2.0: premium voices, Barq 3, online samples ---
+    "Arabic voices for VoiceOver, built on the RHVoice engine: compact voices of statistical speech synthesis (HTS models and the WORLD vocoder), premium voices of real recordings joined unit by unit, and neural diacritization.":
+        "أصوات عربية للتعليق الصوتي مبنية على محرك RHVoice: أصوات مدمجة بتوليد كلام إحصائي (نماذج HTS ومُرمِّز WORLD الصوتي)، وأصوات ممتازة من تسجيلات حقيقية تُوصَل مقطعًا مقطعًا، مع تشكيل بالشبكات العصبية.",
+    "By Riad Assoum: the voices, the premium voices’ unit-selection engine, the Arabic and French languages for RHVoice, the training recipe and the engine improvements. GPL-3.0.":
+        "من تطوير Riad Assoum: الأصوات، ومحرك الأصوات الممتازة الذي يختار المقاطع ويصلها، واللغتان العربية والفرنسية في RHVoice، وطريقة التدريب، وتحسينات المحرك. الترخيص: GPL-3.0.",
+    "Barq 3, the tashkeel engine by PlanetBlindTech, written by Shamseddin. GPL-3.0.":
+        "برق 3، محرك التشكيل من كوكب المكفوفين التقني، من برمجة Shamseddin. الترخيص: GPL-3.0.",
+    "The default pronunciation dictionary, the names of emoji and symbols, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0), the voices Zayd, Reem, Aisha and Aseel, and the Aseel and Leen datasets they published for BayanTTS.":
+        "قاموس النطق الافتراضي، وأسماء الرموز التعبيرية والرموز، وتنقية النص، وتصميم مرشِّح الصوت (rhvoice-arabic، الترخيص: GPL-3.0)، والأصوات زيد وريم وعائشة وأصيل، ومجموعتا بيانات أصيل ولين اللتان نشروهما لمشروع BayanTTS.",
+    "The audio codec of the premium voices’ recordings, by the Xiph.Org Foundation and contributors. BSD.":
+        "ترميز الصوت الذي تُحفظ به تسجيلات الأصوات الممتازة، من مؤسسة Xiph.Org والمساهمين. الترخيص: BSD.",
+    "Changes the premium voices’ rate and pitch, by Bill Cox. Apache-2.0. Also miniz, by Rich Geldreich. MIT.":
+        "يغيّر سرعة الأصوات الممتازة وحدّتها، من تطوير Bill Cox. الترخيص: Apache-2.0. ومعه miniz من تطوير Rich Geldreich، بترخيص MIT.",
+    "Rawi is the default diacritizer. Barq 3, by PlanetBlindTech, is many times faster, and in Fasih’s tests it makes fewer mistakes on modern sentences, news and classical text. Diacritics you type yourself are always kept.":
+        "راوي هو أداة التشكيل الافتراضية، أما برق 3 من كوكب المكفوفين التقني فأسرع منه بأضعاف، ويخطئ أقل منه في الجمل الحديثة والأخبار والنصوص التراثية في اختبارات فصيح. ويُحتفظ دائمًا بعلامات التشكيل التي تكتبها بنفسك.",
+    "Clarity sets how strongly the postfilter sharpens the voice. Changes are applied to all compact voices, including VoiceOver’s, a moment after you make them. Premium voices speak their recordings as they are.":
+        "يحدد الوضوح شدة تأثير المرشِّح اللاحق في صفاء الصوت. وتُطبَّق التغييرات على جميع الأصوات المدمجة، بما فيها أصوات التعليق الصوتي، بعد لحظات من إجرائها. أما الأصوات الممتازة فتنطق تسجيلاتها كما هي.",
+    "Fasih connects to the internet only to download the voices you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, and to play, when you ask, the sample published with a voice.":
+        "لا يتصل فصيح بالإنترنت إلا لتنزيل الأصوات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ومن فهرس أصوات RHVoice، ولتشغيل العينة المنشورة مع الصوت حين تطلبها.",
+    "Last updated: November 29, 2026":
+        "آخر تحديث: ٢٩ نوفمبر ٢٠٢٦",
+    "Premium":
+        "ممتاز",
+    "Compact":
+        "مدمج",
+    "The sample couldn’t be downloaded. Check your internet connection.":
+        "تعذّر تنزيل العينة. تحقّق من اتصالك بالإنترنت.",
+    "There isn’t enough storage for %@. It needs about %@.":
+        "لا تتوفر مساحة تخزين كافية لـ %1$@، إذ يحتاج إلى نحو %2$@.",
+
 }

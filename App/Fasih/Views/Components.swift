@@ -156,6 +156,12 @@ enum Format {
         g == "female" ? String(localized: "Female") : String(localized: "Male")
     }
 
+    /// A voice's kind, as Fasih names them: premium (real recordings joined unit by unit) or
+    /// compact (statistical).
+    static func voiceKind(premium: Bool) -> String {
+        premium ? String(localized: "Premium", comment: "A voice made of real recordings") : String(localized: "Compact", comment: "A statistical voice")
+    }
+
     static func language(_ code: String) -> String {
         Locale.current.localizedString(forLanguageCode: code) ?? code
     }

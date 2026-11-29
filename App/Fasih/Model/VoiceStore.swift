@@ -34,8 +34,21 @@ final class VoiceStore {
     private(set) var revision = 0
 
     init() {
+        Self.removeUnfinishedInstalls()
         refreshInstalled()
         packs = VoiceLibrary.shared.bundledPackList.voices
+    }
+
+    /// Removes the folders of installs that never finished (".<id>.new"), left by an
+    /// install the app was quit or stopped during. Nothing installs while the app starts.
+    private static func removeUnfinishedInstalls() {
+        let fm = FileManager.default
+        for folder in [FasihPaths.shared.packs, FasihPaths.shared.catalogVoices] {
+            for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
+            where name.hasPrefix(".") && name.hasSuffix(".new") {
+                try? fm.removeItem(at: folder.appendingPathComponent(name))
+            }
+        }
     }
 
     func refreshInstalled() {
@@ -104,10 +117,37 @@ final class VoiceStore {
         return FileManager.default.fileExists(atPath: u.path) ? u : nil
     }
 
+    /// A voice published after this version of the app plays its sample from the internet
+    /// (`sampleUrl`, https only), as the add-on's download window does: downloaded once, checked
+    /// to be a WAV file, and kept in the caches.
+    nonisolated static func onlineSample(for pack: VoicePack) async throws -> URL {
+        guard let s = pack.sampleUrl, s.hasPrefix("https://"), let url = URL(string: s) else { throw URLError(.badURL) }
+        let fm = FileManager.default
+        let cached = FasihPaths.shared.caches.appendingPathComponent("fasih-sample-" + url.lastPathComponent)
+        if fm.fileExists(atPath: cached.path) { return cached }
+        let (tmp, resp) = try await URLSession.shared.download(for: URLRequest(url: url, timeoutInterval: 20))
+        defer { try? fm.removeItem(at: tmp) }
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let handle = try FileHandle(forReadingFrom: tmp)
+        let head = try handle.read(upToCount: 4)
+        try handle.close()
+        guard head == Data("RIFF".utf8) else { throw URLError(.cannotDecodeContentData) }
+        try? fm.createDirectory(at: cached.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? fm.removeItem(at: cached)
+        try fm.moveItem(at: tmp, to: cached)
+        return cached
+    }
+
     // MARK: - Fasih packs
 
     func install(_ pack: VoicePack, quality: VoiceQuality) {
         guard phases[pack.id] == nil || phases[pack.id] == .idle || isFailed(pack.id), let url = URL(string: pack.dataUrl) else { return }
+        guard Self.hasRoom(for: pack) else {
+            let message = String(localized: "There isn’t enough storage for \(pack.displayName). It needs about \(Format.bytes(Int64(pack.size) * 2)).")
+            phases[pack.id] = .failed(message)
+            announce(message)
+            return
+        }
         phases[pack.id] = .downloading(Downloader.Progress(total: Int64(pack.size)))
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-\(pack.id)-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
@@ -147,15 +187,27 @@ final class VoiceStore {
     private func isFailed(_ id: String) -> Bool { if case .failed = phases[id] { return true } else { return false } }
 
     /// Unpacks a pack next to the installed ones, writes its voice for the current quality
-    /// settings, then puts it in place in one step.
+    /// settings (a premium voice: rebuilds its unit table), then puts it in place in one step.
     nonisolated static func installPack(_ pack: VoicePack, zip: URL, quality: VoiceQuality) throws {
         let fm = FileManager.default
         let paths = FasihPaths.shared
         let staging = paths.packs.appendingPathComponent(".\(pack.id).new")
         try? fm.removeItem(at: staging)
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: staging) }
         try ZipArchive(url: zip).extract(to: staging)
-        guard fm.fileExists(atPath: staging.appendingPathComponent("variants/base.data").path) else {
+        if pack.isPremium {
+            // recordings and a unit table instead of a model; the table comes packed, as the add-on
+            // receives it, and is rebuilt before the engine ever sees the voice
+            let data = staging.appendingPathComponent("data")
+            for f in ["voice.info", "audio.opa"] where !fm.fileExists(atPath: data.appendingPathComponent(f).path) {
+                throw ZipArchive.ZipError.damaged("data/" + f)
+            }
+            try UnitTable.rebuild(in: data)
+            guard fm.fileExists(atPath: data.appendingPathComponent("units.bin").path) else {
+                throw ZipArchive.ZipError.damaged("data/units.bin")
+            }
+        } else if !fm.fileExists(atPath: staging.appendingPathComponent("variants/base.data").path) {
             throw ZipArchive.ZipError.damaged("variants/base.data")
         }
         // the language its own voice.info names: a new English or French voice is not offered
@@ -169,9 +221,18 @@ final class VoiceStore {
         if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
         try fm.moveItem(at: staging, to: dest)
         paths.unprotect(dest, recursive: true)
-        // the voice file RHVoice reads, for the quality settings in use
+        // the voice file RHVoice reads, for the quality settings in use (a compact voice)
         try? fm.removeItem(at: paths.builtVoices.appendingPathComponent(pack.name))
-        _ = VoiceLibrary.shared.engineFolder(for: p.voice, quality: quality)
+        if !pack.isPremium { _ = VoiceLibrary.shared.engineFolder(for: p.voice, quality: quality) }
+    }
+
+    /// Whether the device has room for a pack: its download, what it unpacks to, and, for a
+    /// premium voice, its rebuilt unit table, with a margin.
+    nonisolated static func hasRoom(for pack: VoicePack) -> Bool {
+        let folder = FasihPaths.shared.packs
+        guard let free = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+                .volumeAvailableCapacityForImportantUsage else { return true }
+        return free > Int64(pack.size) * 3 + 50_000_000
     }
 
     func cancel(_ id: String) {
@@ -301,5 +362,5 @@ struct CatalogVoice: Decodable, Hashable, Identifiable {
 }
 
 extension VoicePack {
-    var displayName: String { (Locale.preferredLanguages.first ?? "").hasPrefix("ar") ? name_ar : name }
+    var displayName: String { (Locale.preferredLanguages.first ?? "").hasPrefix("ar") ? arabicName : name }
 }

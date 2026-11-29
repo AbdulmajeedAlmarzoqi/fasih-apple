@@ -159,7 +159,7 @@ struct DiacritizeView: View {
                 }
                 progress
             } footer: {
-                Text("Rawi is the most accurate diacritizer for most text. Barq, by PlanetBlindTech, is many times faster. Diacritics you type yourself are always kept.")
+                Text("Rawi is the default diacritizer. Barq 3, by PlanetBlindTech, is many times faster, and in Fasih’s tests it makes fewer mistakes on modern sentences, news and classical text. Diacritics you type yourself are always kept.")
                     .footnoteStyle()
             }
         } secondary: {

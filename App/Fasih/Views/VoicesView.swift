@@ -81,6 +81,7 @@ struct InstalledVoiceRow: View {
 
     private var details: String {
         ([Format.language(voice.language), Format.gender(voice.gender)]
+            + (voice.isPremium ? [Format.voiceKind(premium: true)] : [])
             + (voice.bundled ? [String(localized: "Included")] : [])).joined(separator: " · ")
     }
 
@@ -157,6 +158,20 @@ struct PackRow: View {
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
     @Environment(Speaker.self) private var speaker
+    @State private var loadingSample = false
+
+    private func playOnlineSample() {
+        loadingSample = true
+        Task {
+            defer { loadingSample = false }
+            do {
+                speaker.play(file: try await VoiceStore.onlineSample(for: pack))
+            } catch {
+                AccessibilityNotification.Announcement(
+                    String(localized: "The sample couldn’t be downloaded. Check your internet connection.")).post()
+            }
+        }
+    }
 
     var body: some View {
         let state = store.state(of: pack)
@@ -166,7 +181,8 @@ struct PackRow: View {
                 VoiceAvatar(name: pack.displayName, female: pack.gender == "female")
                 VStack(alignment: .leading, spacing: 3) {
                     Text(pack.displayName).font(.headline)
-                    Text([Format.gender(pack.gender), Format.bytes(Int64(pack.size)), statusText(state)].joined(separator: " · "))
+                    Text([Format.gender(pack.gender), Format.voiceKind(premium: pack.isPremium), Format.bytes(Int64(pack.size)),
+                          statusText(state)].joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(state == .updateAvailable ? Color.fasihAccent : Color.fasihSecondary)
                     Text(pack.localizedDescription).font(.footnote).foregroundStyle(.fasihSecondary)
                 }
@@ -191,13 +207,23 @@ struct PackRow: View {
         .padding(.vertical, 4)
     }
 
-    /// The recorded sample that came with the app, or once the voice is downloaded, the voice
-    /// itself saying a few words (a new voice has no recorded sample).
+    /// The recorded sample that came with the app, or the one published with the voice (played
+    /// from the internet), or once the voice is downloaded, the voice itself saying a few words.
     @ViewBuilder
     private var sampleButton: some View {
         if let sample = store.sampleURL(for: pack) {
             Button { speaker.play(file: sample) } label: { Label("Play Sample", systemImage: "play.circle") }
                 .accessibilityLabel(Text("Play Sample, \(pack.displayName)"))
+        } else if pack.sampleUrl != nil {
+            Button(action: playOnlineSample) {
+                if loadingSample {
+                    Label { Text("Play Sample") } icon: { ProgressView().controlSize(.mini) }
+                } else {
+                    Label("Play Sample", systemImage: "play.circle")
+                }
+            }
+            .disabled(loadingSample)
+            .accessibilityLabel(Text("Play Sample, \(pack.displayName)"))
         } else if let installed = store.installed[pack.id] {
             Button { speaker.playSample(of: installed.voice) } label: { Label("Play Sample", systemImage: "play.circle") }
                 .accessibilityLabel(Text("Play Sample, \(pack.displayName)"))

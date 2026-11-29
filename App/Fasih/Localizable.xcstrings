@@ -413,12 +413,12 @@
         }
       }
     },
-    "Arabic voices for VoiceOver, built on the RHVoice engine: statistical speech synthesis (HTS models and the WORLD vocoder) with neural diacritization.": {
+    "Arabic voices for VoiceOver, built on the RHVoice engine: compact voices of statistical speech synthesis (HTS models and the WORLD vocoder), premium voices of real recordings joined unit by unit, and neural diacritization.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "أصوات عربية للتعليق الصوتي مبنية على محرك RHVoice: توليد كلام إحصائي (نماذج HTS ومُرمِّز WORLD الصوتي) مع تشكيل بالشبكات العصبية."
+            "value": "أصوات عربية للتعليق الصوتي مبنية على محرك RHVoice: أصوات مدمجة بتوليد كلام إحصائي (نماذج HTS ومُرمِّز WORLD الصوتي)، وأصوات ممتازة من تسجيلات حقيقية تُوصَل مقطعًا مقطعًا، مع تشكيل بالشبكات العصبية."
           }
         }
       }
@@ -513,6 +513,16 @@
         }
       }
     },
+    "Barq 3, the tashkeel engine by PlanetBlindTech, written by Shamseddin. GPL-3.0.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برق 3، محرك التشكيل من كوكب المكفوفين التقني، من برمجة Shamseddin. الترخيص: GPL-3.0."
+          }
+        }
+      }
+    },
     "Breathiness": {
       "localizations": {
         "ar": {
@@ -543,12 +553,12 @@
         }
       }
     },
-    "By Riad Assoum: the voices, the Arabic and French languages for RHVoice, the training recipe and the engine improvements. GPL-3.0.": {
+    "By Riad Assoum: the voices, the premium voices’ unit-selection engine, the Arabic and French languages for RHVoice, the training recipe and the engine improvements. GPL-3.0.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "من تطوير Riad Assoum: الأصوات، واللغتان العربية والفرنسية في RHVoice، وطريقة التدريب، وتحسينات المحرك. الترخيص: GPL-3.0."
+            "value": "من تطوير Riad Assoum: الأصوات، ومحرك الأصوات الممتازة الذي يختار المقاطع ويصلها، واللغتان العربية والفرنسية في RHVoice، وطريقة التدريب، وتحسينات المحرك. الترخيص: GPL-3.0."
           }
         }
       }
@@ -569,6 +579,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "إلغاء التنزيل، %@"
+          }
+        }
+      }
+    },
+    "Changes the premium voices’ rate and pitch, by Bill Cox. Apache-2.0. Also miniz, by Rich Geldreich. MIT.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يغيّر سرعة الأصوات الممتازة وحدّتها، من تطوير Bill Cox. الترخيص: Apache-2.0. ومعه miniz من تطوير Rich Geldreich، بترخيص MIT."
           }
         }
       }
@@ -653,12 +673,12 @@
         }
       }
     },
-    "Clarity sets how strongly the postfilter sharpens the voice. Changes are applied to all voices, including VoiceOver’s, a moment after you make them.": {
+    "Clarity sets how strongly the postfilter sharpens the voice. Changes are applied to all compact voices, including VoiceOver’s, a moment after you make them. Premium voices speak their recordings as they are.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يحدد الوضوح شدة تأثير المرشِّح اللاحق في صفاء الصوت. وتُطبَّق التغييرات على جميع الأصوات، بما فيها أصوات التعليق الصوتي، بعد لحظات من إجرائها."
+            "value": "يحدد الوضوح شدة تأثير المرشِّح اللاحق في صفاء الصوت. وتُطبَّق التغييرات على جميع الأصوات المدمجة، بما فيها أصوات التعليق الصوتي، بعد لحظات من إجرائها. أما الأصوات الممتازة فتنطق تسجيلاتها كما هي."
           }
         }
       }
@@ -719,6 +739,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "انقر على اسم الصوت الأساسي، ثم انقر على الصوت، ثم انقر على أحد أصوات فصيح، مثل أصيل (فصيح). ثم انقر على تم."
+          }
+        }
+      }
+    },
+    "Compact": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدمج"
           }
         }
       }
@@ -1093,12 +1123,12 @@
         }
       }
     },
-    "Fasih connects to the internet only to download the voices you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog.": {
+    "Fasih connects to the internet only to download the voices you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, and to play, when you ask, the sample published with a voice.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا يتصل فصيح بالإنترنت إلا لتنزيل الأصوات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ومن فهرس أصوات RHVoice."
+            "value": "لا يتصل فصيح بالإنترنت إلا لتنزيل الأصوات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ومن فهرس أصوات RHVoice، ولتشغيل العينة المنشورة مع الصوت حين تطلبها."
           }
         }
       }
@@ -1387,12 +1417,12 @@
         }
       }
     },
-    "Last updated: November 25, 2026": {
+    "Last updated: November 29, 2026": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "آخر تحديث: ٢٥ نوفمبر ٢٠٢٦"
+            "value": "آخر تحديث: ٢٩ نوفمبر ٢٠٢٦"
           }
         }
       }
@@ -1817,6 +1847,16 @@
         }
       }
     },
+    "Premium": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ممتاز"
+          }
+        }
+      }
+    },
     "Preparing Voices…": {
       "localizations": {
         "ar": {
@@ -1917,12 +1957,12 @@
         }
       }
     },
-    "Rawi is the most accurate diacritizer for most text. Barq, by PlanetBlindTech, is many times faster. Diacritics you type yourself are always kept.": {
+    "Rawi is the default diacritizer. Barq 3, by PlanetBlindTech, is many times faster, and in Fasih’s tests it makes fewer mistakes on modern sentences, news and classical text. Diacritics you type yourself are always kept.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "راوي هو الأدق في تشكيل معظم النصوص، أما برق من كوكب المكفوفين التقني فأسرع منه بأضعاف. ويُحتفظ دائمًا بعلامات التشكيل التي تكتبها بنفسك."
+            "value": "راوي هو أداة التشكيل الافتراضية، أما برق 3 من كوكب المكفوفين التقني فأسرع منه بأضعاف، ويخطئ أقل منه في الجمل الحديثة والأخبار والنصوص التراثية في اختبارات فصيح. ويُحتفظ دائمًا بعلامات التشكيل التي تكتبها بنفسك."
           }
         }
       }
@@ -2377,12 +2417,22 @@
         }
       }
     },
-    "The default pronunciation dictionary, the names of emoji and symbols, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0), and the voices Zayd, Reem, Aisha and Aseel.": {
+    "The audio codec of the premium voices’ recordings, by the Xiph.Org Foundation and contributors. BSD.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "قاموس النطق الافتراضي، وأسماء الرموز التعبيرية والرموز، وتنقية النص، وتصميم مرشِّح الصوت (rhvoice-arabic، الترخيص: GPL-3.0)، والأصوات زيد وريم وعائشة وأصيل."
+            "value": "ترميز الصوت الذي تُحفظ به تسجيلات الأصوات الممتازة، من مؤسسة Xiph.Org والمساهمين. الترخيص: BSD."
+          }
+        }
+      }
+    },
+    "The default pronunciation dictionary, the names of emoji and symbols, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0), the voices Zayd, Reem, Aisha and Aseel, and the Aseel and Leen datasets they published for BayanTTS.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قاموس النطق الافتراضي، وأسماء الرموز التعبيرية والرموز، وتنقية النص، وتصميم مرشِّح الصوت (rhvoice-arabic، الترخيص: GPL-3.0)، والأصوات زيد وريم وعائشة وأصيل، ومجموعتا بيانات أصيل ولين اللتان نشروهما لمشروع BayanTTS."
           }
         }
       }
@@ -2437,22 +2487,22 @@
         }
       }
     },
+    "The sample couldn’t be downloaded. Check your internet connection.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تنزيل العينة. تحقّق من اتصالك بالإنترنت."
+          }
+        }
+      }
+    },
     "The server returned error %lld. Try again later.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "أعاد الخادم الخطأ %lld. حاول مرة أخرى لاحقًا."
-          }
-        }
-      }
-    },
-    "The tashkeel engine by PlanetBlindTech, written by Shamseddin. GPL-3.0.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "محرك التشكيل من كوكب المكفوفين التقني، من برمجة Shamseddin. الترخيص: GPL-3.0."
           }
         }
       }
@@ -2473,6 +2523,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا توجد نتيجة لحفظها بعد."
+          }
+        }
+      }
+    },
+    "There isn’t enough storage for %@. It needs about %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تتوفر مساحة تخزين كافية لـ %1$@، إذ يحتاج إلى نحو %2$@."
           }
         }
       }

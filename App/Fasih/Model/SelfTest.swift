@@ -15,6 +15,9 @@ enum SelfTest {
         var cases: [Case] = []
         var marks: [String] = []
         var appGroup = FasihPaths.shared.hasAppGroup
+        var voice: String?
+        /// Cases the extension never finished (stopped, or ended by the system).
+        var timedOut = 0
         struct Case: Codable { var text: String; var firstBufferMs: Int; var seconds: Double; var rms: Double }
     }
 
@@ -39,7 +42,12 @@ enum SelfTest {
         let synth = AVSpeechSynthesizer()
         let collector = MarkCollector()
         synth.delegate = collector
-        if let voice = fasih.first {
+        // -FasihSelfTestVoice NAME: another voice, by part of its name or by its id (e.g. haytham-premium)
+        let args = ProcessInfo.processInfo.arguments
+        let wanted = args.firstIndex(of: "-FasihSelfTestVoice").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+        result.voice = wanted
+        if let voice = wanted.flatMap({ w in fasih.first { $0.name.contains(w) || $0.identifier.hasSuffix("." + w) } }) ?? fasih.first {
+            result.voice = voice.name
             let texts = ["السلام عليكم ورحمة الله وبركاته. مرحبا بكم في فصيح.", "زر موافق",
                          "اضغط Ctrl+C لنسخ النص", #"<speak>أول <mark name="here"/>ثاني</speak>"#]
             for text in texts {
@@ -48,12 +56,16 @@ enum SelfTest {
                 let start = Date()
                 var first: Date?
                 var sum = 0.0, count = 0
-                await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                let finished: Bool = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
                     var done = false
+                    // the extension may be ended by the system (its memory limit) and never answer
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                        if !done { done = true; synth.stopSpeaking(at: .immediate); c.resume(returning: false) }
+                    }
                     synth.write(u) { buffer in
                         guard let pcm = buffer as? AVAudioPCMBuffer else { return }
                         if pcm.frameLength == 0 {
-                            if !done { done = true; c.resume() }
+                            DispatchQueue.main.async { if !done { done = true; c.resume(returning: true) } }
                             return
                         }
                         if first == nil { first = Date() }
@@ -63,6 +75,7 @@ enum SelfTest {
                         }
                     }
                 }
+                if !finished { result.timedOut += 1 }
                 result.cases.append(.init(text: text, firstBufferMs: Int(((first ?? start).timeIntervalSince(start)) * 1000),
                                           seconds: Double(count) / 24000, rms: count > 0 ? (sum / Double(count)).squareRoot() : 0))
             }

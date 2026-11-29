@@ -13,7 +13,7 @@ enum Credits {
     }
 
     static var summary: String {
-        String(localized: "Arabic voices for VoiceOver, built on the RHVoice engine: statistical speech synthesis (HTS models and the WORLD vocoder) with neural diacritization.")
+        String(localized: "Arabic voices for VoiceOver, built on the RHVoice engine: compact voices of statistical speech synthesis (HTS models and the WORLD vocoder), premium voices of real recordings joined unit by unit, and neural diacritization.")
     }
 
     /// Who developed this app.
@@ -26,16 +26,16 @@ enum Credits {
     static var all: [Credit] {
         [
             Credit(title: String(localized: "Fasih"),
-                   detail: String(localized: "By Riad Assoum: the voices, the Arabic and French languages for RHVoice, the training recipe and the engine improvements. GPL-3.0."),
+                   detail: String(localized: "By Riad Assoum: the voices, the premium voices’ unit-selection engine, the Arabic and French languages for RHVoice, the training recipe and the engine improvements. GPL-3.0."),
                    url: URL(string: "https://github.com/riadassoum/Fasih")),
             Credit(title: "Rawi",
                    detail: String(localized: "The Rawi v3 diacritizer by TigreGotico, fine-tuned for Fasih. Apache-2.0."),
                    url: URL(string: "https://huggingface.co/TigreGotico/rawi-v3")),
             Credit(title: String(localized: "Barq"),
-                   detail: String(localized: "The tashkeel engine by PlanetBlindTech, written by Shamseddin. GPL-3.0."),
-                   url: nil),
+                   detail: String(localized: "Barq 3, the tashkeel engine by PlanetBlindTech, written by Shamseddin. GPL-3.0."),
+                   url: URL(string: "https://github.com/PlanetBlindTech/barq")),
             Credit(title: "PlanetBlindTech",
-                   detail: String(localized: "The default pronunciation dictionary, the names of emoji and symbols, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0), and the voices Zayd, Reem, Aisha and Aseel."),
+                   detail: String(localized: "The default pronunciation dictionary, the names of emoji and symbols, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0), the voices Zayd, Reem, Aisha and Aseel, and the Aseel and Leen datasets they published for BayanTTS."),
                    url: URL(string: "https://github.com/PlanetBlindTech/rhvoice-arabic")),
             Credit(title: "ClaritySynth",
                    detail: String(localized: "By Riad Assoum: reading of Arabic numbers, dates and currencies, and keeping the diacritics you type."),
@@ -43,6 +43,12 @@ enum Credits {
             Credit(title: "RHVoice",
                    detail: String(localized: "By Olga Yakovleva and contributors, with the English voice Bdl (CMU ARCTIC). LGPL. The WORLD vocoder is by Masanori Morise. BSD."),
                    url: URL(string: "https://github.com/RHVoice/RHVoice")),
+            Credit(title: "Opus",
+                   detail: String(localized: "The audio codec of the premium voices’ recordings, by the Xiph.Org Foundation and contributors. BSD."),
+                   url: URL(string: "https://opus-codec.org")),
+            Credit(title: "Sonic",
+                   detail: String(localized: "Changes the premium voices’ rate and pitch, by Bill Cox. Apache-2.0. Also miniz, by Rich Geldreich. MIT."),
+                   url: URL(string: "https://github.com/waywardgeek/sonic")),
             Credit(title: String(localized: "RHVoice Voice Manager"),
                    detail: String(localized: "The voice catalog by Alexander Linkov, used for voices in other languages."),
                    url: nil),

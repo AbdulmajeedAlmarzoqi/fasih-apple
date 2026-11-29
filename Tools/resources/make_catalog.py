@@ -19,16 +19,15 @@ for n in names + ["Bdl"]:
     ar, gender, desc = DESCRIPTIONS[n]
     bundled.append({"id": n.lower(), "name": n, "name_ar": ar, "gender": gender, "language": LANG.get(n, "ar"),
                     "description": desc, "bundled": True})
+# the published list first (Fasih 2.0's has premium voices, Arabic descriptions and online samples),
+# else a local copy of the release assets
 packs = None
 local = os.path.join(repo, "..", "Fasih-release-assets", "voice-packs", "voices.json")
-if os.path.exists(local):
-    packs = json.load(open(local, encoding="utf-8"))
-else:
-    try:
-        with urllib.request.urlopen("https://github.com/riadassoum/Fasih/releases/download/voices/voices.json", timeout=20) as r:
-            packs = json.load(r)
-    except Exception:
-        packs = {"version": 1, "voices": []}
+try:
+    with urllib.request.urlopen("https://github.com/riadassoum/Fasih/releases/download/voices/voices.json", timeout=20) as r:
+        packs = json.load(r)
+except Exception:
+    packs = json.load(open(local, encoding="utf-8")) if os.path.exists(local) else {"version": 1, "voices": []}
 samples = {os.path.splitext(f)[0] for f in os.listdir(os.path.join(out, "samples"))}
 for v in packs["voices"]:
     v["language"] = "en" if v["id"] == "evan" else "ar"

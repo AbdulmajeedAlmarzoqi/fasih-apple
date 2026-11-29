@@ -1,6 +1,6 @@
 # Fasih Privacy Policy
 
-Last updated: November 25, 2026
+Last updated: November 29, 2026
 
 Fasih is an Arabic text-to-speech app for iPhone, iPad and Mac, with system voices for VoiceOver. This policy explains what happens to your information when you use it.
 
@@ -19,6 +19,7 @@ None. Fasih does not collect, store on any server, sell or share any personal in
 Fasih connects to the internet only to:
 
 - download the voices you choose, and the list of available voices, from the Fasih project's releases on GitHub (github.com) and from the RHVoice voice catalog (rhvoice.kvark.crazedns.ru);
+- play, when you ask, the sample published with a voice that has none in the app (from the same releases on GitHub);
 - check, once a day or when you ask, whether newer versions of the voices you downloaded are available (you can turn this off in Settings).
 
 These requests contain no personal information. Like any website, the servers that host these files may keep standard connection logs (such as IP addresses) under their own privacy policies.

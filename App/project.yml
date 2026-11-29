@@ -15,7 +15,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "3"
+    CURRENT_PROJECT_VERSION: "4"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SWIFT_EMIT_LOC_STRINGS: YES
@@ -103,6 +103,9 @@ targets:
       path: Fasih/Fasih.entitlements
       properties:
         com.apple.security.application-groups: [group.com.abdulmajeedalmarzoqi.fasih]
+        # the app's own speech holds a premium voice's unit table in memory (about 120 MB for
+        # Haytham Premium); Apple offers this entitlement to apps, not to app extensions
+        com.apple.developer.kernel.increased-memory-limit: true
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"

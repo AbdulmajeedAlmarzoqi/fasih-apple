@@ -18,7 +18,10 @@ let all = AVSpeechSynthesisVoice.speechVoices()
 let fasih = all.filter { $0.identifier.contains("com.abdulmajeedalmarzoqi.fasih") }
 print("system voices: \(all.count); Fasih voices: \(fasih.count)")
 for v in fasih { print("  \(v.name) | \(v.identifier) | \(v.language) | quality \(v.quality.rawValue)") }
-guard let voice = fasih.first(where: { $0.name.contains("Aseel") || $0.name.contains("أسيل") }) ?? fasih.first else {
+// FASIH_VOICE picks another voice by part of its name (e.g. "Haytham Premium")
+let wanted = ProcessInfo.processInfo.environment["FASIH_VOICE"]
+guard let voice = (wanted.flatMap { w in fasih.first { $0.name.contains(w) } })
+        ?? fasih.first(where: { $0.name.contains("Aseel") || $0.name.contains("أسيل") }) ?? fasih.first else {
     print("FAIL: no Fasih voice is registered with the system"); exit(1)
 }
 
