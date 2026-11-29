@@ -3,7 +3,8 @@ import Foundation
 
 /// The speech of one request between the engine (writing on the speech queue) and the
 /// audio unit's render block (reading on the system's audio thread): float samples, the
-/// bookmarks with the frame each one is reached at, and whether the request has ended.
+/// markers (bookmarks, and the words, sentences and paragraphs of the request's text) with the
+/// frame each one is reached at, and whether the request has ended.
 ///
 /// The lock is only ever held for a copy, never while computing or allocating on the
 /// reading side, so the render block does not wait on the engine.
@@ -13,12 +14,33 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
     private var readIndex = 0
     private var framesRead = 0
     private var framesWritten = 0
-    private var marks: [(frame: Int, name: String)] = []
+    private var markers: [Marker] = []
     private var finished = false
     public let id: UInt64
+    /// Finds the spoken words in the request's text (used on the engine's side only).
+    private let aligner: WordAligner?
+    /// Turns a range of the request's text into one of its SSML, as the system takes them.
+    private let toSSML: (NSRange) -> NSRange
 
-    public init(id: UInt64) {
+    /// A point of the speech the system is told about, at the frame it is reached.
+    public struct Marker: Equatable, Sendable {
+        public enum Kind: Equatable, Sendable {
+            case bookmark(String)
+            case word(NSRange)
+            case sentence(NSRange)
+            case paragraph(NSRange)
+        }
+        public let kind: Kind
+        public let frame: Int
+    }
+
+    /// `request`: what the system asked for, read from its SSML; its words, sentences and
+    /// paragraphs are reported (with no request, only bookmarks).
+    public init(id: UInt64, request: SpeechSequence? = nil) {
         self.id = id
+        let text = request?.sourceText ?? ""
+        aligner = text.isEmpty ? nil : WordAligner(text: text)
+        toSSML = { request?.ssmlRange(of: $0) ?? $0 }
         samples.reserveCapacity(24000 * 4)
     }
 
@@ -40,7 +62,21 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
 
     public func mark(_ name: String) {
         os_unfair_lock_lock(&lock)
-        marks.append((framesWritten, name))
+        markers.append(Marker(kind: .bookmark(name), frame: framesWritten))
+        os_unfair_lock_unlock(&lock)
+    }
+
+    public func word(_ text: String, atFrame frame: Int) {
+        guard let events = aligner?.events(forSpoken: text), !events.isEmpty else { return }
+        let found = events.map { e -> Marker in
+            switch e {
+            case .paragraph(let r): Marker(kind: .paragraph(toSSML(r)), frame: frame)
+            case .sentence(let r): Marker(kind: .sentence(toSSML(r)), frame: frame)
+            case .word(let r): Marker(kind: .word(toSSML(r)), frame: frame)
+            }
+        }
+        os_unfair_lock_lock(&lock)
+        markers += found
         os_unfair_lock_unlock(&lock)
     }
 
@@ -70,14 +106,14 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
         return (n, complete)
     }
 
-    /// Bookmarks whose frame has been written (they are reported before their audio plays,
-    /// with their position, as the system expects).
-    public func takeMarks() -> [(frame: Int, name: String)] {
+    /// The markers found so far (they are reported before their audio plays, with their
+    /// position, as the system expects: word highlighting is timed by them).
+    public func takeMarkers() -> [Marker] {
         os_unfair_lock_lock(&lock)
         defer { os_unfair_lock_unlock(&lock) }
-        if marks.isEmpty { return [] }
-        let m = marks
-        marks = []
+        if markers.isEmpty { return [] }
+        let m = markers
+        markers = []
         return m
     }
 

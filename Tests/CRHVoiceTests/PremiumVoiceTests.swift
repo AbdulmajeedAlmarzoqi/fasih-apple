@@ -50,6 +50,9 @@ final class PremiumVoiceTests: XCTestCase {
         let load = Date().timeIntervalSince(t0)
         let loaded = Self.footprintMB()
         try check(first, "premium-sentence.wav", duration: 1.5...6)
+        // words are reported as with the compact voices (the system's word highlighting needs them)
+        XCTAssertGreaterThanOrEqual(first.capture.wordStarts, 5, "word_starts")
+        XCTAssertEqual(first.capture.words.map(\.sample), first.capture.words.map(\.sample).sorted())
 
         // later messages: the time to the first sound, from the first audio callback
         let capture = Capture()

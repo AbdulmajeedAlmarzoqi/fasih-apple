@@ -10,6 +10,13 @@ public protocol SpeechSink: AnyObject {
     func write(_ samples: [Int16])
     /// A bookmark (SSML mark) reached at this point of the audio.
     func mark(_ name: String)
+    /// A word the engine is about to speak (as it was given to it: diacritized, numbers in
+    /// words), and the frame of the sink's audio its sound starts at.
+    func word(_ text: String, atFrame frame: Int)
+}
+
+public extension SpeechSink {
+    func word(_ text: String, atFrame frame: Int) {}
 }
 
 /// A flag the engine polls between steps and in the audio callback.
@@ -118,6 +125,11 @@ public final class SpeechEngine: @unchecked Sendable {
                     guard let user, let name else { return 1 }
                     let ctx = Unmanaged<MessageContext>.fromOpaque(user).takeUnretainedValue()
                     return ctx.mark(String(cString: name)) ? 1 : 0
+                }
+                params.callbacks.word_starts = { position, length, user in
+                    guard let user else { return 1 }
+                    let ctx = Unmanaged<MessageContext>.fromOpaque(user).takeUnretainedValue()
+                    return ctx.word(at: Int(position), length: Int(length)) ? 1 : 0
                 }
                 params.callbacks.done = { user in
                     guard let user else { return }
@@ -506,9 +518,9 @@ public final class SpeechEngine: @unchecked Sendable {
         p.punctuation_mode = RHVoice_punctuation_default
         p.capitals_mode = RHVoice_capitals_default
         p.flags = params.dontClipRate ? Int32(RHVoice_synth_flag_dont_clip_rate.rawValue) : 0
-        let ctx = MessageContext(player: player)
-        let user = Unmanaged.passUnretained(ctx).toOpaque()
         let bytes = Array(ssml.utf8)
+        let ctx = MessageContext(player: player, message: bytes)
+        let user = Unmanaged.passUnretained(ctx).toOpaque()
         let msg = bytes.withUnsafeBufferPointer { b in
             b.baseAddress!.withMemoryRebound(to: CChar.self, capacity: b.count) {
                 RHVoice_new_message(engine, $0, UInt32(b.count), RHVoice_message_ssml, &p, user)
@@ -600,6 +612,8 @@ final class Player {
     private var prev: [Int16]?
     let outputRate: Int
     private(set) var wroteAudio = false
+    /// Frames given to the sink so far.
+    private(set) var written = 0
     private var resampler: Resampler?
 
     init(sampleRate: Int, sink: SpeechSink, cancel: CancelToken) {
@@ -628,6 +642,7 @@ final class Player {
         let out = output.process(d)
         if !out.isEmpty {
             sink.write(out)
+            written += out.count
             wroteAudio = true
         }
     }
@@ -653,11 +668,25 @@ final class Player {
         return !cancel.isCancelled
     }
 
+    /// A word the engine has reached: reported with the frame its sound starts at, which is
+    /// after the audio given so far and what is still held back (the buffer kept for the end of
+    /// the message, silence kept until a sound follows). Nothing is released for it, so words
+    /// never change how a message is played.
+    func reachWord(_ text: String) -> Bool {
+        if cancel.isCancelled { return false }
+        var pending = (prev?.count ?? 0) + gate.heldCount
+        if let r = resampler { pending = Int(Double(pending) / r.ratio) }
+        sink.word(text, atFrame: written + pending)
+        return !cancel.isCancelled
+    }
+
     /// A pause the engine makes between two messages (`ClausePause`), once something has been
     /// heard: never before the first sound.
     func silence(milliseconds: Double) {
         guard !cancel.isCancelled, wroteAudio, milliseconds >= 1 else { return }
-        sink.write([Int16](repeating: 0, count: Int(Double(outputRate) * milliseconds / 1000)))
+        let n = Int(Double(outputRate) * milliseconds / 1000)
+        sink.write([Int16](repeating: 0, count: n))
+        written += n
     }
 
     /// `on_done`: the rest of the message with what is kept of its final silence.
@@ -667,7 +696,10 @@ final class Player {
         prev = nil
         if !cancel.isCancelled {
             let rest = output.flush()
-            if !rest.isEmpty { sink.write(rest) }
+            if !rest.isEmpty {
+                sink.write(rest)
+                written += rest.count
+            }
         }
     }
 }
@@ -675,12 +707,22 @@ final class Player {
 /// The callbacks' view of one engine message.
 final class MessageContext {
     let player: Player
+    /// The message as given to RHVoice (SSML, UTF-8): word positions are byte offsets in it.
+    let message: [UInt8]
     var sampleRate = 24000 {
         didSet { player.setEngineRate(sampleRate) }
     }
-    init(player: Player) { self.player = player }
+    init(player: Player, message: [UInt8] = []) {
+        self.player = player
+        self.message = message
+    }
     func play(_ b: UnsafeBufferPointer<Int16>) -> Bool { player.play(Array(b)) }
     func mark(_ name: String) -> Bool { player.reachMark(name) }
+    /// A word starts: `position` and `length` are UTF-8 byte offsets into the message.
+    func word(at position: Int, length: Int) -> Bool {
+        guard position >= 0, length > 0, position + length <= message.count else { return true }
+        return player.reachWord(String(decoding: message[position..<position + length], as: UTF8.self))
+    }
     func done() { player.done() }
 }
 

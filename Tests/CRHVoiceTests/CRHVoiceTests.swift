@@ -97,6 +97,23 @@ final class CRHVoiceTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(c.wordStarts, 3)
     }
 
+    /// Where RHVoice says each word starts: offsets into the message as it was given, in
+    /// UTF-8 bytes or in characters (Unicode scalars), tags counted; with the sample it is
+    /// reached at, in order.
+    func testWordPositions() throws {
+        let ssml = #"<speak><prosody rate="120%">مَرْحَبًا <mark name="m"/>بِكُمْ</prosody> Hello world.</speak>"#
+        let c = try check(engine.speak(ssml, voice: "Aseel+Bdl", type: RHVoice_message_ssml), wav: "word_positions.wav", duration: 0.5...8.0)
+        let bytes = Array(ssml.utf8), scalars = Array(ssml.unicodeScalars)
+        for w in c.words {
+            let p = Int(w.position), n = Int(w.length)
+            let asBytes = p + n <= bytes.count ? String(decoding: bytes[p..<p + n], as: UTF8.self) : "?"
+            let asScalars = p + n <= scalars.count ? String(String.UnicodeScalarView(scalars[p..<p + n])) : "?"
+            print("[CRHVoice] word at \(p)+\(n), sample \(w.sample): bytes '\(asBytes)' scalars '\(asScalars)'")
+        }
+        XCTAssertGreaterThanOrEqual(c.words.count, 4)
+        XCTAssertEqual(c.words.map(\.sample), c.words.map(\.sample).sorted())
+    }
+
     func testAseelArabic() throws {
         try check(engine.speak(Self.arabicGreeting, voice: "Aseel"), wav: "aseel_arabic.wav", duration: 1.0...6.0)
     }

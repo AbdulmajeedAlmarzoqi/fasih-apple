@@ -35,6 +35,23 @@ public struct SpeechSequence: Equatable, Sendable {
     public var volume: Double = 1
     /// The language the request is marked with, if any (BCP 47).
     public var language: String?
+    /// The request's text, for finding the words, sentences and paragraphs it speaks: the
+    /// SSML's character data, in order, with its entities read.
+    public var sourceText = ""
+    /// Where each UTF-16 unit of `sourceText` was written in the SSML: its start and end there
+    /// (an entity such as `&amp;` is longer than the character it stands for).
+    public var sourceStarts: [Int] = []
+    public var sourceEnds: [Int] = []
+
+    /// The range of the request's SSML a range of `sourceText` was written in. The system takes
+    /// a marker's range as one of the SSML it sent (`ssmlRepresentation`), tags counted, and
+    /// gives apps the text that range covers: the words themselves, not the tags before them.
+    public func ssmlRange(of r: NSRange) -> NSRange {
+        guard r.location >= 0, r.length > 0, NSMaxRange(r) <= sourceStarts.count, sourceEnds.count == sourceStarts.count
+        else { return r }
+        let start = sourceStarts[r.location]
+        return NSRange(location: start, length: sourceEnds[NSMaxRange(r) - 1] - start)
+    }
 
     public init(items: [SpeechItem] = [], rate: Double = 1, pitch: Double = 1, volume: Double = 1, language: String? = nil) {
         self.items = items
@@ -63,6 +80,12 @@ public struct SpeechSequence: Equatable, Sendable {
 /// own; later changes (VoiceOver lowers the pitch for a hint or a word) become commands.
 public enum SSMLReader {
     public static func read(_ ssml: String) -> SpeechSequence {
+        var sequence = parse(ssml)
+        (sequence.sourceText, sequence.sourceStarts, sequence.sourceEnds) = textContent(of: ssml)
+        return sequence
+    }
+
+    private static func parse(_ ssml: String) -> SpeechSequence {
         let parser = Parser()
         let xml = XMLParser(data: Data(ssml.utf8))
         xml.delegate = parser
@@ -76,6 +99,72 @@ public enum SSMLReader {
             .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&apos;", with: "'")
             .replacingOccurrences(of: "&amp;", with: "&")
         return SpeechSequence(text: plain)
+    }
+
+    /// The character data of an SSML document, in order, entities read, with where each UTF-16
+    /// unit of it was written in the document (its start and end): tags, comments and
+    /// processing instructions are left out, CDATA is kept as it is.
+    static func textContent(of ssml: String) -> (text: String, starts: [Int], ends: [Int]) {
+        let u = Array(ssml.utf16)
+        var text: [UInt16] = [], starts: [Int] = [], ends: [Int] = []
+        text.reserveCapacity(u.count); starts.reserveCapacity(u.count); ends.reserveCapacity(u.count)
+        func at(_ i: Int, _ s: String) -> Bool {
+            let p = Array(s.utf16)
+            return i + p.count <= u.count && Array(u[i..<i + p.count]) == p
+        }
+        func skip(past end: String, from i: Int) -> Int {
+            let p = Array(end.utf16)
+            var j = i
+            while j + p.count <= u.count {
+                if Array(u[j..<j + p.count]) == p { return j + p.count }
+                j += 1
+            }
+            return u.count
+        }
+        var i = 0
+        while i < u.count {
+            let c = u[i]
+            if c == 0x3C {   // <
+                if at(i, "<!--") { i = skip(past: "-->", from: i + 4); continue }
+                if at(i, "<![CDATA[") {
+                    let end = skip(past: "]]>", from: i + 9)
+                    for j in (i + 9)..<max(i + 9, end - 3) { text.append(u[j]); starts.append(j); ends.append(j + 1) }
+                    i = end
+                    continue
+                }
+                // a tag: to its closing >, outside quoted attribute values
+                var j = i + 1, quote: UInt16 = 0
+                while j < u.count {
+                    let d = u[j]
+                    if quote != 0 { if d == quote { quote = 0 } } else if d == 0x22 || d == 0x27 { quote = d } else if d == 0x3E { break }
+                    j += 1
+                }
+                i = j + 1
+                continue
+            }
+            if c == 0x26, let semi = (i + 1..<min(u.count, i + 12)).first(where: { u[$0] == 0x3B }) {   // &...;
+                let name = String(decoding: u[(i + 1)..<semi], as: UTF16.self)
+                var scalar: Unicode.Scalar?
+                switch name {
+                case "amp": scalar = "&"
+                case "lt": scalar = "<"
+                case "gt": scalar = ">"
+                case "quot": scalar = "\""
+                case "apos": scalar = "'"
+                default:
+                    if name.hasPrefix("#x") || name.hasPrefix("#X") { scalar = UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init) }
+                    else if name.hasPrefix("#") { scalar = UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init) }
+                }
+                if let scalar {
+                    for unit in String(scalar).utf16 { text.append(unit); starts.append(i); ends.append(semi + 1) }
+                    i = semi + 1
+                    continue
+                }
+            }
+            text.append(c); starts.append(i); ends.append(i + 1)
+            i += 1
+        }
+        return (String(decoding: text, as: UTF16.self), starts, ends)
     }
 
     // MARK: - value scales

@@ -51,6 +51,9 @@ public final class SilenceGate {
         return out
     }
 
+    /// Samples of silence held back until a sound follows.
+    public var heldCount: Int { held.count }
+
     /// `on_index`: silence held back is released with a bookmark, to keep pauses in step.
     public func releaseHeld() -> [Int16] {
         guard !held.isEmpty, !lead else { return [] }

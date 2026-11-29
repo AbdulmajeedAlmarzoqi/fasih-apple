@@ -18,7 +18,13 @@ enum SelfTest {
         var voice: String?
         /// Cases the extension never finished (stopped, or ended by the system).
         var timedOut = 0
-        struct Case: Codable { var text: String; var firstBufferMs: Int; var seconds: Double; var rms: Double }
+        /// What the extension last received and how the system set it up (synth-debug.json).
+        var extensionInfo: String?
+        struct Case: Codable {
+            var text: String; var firstBufferMs: Int; var seconds: Double; var rms: Double
+            /// The markers the system delivered: kind, the text of its range, its time.
+            var markers: [String] = []
+        }
     }
 
     final class MarkCollector: NSObject, AVSpeechSynthesizerDelegate {
@@ -49,20 +55,24 @@ enum SelfTest {
         if let voice = wanted.flatMap({ w in fasih.first { $0.name.contains(w) || $0.identifier.hasSuffix("." + w) } }) ?? fasih.first {
             result.voice = voice.name
             let texts = ["السلام عليكم ورحمة الله وبركاته. مرحبا بكم في فصيح.", "زر موافق",
-                         "اضغط Ctrl+C لنسخ النص", #"<speak>أول <mark name="here"/>ثاني</speak>"#]
+                         "اضغط Ctrl+C لنسخ النص", #"<speak>أول <mark name="here"/>ثاني</speak>"#,
+                         "ذهب الولد إلى المدرسة في الساعة 7:30 صباحا. Hello world! ثم عاد إلى البيت عام 2026م.\nفقرة ثانية & أخيرة."]
             for text in texts {
                 let u = text.hasPrefix("<speak>") ? AVSpeechUtterance(ssmlRepresentation: text)! : AVSpeechUtterance(string: text)
                 u.voice = voice
                 let start = Date()
                 var first: Date?
                 var sum = 0.0, count = 0
+                var markers: [String] = []
+                // ranges are of the text, or of the SSML for an utterance made from SSML
+                let spoken = (text.hasPrefix("<speak>") ? text : u.speechString) as NSString
                 let finished: Bool = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
                     var done = false
                     // the extension may be ended by the system (its memory limit) and never answer
                     DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
                         if !done { done = true; synth.stopSpeaking(at: .immediate); c.resume(returning: false) }
                     }
-                    synth.write(u) { buffer in
+                    synth.write(u, toBufferCallback: { buffer in
                         guard let pcm = buffer as? AVAudioPCMBuffer else { return }
                         if pcm.frameLength == 0 {
                             DispatchQueue.main.async { if !done { done = true; c.resume(returning: true) } }
@@ -73,14 +83,28 @@ enum SelfTest {
                             for i in 0..<Int(pcm.frameLength) { sum += Double(d[i] * d[i]) }
                             count += Int(pcm.frameLength)
                         }
-                    }
+                    }, toMarkerCallback: { list in
+                        for m in list {
+                            let at = String(format: "%.2f", Double(m.byteSampleOffset) / 4 / 24000)
+                            let text = NSMaxRange(m.textRange) <= spoken.length ? spoken.substring(with: m.textRange) : "?"
+                            switch m.mark {
+                            case .word: markers.append("w \(text) [\(m.textRange.location),\(m.textRange.length)/\(spoken.length)] @\(at)")
+                            case .sentence: markers.append("S [\(m.textRange.location),\(m.textRange.length)] @\(at)")
+                            case .paragraph: markers.append("P [\(m.textRange.location),\(m.textRange.length)] @\(at)")
+                            case .bookmark: markers.append("# \(m.bookmarkName) @\(at)")
+                            default: markers.append("? \(m.mark.rawValue)")
+                            }
+                        }
+                    })
                 }
                 if !finished { result.timedOut += 1 }
                 result.cases.append(.init(text: text, firstBufferMs: Int(((first ?? start).timeIntervalSince(start)) * 1000),
-                                          seconds: Double(count) / 24000, rms: count > 0 ? (sum / Double(count)).squareRoot() : 0))
+                                          seconds: Double(count) / 24000, rms: count > 0 ? (sum / Double(count)).squareRoot() : 0,
+                                          markers: markers))
             }
         }
         result.marks = collector.marks
+        result.extensionInfo = try? String(contentsOf: FasihPaths.shared.caches.appendingPathComponent("synth-debug.json"), encoding: .utf8)
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted]

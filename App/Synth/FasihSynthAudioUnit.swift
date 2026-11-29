@@ -31,6 +31,13 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
 
     public override var outputBusses: AUAudioUnitBusArray { busses }
 
+    /// Only the format this unit renders (24 kHz mono float): a host that wants another one
+    /// converts it, instead of playing these samples at the wrong speed.
+    public override func shouldChange(to format: AVAudioFormat, for bus: AUAudioUnitBus) -> Bool {
+        format.sampleRate == self.format.sampleRate && format.channelCount == self.format.channelCount
+            && format.commonFormat == self.format.commonFormat && format.isInterleaved == self.format.isInterleaved
+    }
+
     public override var speechVoices: [AVSpeechSynthesisProviderVoice] {
         get {
             let settings = SettingsStore.shared.current
@@ -43,9 +50,13 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
 
     public override func synthesizeSpeechRequest(_ request: AVSpeechSynthesisProviderRequest) {
         nextID &+= 1
-        let queue = AudioQueue(id: nextID)
-        current.withLock { $0 = Current(queue: queue, request: request) }
         let sequence = SSMLReader.read(request.ssmlRepresentation)
+        // the words of the request's text are found as they are spoken, for the markers
+        let queue = AudioQueue(id: nextID, request: sequence)
+        current.withLock { $0 = Current(queue: queue, request: request) }
+        #if DEBUG
+        DebugLog.request(ssml: request.ssmlRepresentation, text: sequence.sourceText, unit: self, queue: queue)
+        #endif
         let voice = SystemVoices.voice(forIdentifier: request.voice.identifier)
         let name = voice?.name ?? SettingsStore.shared.current.voice
         SynthesisHost.shared.speak(sequence, voice: name, forSystem: true, sink: queue) { _ in queue.finish() }
@@ -72,8 +83,11 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
             if let queue {
                 // The system pulls speech faster than real time, so silence handed back is
                 // queued in front of the voice. Wait briefly for real samples instead of
-                // padding: fill the whole request unless the utterance has ended.
-                let deadline = DispatchTime.now().uptimeNanoseconds + 400_000_000
+                // padding: fill the whole request unless the utterance has ended. Waiting is
+                // for offline rendering only (`isRenderingOffline`, which the speech system
+                // sets), as Apple's documentation allows; a real-time host is never held up.
+                let wait: UInt64 = self?.isRenderingOffline == false ? 0 : 400_000_000
+                let deadline = DispatchTime.now().uptimeNanoseconds + wait
                 while true {
                     let r = queue.read(into: out + n, count: frames - n)
                     n += r.frames
@@ -81,18 +95,48 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
                     if n == frames || complete || DispatchTime.now().uptimeNanoseconds > deadline { break }
                     usleep(500)
                 }
-                // bookmarks are known before their audio: report them with their position
-                let marks = queue.takeMarks()
-                if !marks.isEmpty, let request, let report = self?.speechSynthesisOutputMetadataBlock {
-                    report(marks.map { AVSpeechSynthesisMarker(bookmarkName: $0.name, atByteSampleOffset: $0.frame * 4) }, request)
+                // markers are known before their audio: report them with their position (the
+                // system times word highlighting by them, and may hold speech back for them)
+                let markers = queue.takeMarkers()
+                if !markers.isEmpty, let request, let report = self?.speechSynthesisOutputMetadataBlock {
+                    report(markers.map(Self.systemMarker), request)
                 }
             }
             if n < frames { (out + n).update(repeating: 0, count: frames - n) }
             buffers[0].mDataByteSize = UInt32(frames * MemoryLayout<Float>.size)
-            if complete && n == 0 {
+            // the request ends with its last audio, as Apple's sample synthesizer does, not with
+            // a buffer of silence after it (which delayed what is said next)
+            if complete {
                 actionFlags.pointee = .offlineUnitRenderAction_Complete
             }
             return noErr
         }
     }
+
+    /// A marker as the system takes it: its offset in bytes of this unit's audio (32-bit float,
+    /// mono) from the start of the request.
+    static func systemMarker(_ m: AudioQueue.Marker) -> AVSpeechSynthesisMarker {
+        let offset = m.frame * MemoryLayout<Float>.size
+        switch m.kind {
+        case .bookmark(let name): return AVSpeechSynthesisMarker(bookmarkName: name, atByteSampleOffset: offset)
+        case .word(let r): return AVSpeechSynthesisMarker(wordRange: r, atByteSampleOffset: offset)
+        case .sentence(let r): return AVSpeechSynthesisMarker(sentenceRange: r, atByteSampleOffset: offset)
+        case .paragraph(let r): return AVSpeechSynthesisMarker(paragraphRange: r, atByteSampleOffset: offset)
+        }
+    }
 }
+
+#if DEBUG
+/// Development check: what the system sent and how it set this unit up, handed back to the
+/// app's self-test as bookmarks at the start of the request (the extension cannot write to the
+/// App Group).
+enum DebugLog {
+    static func request(ssml: String, text: String, unit: AUAudioUnit, queue: AudioQueue) {
+        let bus = unit.outputBusses[0].format
+        queue.mark("debug-ssml:" + ssml)
+        queue.mark("debug-text:" + text)
+        queue.mark("debug-unit:offline \(unit.isRenderingOffline), max frames \(unit.maximumFramesToRender), "
+                   + "\(bus.sampleRate) Hz \(bus.channelCount) ch format \(bus.commonFormat.rawValue), allocated \(unit.renderResourcesAllocated)")
+    }
+}
+#endif

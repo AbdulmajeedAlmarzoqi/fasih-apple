@@ -115,7 +115,9 @@ final class Capture {
     var playCalls = 0
     var marks: [(name: String, sample: Int)] = []
     var sentenceStarts: [(position: UInt32, length: UInt32)] = []
-    var wordStarts = 0
+    /// Each word's start: where it is in the message and the sample it is reached at.
+    var words: [(position: UInt32, length: UInt32, sample: Int)] = []
+    var wordStarts: Int { words.count }
     var doneCalls = 0
     /// Return 0 from play_speech once this many samples have arrived (cancellation).
     var stopAfter: Int?
@@ -168,9 +170,9 @@ let testCallbacks: RHVoice_callbacks = {
         c.noteThread(); c.sentenceStarts.append((position, length))
         return 1
     }
-    cb.word_starts = { _, _, user in
+    cb.word_starts = { position, length, user in
         let c = capture(user)
-        c.noteThread(); c.wordStarts += 1
+        c.noteThread(); c.words.append((position, length, c.samples.count))
         return 1
     }
     cb.done = { user in
