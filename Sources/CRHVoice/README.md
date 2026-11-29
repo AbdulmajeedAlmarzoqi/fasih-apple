@@ -1,10 +1,11 @@
 # CRHVoice
 
-Fasih's speech engine: RHVoice with Fasih's WORLD vocoder patch, built as a static C/C++ target with no audio
-output, no network code and no compiled-in data or config paths. Swift code does `import CRHVoice` and uses
-RHVoice's C API (`include/RHVoice.h`).
+Fasih's speech engine: RHVoice with Fasih's WORLD vocoder patch and, from Fasih 2.0, its unit-selection engine
+for premium voices, built as a static C/C++ target with no audio output, no network code and no compiled-in data
+or config paths. Swift code does `import CRHVoice` and uses RHVoice's C API (`include/RHVoice.h`); a premium voice
+is an ordinary RHVoice voice behind it.
 
-Everything here except this file is produced by `vendor.sh`:
+Everything here except this file and `port/` is produced by `vendor.sh`:
 
 ```
 Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihApple/
@@ -18,16 +19,30 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `rhvoice/src/core/world` | WORLD (Masanori Morise, BSD: `LICENSE-WORLD.txt`) from Fasih's `engine/world`, placed in `src/core/world` as Fasih's BUILD-NOTES.md says |
 | `rhvoice/src/third-party/utf8`, `rhvoice/src/third-party/rapidxml` | utfcpp and RapidXml (Boost Software License / MIT) from the same RHVoice commit |
 | `boost/boost` | The 440 Boost 1.79 headers the engine includes (only `boost/algorithm/string.hpp`, from `voice.cpp`, and what it pulls in), from RHVoice's boost submodules at the commits that RHVoice commit records. Boost Software License: `boost/LICENSE_1_0.txt` |
-| `rhvoice/patches/rhvoice-world-vocoder.patch` | Fasih at `189563d9f7ba43c73d5f1cb2af1384c5dcc9651b` ([riadassoum/Fasih](https://github.com/riadassoum/Fasih), GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), kept for reference |
-| `rhvoice/patches/fasih-apple-msd-bounds.patch` | This project's fix to `src/hts_engine/HTS_pstream.c`, applied after Fasih's patch (see below) |
+| `rhvoice/patches/rhvoice-world-vocoder.patch`, `rhvoice/patches/rhvoice-skip-bad-words.patch` | Fasih 2.0 (tag `v2.0`, [riadassoum/Fasih](https://github.com/riadassoum/Fasih), GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), kept for reference |
+| `rhvoice/src/core/us_core.cpp`, `us_engine_impl.cpp`, `rhvoice/src/include/core/us_*.hpp` | Fasih 2.0's unit-selection engine (`unit/src`, Riad Assoum, GPL-2.0-or-later), placed as Fasih's `unit/build_engine.sh` places it |
+| `rhvoice/src/core/miniz` | miniz (MIT) from Fasih's `unit/src/miniz` |
+| `rhvoice/src/third-party/sonic` | sonic (Bill Cox, Apache-2.0: `COPYING`) at RHVoice's submodule commit `ba331411f17702e01f6c2d7016eefebaa695871f`; it changes premium voices' rate and pitch |
+| `rhvoice/patches/fasih-apple-msd-bounds.patch` | This project's fix to `src/hts_engine/HTS_pstream.c`, applied after Fasih's patches (see below) |
+| `rhvoice/patches/fasih-apple-unit-pool.patch` | This project's copy of `unit/build_engine.sh`'s edit of `hts_engine_pool.hpp`: a voice folder with `units.bin` gets the unit-selection engine |
+| `port/us_vocoder_none.cpp` | This project's stand-in for Fasih's `us_vocoder.cpp` (see below) |
 
-The patch applied cleanly (`git apply`) to the base commit. It adds the WORLD vocoder (used when a voice's
+Premium voices' recordings are Opus packets, decoded by libopus 1.5.2 (`Sources/COpus`, built with
+`FASIH_US_OPUS`).
+
+The patches applied cleanly (`git apply`) to the base commit. It adds the WORLD vocoder (used when a voice's
 `FULLCONTEXT_FORMAT` contains `WORLD`; `WORLD1` also softens the lows of unvoiced frames), the modulation-spectrum
 postfilter (read from `ms_gain.txt` next to `voice.data`), `ext_<property>` phoneme features for data-only languages,
 and two tclap fixes (tclap is not vendored: only RHVoice's command-line tools use it).
 
 ## What differs from a plain RHVoice build
 
+- `rhvoice-skip-bad-words.patch` (Fasih 2.0): a word the voice cannot tokenize, pronounce or syllabify is left out
+  instead of silencing its whole sentence, and an invalid question pattern keeps the default sentence type.
+- Premium voices: `fasih-apple-unit-pool.patch` wires Fasih's unit-selection engine into RHVoice's engine pool.
+  Its optional neural smoothing (`us_vocoder.cpp`) loads ONNX Runtime and a Vocos model at run time, which an app
+  must not do, and no published voice uses it (`vocoder 0`, no `mel.bin`): `port/us_vocoder_none.cpp` stands in,
+  so the engine speaks the recordings themselves, as Fasih does without its vocoder.
 - `fasih-apple-msd-bounds.patch`: when an utterance continues from a previous part, `HTS_PStreamSet_create` read
   the MSD flag of window frames before the first frame (or past the last) without checking the range, one byte
   outside the array. The byte was whatever lay there, and a process crashed (EXC_BAD_ACCESS) when the array
@@ -37,7 +52,9 @@ and two tclap fixes (tclap is not vendored: only RHVoice's command-line tools us
   `DATA_PATH` are empty, `ENABLE_SONIC 0` (as in Fasih's Windows DLL and RHVoice's own default builds),
   `ENABLE_PKG 0` (no voice-download client, no curl), `VERSION` "1.19.2".
 - `RHVoice.h` and `RHVoice_common.h` moved to `include/` with a `module.modulemap`, so the module exposes no C++ header.
-- Not vendored: `src/audio` (playback), `src/pkg`, sonic, MAGE, CLDR, the command-line tools.
+- Not vendored: `src/audio` (playback), `src/pkg`, MAGE, CLDR, the command-line tools. sonic is compiled for the
+  premium voices only: `ENABLE_SONIC` stays 0, so compact voices' rate is set as before (Fasih 2.0's published engine
+  has no sonic rate controller either).
 - `units/` holds one file per compiled source. Each includes `units/third_party_warnings.h` and then the source file
   in `rhvoice/src`, so the warnings below are silenced for this target only, without `unsafeFlags`.
 - Package.swift defines `_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION` (RHVoice derives from

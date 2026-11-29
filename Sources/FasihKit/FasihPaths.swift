@@ -73,8 +73,15 @@ public final class FasihPaths: @unchecked Sendable {
     public var caches: URL { sub("Caches") }
 
     private func sub(_ name: String) -> URL {
-        let u = supportDirectory.appendingPathComponent(name, isDirectory: true)
+        var u = supportDirectory.appendingPathComponent(name, isDirectory: true)
         createUnprotectedDirectory(u)
+        // voices can be downloaded or written again, so they stay out of backups (a premium
+        // voice is up to 300 MB once unpacked), as Apple's data storage guidelines ask
+        if ["Packs", "Voices", "RHVoice", "Engine", "Caches"].contains(name) {
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? u.setResourceValues(values)
+        }
         return u
     }
 

@@ -1,0 +1,26 @@
+Fasih-Apple: RHVoice's engine pool creates Fasih's unit-selection engine (us_engine_impl) for a voice
+folder that has units.bin (a premium voice), as Fasih's unit/build_engine.sh does to hts_engine_pool.hpp.
+GPL-2.0-or-later, like RHVoice.
+
+--- a/src/include/core/hts_engine_pool.hpp
++++ b/src/include/core/hts_engine_pool.hpp
+@@ -21,6 +21,7 @@
+ #include <list>
+ #include "threading.hpp"
+ #include "str_hts_engine_impl.hpp"
++#include "us_engine_impl.hpp"
+ #include "quality_setting.hpp"
+ 
+ namespace RHVoice
+@@ -33,7 +34,10 @@
+     explicit hts_engine_pool(const voice_info& info_):
+       info(info_)
+     {
+-      prototypes.push_back(hts_engine_impl::pointer(new str_hts_engine_impl(info_)));
++      if(is_unit_voice(info_))
++        prototypes.push_back(hts_engine_impl::pointer(new us_engine_impl(info_)));
++      else
++        prototypes.push_back(hts_engine_impl::pointer(new str_hts_engine_impl(info_)));
+     }
+ 
+     hts_engine_impl::pointer acquire(quality_t quality)

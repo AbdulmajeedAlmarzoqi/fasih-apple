@@ -14,9 +14,13 @@ public struct FasihVoice: Codable, Hashable, Identifiable, Sendable {
     public var bundled: Bool
     /// The Arabic description, when the voice list gives one (`description_ar`).
     public var descriptionArabic: String? = nil
+    /// "premium" for a voice of real recordings joined unit by unit (Fasih 2.0); nil for a
+    /// compact (statistical) voice.
+    public var quality: String? = nil
 
     public var isArabic: Bool { language == "ar" }
     public var isFemale: Bool { gender == "female" }
+    public var isPremium: Bool { quality == "premium" }
 
     /// The name in the interface's language.
     public var displayName: String {
@@ -39,15 +43,27 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
     public var sample: Bool?
     /// The Arabic description, when the voice list gives one.
     public var description_ar: String?
+    /// "compact" or "premium" (Fasih 2.0); absent from older voice lists, where every voice is compact.
+    public var quality: String?
+    /// A sample of the voice on the internet (https), for voices the app has no recorded sample of.
+    public var sampleUrl: String?
 
     /// The language of a pack the voice list does not say: Evan is English, the others Arabic.
     /// A pack's own `voice.info` says it for sure once it is downloaded
     /// (`VoiceLibrary.languageCode(ofPackAt:)`).
     public var assumedLanguage: String { language ?? (id == "evan" ? "en" : "ar") }
 
+    /// A voice of real recordings joined unit by unit, spoken by Fasih's unit-selection engine.
+    public var isPremium: Bool { quality == "premium" }
+
+    /// The Arabic name. A premium voice's list entry gives the name of the compact voice it shares
+    /// its speaker with (هيثم), so it is called هيثم الممتاز, as Fasih's Arabic documentation does.
+    public var arabicName: String { isPremium && !name_ar.contains("الممتاز") ? name_ar + " الممتاز" : name_ar }
+
     public var voice: FasihVoice {
-        FasihVoice(id: id, name: name, nameArabic: name_ar, gender: gender, language: assumedLanguage,
-                   description: description, version: version, bundled: false, descriptionArabic: description_ar)
+        FasihVoice(id: id, name: name, nameArabic: arabicName, gender: gender, language: assumedLanguage,
+                   description: description, version: version, bundled: false, descriptionArabic: description_ar,
+                   quality: quality)
     }
 }
 
@@ -131,9 +147,10 @@ public final class VoiceLibrary: @unchecked Sendable {
         guard let dirs = try? fm.contentsOfDirectory(at: paths.packs, includingPropertiesForKeys: nil) else { return [] }
         return dirs.compactMap { d in
             guard let data = try? Data(contentsOf: d.appendingPathComponent("pack.json")),
-                  let p = try? JSONDecoder().decode(VoicePack.self, from: data),
-                  fm.fileExists(atPath: d.appendingPathComponent("variants/base.data").path) else { return nil }
-            return p
+                  let p = try? JSONDecoder().decode(VoicePack.self, from: data) else { return nil }
+            // a compact voice's model, or a premium voice's rebuilt unit table
+            let model = p.isPremium ? "data/units.bin" : "variants/base.data"
+            return fm.fileExists(atPath: d.appendingPathComponent(model).path) ? p : nil
         }.sorted { $0.name < $1.name }
     }
 
@@ -164,6 +181,9 @@ public final class VoiceLibrary: @unchecked Sendable {
     /// Writes the copy when it is missing or stale (`write: false` only looks).
     public func engineFolder(for voice: FasihVoice, quality: VoiceQuality, write: Bool = true) -> URL? {
         if voice.name == "Bdl" { return source(of: voice) }
+        // a premium voice is read as it was unpacked: the quality settings change compact voices'
+        // models only, and its engine reads its data folder (voice.info, units.bin, audio.opa...)
+        if voice.isPremium { return source(of: voice).appendingPathComponent("data") }
         if voice.bundled && quality == VoiceQuality() { return source(of: voice) }
         let out = paths.builtVoices.appendingPathComponent(voice.name)
         let pack = voice.bundled ? Self.bundledAsPack(source(of: voice)) : source(of: voice)
@@ -202,12 +222,12 @@ public final class VoiceLibrary: @unchecked Sendable {
 
     /// Writes every voice for these settings (the add-on does it 1.5 s after the last change).
     public func prepareAll(quality: VoiceQuality) {
-        for v in allVoices { _ = engineFolder(for: v, quality: quality) }
+        for v in allVoices where !v.isPremium { _ = engineFolder(for: v, quality: quality) }
     }
 
     /// Whether any voice can take Sharpening (its patch built in): the setting is shown only then.
     public var hasSharpening: Bool {
-        allVoices.contains { VoiceWriter.hasSharpening(pack: source(of: $0)) }
+        allVoices.contains { !$0.isPremium && VoiceWriter.hasSharpening(pack: source(of: $0)) }
     }
 
     /// The folders given to RHVoice: languages, then voices.

@@ -101,6 +101,27 @@ public struct ZipArchive {
         }
     }
 
+    /// Writes one entry to a file. A stored entry is copied from the (memory-mapped) archive in
+    /// pieces, never whole: a premium voice's recordings are one stored entry of up to 230 MB.
+    func write(_ entry: Entry, to file: URL) throws {
+        guard entry.method == 0 else { return try contents(of: entry).write(to: file) }
+        let d = data
+        let p = entry.localHeaderOffset
+        guard p + 30 <= d.count, Self.u32(d, p) == 0x04034b50 else { throw ZipError.damaged(entry.path) }
+        let start = p + 30 + Int(Self.u16(d, p + 26)) + Int(Self.u16(d, p + 28))
+        guard start + entry.compressedSize <= d.count else { throw ZipError.damaged(entry.path) }
+        FileManager.default.createFile(atPath: file.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        let piece = 4 << 20
+        var offset = start
+        while offset < start + entry.compressedSize {
+            let end = min(offset + piece, start + entry.compressedSize)
+            try autoreleasepool { try handle.write(contentsOf: d[(d.startIndex + offset)..<(d.startIndex + end)]) }
+            offset = end
+        }
+    }
+
     public func contents(ofPath path: String) throws -> Data? {
         guard let e = entries.first(where: { $0.path == path }) else { return nil }
         return try contents(of: e)
@@ -142,7 +163,7 @@ public struct ZipArchive {
                 continue
             }
             try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try contents(of: e).write(to: target)
+            try write(e, to: target)
         }
     }
 }

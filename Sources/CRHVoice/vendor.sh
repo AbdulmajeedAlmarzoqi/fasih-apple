@@ -12,6 +12,13 @@ WORK=${3:-$HERE/../../.build-rhvoice-work}
 mkdir -p "$WORK"; WORK=$(cd "$WORK" && pwd)
 BASE=$(tr -d '[:space:]' < "$FASIH/engine/RHVOICE_BASE_COMMIT")
 PATCH=$FASIH/engine/rhvoice-world-vocoder.patch
+# Fasih 2.0: a word the voice cannot pronounce is left out instead of silencing the sentence
+SKIP_PATCH=$FASIH/engine/rhvoice-skip-bad-words.patch
+# Fasih 2.0's premium voices: the unit-selection engine (unit/src), wired into RHVoice's engine pool
+# the way unit/build_engine.sh does (fasih-apple-unit-pool.patch)
+UNIT=$FASIH/unit/src
+POOL_PATCH=$WORK/fasih-apple-unit-pool.patch
+cp "$HERE/rhvoice/patches/fasih-apple-unit-pool.patch" "$POOL_PATCH"
 # this project's own fix, applied after Fasih's patch (README.md); kept aside, as step 5 replaces rhvoice/
 OWN_PATCH=$WORK/fasih-apple-msd-bounds.patch
 cp "$HERE/rhvoice/patches/fasih-apple-msd-bounds.patch" "$OWN_PATCH"
@@ -24,8 +31,17 @@ git -C "$RHV" archive "$BASE" src/core src/hts_engine src/include src/lib src/th
   src/third-party/rapidxml src/third-party/tclap LICENSE.md LICENSE_APPLE_APP_STORE.md licenses/gpl-2.0.txt \
   licenses/gpl-3.0.txt doc/en/License.md | tar -x -C "$SRC"
 (cd "$SRC" && git init -q && git add -A && git -c user.name=vendor -c user.email=vendor@localhost commit -qm base \
-  && git apply "$PATCH" && git apply "$OWN_PATCH")
+  && git apply "$PATCH" && git apply "$SKIP_PATCH" && git apply "$OWN_PATCH" && git apply "$POOL_PATCH")
 mkdir -p "$SRC/src/core/world"; cp -R "$FASIH/engine/world/." "$SRC/src/core/world/"
+# the unit-selection engine (no us_vocoder.cpp: its optional neural smoothing loads ONNX Runtime at
+# run time; port/us_vocoder_none.cpp stands in for it), miniz, and sonic at the base commit's submodule
+cp "$UNIT/us_core.hpp" "$UNIT/us_engine_impl.hpp" "$UNIT/us_vocoder.hpp" "$SRC/src/include/core/"
+cp "$UNIT/us_core.cpp" "$UNIT/us_engine_impl.cpp" "$SRC/src/core/"
+perl -pi -e 's|#include "us_core.hpp"|#include "core/us_core.hpp"|' "$SRC/src/core/us_core.cpp"
+mkdir -p "$SRC/src/core/miniz"; cp "$UNIT/miniz/miniz.c" "$UNIT/miniz/miniz.h" "$SRC/src/core/miniz/"
+SONIC=$(git -C "$RHV" ls-tree "$BASE" external/libs/sonic | awk '{print $3}')
+mkdir -p "$SRC/src/third-party/sonic"
+git -C "$RHV/external/libs/sonic" archive "$SONIC" sonic.c sonic.h COPYING | tar -x -C "$SRC/src/third-party/sonic"
 
 # 2. configure_file() results (src/core/config.h.in, src/include/core/config.h.in): no fixed paths,
 #    no sonic (Fasih's Windows build has none), no package client (curl).
@@ -63,7 +79,8 @@ done < <(git -C "$RHV" ls-tree "$BASE" external/libs/boost/libs/)
 # 4. the boost headers the engine actually includes: union of the dependencies of every source file
 #    on every Apple platform, in C++17 and C++20 (-M, not -MM: boost marks some headers as system headers)
 S=$SRC/src
-FLAGS=(-I"$S/include" -I"$S/hts_engine" -I"$S/core/world" -I"$S/third-party/utf8" -I"$S/third-party/rapidxml")
+FLAGS=(-I"$S/include" -I"$S/hts_engine" -I"$S/core/world" -I"$S/third-party/utf8" -I"$S/third-party/rapidxml"
+       -I"$S/third-party/sonic" -I"$HERE/../COpus/include" -DFASIH_US_OPUS=1)
 DEPS=$WORK/boost-deps.txt; : > "$DEPS"
 for spec in macosx:arm64-apple-macos14 macosx:x86_64-apple-macos14 iphoneos:arm64-apple-ios17 \
             iphonesimulator:arm64-apple-ios17-simulator iphonesimulator:x86_64-apple-ios17-simulator; do
@@ -92,15 +109,15 @@ module CRHVoice {
     export *
 }
 EOF
-(cd "$S/core" && cp -- *.cpp *.c *.h *.g "$HERE/rhvoice/src/core/" && cp -R world "$HERE/rhvoice/src/core/")
+(cd "$S/core" && cp -- *.cpp *.c *.h *.g "$HERE/rhvoice/src/core/" && cp -R world miniz "$HERE/rhvoice/src/core/")
 (cd "$S/include/core" && cp -- *.hpp *.h "$HERE/rhvoice/src/include/core/")
 (cd "$S/hts_engine" && cp -- *.c *.h "$HERE/rhvoice/src/hts_engine/")
 cp "$S/lib/lib.cpp" "$HERE/rhvoice/src/lib/"
-cp -R "$S/third-party/utf8" "$S/third-party/rapidxml" "$HERE/rhvoice/src/third-party/"
+cp -R "$S/third-party/utf8" "$S/third-party/rapidxml" "$S/third-party/sonic" "$HERE/rhvoice/src/third-party/"
 cp "$SRC/LICENSE.md" "$SRC/LICENSE_APPLE_APP_STORE.md" "$HERE/rhvoice/"
 cp "$SRC/licenses/gpl-2.0.txt" "$SRC/licenses/gpl-3.0.txt" "$HERE/rhvoice/licenses/"
 cp "$SRC/doc/en/License.md" "$HERE/rhvoice/doc/en/"
-cp "$PATCH" "$OWN_PATCH" "$HERE/rhvoice/patches/"
+cp "$PATCH" "$SKIP_PATCH" "$OWN_PATCH" "$POOL_PATCH" "$HERE/rhvoice/patches/"
 cp "$FASIH/LICENSE" "$HERE/rhvoice/patches/LICENSE-Fasih-GPL-3.0.txt"
 while read -r f; do
   rel=${f#"$BOOST_FULL"/*/include/}
@@ -123,7 +140,7 @@ cat > "$HERE/units/third_party_warnings.h" <<'EOF'
 #pragma clang diagnostic ignored "-Wincompatible-pointer-types-discards-qualifiers"
 #pragma clang diagnostic ignored "-Wtautological-compare"
 EOF
-(cd "$HERE/rhvoice/src" && find core hts_engine lib -name '*.c' -o -name '*.cpp') | sort | while read -r rel; do
+(cd "$HERE/rhvoice/src" && find core hts_engine lib third-party/sonic -name '*.c' -o -name '*.cpp') | sort | while read -r rel; do
   case $(basename "$rel") in unidata.cpp|emoji_data.cpp|userdict_parser.c) continue;; esac   # #included by others
   unit=$HERE/units/$rel; mkdir -p "$(dirname "$unit")"
   up=$(dirname "$rel" | sed 's|[^/]*|..|g')   # from the unit to units/
@@ -131,5 +148,6 @@ EOF
     "$rel" "$up" "$up" "$rel" > "$unit"
 done
 
-echo "RHVoice $BASE + $(basename "$PATCH"); $(wc -l < "$DEPS" | tr -d ' ') boost headers"
+echo "RHVoice $BASE + $(basename "$PATCH") + $(basename "$SKIP_PATCH") + Fasih's unit engine; sonic $SONIC;" \
+  "$(wc -l < "$DEPS" | tr -d ' ') boost headers"
 (cd "$SRC" && git diff --stat)

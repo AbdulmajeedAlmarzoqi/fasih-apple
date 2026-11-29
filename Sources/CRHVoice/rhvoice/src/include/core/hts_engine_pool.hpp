@@ -21,6 +21,7 @@
 #include <list>
 #include "threading.hpp"
 #include "str_hts_engine_impl.hpp"
+#include "us_engine_impl.hpp"
 #include "quality_setting.hpp"
 
 namespace RHVoice
@@ -33,7 +34,10 @@ namespace RHVoice
     explicit hts_engine_pool(const voice_info& info_):
       info(info_)
     {
-      prototypes.push_back(hts_engine_impl::pointer(new str_hts_engine_impl(info_)));
+      if(is_unit_voice(info_))
+        prototypes.push_back(hts_engine_impl::pointer(new us_engine_impl(info_)));
+      else
+        prototypes.push_back(hts_engine_impl::pointer(new str_hts_engine_impl(info_)));
     }
 
     hts_engine_impl::pointer acquire(quality_t quality)

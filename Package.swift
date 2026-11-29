@@ -31,18 +31,28 @@ let package = Package(
         .target(name: "FasihText", dependencies: ["FasihTextSupport", "FasihPBT", "FasihClarity", "CRawi", "CBarq"],
                 path: "Sources/FasihText"),
         // RHVoice with Fasih's WORLD vocoder / modulation postfilter patch (C API: include/RHVoice.h).
+        // libopus 1.5.2 (float build, no neural features): decodes premium voices' recordings.
+        .target(name: "COpus", path: "Sources/COpus", exclude: ["README.md", "COPYING", "vendor.sh"],
+                sources: ["celt", "silk", "src"],
+                cSettings: [.define("OPUS_BUILD"), .define("VAR_ARRAYS"), .define("HAVE_LRINT"), .define("HAVE_LRINTF"),
+                            .headerSearchPath("celt"), .headerSearchPath("silk"), .headerSearchPath("silk/float"),
+                            .headerSearchPath("src")]),
+
         // Static, no audio output, no compiled-in paths; see Sources/CRHVoice/README.md.
-        .target(name: "CRHVoice", path: "Sources/CRHVoice",
+        .target(name: "CRHVoice", dependencies: ["COpus"], path: "Sources/CRHVoice",
                 // units/ has one file per RHVoice source: it silences reviewed third-party warnings, then
                 // #includes rhvoice/src/<same path> (no unsafeFlags needed). Both are made by vendor.sh.
-                sources: ["units"],
+                // port/ is this project's own code (the premium voices' vocoder stand-in).
+                sources: ["units", "port"],
                 cSettings: [.headerSearchPath("rhvoice/src/include"), .headerSearchPath("rhvoice/src/hts_engine"),
                             .headerSearchPath("rhvoice/src/core/world"), .headerSearchPath("rhvoice/src/third-party/utf8"),
-                            .headerSearchPath("rhvoice/src/third-party/rapidxml"), .headerSearchPath("boost")],
+                            .headerSearchPath("rhvoice/src/third-party/rapidxml"),
+                            .headerSearchPath("rhvoice/src/third-party/sonic"), .headerSearchPath("boost")],
                 // RHVoice derives from std::unary_function / std::binary_function (removed in C++17)
                 // and std::iterator: keep them, without libc++'s deprecation warnings.
+                // FASIH_US_OPUS: premium voices' recordings are Opus packets (COpus).
                 cxxSettings: [.define("_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION"),
-                              .define("_LIBCPP_DISABLE_DEPRECATION_WARNINGS")]),
+                              .define("_LIBCPP_DISABLE_DEPRECATION_WARNINGS"), .define("FASIH_US_OPUS", to: "1")]),
 
         // The speech engine: SSML from the system, Fasih's driver logic (voices per script,
         // sentences as utterances), RHVoice, the audio output stage, voice files and settings.
