@@ -2,21 +2,28 @@ import FasihEngine
 import FasihKit
 import SwiftUI
 
-/// Voices: the ones the user has, Fasih's voice packs to download, and RHVoice's voices in
-/// other languages.
+/// Voices: the ones the user has, then where to get more: Fasih's voice store and RHVoice's
+/// voices in other languages. A downloaded voice leaves the store and joins the user's voices.
+///
+/// Every voice is one element for VoiceOver, so the list is one swipe per voice: activating it
+/// plays its sample (and again stops it), its state is its value, its description is in the
+/// More Content rotor, and what else can be done with it (use, update, delete, download) is in
+/// its actions. Sighted users have the same as buttons, a menu and a context menu.
 struct VoicesView: View {
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
-    @Environment(Speaker.self) private var speaker
-    @State private var confirmRemove: VoicePack?
+    @State private var confirmRemove: RemovableVoice?
 
     var body: some View {
         PairedSections(kind: .list) {
             Section {
                 // ids unique across sections: an installed voice and its pack share an id,
                 // and a Mac list reuses rows with the same id
-                ForEach(VoiceLibrary.shared.allVoices, id: \.installedRowID) { voice in
-                    InstalledVoiceRow(voice: voice)
+                ForEach(store.voices, id: \.installedRowID) { voice in
+                    InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) }
+                }
+                ForEach(store.catalogVoices, id: \.key) { voice in
+                    InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) }
                 }
             } header: {
                 Text("Installed Voices")
@@ -26,102 +33,244 @@ struct VoicesView: View {
             }
         } secondary: {
             Section {
-                if let error = store.catalogError {
-                    Label(error, systemImage: "wifi.exclamationmark").font(.footnote).foregroundStyle(.fasihSecondary)
+                NavigationLink {
+                    VoiceStoreView()
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Voice Store")
+                        Text("Fasih’s Arabic voices, compact and premium. Play a sample of any voice before you download it.")
+                            .font(.footnote).foregroundStyle(.fasihSecondary)
+                        if !store.availablePacks.isEmpty {
+                            Text("\(store.availablePacks.count) Voices")
+                                .font(.footnote.weight(.semibold)).foregroundStyle(Color.fasihAccent)
+                        }
+                    }
                 }
-                ForEach(store.packs, id: \.packRowID) { pack in
-                    PackRow(pack: pack, onRemove: { confirmRemove = pack })
-                }
-            } header: {
-                Text("Fasih Voices")
-            } footer: {
-                Text("All Arabic voices speak at the same rate and volume, so you can switch between them without adjusting VoiceOver again.")
-                    .footnoteStyle()
-            }
-
-            Section {
                 NavigationLink {
                     CatalogLanguagesView()
                 } label: {
-                    LabeledExplanation(title: "Voices in Other Languages",
-                                       detail: "RHVoice voices for other languages. An installed voice reads text in its language as the secondary voice.")
+                    // a link reads its label as one element already
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Voices in Other Languages")
+                        Text("RHVoice voices for other languages. An installed voice reads text in its language as the secondary voice.")
+                            .font(.footnote).foregroundStyle(.fasihSecondary)
+                    }
                 }
+            } header: {
+                Text("More Voices")
             }
         }
-        .id(store.revision)
         .navigationTitle("Voices")
         .refreshable { await store.loadFasihCatalog() }
         .task { if !store.catalogLoaded { await store.loadFasihCatalog() } }
-        .onChange(of: store.revision) { model.voicesChanged() }
-        .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }),
-                            titleVisibility: .visible, presenting: confirmRemove) { pack in
-            Button("Delete Voice", role: .destructive) {
-                var s = model.settings
-                store.remove(pack, settings: &s)
-                model.settings = s
-            }
-        } message: { _ in
-            Text("You can download it again at any time.")
-        }
-    }
-
-    private var confirmTitle: Text {
-        Text("Delete “\(confirmRemove?.displayName ?? "")”?")
+        .removeVoiceDialog($confirmRemove)
     }
 }
 
-/// A voice the user has. The row plays a sample; an Arabic voice can also be made the voice
-/// Fasih speaks with in this app (VoiceOver's own voice is chosen in its settings).
+// MARK: - deleting
+
+/// A downloaded voice the user asked to delete.
+enum RemovableVoice: Identifiable {
+    case pack(VoicePack)
+    case catalog(CatalogVoiceInfo)
+
+    var id: String {
+        switch self {
+        case .pack(let p): "pack-" + p.id
+        case .catalog(let c): "rhvoice-" + c.key
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .pack(let p): p.displayName
+        case .catalog(let c): c.voiceName
+        }
+    }
+}
+
+extension View {
+    /// Asks before deleting a downloaded voice (a premium voice is a 150-230 MB download).
+    func removeVoiceDialog(_ voice: Binding<RemovableVoice?>) -> some View {
+        modifier(RemoveVoiceDialog(voice: voice))
+    }
+}
+
+private struct RemoveVoiceDialog: ViewModifier {
+    @Binding var voice: RemovableVoice?
+    @Environment(AppModel.self) private var model
+    @Environment(VoiceStore.self) private var store
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(Text("Delete “\(voice?.name ?? "")”?"),
+                                   isPresented: Binding(get: { voice != nil }, set: { if !$0 { voice = nil } }),
+                                   titleVisibility: .visible, presenting: voice) { voice in
+            Button("Delete Voice", role: .destructive) {
+                var s = model.settings
+                switch voice {
+                case .pack(let p): store.remove(p, settings: &s)
+                case .catalog(let c): store.remove(c, settings: &s)
+                }
+                model.settings = s
+            }
+        } message: { voice in
+            switch voice {
+            case .pack: Text("You can download it again at any time from the Voice Store.")
+            case .catalog: Text("You can download it again at any time.")
+            }
+        }
+    }
+}
+
+// MARK: - installed voices
+
+/// A voice the user has. Activating the row plays a few words in that voice (again: stops
+/// them). An Arabic voice can be made the voice Fasih speaks with in this app (VoiceOver's own
+/// voice is chosen in its settings); a downloaded voice can be updated and deleted.
 struct InstalledVoiceRow: View {
     let voice: FasihVoice
+    let onRemove: (VoicePack) -> Void
     @Environment(AppModel.self) private var model
+    @Environment(VoiceStore.self) private var store
     @Environment(Speaker.self) private var speaker
 
     private var isAppVoice: Bool { model.settings.voice == voice.name }
+    private var canUse: Bool { voice.isArabic && !isAppVoice }
+    /// The downloaded pack (nil for a voice that came with the app).
+    private var pack: VoicePack? { store.installed[voice.id] }
+    private var update: VoicePack? { store.update(forVoice: voice.id) }
+    private var phase: VoiceStore.Phase { store.phases[voice.id] ?? .idle }
+    private var busy: Bool { store.isBusy(voice.id) }
+    private var playing: Bool { speaker.isPlayingSample(of: voice.name) }
 
-    private var details: String {
-        ([Format.language(voice.language), Format.gender(voice.gender)]
+    private var details: [String] {
+        [Format.language(voice.language), Format.gender(voice.gender)]
             + (voice.isPremium ? [Format.voiceKind(premium: true)] : [])
-            + (voice.bundled ? [String(localized: "Included")] : [])).joined(separator: " · ")
+            + (voice.bundled ? [String(localized: "Included")] : [])
     }
 
     var body: some View {
-        Button(action: playSample) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                VoiceAvatar(name: voice.displayName, female: voice.isFemale)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(voice.displayName).font(.headline)
-                    Text(details).font(.subheadline).foregroundStyle(.fasihSecondary)
-                    if isAppVoice {
-                        Label("Used in This App", systemImage: "checkmark.circle.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.fasihAccent)
+                Button(action: toggleSample) {
+                    HStack(spacing: 12) {
+                        VoiceAvatar(name: voice.displayName, female: voice.isFemale)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(voice.displayName).font(.headline)
+                            Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
+                            if isAppVoice {
+                                Label("Used in This App", systemImage: "checkmark.circle.fill")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.fasihAccent)
+                            }
+                            if update != nil && !busy {
+                                Text("Update Available").font(.caption.weight(.semibold)).foregroundStyle(Color.fasihAccent)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        SampleSymbol(playing: playing, loading: false)
                     }
+                    .contentShape(.rect)
                 }
-                Spacer(minLength: 8)
-                Image(systemName: "play.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(Color.fasihAccent)
-                    .accessibilityHidden(true)
+                .buttonStyle(.plain)
+                trailingControls
             }
-            .padding(.vertical, 4)
-            .contentShape(.rect)
+            DownloadProgressView(phase: phase, name: voice.displayName)
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text(voice.displayName))
-        .accessibilityValue(isAppVoice ? Text("\(details), used in this app") : Text(details))
-        .accessibilityHint("Plays a sample.")
-        .accessibilityActions {
-            if voice.isArabic && !isAppVoice {
-                Button("Use in This App") { use() }
+        .accessibilityValue(Text(spokenValue))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isDownloading ? .updatesFrequently : [])
+        .accessibilityHint(playing ? Text("Stops the sample.") : Text("Plays a sample."))
+        .accessibilityAction { toggleSample() }
+        .accessibilityActions { accessibilityActionList }
+        .accessibilityCustomContent(Text("Description"), Text(voice.localizedDescription))
+        .contextMenu {
+            Button(playing ? "Stop Sample" : "Play Sample", systemImage: playing ? "stop" : "play") { toggleSample() }
+            actions
+        }
+    }
+
+    private var isDownloading: Bool { if case .downloading = phase { true } else { false } }
+
+    /// VoiceOver's actions, most used first and Delete last. VoiceOver lists the actions of a
+    /// group in the opposite order they are declared in (as it does a row's swipe actions), so
+    /// they are declared last to first.
+    @ViewBuilder
+    private var accessibilityActionList: some View {
+        switch phase {
+        case .downloading: Button("Cancel Update") { store.cancel(voice.id) }
+        case .installing: EmptyView()
+        default:
+            if let pack { Button("Delete") { onRemove(pack) } }
+            if let update { Button("Update") { store.install(update, quality: model.settings.quality) } }
+        }
+        if canUse { Button("Use in This App") { use() } }
+    }
+
+    private var spokenValue: String {
+        Format.spoken(details + [
+            isAppVoice ? String(localized: "used in this app") : nil,
+            !busy && update != nil ? String(localized: "Update Available") : nil,
+            DownloadProgressView.summary(phase),
+            playing ? String(localized: "Playing") : nil,
+        ])
+    }
+
+    /// The buttons a sighted user sees: Update (or Cancel while updating), and a menu of the
+    /// other actions.
+    @ViewBuilder
+    private var trailingControls: some View {
+        switch phase {
+        case .downloading:
+            Button("Cancel", role: .cancel) { store.cancel(voice.id) }
+                .buttonStyle(.bordered).controlSize(.small)
+        case .installing:
+            ProgressView().controlSize(.small)
+        default:
+            if let update {
+                Button("Update") { store.install(update, quality: model.settings.quality) }
+                    .buttonStyle(.bordered).controlSize(.small)
+            }
+            if canUse || pack != nil {
+                Menu {
+                    actions
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                        .labelStyle(.iconOnly)
+                        .font(.title3)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            } else {
+                // the play symbols of all rows line up
+                Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
             }
         }
-        .contextMenu {
-            Button("Play Sample", systemImage: "play") { playSample() }
-            if voice.isArabic && !isAppVoice {
-                Button("Use in This App", systemImage: "checkmark") { use() }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if canUse {
+            Button("Use in This App", systemImage: "checkmark.circle") { use() }
+        }
+        switch phase {
+        case .downloading:
+            Button("Cancel Update", systemImage: "xmark.circle") { store.cancel(voice.id) }
+        case .installing:
+            EmptyView()
+        default:
+            if let update {
+                Button("Update", systemImage: "arrow.down.circle") { store.install(update, quality: model.settings.quality) }
+            }
+            if let pack {
+                Button("Delete", systemImage: "trash", role: .destructive) { onRemove(pack) }
             }
         }
     }
@@ -132,7 +281,100 @@ struct InstalledVoiceRow: View {
         AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(voice.displayName) in this app.")).post()
     }
 
-    private func playSample() { speaker.playSample(of: voice) }
+    private func toggleSample() {
+        speaker.toggleSample(of: voice.name) { speaker.playSample(of: voice) }
+    }
+}
+
+/// A downloaded RHVoice voice (another language). Activating it says the voice's name and its
+/// language's name, in its language.
+struct InstalledCatalogVoiceRow: View {
+    let voice: CatalogVoiceInfo
+    let onRemove: () -> Void
+    @Environment(Speaker.self) private var speaker
+
+    private var playing: Bool { speaker.isPlayingSample(of: voice.key) }
+    private var details: [String] { [voice.languageDisplayName, "RHVoice"] }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: toggleSample) {
+                HStack(spacing: 12) {
+                    Image(systemName: "globe")
+                        .font(.title3.bold())
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Color.fasihDeep, in: .circle)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(voice.voiceName).font(.headline)
+                        Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
+                    }
+                    Spacer(minLength: 8)
+                    SampleSymbol(playing: playing, loading: false)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            Menu {
+                Button("Delete", systemImage: "trash", role: .destructive, action: onRemove)
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.borderless)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(voice.voiceName))
+        .accessibilityValue(Text(Format.spoken(details + [playing ? String(localized: "Playing") : nil])))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(playing ? Text("Stops the sample.") : Text("Plays a sample."))
+        .accessibilityAction { toggleSample() }
+        .accessibilityActions {
+            Button("Delete", action: onRemove)
+        }
+        .contextMenu {
+            Button(playing ? "Stop Sample" : "Play Sample", systemImage: playing ? "stop" : "play") { toggleSample() }
+            Button("Delete", systemImage: "trash", role: .destructive, action: onRemove)
+        }
+    }
+
+    /// The voice's name, then its language's name in that language ("Anna. Deutsch."), read by
+    /// the voice as the secondary voice.
+    private func toggleSample() {
+        let code = voice.languageCode
+        let own = code.flatMap { Locale(identifier: $0).localizedString(forLanguageCode: $0) }
+        let text = [voice.voiceName, own.map { $0.prefix(1).uppercased() + $0.dropFirst() }].compactMap { $0 }.joined(separator: ". ") + "."
+        speaker.toggleSample(of: voice.key) { speaker.speak(text, secondary: voice.voiceName) }
+    }
+}
+
+/// The play or stop symbol at the end of a voice's row (the row itself is the button).
+struct SampleSymbol: View {
+    let playing: Bool
+    let loading: Bool
+
+    var body: some View {
+        Group {
+            if loading {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: playing ? "stop.circle.fill" : "play.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(Color.fasihAccent)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .frame(minWidth: 28)
+        .accessibilityHidden(true)
+    }
 }
 
 extension Speaker {
@@ -151,118 +393,7 @@ extension Speaker {
     }
 }
 
-/// A voice pack from Fasih's "voices" release.
-struct PackRow: View {
-    let pack: VoicePack
-    let onRemove: () -> Void
-    @Environment(AppModel.self) private var model
-    @Environment(VoiceStore.self) private var store
-    @Environment(Speaker.self) private var speaker
-    @State private var loadingSample = false
-
-    private func playOnlineSample() {
-        loadingSample = true
-        Task {
-            defer { loadingSample = false }
-            do {
-                speaker.play(file: try await VoiceStore.onlineSample(for: pack))
-            } catch {
-                AccessibilityNotification.Announcement(
-                    String(localized: "The sample couldn’t be downloaded. Check your internet connection.")).post()
-            }
-        }
-    }
-
-    var body: some View {
-        let state = store.state(of: pack)
-        let phase = store.phases[pack.id] ?? .idle
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
-                VoiceAvatar(name: pack.displayName, female: pack.gender == "female")
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(pack.displayName).font(.headline)
-                    Text([Format.gender(pack.gender), Format.voiceKind(premium: pack.isPremium), Format.bytes(Int64(pack.size)),
-                          statusText(state)].joined(separator: " · "))
-                        .font(.subheadline).foregroundStyle(state == .updateAvailable ? Color.fasihAccent : Color.fasihSecondary)
-                    Text(pack.localizedDescription).font(.footnote).foregroundStyle(.fasihSecondary)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    sampleButton
-                    Spacer()
-                    actions(state: state, phase: phase)
-                }
-                // large text: the buttons one under the other
-                VStack(alignment: .leading, spacing: 10) {
-                    sampleButton
-                    actions(state: state, phase: phase)
-                }
-            }
-            .rowButtons()
-            .controlSize(.small)
-            DownloadProgressView(phase: phase, name: pack.displayName)
-        }
-        .padding(.vertical, 4)
-    }
-
-    /// The recorded sample that came with the app, or the one published with the voice (played
-    /// from the internet), or once the voice is downloaded, the voice itself saying a few words.
-    @ViewBuilder
-    private var sampleButton: some View {
-        if let sample = store.sampleURL(for: pack) {
-            Button { speaker.play(file: sample) } label: { Label("Play Sample", systemImage: "play.circle") }
-                .accessibilityLabel(Text("Play Sample, \(pack.displayName)"))
-        } else if pack.sampleUrl != nil {
-            Button(action: playOnlineSample) {
-                if loadingSample {
-                    Label { Text("Play Sample") } icon: { ProgressView().controlSize(.mini) }
-                } else {
-                    Label("Play Sample", systemImage: "play.circle")
-                }
-            }
-            .disabled(loadingSample)
-            .accessibilityLabel(Text("Play Sample, \(pack.displayName)"))
-        } else if let installed = store.installed[pack.id] {
-            Button { speaker.playSample(of: installed.voice) } label: { Label("Play Sample", systemImage: "play.circle") }
-                .accessibilityLabel(Text("Play Sample, \(pack.displayName)"))
-        }
-    }
-
-    @ViewBuilder
-    private func actions(state: VoiceStore.PackState, phase: VoiceStore.Phase) -> some View {
-        switch phase {
-        case .downloading:
-            Button("Cancel", role: .cancel) { store.cancel(pack.id) }
-                .buttonStyle(.bordered)
-                .accessibilityLabel(Text("Cancel Download, \(pack.displayName)"))
-        case .installing:
-            ProgressView().accessibilityLabel(Text("Installing \(pack.displayName)"))
-        default:
-            if state == .installed || state == .updateAvailable {
-                Button("Delete", role: .destructive, action: onRemove)
-                    .buttonStyle(.bordered)
-                    .accessibilityLabel(Text("Delete \(pack.displayName)"))
-            }
-            if state != .installed {
-                Button(state == .updateAvailable ? "Update" : "Download") {
-                    store.install(pack, quality: model.settings.quality)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityLabel(state == .updateAvailable ? Text("Update \(pack.displayName)") : Text("Download \(pack.displayName)"))
-            }
-        }
-    }
-
-    private func statusText(_ s: VoiceStore.PackState) -> String {
-        switch s {
-        case .notInstalled: String(localized: "Not Downloaded")
-        case .installed: String(localized: "Downloaded")
-        case .updateAvailable: String(localized: "Update Available")
-        }
-    }
-}
+// MARK: - progress
 
 /// Size, speed, time elapsed and time remaining. The amount is the element's value, which
 /// VoiceOver reads at its own pace.
@@ -285,6 +416,9 @@ struct DownloadProgressView: View {
             .accessibilityLabel(Text("Downloading \(name)"))
             .accessibilityValue(Text(detail(p)))
             .accessibilityAddTraits(.updatesFrequently)
+        case .installing:
+            Label { Text("Installing…") } icon: { ProgressView().controlSize(.mini) }
+                .font(.caption).foregroundStyle(.fasihSecondary)
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.red)
         default:
@@ -304,9 +438,26 @@ struct DownloadProgressView: View {
         if let r = p.remaining { parts.append(String(localized: "\(Format.duration(r)) remaining")) }
         return parts.joined(separator: " · ")
     }
+
+    /// What a row's VoiceOver value says of a download: how far it is, and the time left.
+    static func summary(_ phase: VoiceStore.Phase) -> String? {
+        switch phase {
+        case .downloading(let p):
+            var parts = [String(localized: "Downloading")]
+            if let f = p.fraction { parts.append(f.formatted(.percent.precision(.fractionLength(0)))) }
+            if let r = p.remaining { parts.append(String(localized: "\(Format.duration(r)) remaining")) }
+            return Format.spoken(parts)
+        case .installing:
+            return String(localized: "Installing…")
+        case .failed(let message):
+            return message
+        case .idle:
+            return nil
+        }
+    }
 }
 
-/// A round badge with the voice's initial.
+/// A round badge with a waveform, coloured for the voice's gender.
 struct VoiceAvatar: View {
     let name: String
     let female: Bool
@@ -323,33 +474,49 @@ struct VoiceAvatar: View {
     }
 }
 
-/// RHVoice's catalogue: languages, then their voices.
+// MARK: - RHVoice's catalogue
+
+/// RHVoice's catalogue: languages, then the voices of one that are not downloaded yet (a
+/// downloaded one is among the user's voices).
 struct CatalogLanguagesView: View {
     @Environment(VoiceStore.self) private var store
+    @State private var search = ""
+
+    private var shown: [CatalogLanguage] {
+        let q = SearchText.normalize(search)
+        return store.languages.filter { SearchText.matches(q, $0.displayName, $0.name) }
+    }
 
     var body: some View {
         List {
             if let e = store.rhvoiceError {
                 Label(e, systemImage: "wifi.exclamationmark").foregroundStyle(.fasihSecondary)
             }
-            ForEach(store.languages) { lang in
+            ForEach(shown) { lang in
                 NavigationLink {
                     CatalogVoicesView(language: lang)
                 } label: {
                     HStack {
                         Text(lang.displayName)
                         Spacer()
-                        let n = lang.voices.filter { store.installedCatalog.contains(store.catalogKey(lang, $0)) }.count
-                        Text(n > 0 ? String(localized: "\(n) Downloaded") : String(localized: "\(lang.voices.count) Voices"))
-                            .foregroundStyle(.fasihSecondary)
+                        Text("\(store.available(in: lang).count) Voices").foregroundStyle(.fasihSecondary)
                     }
                     .accessibilityElement(children: .combine)
                 }
+            }
+            if !search.isEmpty && shown.isEmpty {
+                ContentUnavailableView.search(text: search)
+                    .listRowBackground(Color.clear)
             }
         }
         .overlay {
             if store.languages.isEmpty && store.rhvoiceError == nil { ProgressView("Loading…") }
         }
+        #if os(iOS)
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search Languages"))
+        #else
+        .searchable(text: $search, prompt: Text("Search Languages"))
+        #endif
         .navigationTitle("Other Languages")
         .task { if store.languages.isEmpty { await store.loadRHVoiceCatalog() } }
         .refreshable { await store.loadRHVoiceCatalog() }
@@ -358,48 +525,19 @@ struct CatalogLanguagesView: View {
 
 struct CatalogVoicesView: View {
     let language: CatalogLanguage
-    @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
 
     var body: some View {
+        let voices = store.available(in: language)
         List {
             Section {
-                ForEach(language.voices) { voice in
-                    let key = store.catalogKey(language, voice)
-                    let installed = store.installedCatalog.contains(key)
-                    let phase = store.phases[key] ?? .idle
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(voice.name).font(.headline)
-                                Text(installed ? "Downloaded" : "Not Downloaded").font(.subheadline).foregroundStyle(.fasihSecondary)
-                            }
-                            .accessibilityElement(children: .combine)
-                            Spacer()
-                            switch phase {
-                            case .downloading:
-                                Button("Cancel", role: .cancel) { store.cancel(key) }
-                                    .accessibilityLabel(Text("Cancel Download, \(voice.name)"))
-                            case .installing:
-                                ProgressView().accessibilityLabel(Text("Installing \(voice.name)"))
-                            default:
-                                if installed {
-                                    Button("Delete", role: .destructive) {
-                                        var s = model.settings
-                                        store.remove(voice, of: language, settings: &s)
-                                        model.settings = s
-                                    }
-                                    .accessibilityLabel(Text("Delete \(voice.name)"))
-                                } else {
-                                    Button("Download") { store.install(voice, of: language) }
-                                        .buttonStyle(.borderedProminent)
-                                        .accessibilityLabel(Text("Download \(voice.name)"))
-                                }
-                            }
-                        }
-                        .rowButtons()
-                        DownloadProgressView(phase: phase, name: voice.name)
-                    }
+                ForEach(voices) { voice in
+                    CatalogVoiceRow(language: language, voice: voice)
+                }
+                if voices.isEmpty {
+                    ContentUnavailableView("All Voices Downloaded", systemImage: "checkmark.circle",
+                                           description: Text("The voices of this language are among your installed voices."))
+                        .listRowBackground(Color.clear)
                 }
             } footer: {
                 Text("These voices are made by their authors and listed in the RHVoice Voice Manager catalog by Alexander Linkov.")
@@ -410,10 +548,54 @@ struct CatalogVoicesView: View {
     }
 }
 
-private extension FasihVoice {
-    var installedRowID: String { "installed-\(id)" }
+/// A voice of RHVoice's catalogue. There is no sample to play, so activating it downloads it.
+struct CatalogVoiceRow: View {
+    let language: CatalogLanguage
+    let voice: CatalogVoice
+    @Environment(VoiceStore.self) private var store
+
+    private var key: String { store.catalogKey(language, voice) }
+    private var phase: VoiceStore.Phase { store.phases[key] ?? .idle }
+    private var busy: Bool { store.isBusy(key) }
+    private var country: String? { voice.ctry2code.flatMap { Locale.current.localizedString(forRegionCode: $0) } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(voice.name).font(.headline)
+                    if let country { Text(country).font(.subheadline).foregroundStyle(.fasihSecondary) }
+                }
+                Spacer()
+                switch phase {
+                case .downloading:
+                    Button("Cancel", role: .cancel) { store.cancel(key) }.buttonStyle(.bordered)
+                case .installing:
+                    ProgressView()
+                default:
+                    Button("Download") { store.install(voice, of: language) }.buttonStyle(.borderedProminent)
+                }
+            }
+            .rowButtons()
+            .controlSize(.small)
+            DownloadProgressView(phase: phase, name: voice.name)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(voice.name))
+        .accessibilityValue(Text(Format.spoken([country, DownloadProgressView.summary(phase)])))
+        .accessibilityAddTraits(busy ? [] : .isButton)
+        .accessibilityAddTraits(busy ? .updatesFrequently : [])
+        .accessibilityHint(busy ? Text(verbatim: "") : Text("Downloads the voice."))
+        .accessibilityAction { if !busy { store.install(voice, of: language) } }
+        .accessibilityActions {
+            if case .downloading = phase {
+                Button("Cancel Download") { store.cancel(key) }
+            }
+        }
+    }
 }
 
-private extension VoicePack {
-    var packRowID: String { "pack-\(id)" }
+private extension FasihVoice {
+    var installedRowID: String { "installed-\(id)" }
 }

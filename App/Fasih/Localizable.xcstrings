@@ -121,80 +121,6 @@
         }
       }
     },
-    "%@, used in this app": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@، مستخدم في هذا التطبيق"
-          }
-        }
-      }
-    },
-    "%lld Downloaded": {
-      "localizations": {
-        "ar": {
-          "variations": {
-            "plural": {
-              "zero": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "لم يُنزَّل أي صوت"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "صوت واحد تم تنزيله"
-                }
-              },
-              "two": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "صوتان تم تنزيلهما"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld أصوات تم تنزيلها"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld صوتًا تم تنزيلها"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld صوت تم تنزيلها"
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Downloaded"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Downloaded"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld Fasih voices are ready to use.": {
       "localizations": {
         "ar": {
@@ -383,12 +309,22 @@
         }
       }
     },
-    "All Arabic voices speak at the same rate and volume, so you can switch between them without adjusting VoiceOver again.": {
+    "All": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تتحدث الأصوات العربية جميعها بالسرعة ومستوى الصوت نفسيهما، لذا يمكنك التبديل بينها دون إعادة ضبط التعليق الصوتي."
+            "value": "الكل"
+          }
+        }
+      }
+    },
+    "All Voices Downloaded": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تنزيل كل الأصوات"
           }
         }
       }
@@ -573,12 +509,22 @@
         }
       }
     },
-    "Cancel Download, %@": {
+    "Cancel Download": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "إلغاء التنزيل، %@"
+            "value": "إلغاء التنزيل"
+          }
+        }
+      }
+    },
+    "Cancel Update": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء التحديث"
           }
         }
       }
@@ -813,16 +759,6 @@
         }
       }
     },
-    "Delete %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "حذف %@"
-          }
-        }
-      }
-    },
     "Delete Voice": {
       "localizations": {
         "ar": {
@@ -839,6 +775,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "هل تريد حذف \"%@\"؟"
+          }
+        }
+      }
+    },
+    "Description": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوصف"
           }
         }
       }
@@ -933,16 +879,6 @@
         }
       }
     },
-    "Download %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تنزيل %@"
-          }
-        }
-      }
-    },
     "Download canceled.": {
       "localizations": {
         "ar": {
@@ -963,12 +899,12 @@
         }
       }
     },
-    "Downloaded": {
+    "Downloading": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تم التنزيل"
+            "value": "جارٍ التنزيل"
           }
         }
       }
@@ -979,6 +915,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يجري تنزيل %@"
+          }
+        }
+      }
+    },
+    "Downloads the voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ينزّل الصوت."
           }
         }
       }
@@ -1063,6 +1009,16 @@
         }
       }
     },
+    "Every Fasih voice is on this device. A voice you delete comes back here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل أصوات فصيح موجودة على هذا الجهاز، وأي صوت تحذفه يعود إلى هنا."
+          }
+        }
+      }
+    },
     "Export Dictionary…": {
       "localizations": {
         "ar": {
@@ -1089,16 +1045,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "فصيح جاهز للتعليق الصوتي"
-          }
-        }
-      }
-    },
-    "Fasih Voices": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أصوات فصيح"
           }
         }
       }
@@ -1183,6 +1129,16 @@
         }
       }
     },
+    "Fasih’s Arabic voices, compact and premium. Play a sample of any voice before you download it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات فصيح العربية، المدمجة والممتازة. استمع إلى عينة من أي صوت قبل تنزيله."
+          }
+        }
+      }
+    },
     "Fasih’s Voices Are Not Available Yet": {
       "localizations": {
         "ar": {
@@ -1213,6 +1169,16 @@
         }
       }
     },
+    "Filter": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصفية"
+          }
+        }
+      }
+    },
     "Finished in %@.": {
       "localizations": {
         "ar": {
@@ -1229,6 +1195,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإعراب الكامل"
+          }
+        }
+      }
+    },
+    "Gender": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الجنس"
           }
         }
       }
@@ -1397,6 +1373,16 @@
         }
       }
     },
+    "Installing…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التثبيت…"
+          }
+        }
+      }
+    },
     "It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.": {
       "localizations": {
         "ar": {
@@ -1463,6 +1449,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "استماع"
+          }
+        }
+      }
+    },
+    "Loading Sample…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تحميل العينة…"
           }
         }
       }
@@ -1537,6 +1533,26 @@
         }
       }
     },
+    "More Voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مزيد من الأصوات"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاسم"
+          }
+        }
+      }
+    },
     "Natural (Recommended)": {
       "localizations": {
         "ar": {
@@ -1587,12 +1603,22 @@
         }
       }
     },
-    "Not Downloaded": {
+    "No Voices": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لم يتم التنزيل"
+            "value": "لا توجد أصوات"
+          }
+        }
+      }
+    },
+    "No voice matches these filters.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد صوت يطابق عوامل التصفية هذه."
           }
         }
       }
@@ -1797,12 +1823,12 @@
         }
       }
     },
-    "Play Sample, %@": {
+    "Playing": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تشغيل عينة، %@"
+            "value": "قيد التشغيل"
           }
         }
       }
@@ -1853,6 +1879,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ممتاز"
+          }
+        }
+      }
+    },
+    "Premium voices are made of real recorded speech and take more space. Compact voices are smaller and quicker to download. All Arabic voices speak at the same rate and volume, so you can switch between them without adjusting VoiceOver again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأصوات الممتازة مبنية على كلام مسجَّل حقيقي وتشغل مساحة أكبر، أما الأصوات المدمجة فأصغر حجمًا وأسرع تنزيلًا. وتتحدث الأصوات العربية جميعها بالسرعة ومستوى الصوت نفسيهما، لذا يمكنك التبديل بينها دون إعادة ضبط التعليق الصوتي."
           }
         }
       }
@@ -2127,6 +2163,26 @@
         }
       }
     },
+    "Search Languages": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث في اللغات"
+          }
+        }
+      }
+    },
+    "Search by Name": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث بالاسم"
+          }
+        }
+      }
+    },
     "Secondary Voice": {
       "localizations": {
         "ar": {
@@ -2183,6 +2239,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "يقصّر الصمت الذي يسبق الكلام إلى ٥ أجزاء من الألف من الثانية، فيبدأ الكلام أسرع."
+          }
+        }
+      }
+    },
+    "Show All Voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض كل الأصوات"
+          }
+        }
+      }
+    },
+    "Size": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحجم"
+          }
+        }
+      }
+    },
+    "Sort By": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الترتيب حسب"
+          }
+        }
+      }
+    },
+    "Sorted by Size": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مرتبة حسب الحجم"
           }
         }
       }
@@ -2277,6 +2373,16 @@
         }
       }
     },
+    "Stop Sample": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف العينة"
+          }
+        }
+      }
+    },
     "Stop Speaking": {
       "localizations": {
         "ar": {
@@ -2303,6 +2409,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يوقف النطق."
+          }
+        }
+      }
+    },
+    "Stops the sample.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوقف العينة."
           }
         }
       }
@@ -2517,6 +2633,16 @@
         }
       }
     },
+    "The voices of this language are among your installed voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات هذه اللغة ضمن أصواتك المثبَّتة."
+          }
+        }
+      }
+    },
     "There is no result to save yet.": {
       "localizations": {
         "ar": {
@@ -2633,16 +2759,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تحديث"
-          }
-        }
-      }
-    },
-    "Update %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تحديث %@"
           }
         }
       }
@@ -2787,6 +2903,26 @@
         }
       }
     },
+    "Voice Store": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متجر الأصوات"
+          }
+        }
+      }
+    },
+    "Voice Type": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نوع الصوت"
+          }
+        }
+      }
+    },
     "Voice Updates": {
       "localizations": {
         "ar": {
@@ -2897,6 +3033,16 @@
         }
       }
     },
+    "You can download it again at any time from the Voice Store.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنك تنزيله مرة أخرى في أي وقت من متجر الأصوات."
+          }
+        }
+      }
+    },
     "You can download it again at any time.": {
       "localizations": {
         "ar": {
@@ -2943,6 +3089,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "أصواتك محدَّثة."
+          }
+        }
+      }
+    },
+    "used in this app": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستخدم في هذا التطبيق"
           }
         }
       }

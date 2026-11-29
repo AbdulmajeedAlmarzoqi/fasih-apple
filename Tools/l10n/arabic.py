@@ -8,7 +8,6 @@ A value is either a string or, for a string with a count, a dict of Arabic plura
 # English forms for strings that vary with a count (the key is the "other" form).
 EN_PLURALS = {
     "%lld Voices": {"one": "%lld Voice", "other": "%lld Voices"},
-    "%lld Downloaded": {"one": "%lld Downloaded", "other": "%lld Downloaded"},
     "Imported %lld entries.": {"one": "Imported %lld entry.", "other": "Imported %lld entries."},
     "%lld Fasih voices are ready to use.": {"one": "%lld Fasih voice is ready to use.",
                                            "other": "%lld Fasih voices are ready to use."},
@@ -19,9 +18,6 @@ AR = {
     "%lld Voices": {
         "zero": "لا توجد أصوات", "one": "صوت واحد", "two": "صوتان",
         "few": "%lld أصوات", "many": "%lld صوتًا", "other": "%lld صوت"},
-    "%lld Downloaded": {
-        "zero": "لم يُنزَّل أي صوت", "one": "صوت واحد تم تنزيله", "two": "صوتان تم تنزيلهما",
-        "few": "%lld أصوات تم تنزيلها", "many": "%lld صوتًا تم تنزيلها", "other": "%lld صوت تم تنزيلها"},
     "Imported %lld entries.": {
         "zero": "لم يُستورد أي مدخل.", "one": "تم استيراد مدخل واحد.", "two": "تم استيراد مدخلين.",
         "few": "تم استيراد %lld مدخلات.", "many": "تم استيراد %lld مدخلًا.", "other": "تم استيراد %lld مدخل."},
@@ -41,7 +37,6 @@ AR = {
     "%@ per second": "%@ في الثانية",
     "%@ remaining": "يتبقى %@",
     "%@, pronounced %@": "%1$@، يُنطق %2$@",
-    "%@, used in this app": "%@، مستخدم في هذا التطبيق",
     "Step %lld: %@": "الخطوة %1$lld: %2$@",
     "Version %@ (%@)": "الإصدار %1$@ (%2$@)",
     "Version %@ · %@": "الإصدار %1$@ · %2$@",
@@ -123,9 +118,6 @@ AR = {
     "Installed Voices": "الأصوات المثبَّتة",
     "Arabic voices are available to VoiceOver and %@ on this %@. English and French voices read the parts of a text that are not in Arabic.":
         "تتوفر الأصوات العربية للتعليق الصوتي ولميزة %1$@ على %2$@. وتقرأ الأصوات الإنجليزية والفرنسية أجزاء النص غير العربية.",
-    "Fasih Voices": "أصوات فصيح",
-    "All Arabic voices speak at the same rate and volume, so you can switch between them without adjusting VoiceOver again.":
-        "تتحدث الأصوات العربية جميعها بالسرعة ومستوى الصوت نفسيهما، لذا يمكنك التبديل بينها دون إعادة ضبط التعليق الصوتي.",
     "Voices in Other Languages": "أصوات بلغات أخرى",
     "RHVoice voices for other languages. An installed voice reads text in its language as the secondary voice.":
         "أصوات RHVoice للغات الأخرى. يقرأ الصوت المثبَّت النصوص المكتوبة بلغته بوصفه صوتًا ثانويًا.",
@@ -138,15 +130,8 @@ AR = {
     "Included": "مضمَّن",
     "Female": "نسائي",
     "Male": "رجالي",
-    "Play Sample, %@": "تشغيل عينة، %@",
-    "Cancel Download, %@": "إلغاء التنزيل، %@",
     "Installing %@": "جارٍ تثبيت %@",
-    "Delete %@": "حذف %@",
-    "Update %@": "تحديث %@",
-    "Download %@": "تنزيل %@",
     "Downloading %@": "يجري تنزيل %@",
-    "Downloaded": "تم التنزيل",
-    "Not Downloaded": "لم يتم التنزيل",
     "Update Available": "يتوفر تحديث",
     "Other Languages": "لغات أخرى",
     "Loading…": "جارٍ التحميل…",
@@ -165,6 +150,43 @@ AR = {
         "تعذّر تحديث قائمة الأصوات. تحقق من اتصالك بالإنترنت. تُعرض الأصوات المعروفة لهذا الإصدار من فصيح.",
     "The RHVoice voice catalog couldn’t be loaded. Check your internet connection and try again.":
         "تعذّر تحميل فهرس أصوات RHVoice. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
+
+    # --- Voices: the list, the voice store, other languages ---
+    "More Voices": "مزيد من الأصوات",
+    "Voice Store": "متجر الأصوات",
+    "Fasih’s Arabic voices, compact and premium. Play a sample of any voice before you download it.":
+        "أصوات فصيح العربية، المدمجة والممتازة. استمع إلى عينة من أي صوت قبل تنزيله.",
+    "You can download it again at any time from the Voice Store.": "يمكنك تنزيله مرة أخرى في أي وقت من متجر الأصوات.",
+    "used in this app": "مستخدم في هذا التطبيق",
+    "Playing": "قيد التشغيل",
+    "Stop Sample": "إيقاف العينة",
+    "Stops the sample.": "يوقف العينة.",
+    "Loading Sample…": "جارٍ تحميل العينة…",
+    "Description": "الوصف",
+    "Downloading": "جارٍ التنزيل",
+    "Installing…": "جارٍ التثبيت…",
+    "Downloads the voice.": "ينزّل الصوت.",
+    "Cancel Download": "إلغاء التنزيل",
+    "Cancel Update": "إلغاء التحديث",
+    "Voice Type": "نوع الصوت",
+    "All": "الكل",
+    "Filter": "تصفية",
+    "Gender": "الجنس",
+    "Sort By": "الترتيب حسب",
+    "Name": "الاسم",
+    "Size": "الحجم",
+    "Sorted by Size": "مرتبة حسب الحجم",
+    "Show All Voices": "عرض كل الأصوات",
+    "Search by Name": "البحث بالاسم",
+    "Search Languages": "البحث في اللغات",
+    "No Voices": "لا توجد أصوات",
+    "No voice matches these filters.": "لا يوجد صوت يطابق عوامل التصفية هذه.",
+    "All Voices Downloaded": "تم تنزيل كل الأصوات",
+    "Every Fasih voice is on this device. A voice you delete comes back here.":
+        "كل أصوات فصيح موجودة على هذا الجهاز، وأي صوت تحذفه يعود إلى هنا.",
+    "The voices of this language are among your installed voices.": "أصوات هذه اللغة ضمن أصواتك المثبَّتة.",
+    "Premium voices are made of real recorded speech and take more space. Compact voices are smaller and quicker to download. All Arabic voices speak at the same rate and volume, so you can switch between them without adjusting VoiceOver again.":
+        "الأصوات الممتازة مبنية على كلام مسجَّل حقيقي وتشغل مساحة أكبر، أما الأصوات المدمجة فأصغر حجمًا وأسرع تنزيلًا. وتتحدث الأصوات العربية جميعها بالسرعة ومستوى الصوت نفسيهما، لذا يمكنك التبديل بينها دون إعادة ضبط التعليق الصوتي.",
 
     # --- Diacritize ---
     "Text to Diacritize": "النص المراد تشكيله",

@@ -22,12 +22,16 @@ final class VoiceStore {
     // Fasih voice packs
     private(set) var packs: [VoicePack] = []
     private(set) var installed: [String: VoicePack] = [:]
+    /// Every Fasih voice the user has: the ones that came with the app, then the downloaded ones.
+    private(set) var voices: [FasihVoice] = []
     private(set) var phases: [String: Phase] = [:]
     private(set) var catalogLoaded = false
     private(set) var catalogError: String?
     // RHVoice catalogue
     private(set) var languages: [CatalogLanguage] = []
     private(set) var installedCatalog: Set<String> = []
+    /// The RHVoice voices the user has downloaded, by language, then name.
+    private(set) var catalogVoices: [CatalogVoiceInfo] = []
     private(set) var rhvoiceError: String?
     private var downloads: [String: Downloader] = [:]
     /// Incremented whenever voices are installed or removed (views and the engine refresh).
@@ -51,9 +55,24 @@ final class VoiceStore {
         }
     }
 
+    /// Reads what is installed again. The lists are kept here, so the views follow them without
+    /// reading the disk, and without being rebuilt (which would lose VoiceOver's place).
     func refreshInstalled() {
-        installed = Dictionary(VoiceLibrary.shared.installedPacks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        installedCatalog = Set(VoiceLibrary.shared.installedCatalogVoices.map { "\($0.languageID)-\($0.voiceID)" })
+        let library = VoiceLibrary.shared
+        let packs = library.installedPacks
+        installed = Dictionary(packs.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        voices = library.bundledVoices + packs.map(\.voice).sorted {
+            $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending
+        }
+        let catalog = library.installedCatalogVoices
+        installedCatalog = Set(catalog.map(\.key))
+        catalogVoices = catalog.sorted {
+            switch $0.languageDisplayName.localizedStandardCompare($1.languageDisplayName) {
+            case .orderedAscending: true
+            case .orderedDescending: false
+            case .orderedSame: $0.voiceName.localizedStandardCompare($1.voiceName) == .orderedAscending
+            }
+        }
     }
 
     // MARK: - catalogues
@@ -98,6 +117,23 @@ final class VoiceStore {
     }
 
     var updatesAvailable: [VoicePack] { packs.filter { state(of: $0) == .updateAvailable } }
+
+    /// The voices of the voice store: Fasih's published voices that are not on this device. A
+    /// voice being downloaded stays until it is installed, then it is among the user's voices.
+    var availablePacks: [VoicePack] { packs.filter { installed[$0.id] == nil } }
+
+    /// The newer version of a downloaded voice, when the voice list has one.
+    func update(forVoice id: String) -> VoicePack? {
+        packs.first { $0.id == id && state(of: $0) == .updateAvailable }
+    }
+
+    /// A download or install of this voice (or its update) is under way.
+    func isBusy(_ id: String) -> Bool {
+        switch phases[id] {
+        case .downloading, .installing: true
+        default: false
+        }
+    }
 
     /// `_newer`: version strings compared number by number.
     static func newer(_ available: String, than installed: String) -> Bool {
@@ -258,6 +294,11 @@ final class VoiceStore {
 
     func catalogKey(_ lang: CatalogLanguage, _ voice: CatalogVoice) -> String { "\(lang.id)-\(voice.id)" }
 
+    /// A language's voices that are not downloaded (a downloaded one is among the user's voices).
+    func available(in lang: CatalogLanguage) -> [CatalogVoice] {
+        lang.voices.filter { !installedCatalog.contains(catalogKey(lang, $0)) }
+    }
+
     func install(_ voice: CatalogVoice, of lang: CatalogLanguage) {
         let key = catalogKey(lang, voice)
         guard let dataURL = URL(string: voice.dataUrl), let langURL = URL(string: lang.dataUrl) else { return }
@@ -310,13 +351,13 @@ final class VoiceStore {
         }
     }
 
-    func remove(_ voice: CatalogVoice, of lang: CatalogLanguage, settings: inout FasihSettings) {
-        try? FileManager.default.removeItem(at: FasihPaths.shared.catalogVoices.appendingPathComponent(catalogKey(lang, voice)))
-        if settings.secondaryVoice == voice.name { settings.secondaryVoice = nil }
+    func remove(_ voice: CatalogVoiceInfo, settings: inout FasihSettings) {
+        try? FileManager.default.removeItem(at: FasihPaths.shared.catalogVoices.appendingPathComponent(voice.key))
+        if settings.secondaryVoice == voice.voiceName { settings.secondaryVoice = nil }
         refreshInstalled()
         revision += 1
         AVSpeechSynthesisProviderVoice.updateSpeechVoices()
-        announce(String(localized: "\(voice.name) was deleted."))
+        announce(String(localized: "\(voice.voiceName) was deleted."))
     }
 
     private func announce(_ text: String) {
@@ -363,4 +404,15 @@ struct CatalogVoice: Decodable, Hashable, Identifiable {
 
 extension VoicePack {
     var displayName: String { (Locale.preferredLanguages.first ?? "").hasPrefix("ar") ? arabicName : name }
+}
+
+extension CatalogVoiceInfo {
+    /// The folder name and the key of its download (`VoiceStore.catalogKey`).
+    var key: String { "\(languageID)-\(voiceID)" }
+    /// The language's ISO 639-1 code, from its English name.
+    var languageCode: String? { VoiceLibrary.code(forLanguageName: languageName) }
+    /// The language's name in the interface language.
+    var languageDisplayName: String {
+        languageCode.flatMap { Locale.current.localizedString(forLanguageCode: $0) } ?? languageName
+    }
 }

@@ -18,7 +18,13 @@ final class Speaker {
     private var token: CancelToken?
     private var utterance = 0
     private var samplePlayer: AVAudioPlayer?
+    private let sampleDelegate = SampleDelegate()
+    private var sampleTask: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
+    /// The voice whose sample is playing, or being fetched to play: a row shows Stop for it.
+    private(set) var sampleVoice: String?
+    /// Whether that sample is still being downloaded.
+    private(set) var sampleLoading = false
     @ObservationIgnored private var configurationObserver: NSObjectProtocol?
 
     init() {
@@ -28,6 +34,11 @@ final class Speaker {
         // once, before the engine first starts: changing it later reconfigures the engine
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         #endif
+        sampleDelegate.onFinish = { [weak self] player in
+            // the sample played to its end (not one stopped or replaced since)
+            guard let self, player === self.samplePlayer else { return }
+            self.sampleVoice = nil
+        }
         configurationObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             // the engine has stopped itself; what was queued will not be played
@@ -76,6 +87,7 @@ final class Speaker {
     private func finish(_ id: Int) {
         guard utterance == id, isSpeaking else { return }
         isSpeaking = false
+        sampleVoice = nil
         watchdog?.cancel()
         watchdog = nil
     }
@@ -113,6 +125,11 @@ final class Speaker {
         SynthesisHost.shared.cancel()
         player.stop()
         samplePlayer?.stop()
+        samplePlayer = nil
+        sampleTask?.cancel()
+        sampleTask = nil
+        sampleVoice = nil
+        sampleLoading = false
         isSpeaking = false
     }
 
@@ -124,9 +141,73 @@ final class Speaker {
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
         samplePlayer = try? AVAudioPlayer(contentsOf: file)
+        samplePlayer?.delegate = sampleDelegate
         samplePlayer?.play()
     }
+
+    // MARK: - voice samples
+
+    /// Whether `voice`'s sample is playing (or being fetched to play).
+    func isPlayingSample(of voice: String) -> Bool { sampleVoice == voice }
+
+    /// Plays a voice's recorded sample, or stops it if it is the one playing.
+    func toggleSample(of voice: String, file: URL) {
+        if stopIfPlaying(voice) { return }
+        play(file: file)
+        sampleVoice = voice
+    }
+
+    /// Plays a voice's sample once `load` has fetched it (from the internet), or stops it if it
+    /// is the one playing or loading. `failed` runs if it couldn't be fetched.
+    func toggleSample(of voice: String, load: @escaping @Sendable () async throws -> URL,
+                      failed: @escaping @MainActor () -> Void) {
+        if stopIfPlaying(voice) { return }
+        stop()
+        sampleVoice = voice
+        sampleLoading = true
+        sampleTask = Task { [weak self] in
+            do {
+                let file = try await load()
+                guard let self, !Task.isCancelled, self.sampleVoice == voice else { return }
+                self.sampleTask = nil
+                self.play(file: file)
+                self.sampleVoice = voice
+            } catch {
+                guard let self, !Task.isCancelled, self.sampleVoice == voice else { return }
+                self.sampleTask = nil
+                self.sampleVoice = nil
+                self.sampleLoading = false
+                failed()
+            }
+        }
+    }
+
+    /// Speaks a few words with a voice the user has (`speaking` starts it), or stops it if it is
+    /// the one speaking.
+    func toggleSample(of voice: String, speaking: () -> Void) {
+        if stopIfPlaying(voice) { return }
+        speaking()
+        sampleVoice = voice
+    }
+
+    private func stopIfPlaying(_ voice: String) -> Bool {
+        guard sampleVoice == voice else { return false }
+        stop()
+        return true
+    }
 }
+
+/// Tells the speaker when a recorded sample has played to its end.
+private final class SampleDelegate: NSObject, AVAudioPlayerDelegate, @unchecked Sendable {
+    var onFinish: (@MainActor (AVAudioPlayer) -> Void)?
+
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        let box = UncheckedPlayer(player: player)
+        Task { @MainActor [onFinish] in onFinish?(box.player) }
+    }
+}
+
+private struct UncheckedPlayer: @unchecked Sendable { let player: AVAudioPlayer }
 
 /// Receives the engine's audio on its queue and schedules it on the player node.
 final class PlayerSink: SpeechSink, @unchecked Sendable {

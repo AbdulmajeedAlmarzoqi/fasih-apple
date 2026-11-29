@@ -165,6 +165,39 @@ enum Format {
     static func language(_ code: String) -> String {
         Locale.current.localizedString(forLanguageCode: code) ?? code
     }
+
+    /// Parts of a description as VoiceOver reads them, one after another, separated by the
+    /// interface language's comma (the visible " · " is a symbol it may read aloud).
+    static func spoken(_ parts: [String?]) -> String {
+        parts.compactMap { $0 }.filter { !$0.isEmpty }
+            .joined(separator: VoiceDescriptions.arabicInterface ? "، " : ", ")
+    }
+}
+
+/// Text compared the way people search for a name: without case or diacritics (the harakat
+/// included), and with the forms of alef, ة and ه, ى and ي taken as the same letter.
+enum SearchText {
+    static func normalize(_ s: String) -> String {
+        // decomposed, a hamza or madda on alef is a mark of its own (أ is ا and U+0654)
+        let folded = s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .decomposedStringWithCanonicalMapping
+        var out = String.UnicodeScalarView()
+        for c in folded.unicodeScalars {
+            switch c.value {
+            case 0x064B...0x065F, 0x0670, 0x06D6...0x06ED, 0x0640: continue   // marks, tatweel
+            case 0x0671: out.append("\u{0627}")   // alef wasla
+            case 0x0629: out.append("\u{0647}")   // ة
+            case 0x0649: out.append("\u{064A}")   // ى
+            default: out.append(c)
+            }
+        }
+        return String(out).precomposedStringWithCanonicalMapping.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Whether `query` (normalized) is found in any of `names`.
+    static func matches(_ query: String, _ names: String...) -> Bool {
+        query.isEmpty || names.contains { normalize($0).contains(query) }
+    }
 }
 
 /// A row title with an explanation under it, read as one element.

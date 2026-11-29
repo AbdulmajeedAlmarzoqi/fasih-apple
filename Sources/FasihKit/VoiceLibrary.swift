@@ -129,7 +129,7 @@ public final class VoiceLibrary: @unchecked Sendable {
     }
 
     /// "Arabic" → "ar", "English" → "en", "Brazilian-Portuguese"... by the language's English name.
-    static func code(forLanguageName name: String) -> String? {
+    public static func code(forLanguageName name: String) -> String? {
         // RHVoice's names that are not a language's plain English name
         let known = ["arabic": "ar", "english": "en", "french": "fr", "brazilian-portuguese": "pt"]
         let lower = name.lowercased()
