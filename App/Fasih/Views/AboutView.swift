@@ -84,19 +84,19 @@ struct AboutView: View {
             Section {
                 CreditRow(credit: Credits.developer)
             } header: {
-                Text("Developer")
+                Text("Developer").headerStyle()
             }
         } secondary: {
             Section {
                 ForEach(Credits.all) { CreditRow(credit: $0) }
             } header: {
-                Text("Acknowledgments")
+                Text("Acknowledgments").headerStyle()
             }
             Section {
                 Text(Credits.licenses)
                     .font(.footnote)
             } header: {
-                Text("Licenses")
+                Text("Licenses").headerStyle()
             }
             Section {
                 NavigationLink("Privacy Policy") { PrivacyPolicyView() }

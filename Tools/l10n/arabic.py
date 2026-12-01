@@ -8,6 +8,7 @@ A value is either a string or, for a string with a count, a dict of Arabic plura
 # English forms for strings that vary with a count (the key is the "other" form).
 EN_PLURALS = {
     "%lld Voices": {"one": "%lld Voice", "other": "%lld Voices"},
+    "%lld Results": {"one": "%lld Result", "other": "%lld Results"},
     "Imported %lld entries.": {"one": "Imported %lld entry.", "other": "Imported %lld entries."},
     "%lld Fasih voices are ready to use.": {"one": "%lld Fasih voice is ready to use.",
                                            "other": "%lld Fasih voices are ready to use."},
@@ -18,6 +19,9 @@ AR = {
     "%lld Voices": {
         "zero": "لا توجد أصوات", "one": "صوت واحد", "two": "صوتان",
         "few": "%lld أصوات", "many": "%lld صوتًا", "other": "%lld صوت"},
+    "%lld Results": {
+        "zero": "لا توجد نتائج", "one": "نتيجة واحدة", "two": "نتيجتان",
+        "few": "%lld نتائج", "many": "%lld نتيجة", "other": "%lld نتيجة"},
     "Imported %lld entries.": {
         "zero": "لم يُستورد أي مدخل.", "one": "تم استيراد مدخل واحد.", "two": "تم استيراد مدخلين.",
         "few": "تم استيراد %lld مدخلات.", "many": "تم استيراد %lld مدخلًا.", "other": "تم استيراد %lld مدخل."},
@@ -118,9 +122,6 @@ AR = {
     "Installed Voices": "الأصوات المثبَّتة",
     "Arabic voices are available to VoiceOver and %@ on this %@. English and French voices read the parts of a text that are not in Arabic.":
         "تتوفر الأصوات العربية للتعليق الصوتي ولميزة %1$@ على %2$@. وتقرأ الأصوات الإنجليزية والفرنسية أجزاء النص غير العربية.",
-    "Voices in Other Languages": "أصوات بلغات أخرى",
-    "RHVoice voices for other languages. An installed voice reads text in its language as the secondary voice.":
-        "أصوات RHVoice للغات الأخرى. يقرأ الصوت المثبَّت النصوص المكتوبة بلغته بوصفه صوتًا ثانويًا.",
     "Delete Voice": "حذف الصوت",
     "Delete “%@”?": "هل تريد حذف \"%@\"؟",
     "You can download it again at any time.": "يمكنك تنزيله مرة أخرى في أي وقت.",
@@ -133,7 +134,6 @@ AR = {
     "Installing %@": "جارٍ تثبيت %@",
     "Downloading %@": "يجري تنزيل %@",
     "Update Available": "يتوفر تحديث",
-    "Other Languages": "لغات أخرى",
     "Loading…": "جارٍ التحميل…",
     "These voices are made by their authors and listed in the RHVoice Voice Manager catalog by Alexander Linkov.":
         "صنع هذه الأصوات مؤلفوها، وهي مدرجة في فهرس مدير أصوات RHVoice من إعداد Alexander Linkov.",
@@ -152,17 +152,13 @@ AR = {
         "تعذّر تحميل فهرس أصوات RHVoice. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
 
     # --- Voices: the list, the voice store, other languages ---
-    "More Voices": "مزيد من الأصوات",
     "Voice Store": "متجر الأصوات",
-    "Fasih’s Arabic voices, compact and premium. Play a sample of any voice before you download it.":
-        "أصوات فصيح العربية، المدمجة والممتازة. استمع إلى عينة من أي صوت قبل تنزيله.",
     "You can download it again at any time from the Voice Store.": "يمكنك تنزيله مرة أخرى في أي وقت من متجر الأصوات.",
     "used in this app": "مستخدم في هذا التطبيق",
     "Playing": "قيد التشغيل",
     "Stop Sample": "إيقاف العينة",
     "Stops the sample.": "يوقف العينة.",
     "Loading Sample…": "جارٍ تحميل العينة…",
-    "Description": "الوصف",
     "Downloading": "جارٍ التنزيل",
     "Installing…": "جارٍ التثبيت…",
     "Downloads the voice.": "ينزّل الصوت.",
@@ -178,21 +174,14 @@ AR = {
     "Sorted by Size": "مرتبة حسب الحجم",
     "Show All Voices": "عرض كل الأصوات",
     "Search by Name": "البحث بالاسم",
-    "Search Languages": "البحث في اللغات",
     "No Voices": "لا توجد أصوات",
     "No voice matches these filters.": "لا يوجد صوت يطابق عوامل التصفية هذه.",
     "All Voices Downloaded": "تم تنزيل كل الأصوات",
-    "Every Fasih voice is on this device. A voice you delete comes back here.":
-        "كل أصوات فصيح موجودة على هذا الجهاز، وأي صوت تحذفه يعود إلى هنا.",
     "The voices of this language are among your installed voices.": "أصوات هذه اللغة ضمن أصواتك المثبَّتة.",
     "Premium voices are made of real recorded speech and take more space. Compact voices are smaller and quicker to download. All Arabic voices speak at the same rate and volume, so you can switch between them without adjusting VoiceOver again.":
         "الأصوات الممتازة مبنية على كلام مسجَّل حقيقي وتشغل مساحة أكبر، أما الأصوات المدمجة فأصغر حجمًا وأسرع تنزيلًا. وتتحدث الأصوات العربية جميعها بالسرعة ومستوى الصوت نفسيهما، لذا يمكنك التبديل بينها دون إعادة ضبط التعليق الصوتي.",
 
     # --- VoiceOver: other languages ---
-    "VoiceOver’s Detect Languages setting (in VoiceOver’s Speech settings) decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type.":
-        "يحدد خيار «اكتشاف اللغات» (في إعدادات الكلام في التعليق الصوتي) مَن يقرأ الإنجليزية والفرنسية وغيرهما من اللغات. فعند تشغيله، ينتقل التعليق الصوتي إلى صوته الخاص بكل لغة، وعند إيقافه، يقرؤها فصيح بأصواته لهذه اللغات، بما فيها ما تكتبه.",
-    "VoiceOver’s Detect Languages setting decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type.":
-        "يحدد خيار «اكتشاف اللغات» في التعليق الصوتي مَن يقرأ الإنجليزية والفرنسية وغيرهما من اللغات. فعند تشغيله، ينتقل التعليق الصوتي إلى صوته الخاص بكل لغة، وعند إيقافه، يقرؤها فصيح بأصواته لهذه اللغات، بما فيها ما تكتبه.",
 
     # --- Diacritize ---
     "Text to Diacritize": "النص المراد تشكيله",
@@ -230,15 +219,11 @@ AR = {
     "Voice": "الصوت",
     "Secondary Voice": "الصوت الثانوي",
     "Automatic": "تلقائي",
-    "Fasih reads Arabic with the selected voice and everything else with the secondary voice. Automatic uses a voice in the language of this %@ when one is installed, and English otherwise. To read Latin text in French, choose Elise. VoiceOver’s own voice is chosen in the VoiceOver settings.":
-        "يقرأ فصيح النص العربي بالصوت المحدد، وما سواه بالصوت الثانوي. ويستخدم الخيار \"تلقائي\" صوتًا بلغة جهاز %@ إن كان مثبَّتًا، وإلا فالصوت الإنجليزي. لقراءة النص اللاتيني بالفرنسية، اختر إليز. أما صوت التعليق الصوتي نفسه فيُختار من إعدادات التعليق الصوتي.",
     "Speech in This App": "النطق في هذا التطبيق",
     "Speaking Rate": "سرعة الكلام",
     "Rate Boost": "تسريع إضافي",
     "Pitch": "حدة الصوت",
     "Volume": "مستوى الصوت",
-    "These settings apply when Fasih speaks in this app. VoiceOver uses its own speaking rate, pitch and volume.":
-        "تنطبق هذه الإعدادات عندما يتحدث فصيح في هذا التطبيق. أما التعليق الصوتي فيستخدم سرعة الكلام وحدة الصوت ومستواه الخاصة به.",
     "Voice Quality": "جودة الصوت",
     "Clarity": "الوضوح",
     "Breathiness": "النَّفَس",
@@ -247,20 +232,11 @@ AR = {
     "Low": "منخفض",
     "Very Low": "منخفض جدًا",
     "Sharpening": "زيادة الحدّة",
-    "Makes the voice sound crisper.": "يجعل الصوت أكثر صفاءً.",
     "Modulation Postfilter": "المرشِّح اللاحق للتعديل",
-    "Restores some of the natural movement of the voice, so it sounds livelier and less muffled.":
-        "يعيد جزءًا من الحركة الطبيعية للصوت، فيبدو أكثر حيوية وأقل كتمًا.",
     "Consonant Repair": "إصلاح الحروف الصامتة",
-    "Removes the breathy noise some voices make on ق ط ش. The voice may sound slightly muffled.":
-        "يزيل صوت النَّفَس الذي تُصدره بعض الأصوات عند نطق ق ط ش، وقد يصبح الصوت مكتومًا قليلًا.",
-    "Preparing Voices…": "جارٍ تجهيز الأصوات…",
     "Read Emoji and Symbols": "قراءة الرموز التعبيرية والرموز",
     "Pausal Form at Sentence End": "الوقف في نهاية الجملة",
-    "Reads the last word of each sentence in its pausal form (waqf).": "يقرأ آخر كلمة في كل جملة بالوقف.",
     "Full Case Endings": "الإعراب الكامل",
-    "Reads every case ending, as in classical recitation. When this is off, case endings inside a phrase are dropped, as in everyday reading.":
-        "يقرأ علامات الإعراب كاملةً كما في القراءة الفصحى المتأنية. وعند إيقاف هذا الخيار، تُحذف علامات الإعراب داخل العبارة كما في القراءة المعتادة.",
     "Mixed Arabic and Latin Text": "النص العربي واللاتيني المختلط",
     "Prefer Arabic": "تفضيل العربية",
     "Prefer Secondary Voice": "تفضيل الصوت الثانوي",
@@ -268,8 +244,6 @@ AR = {
     "Numbers, symbols and Roman numerals are read in Arabic.": "تُقرأ الأعداد والرموز والأرقام الرومانية بالعربية.",
     "Numbers are also read by the secondary voice.": "تُقرأ الأعداد أيضًا بالصوت الثانوي.",
     "Trim Leading Silence": "حذف الصمت في البداية",
-    "Shortens the silence before speech to 5 milliseconds, so speech starts sooner.":
-        "يقصّر الصمت الذي يسبق الكلام إلى ٥ أجزاء من الألف من الثانية، فيبدأ الكلام أسرع.",
     "VoiceOver": "التعليق الصوتي",
     "Check for Voice Updates Automatically": "البحث عن تحديثات الأصوات تلقائيًا",
     "Check for Voice Updates": "البحث عن تحديثات الأصوات",
@@ -345,8 +319,6 @@ AR = {
     "There is no result to save yet.": "لا توجد نتيجة لحفظها بعد.",
     "VoiceOver sets the speaking rate, pitch and volume. Fasih’s own settings, such as the diacritizer and voice quality, apply to VoiceOver as soon as you change them.":
         "يحدد التعليق الصوتي سرعة الكلام وحدة الصوت ومستواه. أما إعدادات فصيح الخاصة، مثل أداة التشكيل وجودة الصوت، فتُطبَّق على التعليق الصوتي فور تغييرها.",
-    "English and French words in an Arabic sentence are read by Fasih’s secondary voice, without a pause.":
-        "تُقرأ الكلمات الإنجليزية والفرنسية داخل الجملة العربية بالصوت الثانوي في فصيح دون توقف.",
     "Words in your pronunciation dictionary are pronounced your way wherever Fasih speaks.":
         "تُنطق الكلمات الموجودة في قاموس النطق بطريقتك أينما تحدّث فصيح.",
     "Voices you download are available to VoiceOver right away.": "تتوفر الأصوات التي تنزّلها للتعليق الصوتي على الفور.",
@@ -408,10 +380,6 @@ AR = {
         "ترميز الصوت الذي تُحفظ به تسجيلات الأصوات الممتازة، من مؤسسة Xiph.Org والمساهمين. الترخيص: BSD.",
     "Changes the premium voices’ rate and pitch, by Bill Cox. Apache-2.0. Also miniz, by Rich Geldreich. MIT.":
         "يغيّر سرعة الأصوات الممتازة وحدّتها، من تطوير Bill Cox. الترخيص: Apache-2.0. ومعه miniz من تطوير Rich Geldreich، بترخيص MIT.",
-    "Rawi is the default diacritizer. Barq 3, by PlanetBlindTech, is many times faster, and in Fasih’s tests it makes fewer mistakes on modern sentences, news and classical text. Diacritics you type yourself are always kept.":
-        "راوي هو أداة التشكيل الافتراضية، أما برق 3 من كوكب المكفوفين التقني فأسرع منه بأضعاف، ويخطئ أقل منه في الجمل الحديثة والأخبار والنصوص التراثية في اختبارات فصيح. ويُحتفظ دائمًا بعلامات التشكيل التي تكتبها بنفسك.",
-    "Clarity sets how strongly the postfilter sharpens the voice. Changes are applied to all compact voices, including VoiceOver’s, a moment after you make them. Premium voices speak their recordings as they are.":
-        "يحدد الوضوح شدة تأثير المرشِّح اللاحق في صفاء الصوت. وتُطبَّق التغييرات على جميع الأصوات المدمجة، بما فيها أصوات التعليق الصوتي، بعد لحظات من إجرائها. أما الأصوات الممتازة فتنطق تسجيلاتها كما هي.",
     "Fasih connects to the internet only to download the voices you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, and to play, when you ask, the sample published with a voice.":
         "لا يتصل فصيح بالإنترنت إلا لتنزيل الأصوات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ومن فهرس أصوات RHVoice، ولتشغيل العينة المنشورة مع الصوت حين تطلبها.",
     "Last updated: November 29, 2026":
@@ -425,4 +393,35 @@ AR = {
     "There isn’t enough storage for %@. It needs about %@.":
         "لا تتوفر مساحة تخزين كافية لـ %1$@، إذ يحتاج إلى نحو %2$@.",
 
+    # --- Settings footers (Apple's style: what the option does, in a sentence or two) ---
+    "The secondary voice reads text in other languages. Automatic chooses a voice in the language of your %@, or English.":
+        "يقرأ الصوت الثانوي النصوص المكتوبة بلغات أخرى. ويختار الخيار «تلقائي» صوتًا بلغة %@، أو الإنجليزية.",
+    "These settings apply only to speech in Fasih. VoiceOver uses its own speaking rate, pitch and volume.":
+        "تُطبَّق هذه الإعدادات على النطق في فصيح فقط، إذ يستخدم التعليق الصوتي سرعة الكلام وحدة الصوت ومستواه الخاصة به.",
+    "Voice quality settings apply to compact voices in Fasih and VoiceOver. Premium voices use their recordings unchanged.":
+        "تُطبَّق إعدادات جودة الصوت على الأصوات المدمجة في فصيح وفي التعليق الصوتي، أما الأصوات الممتازة فتستخدم تسجيلاتها دون تغيير.",
+    "Makes the voice sound livelier and less muffled.":
+        "يجعل الصوت أكثر حيوية وأقل كتمًا.",
+    "Reduces the breathy sound of ق, ط and ش. The voice may sound slightly muffled.":
+        "يقلّل صوت النَّفَس عند نطق ق وط وش، وقد يبدو الصوت مكتومًا قليلًا.",
+    "Barq is many times faster than Rawi, the default diacritizer. Diacritics that you type are always kept.":
+        "برق أسرع بأضعاف من راوي، أداة التشكيل الافتراضية. ويُحتفظ دائمًا بعلامات التشكيل التي تكتبها.",
+    "When Full Case Endings is on, every case ending is pronounced, as in classical Arabic.":
+        "عند تشغيل «الإعراب الكامل»، تُنطق علامات الإعراب كلها كما في القراءة الفصحى المتأنية.",
+    "When Rate Boost is on, Fasih voices speak 2.5 times faster in VoiceOver and %@.":
+        "عند تشغيل «تسريع إضافي»، تصبح أصوات فصيح أسرع بمرتين ونصف في التعليق الصوتي وفي «%@».",
+    "When Detect Languages is on in VoiceOver Speech settings, VoiceOver reads other languages with its own voices. When it’s off, Fasih reads them.":
+        "عند تشغيل «اكتشاف اللغات» في إعدادات النطق في التعليق الصوتي، يقرأ التعليق الصوتي اللغات الأخرى بأصواته الخاصة، وعند إيقافه يقرؤها فصيح.",
+    "When Detect Languages is on in VoiceOver, VoiceOver reads other languages with its own voices. When it’s off, Fasih reads them.":
+        "عند تشغيل «اكتشاف اللغات» في التعليق الصوتي، يقرأ التعليق الصوتي اللغات الأخرى بأصواته الخاصة، وعند إيقافه يقرؤها فصيح.",
+
+    # --- Voices by language ---
+    "Search Languages or Voices": "البحث في اللغات أو الأصوات",
+    "Languages": "اللغات",
+    "Download voices in Arabic and other languages.": "نزّل أصواتًا بالعربية وبلغات أخرى.",
+    "Voices you download in this language appear here.": "تظهر هنا الأصوات التي تنزّلها بهذه اللغة.",
+    "Every voice is on this device. A voice you delete comes back here.":
+        "جميع الأصوات موجودة على هذا الجهاز، وأي صوت تحذفه يعود إلى هنا.",
+    "Fasih Voices": "أصوات فصيح",
+    "RHVoice Voices": "أصوات RHVoice",
 }

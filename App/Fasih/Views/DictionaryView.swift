@@ -324,7 +324,7 @@ struct EntryEditor: View {
                         .submitLabel(.next)
                         .onSubmit(submit)
                 } header: {
-                    Text("Word or Phrase")
+                    Text("Word or Phrase").headerStyle()
                 }
                 Section {
                     TextField("Pronunciation", text: $replacement, prompt: Text("As it should be spoken"))
@@ -334,7 +334,7 @@ struct EntryEditor: View {
                         .submitLabel(.done)
                         .onSubmit(submit)
                 } header: {
-                    Text("Pronunciation")
+                    Text("Pronunciation").headerStyle()
                 } footer: {
                     footer
                 }

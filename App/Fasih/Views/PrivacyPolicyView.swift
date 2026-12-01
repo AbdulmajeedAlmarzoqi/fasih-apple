@@ -7,14 +7,14 @@ struct PrivacyPolicyView: View {
             Section {
                 Text("Fasih does not collect, store on any server, sell or share any personal information. It has no accounts, no advertising, no analytics and no tracking.")
             } header: {
-                Text("Data Fasih Collects")
+                Text("Data Fasih Collects").headerStyle()
             }
             Section {
                 Bulleted("Text you speak, diacritize or open in Fasih is processed entirely on your device and is never sent anywhere.")
                 Bulleted("Speech for VoiceOver and other system features is generated on your device by Fasih’s speech extension.")
                 Bulleted("Your settings and your pronunciation dictionary are stored on your device, in a container shared only by the Fasih app and its speech extension. Deleting the app deletes them.")
             } header: {
-                Text("On Your Device")
+                Text("On Your Device").headerStyle()
             }
         } secondary: {
             Section {
@@ -22,7 +22,7 @@ struct PrivacyPolicyView: View {
                 Bulleted("It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.")
                 Bulleted("These requests contain no personal information. The servers that host these files may keep standard connection logs, such as IP addresses, under their own privacy policies.")
             } header: {
-                Text("Network Use")
+                Text("Network Use").headerStyle()
             }
             Section {
                 Text("Fasih collects no information from anyone, including children. If this policy changes, the updated version is published with a new date.")
@@ -30,7 +30,7 @@ struct PrivacyPolicyView: View {
                     Text("Contact: Abdulmajeed Almarzoqi")
                 }
             } header: {
-                Text("More")
+                Text("More").headerStyle()
             } footer: {
                 Text("Last updated: November 29, 2026")
                     .footnoteStyle()

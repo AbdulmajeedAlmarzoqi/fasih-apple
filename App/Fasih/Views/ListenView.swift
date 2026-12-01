@@ -46,7 +46,7 @@ struct PhoneListenView: View {
                 }
                 .rowButtons()
             } header: {
-                Text("Try a Voice")
+                Text("Try a Voice").headerStyle()
             }
         } secondary: {
             Section {
@@ -62,7 +62,7 @@ struct PhoneListenView: View {
                 Toggle("Full Case Endings", isOn: $model.settings.fullCaseEndings)
                 Toggle("Read Emoji and Symbols", isOn: $model.settings.readEmojis)
             } header: {
-                Text("Reading")
+                Text("Reading").headerStyle()
             }
         }
         .scrollDismissesKeyboard(.interactively)

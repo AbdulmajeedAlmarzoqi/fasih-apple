@@ -23,26 +23,33 @@ final class AccessibilityActionsTests: XCTestCase {
         app.buttons["Add"].firstMatch.tap()
         sleep(3)
 
-        // Voices, then the voice store, its filter and its search. Each voice is one element
-        // for VoiceOver (the dump shows it; the test runner also sees the buttons inside it)
+        // Voices: the user's languages, a language's voices, and the search that finds either.
+        // Each voice is one element for VoiceOver (the dump shows it; the test runner also
+        // sees the buttons inside it)
         app.tab("Voices").tap()
+        let arabic = link(app, "Arabic")
+        XCTAssertTrue(arabic.waitForExistence(timeout: 5))
+        arabic.tap()
         XCTAssertTrue(element(app, "Aseel").waitForExistence(timeout: 5))
         sleep(3)
+        app.navigationBars.buttons.firstMatch.tap()
+        let mine = app.searchFields.firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 5))
+        mine.tap()
+        mine.typeText("أصيل")
+        XCTAssertTrue(element(app, "Aseel").waitForExistence(timeout: 5), "a voice found by its Arabic name")
+        sleep(3)
+        mine.clearText()
+        mine.typeText("French")
+        XCTAssertTrue(link(app, "French").waitForExistence(timeout: 5), "a language found by its name")
+        mine.clearText()
+        sleep(1)
 
-        let storeLink = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Voice Store")).firstMatch
+        // the voice store: its languages, a search across them, then Arabic with its filters
+        let storeLink = link(app, "Voice Store")
         XCTAssertTrue(storeLink.waitForExistence(timeout: 5))
         storeLink.tap()
-        XCTAssertTrue(element(app, "Aisha").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.searchFields.firstMatch.exists)
-        XCTAssertTrue(app.buttons["Filter"].firstMatch.exists)
-
-        // Premium only: the compact voices leave the list
-        app.buttons["Premium"].firstMatch.tap()
-        XCTAssertTrue(element(app, "Haytham Premium").waitForExistence(timeout: 5))
-        XCTAssertFalse(element(app, "Aisha").exists)
-        app.buttons["All"].firstMatch.tap()
-
-        // a search by the Arabic name finds the voice, in both kinds
+        XCTAssertTrue(link(app, "Arabic").waitForExistence(timeout: 10))
         let search = app.searchFields.firstMatch
         search.tap()
         search.typeText("هيثم")
@@ -50,13 +57,38 @@ final class AccessibilityActionsTests: XCTestCase {
         XCTAssertTrue(element(app, "Haytham Premium").exists)
         XCTAssertFalse(element(app, "Leen").exists)
         sleep(3)
+        search.clearText()
+        sleep(1)
+
+        link(app, "Arabic").tap()
+        XCTAssertTrue(element(app, "Aisha").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Filter")).firstMatch.exists)
+        // Premium only: the compact voices leave the list
+        app.buttons["Premium"].firstMatch.tap()
+        XCTAssertTrue(element(app, "Haytham Premium").waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, "Aisha").exists)
+        app.buttons["All"].firstMatch.tap()
+        sleep(3)
 
         app.tab("Listen").tap()
         sleep(3)
     }
 
+    /// The link to a language or a screen, whose label starts with its name ("Arabic, 4 Voices").
+    private func link(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
     /// The element with this label, whatever its kind.
     private func element(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+}
+
+private extension XCUIElement {
+    /// Empties a search field (its Clear Text button).
+    func clearText() {
+        let clear = buttons.firstMatch
+        if clear.exists { clear.tap() }
     }
 }

@@ -23,7 +23,7 @@ struct SetupGuideView: View {
                 Button("Open VoiceOver Utility") { MacSystem.openVoiceOverUtility() }
                 #endif
             } header: {
-                Text("Use Fasih with VoiceOver")
+                Text("Use Fasih with VoiceOver").headerStyle()
             } footer: {
                 if !arabicDevice {
                     Text("Your \(device.name) uses a language other than Arabic, so Fasih is added as an additional voice. With Detect Languages on, VoiceOver reads Arabic text with Fasih and other text with its usual voice.")
@@ -39,7 +39,7 @@ struct SetupGuideView: View {
                 Button("Open Accessibility Settings") { MacSystem.openAccessibilitySettings() }
                 #endif
             } header: {
-                Text("Use Fasih with \(SystemNames.spokenContent)")
+                Text("Use Fasih with \(SystemNames.spokenContent)").headerStyle()
             } footer: {
                 Text("\(SystemNames.spokenContent) reads selected text or the whole screen aloud.")
                     .footnoteStyle()
@@ -48,26 +48,25 @@ struct SetupGuideView: View {
             Section {
                 Bullet(turnOnVoiceOver)
             } header: {
-                Text("Turn VoiceOver On or Off")
+                Text("Turn VoiceOver On or Off").headerStyle()
             }
 
             Section {
                 Bullet("VoiceOver sets the speaking rate, pitch and volume. Fasih’s own settings, such as the diacritizer and voice quality, apply to VoiceOver as soon as you change them.")
-                Bullet("English and French words in an Arabic sentence are read by Fasih’s secondary voice, without a pause.")
                 Bullet("Words in your pronunciation dictionary are pronounced your way wherever Fasih speaks.")
                 Bullet("Voices you download are available to VoiceOver right away.")
                 if fold != .none {
                     Bullet("On iPhone Duo, the tab bar and the buttons of each screen are along the side of the screen next to the front camera. When it’s open in portrait, they are at the top and bottom, as on other iPhone models.")
                 }
             } header: {
-                Text("Good to Know")
+                Text("Good to Know").headerStyle()
             }
 
             Section {
                 Bullet("If Fasih’s voices don’t appear, open Fasih, wait a moment, then check again. Restarting your \(device.name) also refreshes the list of voices.")
                 Bullet("Fasih’s voices also work on the Lock Screen, even before you unlock your \(device.name) for the first time after it restarts.")
             } header: {
-                Text("Troubleshooting")
+                Text("Troubleshooting").headerStyle()
             }
         }
         .navigationTitle("Set Up Fasih")
@@ -257,7 +256,7 @@ struct UpdateSheet: View {
                             UpdateRow(pack: p, updating: model.updates.updating)
                         }
                     } header: {
-                        Text("Voice Updates Available")
+                        Text("Voice Updates Available").headerStyle()
                     } footer: {
                         Text("Download size: \(totalSize) — your voices keep working while they update.")
                             .footnoteStyle()

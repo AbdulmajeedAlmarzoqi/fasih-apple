@@ -1,0 +1,101 @@
+import FasihEngine
+import FasihKit
+import Foundation
+
+/// A language of the user's voices or of the voice store, as the Voices tab lists them: the
+/// user picks a language, then a voice.
+struct VoiceLanguage: Hashable, Identifiable {
+    /// The ISO 639-1 code ("ar", "en"), or RHVoice's name for a language without one.
+    let id: String
+    /// The name in the interface's language.
+    let displayName: String
+    /// What a search finds it by: its name in the interface's language, in Arabic, in English,
+    /// in itself, and RHVoice's name for it.
+    let searchNames: [String]
+
+    init(code: String?, name: String) {
+        guard let code else {
+            id = name
+            displayName = name
+            searchNames = [name]
+            return
+        }
+        id = code
+        let names = [Locale.current, Locale(identifier: "ar"), Locale(identifier: "en"), Locale(identifier: code)]
+            .compactMap { $0.localizedString(forLanguageCode: code) }
+        displayName = names.first ?? name
+        searchNames = names + [name]
+    }
+
+    func matches(_ query: String) -> Bool { SearchText.matches(query, searchNames) }
+
+    /// Arabic first, Fasih's own language, then by name.
+    static func ordered(_ a: VoiceLanguage, _ b: VoiceLanguage) -> Bool {
+        if (a.id == "ar") != (b.id == "ar") { return a.id == "ar" }
+        return a.displayName.localizedStandardCompare(b.displayName) == .orderedAscending
+    }
+}
+
+/// The voices the user has in one language: Fasih's (bundled or downloaded) and RHVoice's.
+struct InstalledLanguage: Identifiable {
+    let language: VoiceLanguage
+    var voices: [FasihVoice] = []
+    var catalogVoices: [CatalogVoiceInfo] = []
+    var id: String { language.id }
+    var count: Int { voices.count + catalogVoices.count }
+}
+
+/// The voices of one language not on this device yet: Fasih's packs and RHVoice's voices.
+struct StoreLanguage: Identifiable {
+    let language: VoiceLanguage
+    var packs: [VoicePack] = []
+    var catalog: [CatalogGroup] = []
+    var id: String { language.id }
+    var count: Int { packs.count + catalog.reduce(0) { $0 + $1.voices.count } }
+}
+
+/// RHVoice voices of one of its catalogue's languages.
+struct CatalogGroup: Identifiable {
+    let language: CatalogLanguage
+    let voices: [CatalogVoice]
+    var id: String { language.id }
+}
+
+extension VoiceStore {
+    /// The user's voices, by language.
+    var installedLanguages: [InstalledLanguage] {
+        var groups: [String: InstalledLanguage] = [:]
+        for v in voices {
+            let l = VoiceLanguage(code: v.language, name: v.language)
+            groups[l.id, default: InstalledLanguage(language: l)].voices.append(v)
+        }
+        for c in catalogVoices {
+            let l = VoiceLanguage(code: code(of: c), name: c.languageName)
+            groups[l.id, default: InstalledLanguage(language: l)].catalogVoices.append(c)
+        }
+        return groups.values.sorted { VoiceLanguage.ordered($0.language, $1.language) }
+    }
+
+    /// The voices to download, by language: Fasih's voice list, and RHVoice's catalogue once
+    /// it is loaded.
+    var storeLanguages: [StoreLanguage] {
+        var groups: [String: StoreLanguage] = [:]
+        for p in availablePacks {
+            let l = VoiceLanguage(code: p.assumedLanguage, name: p.assumedLanguage)
+            groups[l.id, default: StoreLanguage(language: l)].packs.append(p)
+        }
+        for lang in languages {
+            let voices = available(in: lang).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            guard !voices.isEmpty else { continue }
+            let l = VoiceLanguage(code: lang.lang2code, name: lang.name)
+            groups[l.id, default: StoreLanguage(language: l)].catalog.append(CatalogGroup(language: lang, voices: voices))
+        }
+        return groups.values.filter { $0.count > 0 }.sorted { VoiceLanguage.ordered($0.language, $1.language) }
+    }
+
+    /// An RHVoice voice's language code: from the catalogue when it is loaded, else from the
+    /// language's name.
+    func code(of voice: CatalogVoiceInfo) -> String? {
+        languages.first { $0.id == voice.languageID }?.lang2code ?? voice.languageCode
+    }
+}

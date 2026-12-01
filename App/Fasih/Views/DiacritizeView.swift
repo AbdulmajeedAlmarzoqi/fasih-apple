@@ -133,7 +133,7 @@ struct DiacritizeView: View {
                 .labelStyle(.titleAndIcon)
                 .buttonStyle(.bordered)
             } header: {
-                Text("Text")
+                Text("Text").headerStyle()
             }
             Section {
                 DiacritizerPicker(selection: $model.diacritizer)
@@ -159,7 +159,7 @@ struct DiacritizeView: View {
                 }
                 progress
             } footer: {
-                Text("Rawi is the default diacritizer. Barq 3, by PlanetBlindTech, is many times faster, and in Fasih’s tests it makes fewer mistakes on modern sentences, news and classical text. Diacritics you type yourself are always kept.")
+                Text("Barq is many times faster than Rawi, the default diacritizer. Diacritics that you type are always kept.")
                     .footnoteStyle()
             }
         } secondary: {
@@ -177,7 +177,7 @@ struct DiacritizeView: View {
                 .buttonStyle(.bordered)
                 .disabled(model.output.isEmpty)
             } header: {
-                Text("Result")
+                Text("Result").headerStyle()
             }
         }
         .scrollDismissesKeyboard(.interactively)

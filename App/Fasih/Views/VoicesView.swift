@@ -2,68 +2,170 @@ import FasihEngine
 import FasihKit
 import SwiftUI
 
-/// Voices: the ones the user has, then where to get more: Fasih's voice store and RHVoice's
-/// voices in other languages. A downloaded voice leaves the store and joins the user's voices.
+/// Voices: the user's voices by language, then the voice store. The search field finds a
+/// language (to open) or a voice (to play, use or delete right there). A downloaded voice
+/// leaves the store and joins the user's voices.
 ///
-/// Every voice is one element for VoiceOver, so the list is one swipe per voice: activating it
-/// plays its sample (and again stops it), its state is its value, its description is in the
-/// More Content rotor, and what else can be done with it (use, update, delete, download) is in
-/// its actions. Sighted users have the same as buttons, a menu and a context menu.
+/// Every voice is one element for VoiceOver, so a list is one swipe per voice: activating it
+/// plays its sample (and again stops it), its details and description are its value, and what
+/// else can be done with it (use, update, delete, download) is in its actions. Sighted users
+/// have the same as buttons, a menu and a context menu.
 struct VoicesView: View {
-    @Environment(AppModel.self) private var model
+    @Environment(VoiceStore.self) private var store
+    @State private var confirmRemove: RemovableVoice?
+    @State private var search = ""
+
+    var body: some View {
+        let query = SearchText.normalize(search)
+        let groups = store.installedLanguages
+        PairedSections(kind: .list) {
+            if query.isEmpty {
+                Section {
+                    ForEach(groups) { group in
+                        NavigationLink {
+                            InstalledLanguageView(language: group.language)
+                        } label: {
+                            LanguageRow(name: group.language.displayName, count: group.count)
+                        }
+                    }
+                } header: {
+                    Text("Installed Voices").headerStyle()
+                } footer: {
+                    Text(String(localized: "Arabic voices are available to VoiceOver and \(SystemNames.spokenContent) on this \(DeviceKind.current.name). English and French voices read the parts of a text that are not in Arabic."))
+                        .footnoteStyle()
+                }
+            } else {
+                results(for: query, in: groups)
+            }
+        } secondary: {
+            if query.isEmpty {
+                Section {
+                    NavigationLink("Voice Store") { VoiceStoreView() }
+                } footer: {
+                    Text("Download voices in Arabic and other languages.").footnoteStyle()
+                }
+            }
+        }
+        .navigationTitle("Voices")
+        #if os(iOS)
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search Languages or Voices"))
+        #else
+        .searchable(text: $search, prompt: Text("Search Languages or Voices"))
+        #endif
+        .refreshable { await store.loadFasihCatalog() }
+        .task { if !store.catalogLoaded { await store.loadFasihCatalog() } }
+        .task(id: query) { await SearchAnnouncement.results(resultCount(query, groups), for: query) }
+        .removeVoiceDialog($confirmRemove)
+    }
+
+    /// The languages and the voices a search finds; a voice is the same row as in its language.
+    @ViewBuilder
+    private func results(for query: String, in groups: [InstalledLanguage]) -> some View {
+        let languages = groups.filter { $0.language.matches(query) }
+        let voices = groups.flatMap(\.voices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }
+        let catalog = groups.flatMap(\.catalogVoices).filter { SearchText.matches(query, $0.voiceName) }
+        if !languages.isEmpty {
+            Section {
+                ForEach(languages) { group in
+                    NavigationLink {
+                        InstalledLanguageView(language: group.language)
+                    } label: {
+                        LanguageRow(name: group.language.displayName, count: group.count)
+                    }
+                }
+            } header: {
+                Text("Languages").headerStyle()
+            }
+        }
+        if !voices.isEmpty || !catalog.isEmpty {
+            Section {
+                ForEach(voices, id: \.installedRowID) { voice in
+                    InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) }
+                }
+                ForEach(catalog, id: \.key) { voice in
+                    InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) }
+                }
+            } header: {
+                Text("Voices").headerStyle()
+            }
+        }
+        if languages.isEmpty && voices.isEmpty && catalog.isEmpty {
+            ContentUnavailableView.search(text: search).listRowBackground(Color.clear)
+        }
+    }
+
+    private func resultCount(_ query: String, _ groups: [InstalledLanguage]) -> Int {
+        guard !query.isEmpty else { return 0 }
+        return groups.filter { $0.language.matches(query) }.count
+            + groups.flatMap(\.voices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }.count
+            + groups.flatMap(\.catalogVoices).filter { SearchText.matches(query, $0.voiceName) }.count
+    }
+}
+
+/// The user's voices in one language.
+struct InstalledLanguageView: View {
+    let language: VoiceLanguage
     @Environment(VoiceStore.self) private var store
     @State private var confirmRemove: RemovableVoice?
 
     var body: some View {
-        PairedSections(kind: .list) {
-            Section {
-                // ids unique across sections: an installed voice and its pack share an id,
-                // and a Mac list reuses rows with the same id
-                ForEach(store.voices, id: \.installedRowID) { voice in
-                    InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) }
-                }
-                ForEach(store.catalogVoices, id: \.key) { voice in
-                    InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) }
-                }
-            } header: {
-                Text("Installed Voices")
-            } footer: {
-                Text(String(localized: "Arabic voices are available to VoiceOver and \(SystemNames.spokenContent) on this \(DeviceKind.current.name). English and French voices read the parts of a text that are not in Arabic."))
-                    .footnoteStyle()
-            }
-        } secondary: {
-            Section {
-                NavigationLink {
-                    VoiceStoreView()
-                } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Voice Store")
-                        Text("Fasih’s Arabic voices, compact and premium. Play a sample of any voice before you download it.")
-                            .font(.footnote).foregroundStyle(.fasihSecondary)
-                        if !store.availablePacks.isEmpty {
-                            Text("\(store.availablePacks.count) Voices")
-                                .font(.footnote.weight(.semibold)).foregroundStyle(Color.fasihAccent)
-                        }
+        let group = store.installedLanguages.first { $0.id == language.id }
+        List {
+            if let group, group.count > 0 {
+                Section {
+                    // ids unique across sections: an installed voice and its pack share an id,
+                    // and a Mac list reuses rows with the same id
+                    ForEach(group.voices, id: \.installedRowID) { voice in
+                        InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) }
                     }
-                }
-                NavigationLink {
-                    CatalogLanguagesView()
-                } label: {
-                    // a link reads its label as one element already
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Voices in Other Languages")
-                        Text("RHVoice voices for other languages. An installed voice reads text in its language as the secondary voice.")
-                            .font(.footnote).foregroundStyle(.fasihSecondary)
+                    ForEach(group.catalogVoices, id: \.key) { voice in
+                        InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) }
                     }
+                } header: {
+                    Text("\(group.count) Voices").headerStyle()
                 }
-            } header: {
-                Text("More Voices")
+            } else {
+                ContentUnavailableView("No Voices", systemImage: "waveform",
+                                       description: Text("Voices you download in this language appear here."))
+                    .listRowBackground(Color.clear)
             }
         }
-        .navigationTitle("Voices")
-        .refreshable { await store.loadFasihCatalog() }
-        .task { if !store.catalogLoaded { await store.loadFasihCatalog() } }
+        .navigationTitle(language.displayName)
         .removeVoiceDialog($confirmRemove)
+    }
+}
+
+/// A language in a list: its name, and how many voices it has.
+struct LanguageRow: View {
+    let name: String
+    let count: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // side by side; one under the other at the accessibility sizes, so no word is cut
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
+        layout {
+            Text(name)
+            if !stacked { Spacer() }
+            Text("\(count) Voices").foregroundStyle(.fasihSecondary)
+        }
+        // a link reads its label as one element already; this keeps the two in one on Mac too
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Says, once the typing pauses, how many results a search finds (quietly, after VoiceOver
+/// has read what was typed).
+enum SearchAnnouncement {
+    @MainActor
+    static func results(_ count: Int, for query: String) async {
+        guard !query.isEmpty else { return }
+        try? await Task.sleep(for: .milliseconds(900))
+        guard !Task.isCancelled else { return }
+        var text = AttributedString(String(localized: "\(count) Results"))
+        text.accessibilitySpeechAnnouncementPriority = .low
+        AccessibilityNotification.Announcement(text).post()
     }
 }
 
@@ -133,6 +235,7 @@ struct InstalledVoiceRow: View {
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
     @Environment(Speaker.self) private var speaker
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isAppVoice: Bool { model.settings.voice == voice.name }
     private var canUse: Bool { voice.isArabic && !isAppVoice }
@@ -151,29 +254,29 @@ struct InstalledVoiceRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Button(action: toggleSample) {
-                    HStack(spacing: 12) {
-                        VoiceAvatar(name: voice.displayName, female: voice.isFemale)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(voice.displayName).font(.headline)
-                            Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
-                            if isAppVoice {
-                                Label("Used in This App", systemImage: "checkmark.circle.fill")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Color.fasihAccent)
-                            }
-                            if update != nil && !busy {
-                                Text("Update Available").font(.caption.weight(.semibold)).foregroundStyle(Color.fasihAccent)
-                            }
-                        }
-                        Spacer(minLength: 8)
-                        SampleSymbol(playing: playing, loading: false)
-                    }
-                    .contentShape(.rect)
+            if typeSize.isAccessibilitySize {
+                // the text across the whole row, the buttons under it (no avatar)
+                Button(action: toggleSample) { info.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
+                    .buttonStyle(.plain)
+                HStack {
+                    SampleSymbol(playing: playing, loading: false)
+                    Spacer()
+                    trailingControls
                 }
-                .buttonStyle(.plain)
-                trailingControls
+            } else {
+                HStack(spacing: 12) {
+                    Button(action: toggleSample) {
+                        HStack(spacing: 12) {
+                            VoiceAvatar(name: voice.displayName, female: voice.isFemale)
+                            info
+                            Spacer(minLength: 8)
+                            SampleSymbol(playing: playing, loading: false)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    trailingControls
+                }
             }
             DownloadProgressView(phase: phase, name: voice.displayName)
         }
@@ -186,7 +289,6 @@ struct InstalledVoiceRow: View {
         .accessibilityHint(playing ? Text("Stops the sample.") : Text("Plays a sample."))
         .accessibilityAction { toggleSample() }
         .accessibilityActions { accessibilityActionList }
-        .accessibilityCustomContent(Text("Description"), Text(voice.localizedDescription))
         .contextMenu {
             Button(playing ? "Stop Sample" : "Play Sample", systemImage: playing ? "stop" : "play") { toggleSample() }
             actions
@@ -194,6 +296,25 @@ struct InstalledVoiceRow: View {
     }
 
     private var isDownloading: Bool { if case .downloading = phase { true } else { false } }
+
+    /// The name, the details, the description, and what is special about the voice.
+    private var info: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(voice.displayName).font(.headline)
+            Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
+            if !voice.localizedDescription.isEmpty {
+                Text(voice.localizedDescription).font(.footnote).foregroundStyle(.fasihSecondary)
+            }
+            if isAppVoice {
+                Label("Used in This App", systemImage: "checkmark.circle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.fasihAccent)
+            }
+            if update != nil && !busy {
+                Text("Update Available").font(.caption.weight(.semibold)).foregroundStyle(Color.fasihAccent)
+            }
+        }
+    }
 
     /// VoiceOver's actions, most used first and Delete last. VoiceOver lists the actions of a
     /// group in the opposite order they are declared in (as it does a row's swipe actions), so
@@ -205,17 +326,19 @@ struct InstalledVoiceRow: View {
         case .installing: EmptyView()
         default:
             if let pack { Button("Delete") { onRemove(pack) } }
-            if let update { Button("Update") { store.install(update, quality: model.settings.quality) } }
+            if let update { Button("Update") { store.install(update, quality: model.settings.engineQuality) } }
         }
         if canUse { Button("Use in This App") { use() } }
     }
 
+    /// The details, the state, then the description, as the row shows them.
     private var spokenValue: String {
         Format.spoken(details + [
             isAppVoice ? String(localized: "used in this app") : nil,
             !busy && update != nil ? String(localized: "Update Available") : nil,
             DownloadProgressView.summary(phase),
             playing ? String(localized: "Playing") : nil,
+            voice.localizedDescription,
         ])
     }
 
@@ -231,7 +354,7 @@ struct InstalledVoiceRow: View {
             ProgressView().controlSize(.small)
         default:
             if let update {
-                Button("Update") { store.install(update, quality: model.settings.quality) }
+                Button("Update") { store.install(update, quality: model.settings.engineQuality) }
                     .buttonStyle(.bordered).controlSize(.small)
             }
             if canUse || pack != nil {
@@ -267,7 +390,7 @@ struct InstalledVoiceRow: View {
             EmptyView()
         default:
             if let update {
-                Button("Update", systemImage: "arrow.down.circle") { store.install(update, quality: model.settings.quality) }
+                Button("Update", systemImage: "arrow.down.circle") { store.install(update, quality: model.settings.engineQuality) }
             }
             if let pack {
                 Button("Delete", systemImage: "trash", role: .destructive) { onRemove(pack) }
@@ -292,6 +415,7 @@ struct InstalledCatalogVoiceRow: View {
     let voice: CatalogVoiceInfo
     let onRemove: () -> Void
     @Environment(Speaker.self) private var speaker
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var playing: Bool { speaker.isPlayingSample(of: voice.key) }
     private var details: [String] { [voice.languageDisplayName, "RHVoice"] }
@@ -300,12 +424,14 @@ struct InstalledCatalogVoiceRow: View {
         HStack(spacing: 12) {
             Button(action: toggleSample) {
                 HStack(spacing: 12) {
-                    Image(systemName: "globe")
-                        .font(.title3.bold())
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Color.fasihDeep, in: .circle)
-                        .accessibilityHidden(true)
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: "globe")
+                            .font(.title3.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(Color.fasihDeep, in: .circle)
+                            .accessibilityHidden(true)
+                    }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(voice.voiceName).font(.headline)
                         Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
@@ -475,78 +601,6 @@ struct VoiceAvatar: View {
 }
 
 // MARK: - RHVoice's catalogue
-
-/// RHVoice's catalogue: languages, then the voices of one that are not downloaded yet (a
-/// downloaded one is among the user's voices).
-struct CatalogLanguagesView: View {
-    @Environment(VoiceStore.self) private var store
-    @State private var search = ""
-
-    private var shown: [CatalogLanguage] {
-        let q = SearchText.normalize(search)
-        return store.languages.filter { SearchText.matches(q, $0.displayName, $0.name) }
-    }
-
-    var body: some View {
-        List {
-            if let e = store.rhvoiceError {
-                Label(e, systemImage: "wifi.exclamationmark").foregroundStyle(.fasihSecondary)
-            }
-            ForEach(shown) { lang in
-                NavigationLink {
-                    CatalogVoicesView(language: lang)
-                } label: {
-                    HStack {
-                        Text(lang.displayName)
-                        Spacer()
-                        Text("\(store.available(in: lang).count) Voices").foregroundStyle(.fasihSecondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            if !search.isEmpty && shown.isEmpty {
-                ContentUnavailableView.search(text: search)
-                    .listRowBackground(Color.clear)
-            }
-        }
-        .overlay {
-            if store.languages.isEmpty && store.rhvoiceError == nil { ProgressView("Loading…") }
-        }
-        #if os(iOS)
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search Languages"))
-        #else
-        .searchable(text: $search, prompt: Text("Search Languages"))
-        #endif
-        .navigationTitle("Other Languages")
-        .task { if store.languages.isEmpty { await store.loadRHVoiceCatalog() } }
-        .refreshable { await store.loadRHVoiceCatalog() }
-    }
-}
-
-struct CatalogVoicesView: View {
-    let language: CatalogLanguage
-    @Environment(VoiceStore.self) private var store
-
-    var body: some View {
-        let voices = store.available(in: language)
-        List {
-            Section {
-                ForEach(voices) { voice in
-                    CatalogVoiceRow(language: language, voice: voice)
-                }
-                if voices.isEmpty {
-                    ContentUnavailableView("All Voices Downloaded", systemImage: "checkmark.circle",
-                                           description: Text("The voices of this language are among your installed voices."))
-                        .listRowBackground(Color.clear)
-                }
-            } footer: {
-                Text("These voices are made by their authors and listed in the RHVoice Voice Manager catalog by Alexander Linkov.")
-                    .footnoteStyle()
-            }
-        }
-        .navigationTitle(language.displayName)
-    }
-}
 
 /// A voice of RHVoice's catalogue. There is no sample to play, so activating it downloads it.
 struct CatalogVoiceRow: View {

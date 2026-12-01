@@ -60,9 +60,11 @@ final class AccessibilityAuditTests: XCTestCase {
             if issue.auditType == .contrast, issue.compactDescription.contains("nearly") { return true }
             if issue.auditType == .dynamicType { return true }
         }
-        // the label of a switch (SwiftUI's Toggle), which the system sizes
+        // the label of a switch (SwiftUI's Toggle) or the title of a link (NavigationLink),
+        // which the system sizes (checked by hand at the largest size: it scales in full)
         if issue.auditType == .dynamicType, e.elementType == .staticText, !e.label.isEmpty,
-           app.switches.matching(NSPredicate(format: "label == %@", e.label)).count > 0 { return true }
+           app.switches.matching(NSPredicate(format: "label == %@", e.label)).count > 0
+            || app.buttons.matching(NSPredicate(format: "label == %@", e.label)).count > 0 { return true }
         if !bar.isNull, e.frame.maxY > bar.minY - 120 { return true }
         // text in the lower part of a screen grows past the tab bar at the largest accessibility
         // sizes, and the audit reports it as only partly scaling (checked by hand at the largest
@@ -134,22 +136,40 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
-    /// The voice store, opened from Voices: its search field, filters and voices.
+    /// Voices' screens: a language of the user's voices, the voice store's languages, and the
+    /// voices of a language in the store with its filters.
     func auditVoiceStore(_ app: XCUIApplication, language: String) throws {
+        let arabic = language == "ar" ? "العربية" : "Arabic"
+        func link(_ name: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        }
+        func back() {
+            app.navigationBars.buttons.firstMatch.tap()
+            sleep(1)
+        }
+        guard link(arabic).waitForExistence(timeout: 5) else { return XCTFail("no language in the user's voices") }
+        link(arabic).tap()
+        sleep(3)
+        try audit(app, "\(language) installed voices in Arabic")
+        back()
+
         let title = language == "ar" ? "متجر الأصوات" : "Voice Store"
-        let link = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
-        guard link.waitForExistence(timeout: 5) else { return XCTFail("no link to the voice store") }
-        link.tap()
+        guard link(title).waitForExistence(timeout: 5) else { return XCTFail("no link to the voice store") }
+        link(title).tap()
         sleep(3)
         try audit(app, "\(language) voice store")
+        guard link(arabic).waitForExistence(timeout: 10) else { return XCTFail("no Arabic in the voice store") }
+        link(arabic).tap()
+        sleep(3)
+        try audit(app, "\(language) voice store, Arabic")
         let list = app.collectionViews.firstMatch
         if list.exists {
             list.swipeUp(); list.swipeUp()
             sleep(3)
-            try audit(app, "\(language) voice store (scrolled)")
+            try audit(app, "\(language) voice store, Arabic (scrolled)")
         }
-        app.navigationBars.buttons.firstMatch.tap()
-        sleep(1)
+        back()
+        back()
     }
 
     func testEnglish() throws { try visitAll(language: "en") }

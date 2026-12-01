@@ -22,6 +22,10 @@ extension View {
     /// Footnotes under a section, with more contrast than the system's grey (Arabic's thin
     /// strokes need it to reach 4.5:1).
     func footnoteStyle() -> some View { foregroundStyle(Color.fasihSecondary) }
+
+    /// Section headers, in the footnotes' colour: the system's grey measures about 3:1 on
+    /// the grouped background.
+    func headerStyle() -> some View { foregroundStyle(Color.fasihSecondary) }
 }
 
 extension ShapeStyle where Self == Color {
@@ -195,22 +199,10 @@ enum SearchText {
     }
 
     /// Whether `query` (normalized) is found in any of `names`.
-    static func matches(_ query: String, _ names: String...) -> Bool {
+    static func matches(_ query: String, _ names: String...) -> Bool { matches(query, names) }
+
+    static func matches(_ query: String, _ names: [String]) -> Bool {
         query.isEmpty || names.contains { normalize($0).contains(query) }
-    }
-}
-
-/// A row title with an explanation under it, read as one element.
-struct LabeledExplanation: View {
-    let title: LocalizedStringKey
-    let detail: LocalizedStringKey
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title)
-            Text(detail).font(.footnote).foregroundStyle(.fasihSecondary)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

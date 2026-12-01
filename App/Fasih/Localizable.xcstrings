@@ -185,6 +185,70 @@
         }
       }
     },
+    "%lld Results": {
+      "localizations": {
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا توجد نتائج"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "نتيجة واحدة"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "نتيجتان"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld نتائج"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld نتيجة"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld نتيجة"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Result"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Results"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Voices": {
       "localizations": {
         "ar": {
@@ -459,6 +523,16 @@
         }
       }
     },
+    "Barq is many times faster than Rawi, the default diacritizer. Diacritics that you type are always kept.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برق أسرع بأضعاف من راوي، أداة التشكيل الافتراضية. ويُحتفظ دائمًا بعلامات التشكيل التي تكتبها."
+          }
+        }
+      }
+    },
     "Breathiness": {
       "localizations": {
         "ar": {
@@ -619,16 +693,6 @@
         }
       }
     },
-    "Clarity sets how strongly the postfilter sharpens the voice. Changes are applied to all compact voices, including VoiceOver’s, a moment after you make them. Premium voices speak their recordings as they are.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يحدد الوضوح شدة تأثير المرشِّح اللاحق في صفاء الصوت. وتُطبَّق التغييرات على جميع الأصوات المدمجة، بما فيها أصوات التعليق الصوتي، بعد لحظات من إجرائها. أما الأصوات الممتازة فتنطق تسجيلاتها كما هي."
-          }
-        }
-      }
-    },
     "Clear": {
       "localizations": {
         "ar": {
@@ -779,16 +843,6 @@
         }
       }
     },
-    "Description": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الوصف"
-          }
-        }
-      }
-    },
     "Developer": {
       "localizations": {
         "ar": {
@@ -899,6 +953,16 @@
         }
       }
     },
+    "Download voices in Arabic and other languages.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نزّل أصواتًا بالعربية وبلغات أخرى."
+          }
+        }
+      }
+    },
     "Downloading": {
       "localizations": {
         "ar": {
@@ -979,16 +1043,6 @@
         }
       }
     },
-    "English and French words in an Arabic sentence are read by Fasih’s secondary voice, without a pause.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تُقرأ الكلمات الإنجليزية والفرنسية داخل الجملة العربية بالصوت الثانوي في فصيح دون توقف."
-          }
-        }
-      }
-    },
     "Entries match the word with or without diacritics, and with و ف ب ل ك attached, but never inside a longer word.": {
       "localizations": {
         "ar": {
@@ -1009,12 +1063,12 @@
         }
       }
     },
-    "Every Fasih voice is on this device. A voice you delete comes back here.": {
+    "Every voice is on this device. A voice you delete comes back here.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "كل أصوات فصيح موجودة على هذا الجهاز، وأي صوت تحذفه يعود إلى هنا."
+            "value": "جميع الأصوات موجودة على هذا الجهاز، وأي صوت تحذفه يعود إلى هنا."
           }
         }
       }
@@ -1045,6 +1099,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "فصيح جاهز للتعليق الصوتي"
+          }
+        }
+      }
+    },
+    "Fasih Voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات فصيح"
           }
         }
       }
@@ -1109,32 +1173,12 @@
         }
       }
     },
-    "Fasih reads Arabic with the selected voice and everything else with the secondary voice. Automatic uses a voice in the language of this %@ when one is installed, and English otherwise. To read Latin text in French, choose Elise. VoiceOver’s own voice is chosen in the VoiceOver settings.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يقرأ فصيح النص العربي بالصوت المحدد، وما سواه بالصوت الثانوي. ويستخدم الخيار \"تلقائي\" صوتًا بلغة جهاز %@ إن كان مثبَّتًا، وإلا فالصوت الإنجليزي. لقراءة النص اللاتيني بالفرنسية، اختر إليز. أما صوت التعليق الصوتي نفسه فيُختار من إعدادات التعليق الصوتي."
-          }
-        }
-      }
-    },
     "Fasih. Arabic voices for VoiceOver, with automatic diacritization": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "فصيح. أصوات عربية للتعليق الصوتي، مع تشكيل تلقائي"
-          }
-        }
-      }
-    },
-    "Fasih’s Arabic voices, compact and premium. Play a sample of any voice before you download it.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أصوات فصيح العربية، المدمجة والممتازة. استمع إلى عينة من أي صوت قبل تنزيله."
           }
         }
       }
@@ -1403,6 +1447,16 @@
         }
       }
     },
+    "Languages": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اللغات"
+          }
+        }
+      }
+    },
     "Last updated: November 29, 2026": {
       "localizations": {
         "ar": {
@@ -1483,12 +1537,12 @@
         }
       }
     },
-    "Makes the voice sound crisper.": {
+    "Makes the voice sound livelier and less muffled.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يجعل الصوت أكثر صفاءً."
+            "value": "يجعل الصوت أكثر حيوية وأقل كتمًا."
           }
         }
       }
@@ -1529,16 +1583,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "المزيد"
-          }
-        }
-      }
-    },
-    "More Voices": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مزيد من الأصوات"
           }
         }
       }
@@ -1763,16 +1807,6 @@
         }
       }
     },
-    "Other Languages": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لغات أخرى"
-          }
-        }
-      }
-    },
     "Paste": {
       "localizations": {
         "ar": {
@@ -1893,16 +1927,6 @@
         }
       }
     },
-    "Preparing Voices…": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ تجهيز الأصوات…"
-          }
-        }
-      }
-    },
     "Press Command-F5. On a Mac or Magic Keyboard with Touch ID, you can also hold down Command while you quickly press Touch ID three times.": {
       "localizations": {
         "ar": {
@@ -1963,12 +1987,12 @@
         }
       }
     },
-    "RHVoice voices for other languages. An installed voice reads text in its language as the secondary voice.": {
+    "RHVoice Voices": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "أصوات RHVoice للغات الأخرى. يقرأ الصوت المثبَّت النصوص المكتوبة بلغته بوصفه صوتًا ثانويًا."
+            "value": "أصوات RHVoice"
           }
         }
       }
@@ -1989,16 +2013,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "راوي"
-          }
-        }
-      }
-    },
-    "Rawi is the default diacritizer. Barq 3, by PlanetBlindTech, is many times faster, and in Fasih’s tests it makes fewer mistakes on modern sentences, news and classical text. Diacritics you type yourself are always kept.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "راوي هو أداة التشكيل الافتراضية، أما برق 3 من كوكب المكفوفين التقني فأسرع منه بأضعاف، ويخطئ أقل منه في الجمل الحديثة والأخبار والنصوص التراثية في اختبارات فصيح. ويُحتفظ دائمًا بعلامات التشكيل التي تكتبها بنفسك."
           }
         }
       }
@@ -2033,32 +2047,12 @@
         }
       }
     },
-    "Reads every case ending, as in classical recitation. When this is off, case endings inside a phrase are dropped, as in everyday reading.": {
+    "Reduces the breathy sound of ق, ط and ش. The voice may sound slightly muffled.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يقرأ علامات الإعراب كاملةً كما في القراءة الفصحى المتأنية. وعند إيقاف هذا الخيار، تُحذف علامات الإعراب داخل العبارة كما في القراءة المعتادة."
-          }
-        }
-      }
-    },
-    "Reads the last word of each sentence in its pausal form (waqf).": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يقرأ آخر كلمة في كل جملة بالوقف."
-          }
-        }
-      }
-    },
-    "Removes the breathy noise some voices make on ق ط ش. The voice may sound slightly muffled.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يزيل صوت النَّفَس الذي تُصدره بعض الأصوات عند نطق ق ط ش، وقد يصبح الصوت مكتومًا قليلًا."
+            "value": "يقلّل صوت النَّفَس عند نطق ق وط وش، وقد يبدو الصوت مكتومًا قليلًا."
           }
         }
       }
@@ -2089,16 +2083,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "هل تريد إعادة تعيين جميع الإعدادات إلى قيمها الافتراضية؟"
-          }
-        }
-      }
-    },
-    "Restores some of the natural movement of the voice, so it sounds livelier and less muffled.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعيد جزءًا من الحركة الطبيعية للصوت، فيبدو أكثر حيوية وأقل كتمًا."
           }
         }
       }
@@ -2153,12 +2137,12 @@
         }
       }
     },
-    "Search Languages": {
+    "Search Languages or Voices": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "البحث في اللغات"
+            "value": "البحث في اللغات أو الأصوات"
           }
         }
       }
@@ -2219,16 +2203,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "زيادة الحدّة"
-          }
-        }
-      }
-    },
-    "Shortens the silence before speech to 5 milliseconds, so speech starts sooner.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يقصّر الصمت الذي يسبق الكلام إلى ٥ أجزاء من الألف من الثانية، فيبدأ الكلام أسرع."
           }
         }
       }
@@ -2603,6 +2577,16 @@
         }
       }
     },
+    "The secondary voice reads text in other languages. Automatic chooses a voice in the language of your %@, or English.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يقرأ الصوت الثانوي النصوص المكتوبة بلغات أخرى. ويختار الخيار «تلقائي» صوتًا بلغة %@، أو الإنجليزية."
+          }
+        }
+      }
+    },
     "The server returned error %lld. Try again later.": {
       "localizations": {
         "ar": {
@@ -2663,12 +2647,12 @@
         }
       }
     },
-    "These settings apply when Fasih speaks in this app. VoiceOver uses its own speaking rate, pitch and volume.": {
+    "These settings apply only to speech in Fasih. VoiceOver uses its own speaking rate, pitch and volume.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تنطبق هذه الإعدادات عندما يتحدث فصيح في هذا التطبيق. أما التعليق الصوتي فيستخدم سرعة الكلام وحدة الصوت ومستواه الخاصة به."
+            "value": "تُطبَّق هذه الإعدادات على النطق في فصيح فقط، إذ يستخدم التعليق الصوتي سرعة الكلام وحدة الصوت ومستواه الخاصة به."
           }
         }
       }
@@ -2933,6 +2917,16 @@
         }
       }
     },
+    "Voice quality settings apply to compact voices in Fasih and VoiceOver. Premium voices use their recordings unchanged.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُطبَّق إعدادات جودة الصوت على الأصوات المدمجة في فصيح وفي التعليق الصوتي، أما الأصوات الممتازة فتستخدم تسجيلاتها دون تغيير."
+          }
+        }
+      }
+    },
     "VoiceOver": {
       "localizations": {
         "ar": {
@@ -2953,42 +2947,12 @@
         }
       }
     },
-    "VoiceOver’s Detect Languages setting (in VoiceOver’s Speech settings) decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يحدد خيار «اكتشاف اللغات» (في إعدادات الكلام في التعليق الصوتي) مَن يقرأ الإنجليزية والفرنسية وغيرهما من اللغات. فعند تشغيله، ينتقل التعليق الصوتي إلى صوته الخاص بكل لغة، وعند إيقافه، يقرؤها فصيح بأصواته لهذه اللغات، بما فيها ما تكتبه."
-          }
-        }
-      }
-    },
-    "VoiceOver’s Detect Languages setting decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يحدد خيار «اكتشاف اللغات» في التعليق الصوتي مَن يقرأ الإنجليزية والفرنسية وغيرهما من اللغات. فعند تشغيله، ينتقل التعليق الصوتي إلى صوته الخاص بكل لغة، وعند إيقافه، يقرؤها فصيح بأصواته لهذه اللغات، بما فيها ما تكتبه."
-          }
-        }
-      }
-    },
     "Voices": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "الأصوات"
-          }
-        }
-      }
-    },
-    "Voices in Other Languages": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أصوات بلغات أخرى"
           }
         }
       }
@@ -3003,12 +2967,62 @@
         }
       }
     },
+    "Voices you download in this language appear here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تظهر هنا الأصوات التي تنزّلها بهذه اللغة."
+          }
+        }
+      }
+    },
     "Volume": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "مستوى الصوت"
+          }
+        }
+      }
+    },
+    "When Detect Languages is on in VoiceOver Speech settings, VoiceOver reads other languages with its own voices. When it’s off, Fasih reads them.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عند تشغيل «اكتشاف اللغات» في إعدادات النطق في التعليق الصوتي، يقرأ التعليق الصوتي اللغات الأخرى بأصواته الخاصة، وعند إيقافه يقرؤها فصيح."
+          }
+        }
+      }
+    },
+    "When Detect Languages is on in VoiceOver, VoiceOver reads other languages with its own voices. When it’s off, Fasih reads them.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عند تشغيل «اكتشاف اللغات» في التعليق الصوتي، يقرأ التعليق الصوتي اللغات الأخرى بأصواته الخاصة، وعند إيقافه يقرؤها فصيح."
+          }
+        }
+      }
+    },
+    "When Full Case Endings is on, every case ending is pronounced, as in classical Arabic.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عند تشغيل «الإعراب الكامل»، تُنطق علامات الإعراب كلها كما في القراءة الفصحى المتأنية."
+          }
+        }
+      }
+    },
+    "When Rate Boost is on, Fasih voices speak 2.5 times faster in VoiceOver and %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عند تشغيل «تسريع إضافي»، تصبح أصوات فصيح أسرع بمرتين ونصف في التعليق الصوتي وفي «%@»."
           }
         }
       }

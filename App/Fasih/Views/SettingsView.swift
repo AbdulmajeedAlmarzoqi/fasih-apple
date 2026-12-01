@@ -75,13 +75,16 @@ struct VoiceSettingsSection: View {
             .pickerStyle(.navigationLink)
             #endif
         } header: {
-            Text("Voices")
+            Text("Voices").headerStyle()
         } footer: {
-            Text("Fasih reads Arabic with the selected voice and everything else with the secondary voice. Automatic uses a voice in the language of this \(DeviceKind.current.name) when one is installed, and English otherwise. To read Latin text in French, choose Elise. VoiceOver’s own voice is chosen in the VoiceOver settings.")
+            Text("The secondary voice reads text in other languages. Automatic chooses a voice in the language of your \(DeviceKind.current.name), or English.")
                 .footnoteStyle()
         }
     }
 }
+
+// Settings follow Apple's own: a control's label is its name alone, so VoiceOver says the name
+// and the state at once, and what needs explaining is in the footer of its section, read next.
 
 struct SpeechSettingsSection: View {
     @Binding var settings: FasihSettings
@@ -97,17 +100,18 @@ struct SpeechSettingsSection: View {
                 speaker.speak("هذا مثال على الصوت بالإعدادات الحالية.")
             }
         } header: {
-            Text("Speech in This App")
+            Text("Speech in This App").headerStyle()
         } footer: {
-            Text("These settings apply when Fasih speaks in this app. VoiceOver uses its own speaking rate, pitch and volume.")
+            Text("These settings apply only to speech in Fasih. VoiceOver uses its own speaking rate, pitch and volume.")
                 .footnoteStyle()
         }
     }
 }
 
+/// Voice quality: applied to every compact voice, VoiceOver's included, as soon as it changes
+/// (`AppModel.settings` writes the voices before saving it).
 struct QualitySettingsSection: View {
     @Binding var settings: FasihSettings
-    @Environment(AppModel.self) private var model
 
     var body: some View {
         Section {
@@ -119,27 +123,24 @@ struct QualitySettingsSection: View {
                 Text("Very Low").tag(VoiceQuality.Breathiness.veryLow)
             }
             if VoiceLibrary.shared.hasSharpening {
-                Toggle(isOn: $settings.quality.sharpening) {
-                    LabeledExplanation(title: "Sharpening", detail: "Makes the voice sound crisper.")
-                }
-            }
-            Toggle(isOn: $settings.quality.modulationPostfilter) {
-                LabeledExplanation(title: "Modulation Postfilter",
-                                   detail: "Restores some of the natural movement of the voice, so it sounds livelier and less muffled.")
-            }
-            Toggle(isOn: $settings.quality.consonantRepair) {
-                LabeledExplanation(title: "Consonant Repair",
-                                   detail: "Removes the breathy noise some voices make on ق ط ش. The voice may sound slightly muffled.")
-            }
-            if model.applyingQuality {
-                Label("Preparing Voices…", systemImage: "hourglass")
-                    .foregroundStyle(.fasihSecondary)
-                    .accessibilityAddTraits(.updatesFrequently)
+                Toggle("Sharpening", isOn: $settings.quality.sharpening)
             }
         } header: {
-            Text("Voice Quality")
+            Text("Voice Quality").headerStyle()
         } footer: {
-            Text("Clarity sets how strongly the postfilter sharpens the voice. Changes are applied to all compact voices, including VoiceOver’s, a moment after you make them. Premium voices speak their recordings as they are.")
+            Text("Voice quality settings apply to compact voices in Fasih and VoiceOver. Premium voices use their recordings unchanged.")
+                .footnoteStyle()
+        }
+        Section {
+            Toggle("Modulation Postfilter", isOn: $settings.quality.modulationPostfilter)
+        } footer: {
+            Text("Makes the voice sound livelier and less muffled.")
+                .footnoteStyle()
+        }
+        Section {
+            Toggle("Consonant Repair", isOn: $settings.quality.consonantRepair)
+        } footer: {
+            Text("Reduces the breathy sound of ق, ط and ش. The voice may sound slightly muffled.")
                 .footnoteStyle()
         }
     }
@@ -151,34 +152,32 @@ struct ReadingSettingsSection: View {
     var body: some View {
         Section {
             DiacritizerPicker(selection: $settings.diacritizer)
+        } header: {
+            Text("Reading").headerStyle()
+        } footer: {
+            Text("Barq is many times faster than Rawi, the default diacritizer. Diacritics that you type are always kept.")
+                .footnoteStyle()
+        }
+        Section {
             Toggle("Read Emoji and Symbols", isOn: $settings.readEmojis)
-            Toggle(isOn: $settings.pausalEnding) {
-                LabeledExplanation(title: "Pausal Form at Sentence End",
-                                   detail: "Reads the last word of each sentence in its pausal form (waqf).")
-            }
-            Toggle(isOn: $settings.fullCaseEndings) {
-                LabeledExplanation(title: "Full Case Endings",
-                                   detail: "Reads every case ending, as in classical recitation. When this is off, case endings inside a phrase are dropped, as in everyday reading.")
-            }
-            Picker(selection: $settings.mixedPriority) {
+            Toggle("Pausal Form at Sentence End", isOn: $settings.pausalEnding)
+            Toggle("Full Case Endings", isOn: $settings.fullCaseEndings)
+            Toggle("Trim Leading Silence", isOn: $settings.trimLeadingSilence)
+        } footer: {
+            Text("When Full Case Endings is on, every case ending is pronounced, as in classical Arabic.")
+                .footnoteStyle()
+        }
+        Section {
+            Picker("Mixed Arabic and Latin Text", selection: $settings.mixedPriority) {
                 Text("Automatic").tag(ArabicPipeline.MixedPriority.auto)
                 Text("Prefer Arabic").tag(ArabicPipeline.MixedPriority.arabic)
                 Text("Prefer Secondary Voice").tag(ArabicPipeline.MixedPriority.secondary)
-            } label: {
-                LabeledExplanation(title: "Mixed Arabic and Latin Text", detail: mixedDetail)
             }
             #if os(iOS)
             .pickerStyle(.navigationLink)
             #endif
-            Toggle(isOn: $settings.trimLeadingSilence) {
-                LabeledExplanation(title: "Trim Leading Silence",
-                                   detail: "Shortens the silence before speech to 5 milliseconds, so speech starts sooner.")
-            }
-        } header: {
-            Text("Reading")
         } footer: {
-            Text("Rawi is the default diacritizer. Barq 3, by PlanetBlindTech, is many times faster, and in Fasih’s tests it makes fewer mistakes on modern sentences, news and classical text. Diacritics you type yourself are always kept.")
-                .footnoteStyle()
+            Text(mixedDetail).footnoteStyle()
         }
     }
 
@@ -198,17 +197,23 @@ struct VoiceOverSettingsSection: View {
 
     var body: some View {
         Section {
-            LabeledExplanation(title: "Other Languages", detail: detail)
+            Toggle("Rate Boost", isOn: $settings.voiceOverRateBoost)
         } header: {
-            Text("VoiceOver")
+            Text("VoiceOver").headerStyle()
+        } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("When Rate Boost is on, Fasih voices speak 2.5 times faster in VoiceOver and \(SystemNames.spokenContent).")
+                Text(otherLanguages)
+            }
+            .footnoteStyle()
         }
     }
 
-    private var detail: LocalizedStringKey {
+    private var otherLanguages: LocalizedStringKey {
         #if os(macOS)
-        "VoiceOver’s Detect Languages setting decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type."
+        "When Detect Languages is on in VoiceOver, VoiceOver reads other languages with its own voices. When it’s off, Fasih reads them."
         #else
-        "VoiceOver’s Detect Languages setting (in VoiceOver’s Speech settings) decides who reads English, French and other languages. When it is on, VoiceOver switches to its own voice for each language. When it is off, Fasih reads them with its voices for those languages, including what you type."
+        "When Detect Languages is on in VoiceOver Speech settings, VoiceOver reads other languages with its own voices. When it’s off, Fasih reads them."
         #endif
     }
 }
@@ -229,7 +234,7 @@ struct UpdateSettingsSection: View {
                 .disabled(model.updates.checking)
             }
         } header: {
-            Text("Voice Updates")
+            Text("Voice Updates").headerStyle()
         } footer: {
             Text("Fasih checks once a day, when the app opens, for newer versions of the voices you downloaded.")
                 .footnoteStyle()
