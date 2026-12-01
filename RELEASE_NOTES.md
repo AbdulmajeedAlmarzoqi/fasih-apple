@@ -1,5 +1,30 @@
 # Release Notes
 
+## Fasih 2.0 (5)
+
+This update adds Rate Boost for VoiceOver, organizes voices by language, and includes other improvements.
+
+### VoiceOver
+
+- Rate Boost makes Fasih voices speak 2.5 times faster in VoiceOver and Read & Speak
+- Voice quality settings, such as Clarity and Breathiness, apply to VoiceOver immediately
+
+### Voices
+
+- Installed voices and the Voice Store are organized by language
+- Search lets you find a language or a voice in your voices and in the Voice Store
+- Voice filters are available within each language in the Voice Store
+- Voice descriptions appear with each voice and are read by VoiceOver
+
+### Settings
+
+- Simplified settings with clearer descriptions
+- Improved layout at larger text sizes
+
+### Share Your Feedback
+
+Help shape Fasih before its official release on the App Store. Send your feedback and suggestions from the TestFlight app, or take a screenshot while using Fasih and send it with your comments.
+
 ## Fasih 2.0 (4)
 
 Fasih 2.0 introduces premium voices made from real recorded speech, a redesigned Voices screen with the new Voice Store, and the Barq 3 diacritizer. This update also includes the following improvements and bug fixes:
@@ -47,6 +72,31 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 ---
 
 # ملاحظات الإصدار
+
+## فصيح 2.0 (5)
+
+يضيف هذا التحديث ميزة التسريع الإضافي إلى التعليق الصوتي، وينظِّم الأصوات حسب اللغة، ويتضمن تحسينات أخرى.
+
+### التعليق الصوتي
+
+- يجعل التسريع الإضافي أصوات فصيح أسرع بمرتين ونصف في التعليق الصوتي و«القراءة والنطق»
+- تُطبَّق إعدادات جودة الصوت، مثل الوضوح والنَّفَس، على التعليق الصوتي فورًا
+
+### الأصوات
+
+- تُنظَّم الأصوات المثبَّتة ومتجر الأصوات حسب اللغة
+- يتيح البحث العثور على لغة أو صوت في أصواتك وفي متجر الأصوات
+- تتوفر فلاتر الأصوات داخل كل لغة في متجر الأصوات
+- يظهر وصف كل صوت مع معلوماته، ويقرؤه التعليق الصوتي
+
+### الإعدادات
+
+- إعدادات مبسَّطة بأوصاف أوضح
+- تحسين العرض مع أحجام النص الكبيرة
+
+### شاركنا رأيك
+
+يسعدنا أن تشارك في تطوير فصيح قبل إطلاقه رسميًا على App Store. أرسل ملاحظاتك واقتراحاتك من تطبيق TestFlight، أو التقط لقطة شاشة أثناء استخدام فصيح وأرسلها مع تعليقك.
 
 ## فصيح 2.0 (4)
 
