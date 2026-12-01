@@ -92,6 +92,17 @@ public final class VoiceLibrary: @unchecked Sendable {
     public static let shared = VoiceLibrary()
     let paths = FasihPaths.shared
     private let lock = NSLock()
+    private var writeLocks: [String: NSLock] = [:]
+
+    /// The lock held while a voice is written for some quality settings.
+    private func writeLock(for voice: String) -> NSLock {
+        lock.lock()
+        defer { lock.unlock() }
+        if let l = writeLocks[voice] { return l }
+        let l = NSLock()
+        writeLocks[voice] = l
+        return l
+    }
 
     struct Catalog: Codable {
         struct Bundled: Codable { var id, name, name_ar, gender, language, description: String }
@@ -131,7 +142,7 @@ public final class VoiceLibrary: @unchecked Sendable {
     /// "Arabic" → "ar", "English" → "en", "Brazilian-Portuguese"... by the language's English name.
     public static func code(forLanguageName name: String) -> String? {
         // RHVoice's names that are not a language's plain English name
-        let known = ["arabic": "ar", "english": "en", "french": "fr", "brazilian-portuguese": "pt"]
+        let known = ["arabic": "ar", "english": "en", "french": "fr", "brazilian-portuguese": "pt", "azerbaijan": "az", "setswana": "tn"]
         let lower = name.lowercased()
         if let code = known[lower] { return code }
         let english = Locale(identifier: "en")
@@ -186,12 +197,15 @@ public final class VoiceLibrary: @unchecked Sendable {
         if voice.isPremium { return source(of: voice).appendingPathComponent("data") }
         if voice.bundled && quality == VoiceQuality() { return source(of: voice) }
         let out = paths.builtVoices.appendingPathComponent(voice.name)
-        let pack = voice.bundled ? Self.bundledAsPack(source(of: voice)) : source(of: voice)
         if VoiceWriter.isCurrent(output: out, quality: quality, packVersion: voice.version) { return out }
         guard write else { return voice.bundled ? source(of: voice) : nil }
-        lock.lock()
-        defer { lock.unlock() }
+        // one writer per voice; voices are written side by side (`prepareAll`)
+        let writing = writeLock(for: voice.name)
+        writing.lock()
+        defer { writing.unlock() }
+        if VoiceWriter.isCurrent(output: out, quality: quality, packVersion: voice.version) { return out }
         do {
+            let pack = voice.bundled ? Self.bundledAsPack(source(of: voice)) : source(of: voice)
             try VoiceWriter.write(pack: pack, output: out, quality: quality, packVersion: voice.version)
             paths.unprotect(out, recursive: true)
             return out
@@ -220,9 +234,13 @@ public final class VoiceLibrary: @unchecked Sendable {
         return tmp
     }
 
-    /// Writes every voice for these settings (the add-on does it 1.5 s after the last change).
+    /// Writes every voice for these settings, side by side: tens of milliseconds, a little
+    /// more when Breathiness, Sharpening or Consonant Repair changed.
     public func prepareAll(quality: VoiceQuality) {
-        for v in allVoices where !v.isPremium { _ = engineFolder(for: v, quality: quality) }
+        let voices = allVoices.filter { !$0.isPremium }
+        DispatchQueue.concurrentPerform(iterations: voices.count) { i in
+            _ = engineFolder(for: voices[i], quality: quality)
+        }
     }
 
     /// Whether any voice can take Sharpening (its patch built in): the setting is shown only then.

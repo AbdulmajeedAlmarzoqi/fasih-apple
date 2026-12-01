@@ -1,0 +1,114 @@
+import FasihEngine
+@testable import FasihKit
+import Foundation
+import XCTest
+
+/// What the settings change in the system's speech (VoiceOver, Spoken Content): rate boost,
+/// and the quality settings the engine speaks with.
+final class SystemSettingsTests: XCTestCase {
+    override class func setUp() {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        FasihPaths.overrideBundleData = root.appendingPathComponent("Resources")
+        FasihPaths.overrideSupport = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-tests-\(UUID().uuidString)")
+    }
+
+    /// Settings written by an older version keep working: no VoiceOver rate boost, and the
+    /// quality they chose is the one spoken with.
+    func testOlderSettingsDecode() throws {
+        var old = FasihSettings()
+        old.quality.clarity = 70
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(old)) as! [String: Any]
+        json.removeValue(forKey: "voiceOverRateBoost")
+        json.removeValue(forKey: "preparedQuality")
+        let s = try JSONDecoder().decode(FasihSettings.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertFalse(s.voiceOverRateBoost)
+        XCTAssertNil(s.preparedQuality)
+        XCTAssertEqual(s.engineQuality.clarity, 70)
+    }
+
+    /// Until the voices are written for new quality settings, the engine keeps the old ones.
+    func testEngineQualityIsThePreparedOne() {
+        var s = FasihSettings()
+        s.preparedQuality = VoiceQuality()
+        s.quality.breathiness = .low
+        XCTAssertEqual(s.engineQuality, VoiceQuality())
+        s.preparedQuality = s.quality
+        XCTAssertEqual(s.engineQuality.breathiness, .low)
+    }
+
+    /// The engine (VoiceOver's included) speaks with the voices written for `engineQuality`:
+    /// a new Clarity does not reach it until the voices are written for it, then does.
+    func testEngineUsesTheVoicesWrittenForItsQuality() throws {
+        let built = FasihPaths.shared.builtVoices.appendingPathComponent("Aseel")
+        try? FileManager.default.removeItem(at: built)
+        var s = FasihSettings()
+        s.quality.clarity = 80
+        s.preparedQuality = VoiceQuality()
+        _ = try XCTUnwrap(SynthesisHost.shared.currentEngine(settings: s))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: built.path), "the default voices, from the bundle")
+        s.preparedQuality = s.quality
+        _ = try XCTUnwrap(SynthesisHost.shared.currentEngine(settings: s))
+        XCTAssertTrue(VoiceWriter.isCurrent(output: built, quality: s.quality), "the voice written for Clarity 80")
+    }
+
+    /// A change of Clarity or the modulation postfilter rewrites small files only, so it is
+    /// applied at once; Breathiness rewrites the model. All voices are written in milliseconds.
+    func testQualityChangesAreQuick() throws {
+        let lib = VoiceLibrary.shared
+        let aseel = try XCTUnwrap(lib.allVoices.first { $0.name == "Aseel" })
+        let model = FasihPaths.shared.builtVoices.appendingPathComponent("Aseel/24000/voice.data")
+        func inode() -> Int? { (try? FileManager.default.attributesOfItem(atPath: model.path)[.systemFileNumber]) as? Int }
+        var q = VoiceQuality()
+        q.clarity = 30
+        lib.prepareAll(quality: q)
+        let first = try XCTUnwrap(inode())
+        q.clarity = 90
+        q.modulationPostfilter = false
+        let start = Date()
+        lib.prepareAll(quality: q)
+        let ms = Date().timeIntervalSince(start) * 1000
+        print("[quality] clarity change: \(String(format: "%.1f", ms)) ms for every voice")
+        XCTAssertEqual(inode(), first, "the model is kept")
+        XCTAssertTrue(VoiceWriter.isCurrent(output: model.deletingLastPathComponent().deletingLastPathComponent(), quality: q, packVersion: aseel.version))
+        let params = try String(contentsOf: model.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("voice.params"), encoding: .utf8)
+        XCTAssertTrue(params.contains("beta=0.540"), params)
+        XCTAssertLessThan(ms, 100)
+        q.breathiness = .low
+        lib.prepareAll(quality: q)
+        XCTAssertNotEqual(inode(), first, "a new model for Breathiness")
+    }
+
+    func testRateBoostParams() {
+        var s = FasihSettings()
+        XCTAssertEqual(s.speakOptions(forSystem: true).params, SynthParams())
+        s.voiceOverRateBoost = true
+        let p = s.speakOptions(forSystem: true).params
+        XCTAssertEqual(p.relativeRate, SynthParams.rateBoostFactor)
+        XCTAssertTrue(p.dontClipRate)
+        // the app's own rate boost is a setting of its own
+        XCTAssertFalse(s.speakOptions(forSystem: false).params.dontClipRate)
+    }
+
+    final class Samples: SpeechSink {
+        var count = 0
+        func write(_ samples: [Int16]) { count += samples.count }
+        func mark(_ name: String) {}
+    }
+
+    /// With rate boost, VoiceOver's request at its own rate is spoken in well under half the time.
+    func testRateBoostSpeaksFaster() throws {
+        let ssml = #"<speak><prosody rate="150%">ذهب الطالب إلى المكتبة ليقرأ كتابًا جديدًا عن تاريخ العلوم.</prosody></speak>"#
+        func samples(boost: Bool) throws -> Int {
+            var s = FasihSettings()
+            s.voiceOverRateBoost = boost
+            let engine = try XCTUnwrap(SynthesisHost.shared.currentEngine(settings: s))
+            let sink = Samples()
+            engine.speak(SSMLReader.read(ssml), primary: "Aseel", options: s.speakOptions(forSystem: true), sink: sink, cancel: CancelToken())
+            return sink.count
+        }
+        let normal = try samples(boost: false), boosted = try samples(boost: true)
+        print("[rate boost] \(normal) -> \(boosted) samples")
+        XCTAssertGreaterThan(boosted, 0)
+        XCTAssertLessThan(Double(boosted) / Double(normal), 0.6)
+    }
+}

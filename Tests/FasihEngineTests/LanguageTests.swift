@@ -55,7 +55,9 @@ final class LanguageTests: XCTestCase {
         let voices = SystemVoices.providerVoices()
         XCTAssertFalse(voices.isEmpty)
         for v in voices {
+            // listed under Arabic (World), as Apple's Arabic voices, and reading every variety
             XCTAssertEqual(v.primaryLanguages, ["ar-001"])
+            XCTAssertTrue(v.supportedLanguages.contains("ar-SA"))
             XCTAssertTrue((v.primaryLanguages + v.supportedLanguages).allSatisfy { $0.hasPrefix("ar") }, "\(v.supportedLanguages)")
         }
     }

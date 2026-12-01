@@ -16,8 +16,16 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     public var pitch: Int = 50
     public var volume: Int = 50
     public var rateBoost = false
+    /// Rate boost for the system's speech (VoiceOver, Spoken Content): VoiceOver's rate,
+    /// whatever it is set to, times 2.5.
+    public var voiceOverRateBoost = false
     /// Clarity, Breathiness, Sharpening, Consonant repair, Modulation postfilter.
     public var quality = VoiceQuality()
+    /// The quality settings the voices on disk are written for. The app writes the voices a
+    /// moment after `quality` changes; until it has, the engine (VoiceOver's too) keeps
+    /// speaking with the voices as they were, instead of loading half-written ones or none.
+    /// Nil in settings written by older versions: `quality` is used.
+    public var preparedQuality: VoiceQuality?
     /// Read emojis and symbols by name.
     public var readEmojis = true
     /// Pausal ending (waqf) at the end of sentences.
@@ -52,7 +60,9 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         pitch = v(.pitch, d.pitch)
         volume = v(.volume, d.volume)
         rateBoost = v(.rateBoost, d.rateBoost)
+        voiceOverRateBoost = v(.voiceOverRateBoost, d.voiceOverRateBoost)
         quality = v(.quality, d.quality)
+        preparedQuality = (try? c.decodeIfPresent(VoiceQuality.self, forKey: .preparedQuality)) ?? nil
         readEmojis = v(.readEmojis, d.readEmojis)
         pausalEnding = v(.pausalEnding, d.pausalEnding)
         fullCaseEndings = v(.fullCaseEndings, d.fullCaseEndings)
@@ -76,13 +86,17 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         return o
     }
 
+    /// The quality settings the engine speaks with: those the voices are written for.
+    public var engineQuality: VoiceQuality { preparedQuality ?? quality }
+
     /// The engine's options for one utterance; `forSystem` requests carry their own prosody.
     public func speakOptions(forSystem: Bool) -> SpeakOptions {
         var o = SpeakOptions()
         o.secondaryVoice = secondaryVoice
         o.pipeline = pipelineOptions
         o.trimLeadingSilence = trimLeadingSilence
-        o.params = forSystem ? SynthParams() : .nvda(rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost)
+        o.params = forSystem ? .system(rateBoost: voiceOverRateBoost)
+                             : .nvda(rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost)
         return o
     }
 }

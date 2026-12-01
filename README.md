@@ -47,8 +47,9 @@ Tools/              reference harness, golden generator, resource and icon scrip
 ```
 
 The extension is a speech-synthesis audio unit (`ausp`, extension point `com.apple.AudioUnit`).
-It lists Fasih's Arabic voices (primary language `ar-001`, and English and French as
-supported languages so mixed text stays in one voice, as in NVDA), turns the system's SSML
+It lists Fasih's Arabic voices (primary language `ar-001`, Arabic (World), as Apple's Arabic
+voices, with the regional varieties as supported languages; VoiceOver's Detect Languages decides who reads other
+languages), turns the system's SSML
 into NVDA-style speech commands, runs the driver logic, and hands 24 kHz audio to the system,
 waiting for real samples rather than padding silence, and reporting SSML marks.
 

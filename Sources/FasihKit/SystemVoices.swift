@@ -19,8 +19,12 @@ public enum SystemVoices {
         return VoiceLibrary.shared.arabicVoices.first { $0.id == id }
     }
 
-    /// Arabic as Apple's own Arabic voices are filed (ar-001), plus the regional codes the
-    /// system may ask for.
+    /// The language Fasih's voices are filed under: Arabic (World), as Apple's own Arabic
+    /// voices are (Maged, Laila, Mariam, Tarik). A voice's language is a BCP 47 code whose
+    /// region is its variety, and the system lists voices under it.
+    static let primary = "ar-001"
+
+    /// Arabic in every variety the system may ask for, read without switching voice.
     static let arabic = ["ar-001", "ar", "ar-SA", "ar-AE", "ar-EG", "ar-JO", "ar-KW", "ar-LB", "ar-MA", "ar-QA",
                          "ar-SY", "ar-IQ", "ar-BH", "ar-OM", "ar-YE", "ar-DZ", "ar-TN", "ar-LY", "ar-SD", "ar-PS"]
 
@@ -37,7 +41,7 @@ public enum SystemVoices {
         return library.arabicVoices.map { v in
             let name = ar ? "\(v.nameArabic) (فصيح)" : "\(v.name) (Fasih)"
             let p = AVSpeechSynthesisProviderVoice(name: name, identifier: identifier(for: v),
-                                                   primaryLanguages: ["ar-001"], supportedLanguages: arabic)
+                                                   primaryLanguages: [primary], supportedLanguages: arabic)
             p.gender = v.isFemale ? .female : .male
             p.version = v.version ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
             p.voiceSize = Int64(library.size(of: v))

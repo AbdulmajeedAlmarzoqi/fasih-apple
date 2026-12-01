@@ -44,7 +44,7 @@ final class UpdateChecker {
     /// if it is closed).
     func updatePacks(model: AppModel) {
         updating = true
-        for p in packUpdates { model.voiceStore.install(p, quality: model.settings.quality) }
+        for p in packUpdates { model.voiceStore.install(p, quality: model.settings.engineQuality) }
     }
 
     /// The update screen was closed.

@@ -32,10 +32,13 @@ public final class SynthesisHost: @unchecked Sendable {
         return p
     }
 
-    /// The engine for the current voices and settings (created again if they changed).
+    /// The engine for the current voices and settings (created again if they changed), with
+    /// the quality settings the voices are written for (`engineQuality`): a change of Clarity
+    /// or Breathiness reaches VoiceOver once the app has written the voices for it.
     public func currentEngine(settings: FasihSettings) -> SpeechEngine? {
         let library = VoiceLibrary.shared
-        let gen = library.generation(quality: settings.quality)
+        let quality = settings.engineQuality
+        let gen = library.generation(quality: quality)
         stateLock.lock()
         if let engine, gen == generation {
             stateLock.unlock()
@@ -43,7 +46,7 @@ public final class SynthesisHost: @unchecked Sendable {
         }
         stateLock.unlock()
         let pipeline = textPipeline()
-        let paths = library.resourcePaths(quality: settings.quality)
+        let paths = library.resourcePaths(quality: quality)
         let started = Date()
         let e = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: paths, pipeline: pipeline)
         log.notice("engine created in \(Int(Date().timeIntervalSince(started) * 1000)) ms with \(e?.voices.count ?? 0) voices")

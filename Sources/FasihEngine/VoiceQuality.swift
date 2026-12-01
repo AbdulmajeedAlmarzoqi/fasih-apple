@@ -66,25 +66,33 @@ public enum VoiceWriter {
     }
 
     /// `_write_voice`: base model + patches -> voice.data, voice.params, ms_gain.txt.
-    /// Every file is replaced in one step, so a voice is never left half written.
+    /// Every file is replaced in one step, so a voice is never left half written. The model
+    /// (voice.data) is written only when Breathiness, Sharpening, Consonant Repair or the
+    /// pack changed: Clarity and the modulation postfilter rewrite small files only, so a
+    /// change of them reaches the voices at once.
     public static func write(pack: URL, output: URL, quality: VoiceQuality, packVersion: String? = nil) throws {
         let fm = FileManager.default
         let variants = pack.appendingPathComponent("variants")
         let base = variants.appendingPathComponent("base.data")
         guard fm.fileExists(atPath: base.path) else { throw WriteError.missingBase(base) }
-        var data = try Data(contentsOf: base)
         var patches: [String] = []
         if quality.breathiness != .natural { patches.append(quality.breathiness.rawValue + ".patch") }
         if quality.sharpening { patches.append("sharp.patch") }
         if quality.consonantRepair { patches.append("repair.patch") }  // last: it also covers spectra Sharpening changed
-        for name in patches {
-            let url = variants.appendingPathComponent(name)
-            guard let patch = try? Data(contentsOf: url) else { continue }
-            try apply(patch: patch, to: &data, source: url)
-        }
         let d24 = output.appendingPathComponent("24000")
-        try fm.createDirectory(at: d24, withIntermediateDirectories: true)
-        try data.write(to: d24.appendingPathComponent("voice.data"), options: .atomic)
+        let model = d24.appendingPathComponent("voice.data"), modelStamp = d24.appendingPathComponent("model.txt")
+        let wanted = patches.joined(separator: ",") + (packVersion.map { "|pack=\($0)" } ?? "")
+        if (try? String(contentsOf: modelStamp, encoding: .utf8)) != wanted || !fm.fileExists(atPath: model.path) {
+            var data = try Data(contentsOf: base)
+            for name in patches {
+                let url = variants.appendingPathComponent(name)
+                guard let patch = try? Data(contentsOf: url) else { continue }
+                try apply(patch: patch, to: &data, source: url)
+            }
+            try fm.createDirectory(at: d24, withIntermediateDirectories: true)
+            try data.write(to: model, options: .atomic)
+            try Data(wanted.utf8).write(to: modelStamp, options: .atomic)
+        }
         var gain = 0.7
         if let g = try? String(contentsOf: variants.appendingPathComponent("gain.txt"), encoding: .utf8),
            let v = Double(g.trimmingCharacters(in: .whitespacesAndNewlines)) { gain = v }

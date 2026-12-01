@@ -68,11 +68,26 @@ public struct SynthParams: Equatable, Sendable {
         p.absolutePitch = Double(pitch) / 50 - 1
         p.absoluteVolume = Double(volume) / 50 - 1
         if rateBoost {
-            p.relativeRate = 2.5
+            p.relativeRate = rateBoostFactor
             p.dontClipRate = true
         }
         return p
     }
+
+    /// For the system's requests (VoiceOver, Spoken Content, other apps): their own rate,
+    /// pitch and volume come with each request; rate boost multiplies that rate, as the
+    /// add-on's rate boost multiplies NVDA's.
+    public static func system(rateBoost: Bool) -> SynthParams {
+        var p = SynthParams()
+        if rateBoost {
+            p.relativeRate = rateBoostFactor
+            p.dontClipRate = true
+        }
+        return p
+    }
+
+    /// The add-on's rate boost: every rate times 2.5.
+    public static let rateBoostFactor = 2.5
 }
 
 /// Fasih's speech engine: the add-on's synth driver (`patch_driver.py` over RHVoice's NVDA

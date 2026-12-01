@@ -26,18 +26,32 @@ final class AppModel {
     let voiceStore = VoiceStore()
     let updates = UpdateChecker()
 
-    /// The settings; every change is saved for the extension at once. Quality settings
-    /// (which rewrite voice files) are applied 1.5 s after the last change, as in the add-on,
-    /// so several quick changes give one write.
+    /// The settings; every change is saved for the extension at once, so what VoiceOver says
+    /// next (the new value itself) is spoken with it. A change of voice quality first writes
+    /// the voices for it, side by side (tens of milliseconds), and is saved with them ready
+    /// (`preparedQuality`).
     var settings: FasihSettings {
         didSet {
             guard settings != oldValue else { return }
-            SettingsStore.shared.save(settings)
-            if settings.quality != oldValue.quality { scheduleQuality() }
-            if settings.diacritizer != oldValue.diacritizer || settings.voice != oldValue.voice
-                || settings.secondaryVoice != oldValue.secondaryVoice {
-                SynthesisHost.shared.preload(voice: settings.voice)
+            if settings.preparedQuality != settings.quality {
+                VoiceLibrary.shared.prepareAll(quality: settings.quality)
+                let commits = self.commits
+                settings.preparedQuality = settings.quality
+                // the assignment runs this observer again (Observation), which saved it
+                if self.commits != commits { return }
             }
+            commit(from: oldValue)
+        }
+    }
+
+    @ObservationIgnored private var commits = 0
+
+    private func commit(from old: FasihSettings) {
+        commits += 1
+        SettingsStore.shared.save(settings)
+        if settings.diacritizer != old.diacritizer || settings.voice != old.voice
+            || settings.secondaryVoice != old.secondaryVoice || settings.engineQuality != old.engineQuality {
+            SynthesisHost.shared.preload(voice: settings.voice)
         }
     }
 
@@ -52,8 +66,6 @@ final class AppModel {
         didSet { if dictionary != oldValue { PronunciationDictionary.shared.save(dictionary) } }
     }
 
-    private(set) var applyingQuality = false
-    private var qualityTask: Task<Void, Never>?
     /// The engine's voices (for the secondary-voice choice), refreshed when voices change.
     private(set) var engineVoices: [EngineVoice] = []
 
@@ -62,7 +74,18 @@ final class AppModel {
         dictionary = PronunciationDictionary.shared.entries
         // a bundled voice moved to a download in an earlier version, or a removed pack
         if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == settings.voice }) { settings.voice = "Aseel" }
+        // voices not yet written for the quality chosen (settings from a version without
+        // `preparedQuality`, or voices removed): written off the main thread
+        if settings.preparedQuality != settings.quality {
+            let quality = settings.quality
+            Task { [weak self] in
+                await Task.detached(priority: .userInitiated) { VoiceLibrary.shared.prepareAll(quality: quality) }.value
+                guard let self, self.settings.quality == quality else { return }
+                self.settings.preparedQuality = quality
+            }
+        }
         SynthesisHost.shared.preload(voice: settings.voice)
+        Self.declareVoicesAfterUpdate()
         refreshEngineVoices()
     }
 
@@ -77,19 +100,15 @@ final class AppModel {
     /// Voices that can read non-Arabic text (Bdl, Elise, Evan, catalogue voices).
     var secondaryChoices: [EngineVoice] { engineVoices.filter { !$0.isArabic } }
 
-    private func scheduleQuality() {
-        qualityTask?.cancel()
-        let quality = settings.quality
-        qualityTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1.5))
-            guard !Task.isCancelled, let self else { return }
-            self.applyingQuality = true
-            await Task.detached(priority: .userInitiated) {
-                VoiceLibrary.shared.prepareAll(quality: quality)
-            }.value
-            self.applyingQuality = false
-            SynthesisHost.shared.preload(voice: self.settings.voice)
-        }
+    /// The first time a new build opens, the system is asked to read Fasih's voices again, so
+    /// what changed in how they are offered (a name, a language) shows in VoiceOver's and
+    /// Spoken Content's voice lists.
+    private static func declareVoicesAfterUpdate() {
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        let key = "voicesDeclaredForBuild"
+        guard UserDefaults.standard.string(forKey: key) != build else { return }
+        AVSpeechSynthesisProviderVoice.updateSpeechVoices()
+        UserDefaults.standard.set(build, forKey: key)
     }
 
     /// Called after voices are installed or removed.
@@ -103,6 +122,8 @@ final class AppModel {
     func resetSpeechSettings() {
         var s = FasihSettings()
         s.voice = settings.voice
+        // the voices stay as written until they are written again for the default quality
+        s.preparedQuality = settings.engineQuality
         s.checkForUpdatesAutomatically = settings.checkForUpdatesAutomatically
         s.lastUpdateCheck = settings.lastUpdateCheck
         settings = s
