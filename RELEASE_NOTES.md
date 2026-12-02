@@ -1,5 +1,45 @@
 # Release Notes
 
+## Fasih 2.0 (6)
+
+This update adds Rate Boost for VoiceOver, organizes voices by language, brings a redesigned Voices experience to Mac, and makes voice downloads more reliable.
+
+### VoiceOver
+
+- Rate Boost makes Fasih voices speak 2.5 times faster in VoiceOver and Read & Speak
+- Voice quality settings, such as Clarity and Breathiness, apply to VoiceOver immediately
+
+### Voices
+
+- Installed voices and the Voice Store are organized by language
+- Search lets you find a language or a voice in your voices and in the Voice Store
+- Voice filters are available within each language in the Voice Store
+- Voice descriptions appear with each voice and are read by VoiceOver
+
+### Mac
+
+- Voices and the Voice Store each have their own place in the sidebar, with languages listed beside their voices
+- Search and filters are in the toolbar
+- Double-click a voice to play its sample, press Delete to delete a downloaded voice, or Control-click a voice for more options
+- VoiceOver reads the name of each language and voice first, and each button includes the name of its voice, such as "Play Sample, Aseel"
+- VoiceOver settings have their own tab in Settings
+
+### Downloads
+
+- Downloads continue where they stopped after the connection is interrupted, instead of starting over
+- Without an internet connection, downloads wait and continue automatically when the connection returns
+- On iPhone and iPad, a download that stops when you leave Fasih continues when you return
+- On Mac, several voices can download at the same time without slowing down Fasih
+
+### Settings
+
+- Simplified settings with clearer descriptions
+- Improved layout at larger text sizes
+
+### Share Your Feedback
+
+Help shape Fasih before its official release on the App Store. Send your feedback and suggestions from the TestFlight app, or take a screenshot while using Fasih and send it with your comments.
+
 ## Fasih 2.0 (5)
 
 This update adds Rate Boost for VoiceOver, organizes voices by language, and includes other improvements.
@@ -72,6 +112,46 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 ---
 
 # ملاحظات الإصدار
+
+## فصيح 2.0 (6)
+
+يضيف هذا التحديث ميزة التسريع الإضافي إلى التعليق الصوتي، وينظِّم الأصوات حسب اللغة، ويقدِّم تصميمًا جديدًا للأصوات على Mac، ويجعل تنزيل الأصوات أكثر موثوقية.
+
+### التعليق الصوتي
+
+- يجعل التسريع الإضافي أصوات فصيح أسرع بمرتين ونصف في التعليق الصوتي و«القراءة والنطق»
+- تُطبَّق إعدادات جودة الصوت، مثل الوضوح والنَّفَس، على التعليق الصوتي فورًا
+
+### الأصوات
+
+- تُنظَّم الأصوات المثبَّتة ومتجر الأصوات حسب اللغة
+- يتيح البحث العثور على لغة أو صوت في أصواتك وفي متجر الأصوات
+- تتوفر فلاتر الأصوات داخل كل لغة في متجر الأصوات
+- يظهر وصف كل صوت مع معلوماته، ويقرؤه التعليق الصوتي
+
+### Mac
+
+- لكلٍّ من الأصوات ومتجر الأصوات مكانه في الشريط الجانبي، وتظهر اللغات بجانب أصواتها
+- البحث والفلاتر في شريط الأدوات
+- انقر مرتين على صوت لتشغيل عينته، واضغط Delete لحذف صوت منزَّل، وانقر مع الضغط على مفتاح Control لمزيد من الخيارات
+- يقرأ التعليق الصوتي اسم كل لغة وكل صوت أولًا، ويحمل كل زر اسم صوته، مثل «تشغيل عينة، أصيل»
+- لإعدادات التعليق الصوتي علامة تبويب خاصة في الإعدادات
+
+### التنزيل
+
+- يُستأنف التنزيل من حيث توقف عند انقطاع الاتصال، بدلًا من أن يبدأ من جديد
+- عند عدم توفر اتصال بالإنترنت، ينتظر التنزيل ويُستأنف تلقائيًا عند عودة الاتصال
+- على iPhone وiPad، يُستأنف التنزيل الذي توقف عند مغادرة فصيح بمجرد العودة إليه
+- على Mac، يمكن تنزيل عدة أصوات في الوقت نفسه دون أن يتباطأ فصيح
+
+### الإعدادات
+
+- إعدادات مبسَّطة بأوصاف أوضح
+- تحسين العرض مع أحجام النص الكبيرة
+
+### شاركنا رأيك
+
+يسعدنا أن تشارك في تطوير فصيح قبل إطلاقه رسميًا على App Store. أرسل ملاحظاتك واقتراحاتك من تطبيق TestFlight، أو التقط لقطة شاشة أثناء استخدام فصيح وأرسلها مع تعليقك.
 
 ## فصيح 2.0 (5)
 

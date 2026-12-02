@@ -44,6 +44,7 @@
 		50C2BA46BBCF55AB254A37A7 /* ListenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4DAE2D716CA805D7B915FC /* ListenView.swift */; };
 		53FA20F37D1439B4CFC86475 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = D5178F28868753AC614B48E5 /* Models */; };
 		578887253F92A37C69FF2EA2 /* Tabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = D739FC3237CE8B4E1CE728F2 /* Tabs.swift */; };
+		5E7BE5A4594A2FFDA9684453 /* MacVoicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4C83061045163A061496546 /* MacVoicesView.swift */; };
 		5F69049C9B8947C9657AC1DF /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EC0121D2269C7DEEB382ED89 /* AudioToolbox.framework */; };
 		61F9A8F7DEFE93FF0CB8ABD5 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 527F8C5396987FC9CA7FAA54 /* PrivacyInfo.xcprivacy */; };
 		625EAA9AAB1C9179D0B662E9 /* SpeakButtonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1321565A0132A0CEEA314A7 /* SpeakButtonTests.swift */; };
@@ -85,6 +86,7 @@
 		E92723ADC3C88762B0048F4D /* DeviceInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63147522A932CDDA7CF30CC /* DeviceInfo.swift */; };
 		EAC59EACE14E123FEF98F42C /* FasihApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C470403285811723081FE0E5 /* FasihApp.swift */; };
 		EC2BA41266CB2733002FFA52 /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D87804D8DE1CABA26DF4F3 /* ScreenshotTests.swift */; };
+		EF08DC5DE0463D3724456E22 /* MacVoicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4C83061045163A061496546 /* MacVoicesView.swift */; };
 		F2FE4D8C87D1B10EA7B712E1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = DBBFAB0F4F539D496078D758 /* PrivacyInfo.xcprivacy */; };
 		F547756BEA3090F79E8D205E /* AccessibilityAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB7AB842009161291AFE9BEF /* AccessibilityAuditTests.swift */; };
 		F67BF241147973E927496C48 /* DictionaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37750A0E639D6E5964EB5978 /* DictionaryView.swift */; };
@@ -195,6 +197,7 @@
 		E38D39696CF5A3EA1CFF5113 /* AccessibilityActionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityActionsTests.swift; sourceTree = "<group>"; };
 		EB6743A907F078746382DF88 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
 		EC0121D2269C7DEEB382ED89 /* AudioToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AudioToolbox.framework; path = System/Library/Frameworks/AudioToolbox.framework; sourceTree = SDKROOT; };
+		F4C83061045163A061496546 /* MacVoicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacVoicesView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -337,6 +340,7 @@
 				41FB91554F88C780FE32EB9A /* DiacritizeView.swift */,
 				37750A0E639D6E5964EB5978 /* DictionaryView.swift */,
 				1D4DAE2D716CA805D7B915FC /* ListenView.swift */,
+				F4C83061045163A061496546 /* MacVoicesView.swift */,
 				51BEFA34F75B6EE866FCD9D2 /* PrivacyPolicyView.swift */,
 				9E9DAC8F30A968D512A91345 /* RootView.swift */,
 				2099196E8574DABE67766B95 /* SettingsView.swift */,
@@ -636,6 +640,7 @@
 				33DE66D6D541209E7F8BC090 /* Downloader.swift in Sources */,
 				EAC59EACE14E123FEF98F42C /* FasihApp.swift in Sources */,
 				E647D35F3A3299F4B206073D /* ListenView.swift in Sources */,
+				EF08DC5DE0463D3724456E22 /* MacVoicesView.swift in Sources */,
 				0B00CEF2E53FE60C05D12243 /* PrivacyPolicyView.swift in Sources */,
 				C1E090091D0AD0BD770684D6 /* RootView.swift in Sources */,
 				FA9D257A2CA4B0C5C3C9E150 /* SelfTest.swift in Sources */,
@@ -666,6 +671,7 @@
 				3CB87AE66566A413FB1377D0 /* Downloader.swift in Sources */,
 				499A3DFF7E51B0F4525BCD14 /* FasihApp.swift in Sources */,
 				50C2BA46BBCF55AB254A37A7 /* ListenView.swift in Sources */,
+				5E7BE5A4594A2FFDA9684453 /* MacVoicesView.swift in Sources */,
 				378A90FFE4DE5495D1149131 /* PrivacyPolicyView.swift in Sources */,
 				233A50FEA05446568F37BCD5 /* RootView.swift in Sources */,
 				110A52D181E1E460E84A6610 /* SelfTest.swift in Sources */,
@@ -795,7 +801,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = JLNFD3HP3G;
@@ -941,7 +947,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = JLNFD3HP3G;
