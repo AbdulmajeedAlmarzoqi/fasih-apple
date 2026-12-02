@@ -39,6 +39,7 @@ struct PrivacyPolicyView: View {
         .navigationTitle("Privacy Policy")
         #if os(macOS)
         .listStyle(.inset)
+        .accessibilityLabel(Text("Privacy Policy"))
         #endif
     }
 }

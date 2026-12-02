@@ -2,15 +2,17 @@ import FasihKit
 import SwiftUI
 
 /// The app's sections: tabs on iPhone, a sidebar on iPad and Mac. On Mac, Settings is the
-/// app's Settings window instead of a section.
+/// app's Settings window instead of a section, and the Voice Store is a section of its own
+/// (on iPhone and iPad it is opened from Voices).
 enum AppSection: String, CaseIterable, Identifiable {
-    case listen, voices, diacritize, dictionary, settings
+    case listen, voices, voiceStore, diacritize, dictionary, settings
     var id: String { rawValue }
 
     var title: LocalizedStringKey {
         switch self {
         case .listen: "Listen"
         case .voices: "Voices"
+        case .voiceStore: "Voice Store"
         case .diacritize: "Diacritize"
         case .dictionary: "Dictionary"
         case .settings: "Settings"
@@ -21,6 +23,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         switch self {
         case .listen: "waveform"
         case .voices: "person.wave.2"
+        case .voiceStore: "arrow.down.circle"
         case .diacritize: "character.textbox"
         case .dictionary: "character.book.closed"
         case .settings: "gearshape"
@@ -31,7 +34,13 @@ enum AppSection: String, CaseIterable, Identifiable {
     var content: some View {
         switch self {
         case .listen: ListenView()
+        #if os(macOS)
+        case .voices: MacVoicesView(mode: .installed)
+        case .voiceStore: MacVoicesView(mode: .store)
+        #else
         case .voices: VoicesView()
+        case .voiceStore: VoiceStoreView()
+        #endif
         case .diacritize: DiacritizeView()
         case .dictionary: DictionaryView()
         case .settings: SettingsView()
@@ -39,7 +48,9 @@ enum AppSection: String, CaseIterable, Identifiable {
     }
 
     #if os(macOS)
-    static let sidebar: [AppSection] = [.listen, .voices, .diacritize, .dictionary]
+    static let sidebar: [AppSection] = [.listen, .voices, .voiceStore, .diacritize, .dictionary]
+    #else
+    static let tabs: [AppSection] = [.listen, .voices, .diacritize, .dictionary, .settings]
     #endif
 }
 
@@ -68,8 +79,12 @@ struct RootView: View {
             List(selection: Binding<AppSection?>(get: { section == .settings ? .listen : section },
                                                  set: { if let s = $0 { section = s } })) {
                 ForEach(AppSection.sidebar) { s in
+                    let updates = s == .voices ? model.voiceStore.updatesAvailable.count : 0
                     Label(s.title, systemImage: s.symbol)
-                        .badge(s == .voices ? model.voiceStore.updatesAvailable.count : 0)
+                        .badge(updates)
+                        // the badge would take the place of the section's name in VoiceOver
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(updates > 0 ? Text("\(Text(s.title)), \(Text("Voice Updates Available"))") : Text(s.title))
                         .tag(s)
                 }
             }
@@ -84,7 +99,7 @@ struct RootView: View {
     #else
     private var content: some View {
         TabView(selection: $section) {
-            ForEach(AppSection.allCases) { s in
+            ForEach(AppSection.tabs) { s in
                 Tab(s.title, systemImage: s.symbol, value: s) {
                     NavigationStack { s.content }
                 }

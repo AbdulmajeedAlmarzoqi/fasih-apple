@@ -9,12 +9,18 @@ import SwiftUI
 /// then every RHVoice voice published for Alexander Linkov's RHVoice Voice Manager.
 @MainActor @Observable
 final class VoiceStore {
-    static let fasihCatalogURL = URL(string: "https://github.com/riadassoum/Fasih/releases/download/voices/voices.json")!
+    static var fasihCatalogURL: URL {
+        #if DEBUG
+        // development builds only: another list of voices, to test downloads against a local server
+        if let s = UserDefaults.standard.string(forKey: "FasihVoiceCatalogURL"), let url = URL(string: s) { return url }
+        #endif
+        return URL(string: "https://github.com/riadassoum/Fasih/releases/download/voices/voices.json")!
+    }
     static let rhvoiceCatalogURL = URL(string: "https://rhvoice.kvark.crazedns.ru/packages-1.18.json")!
 
     enum Phase: Equatable {
         case idle
-        case downloading(Downloader.Progress)
+        case downloading(DownloadProgress)
         case installing
         case failed(String)
     }
@@ -44,7 +50,8 @@ final class VoiceStore {
     }
 
     /// Removes the folders of installs that never finished (".<id>.new"), left by an
-    /// install the app was quit or stopped during. Nothing installs while the app starts.
+    /// install the app was quit or stopped during, and the partial downloads of that time.
+    /// Nothing downloads or installs while the app starts.
     private static func removeUnfinishedInstalls() {
         let fm = FileManager.default
         for folder in [FasihPaths.shared.packs, FasihPaths.shared.catalogVoices] {
@@ -52,6 +59,11 @@ final class VoiceStore {
             where name.hasPrefix(".") && name.hasSuffix(".new") {
                 try? fm.removeItem(at: folder.appendingPathComponent(name))
             }
+        }
+        let tmp = fm.temporaryDirectory
+        for name in (try? fm.contentsOfDirectory(atPath: tmp.path)) ?? []
+        where name.hasPrefix("CFNetworkDownload_") || name.hasPrefix("fasih-") || name.hasPrefix("rhvoice-") {
+            try? fm.removeItem(at: tmp.appendingPathComponent(name))
         }
     }
 
@@ -184,14 +196,13 @@ final class VoiceStore {
             announce(message)
             return
         }
-        phases[pack.id] = .downloading(Downloader.Progress(total: Int64(pack.size)))
+        let progress = DownloadProgress(Downloader.Progress(total: Int64(pack.size)))
+        phases[pack.id] = .downloading(progress)
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-\(pack.id)-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         let id = pack.id
-        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size)], folder: work) { [weak self] p in
-            Task { @MainActor [weak self] in
-                if case .downloading = self?.phases[id] { self?.phases[id] = .downloading(p) }
-            }
+        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size)], folder: work) { p in
+            Task { @MainActor in progress.value = p }
         }
         downloads[id] = d
         Task {
@@ -302,15 +313,14 @@ final class VoiceStore {
     func install(_ voice: CatalogVoice, of lang: CatalogLanguage) {
         let key = catalogKey(lang, voice)
         guard let dataURL = URL(string: voice.dataUrl), let langURL = URL(string: lang.dataUrl) else { return }
-        phases[key] = .downloading(Downloader.Progress())
+        let progress = DownloadProgress(Downloader.Progress())
+        phases[key] = .downloading(progress)
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("rhvoice-\(key)-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         let d = Downloader(items: [.init(key: "data", url: dataURL, md5Base64: voice.dataMd5, expectedSize: nil),
                                    .init(key: "langdata", url: langURL, md5Base64: lang.dataMd5, expectedSize: nil)],
-                           folder: work) { [weak self] p in
-            Task { @MainActor [weak self] in
-                if case .downloading = self?.phases[key] { self?.phases[key] = .downloading(p) }
-            }
+                           folder: work) { p in
+            Task { @MainActor in progress.value = p }
         }
         downloads[key] = d
         Task {
@@ -361,6 +371,15 @@ final class VoiceStore {
     private func announce(_ text: String) {
         AccessibilityNotification.Announcement(text).post()
     }
+}
+
+/// How far a download is. Only what shows it (the voice's row) follows its changes, a few times
+/// a second; the other rows and lists aren't drawn again.
+@MainActor @Observable
+final class DownloadProgress: Equatable {
+    var value: Downloader.Progress
+    init(_ value: Downloader.Progress) { self.value = value }
+    nonisolated static func == (a: DownloadProgress, b: DownloadProgress) -> Bool { a === b }
 }
 
 // MARK: - RHVoice catalogue format (packages-1.18.json)

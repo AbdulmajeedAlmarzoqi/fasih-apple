@@ -122,6 +122,14 @@ AR = {
     "Installed Voices": "الأصوات المثبَّتة",
     "Arabic voices are available to VoiceOver and %@ on this %@. English and French voices read the parts of a text that are not in Arabic.":
         "تتوفر الأصوات العربية للتعليق الصوتي ولميزة %1$@ على %2$@. وتقرأ الأصوات الإنجليزية والفرنسية أجزاء النص غير العربية.",
+    "Arabic voices are available to VoiceOver and %@ on this Mac.":
+        "تتوفر الأصوات العربية للتعليق الصوتي ولميزة %@ على هذا الـ Mac.",
+    "Premium voices are made of real recorded speech and take more space. Compact voices are smaller and quicker to download.":
+        "الأصوات الممتازة مبنية على كلام مسجَّل حقيقي وتشغل مساحة أكبر، أما الأصوات المدمجة فأصغر حجمًا وأسرع تنزيلًا.",
+    "Try Again": "إعادة المحاولة",
+    "Delete…": "حذف…",
+    "%@, %@": "%1$@، %2$@",
+    "Waiting for Network…": "بانتظار الشبكة…",
     "Delete Voice": "حذف الصوت",
     "Delete “%@”?": "هل تريد حذف \"%@\"؟",
     "You can download it again at any time.": "يمكنك تنزيله مرة أخرى في أي وقت.",

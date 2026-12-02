@@ -281,34 +281,40 @@ struct MacSettingsView: View {
         @Bindable var model = model
         TabView {
             Tab("Speech", systemImage: "waveform") {
-                Form {
+                pane("Speech") {
                     VoiceSettingsSection(settings: $model.settings)
                     SpeechSettingsSection(settings: $model.settings)
                     Section {
                         Button("Reset Settings…") { confirmReset = true }
                     }
                 }
-                .formStyle(.grouped)
             }
             Tab("Reading", systemImage: "text.book.closed") {
-                Form {
-                    ReadingSettingsSection(settings: $model.settings)
-                    VoiceOverSettingsSection(settings: $model.settings)
-                }
-                .formStyle(.grouped)
+                pane("Reading") { ReadingSettingsSection(settings: $model.settings) }
             }
             Tab("Voice Quality", systemImage: "slider.horizontal.3") {
-                Form { QualitySettingsSection(settings: $model.settings) }
-                    .formStyle(.grouped)
+                pane("Voice Quality") { QualitySettingsSection(settings: $model.settings) }
+            }
+            Tab("VoiceOver", systemImage: "voiceover") {
+                pane("VoiceOver") { VoiceOverSettingsSection(settings: $model.settings) }
             }
             Tab("Voice Updates", systemImage: "arrow.triangle.2.circlepath") {
-                Form { UpdateSettingsSection(settings: $model.settings) }
-                    .formStyle(.grouped)
+                pane("Voice Updates") { UpdateSettingsSection(settings: $model.settings) }
             }
         }
-        .scenePadding()
-        .frame(width: 560, height: 520)
         .resetSettingsConfirmation(isPresented: $confirmReset)
+    }
+
+    /// A pane of the window, as tall as its settings: the window takes each pane's height,
+    /// as the Settings windows of Apple's apps do. It has the tab's name, which VoiceOver reads
+    /// when it enters the pane (and not just "scroll area").
+    private func pane(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> some View) -> some View {
+        Form { content() }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .frame(width: 560)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(Text(title))
     }
 }
 #endif

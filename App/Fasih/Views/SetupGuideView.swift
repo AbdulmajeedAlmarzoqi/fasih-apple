@@ -72,6 +72,8 @@ struct SetupGuideView: View {
         .navigationTitle("Set Up Fasih")
         #if os(macOS)
         .listStyle(.inset)
+        // the list's name in VoiceOver (otherwise just "table")
+        .accessibilityLabel(Text("Set Up Fasih"))
         #else
         .modifier(FoldReader(fold: $fold))
         #endif
@@ -173,6 +175,7 @@ private struct Step: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(Text("Step \(number): \(Text(text))"))
     }
 }
@@ -275,6 +278,9 @@ struct UpdateSheet: View {
                 }
             }
             .navigationTitle("Voice Updates")
+            #if os(macOS)
+            .accessibilityLabel(Text("Voice Updates"))
+            #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }

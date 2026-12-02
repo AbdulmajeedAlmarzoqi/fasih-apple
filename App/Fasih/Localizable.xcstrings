@@ -111,6 +111,16 @@
         }
       }
     },
+    "%@, %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@، %2$@"
+          }
+        }
+      }
+    },
     "%@, pronounced %@": {
       "localizations": {
         "ar": {
@@ -409,6 +419,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تتوفر الأصوات العربية للتعليق الصوتي ولميزة %1$@ على %2$@. وتقرأ الأصوات الإنجليزية والفرنسية أجزاء النص غير العربية."
+          }
+        }
+      }
+    },
+    "Arabic voices are available to VoiceOver and %@ on this Mac.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تتوفر الأصوات العربية للتعليق الصوتي ولميزة %@ على هذا الـ Mac."
           }
         }
       }
@@ -839,6 +859,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "هل تريد حذف \"%@\"؟"
+          }
+        }
+      }
+    },
+    "Delete…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف…"
           }
         }
       }
@@ -1917,6 +1947,16 @@
         }
       }
     },
+    "Premium voices are made of real recorded speech and take more space. Compact voices are smaller and quicker to download.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأصوات الممتازة مبنية على كلام مسجَّل حقيقي وتشغل مساحة أكبر، أما الأصوات المدمجة فأصغر حجمًا وأسرع تنزيلًا."
+          }
+        }
+      }
+    },
     "Premium voices are made of real recorded speech and take more space. Compact voices are smaller and quicker to download. All Arabic voices speak at the same rate and volume, so you can switch between them without adjusting VoiceOver again.": {
       "localizations": {
         "ar": {
@@ -2697,6 +2737,16 @@
         }
       }
     },
+    "Try Again": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة المحاولة"
+          }
+        }
+      }
+    },
     "Try a Voice": {
       "localizations": {
         "ar": {
@@ -2983,6 +3033,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "مستوى الصوت"
+          }
+        }
+      }
+    },
+    "Waiting for Network…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بانتظار الشبكة…"
           }
         }
       }

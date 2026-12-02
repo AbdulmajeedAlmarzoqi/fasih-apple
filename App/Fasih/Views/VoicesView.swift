@@ -529,7 +529,8 @@ struct DownloadProgressView: View {
 
     var body: some View {
         switch phase {
-        case .downloading(let p):
+        case .downloading(let progress):
+            let p = progress.value
             VStack(alignment: .leading, spacing: 4) {
                 if let f = p.fraction {
                     ProgressView(value: f)
@@ -560,17 +561,23 @@ struct DownloadProgressView: View {
         } else {
             parts.append(Format.bytes(p.received))
         }
-        if p.bytesPerSecond > 0 { parts.append(String(localized: "\(Format.bytes(Int64(p.bytesPerSecond))) per second")) }
-        if let r = p.remaining { parts.append(String(localized: "\(Format.duration(r)) remaining")) }
+        if p.waitingForNetwork {
+            parts.append(String(localized: "Waiting for Network…"))
+        } else {
+            if p.bytesPerSecond > 0 { parts.append(String(localized: "\(Format.bytes(Int64(p.bytesPerSecond))) per second")) }
+            if let r = p.remaining { parts.append(String(localized: "\(Format.duration(r)) remaining")) }
+        }
         return parts.joined(separator: " · ")
     }
 
     /// What a row's VoiceOver value says of a download: how far it is, and the time left.
     static func summary(_ phase: VoiceStore.Phase) -> String? {
         switch phase {
-        case .downloading(let p):
+        case .downloading(let progress):
+            let p = progress.value
             var parts = [String(localized: "Downloading")]
             if let f = p.fraction { parts.append(f.formatted(.percent.precision(.fractionLength(0)))) }
+            if p.waitingForNetwork { parts.append(String(localized: "Waiting for Network…")) }
             if let r = p.remaining { parts.append(String(localized: "\(Format.duration(r)) remaining")) }
             return Format.spoken(parts)
         case .installing:
@@ -587,12 +594,13 @@ struct DownloadProgressView: View {
 struct VoiceAvatar: View {
     let name: String
     let female: Bool
+    var size: CGFloat = 44
 
     var body: some View {
         Image(systemName: "waveform")
-            .font(.title3.bold())
+            .font(size < 40 ? .body.bold() : .title3.bold())
             .foregroundStyle(.white)
-            .frame(width: 44, height: 44)
+            .frame(width: size, height: size)
             .background(LinearGradient(colors: female ? [Color(red: 0.62, green: 0.13, blue: 0.40), Color(red: 0.40, green: 0.16, blue: 0.55)]
                                                 : [.fasihAccent, .fasihDeep],
                                        startPoint: .topLeading, endPoint: .bottomTrailing), in: .circle)

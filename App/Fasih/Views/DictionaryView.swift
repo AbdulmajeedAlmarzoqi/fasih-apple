@@ -68,6 +68,17 @@ struct DictionaryView: View {
     @ViewBuilder
     private var content: some View {
         if model.dictionary.isEmpty {
+            #if os(macOS)
+            // the Mac's empty view, which VoiceOver reads as it is (not as a scroll area)
+            ContentUnavailableView {
+                Label("No Entries", systemImage: "character.book.closed")
+            } description: {
+                Text("Add a word or phrase as it is written, and how Fasih should say it.")
+            } actions: {
+                Button("Add Entry") { editor = .new }
+                    .buttonStyle(.borderedProminent)
+            }
+            #else
             ScrollView {
                 VStack(spacing: 14) {
                     Image(systemName: "character.book.closed")
@@ -89,10 +100,9 @@ struct DictionaryView: View {
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
             }
-            #if os(iOS)
             .keepsClearOfFold()
-            #endif
             .background(Color.fasihBackground)
+            #endif
         } else {
             #if os(macOS)
             macTable
@@ -109,6 +119,7 @@ struct DictionaryView: View {
             TableColumn("Word or Phrase", value: \.original)
             TableColumn("Pronunciation", value: \.replacement)
         }
+        .accessibilityLabel(Text("Dictionary"))
         .contextMenu(forSelectionType: DictionaryEntry.ID.self) { ids in
             if ids.count == 1, let entry = entry(ids.first) {
                 Button("Play") { speaker.speak(entry.replacement) }
