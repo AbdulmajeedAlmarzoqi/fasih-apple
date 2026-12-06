@@ -9,13 +9,14 @@ import SwiftUI
 /// The app's state: the settings (shared with the speech extension), the voices, speech.
 /// The menu bar's commands that a section carries out.
 enum MenuCommand: Equatable {
-    case newEntry, importDictionary, exportDictionary, openText, saveResult
+    case newEntry, importDictionary, exportDictionary, openText, saveResult, installVoiceFile
 
     /// The section that carries the command out.
     var section: AppSection {
         switch self {
         case .newEntry, .importDictionary, .exportDictionary: .dictionary
         case .openText, .saveResult: .diacritize
+        case .installVoiceFile: .voices
         }
     }
 }

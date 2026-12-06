@@ -49,7 +49,7 @@ public final class SynthesisHost: @unchecked Sendable {
         let paths = library.resourcePaths(quality: quality)
         let started = Date()
         let e = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: paths, pipeline: pipeline)
-        log.notice("engine created in \(Int(Date().timeIntervalSince(started) * 1000)) ms with \(e?.voices.count ?? 0) voices")
+        log.notice("engine created in \(Int(Date().timeIntervalSince(started) * 1000)) ms with \(e?.voices.count ?? 0) voices, footprint \(ProcessMemory.footprintMB) MB")
         stateLock.lock()
         engine = e
         generation = gen
@@ -63,10 +63,13 @@ public final class SynthesisHost: @unchecked Sendable {
         queue.async {
             let settings = SettingsStore.shared.current
             let pipeline = self.textPipeline()
+            log.notice("preload: text pipeline, footprint \(ProcessMemory.footprintMB) MB")
             pipeline.preload(options: settings.pipelineOptions)
+            log.notice("preload: \(settings.pipelineOptions.diacritizer.rawValue) warmed, footprint \(ProcessMemory.footprintMB) MB")
             guard let engine = self.currentEngine(settings: settings) else { return }
             let primary = voice ?? settings.voice
             engine.warm([primary, engine.secondaryVoice(settings.speakOptions(forSystem: true))])
+            log.notice("preload: voices warmed, footprint \(ProcessMemory.footprintMB) MB")
         }
     }
 

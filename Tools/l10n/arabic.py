@@ -12,6 +12,18 @@ EN_PLURALS = {
     "Imported %lld entries.": {"one": "Imported %lld entry.", "other": "Imported %lld entries."},
     "%lld Fasih voices are ready to use.": {"one": "%lld Fasih voice is ready to use.",
                                            "other": "%lld Fasih voices are ready to use."},
+    # Fasih 2.1: several voices at once, voice files
+    "Download %lld Voices": {"one": "Download %lld Voice", "other": "Download %lld Voices"},
+    "Save %lld Voices": {"one": "Save %lld Voice", "other": "Save %lld Voices"},
+    "Save %lld Voices…": {"one": "Save %lld Voice…", "other": "Save %lld Voices…"},
+    "Delete %lld Voices": {"one": "Delete %lld Voice", "other": "Delete %lld Voices"},
+    "Delete %lld Voices…": {"one": "Delete %lld Voice…", "other": "Delete %lld Voices…"},
+    "Delete %lld Voices?": {"one": "Delete %lld Voice?", "other": "Delete %lld Voices?"},
+    "%lld voices were deleted.": {"one": "%lld voice was deleted.", "other": "%lld voices were deleted."},
+    "%lld voices were saved.": {"one": "%lld voice was saved.", "other": "%lld voices were saved."},
+    "%lld voices will download one after the other.": {"one": "%lld voice will download.",
+                                                      "other": "%lld voices will download one after the other."},
+    "Preparing %lld voices…": {"one": "Preparing %lld voice…", "other": "Preparing %lld voices…"},
 }
 
 AR = {
@@ -130,6 +142,7 @@ AR = {
     "Delete…": "حذف…",
     "%@, %@": "%1$@، %2$@",
     "Waiting for Network…": "بانتظار الشبكة…",
+    "Rawi + Barq": "راوي + برق",
     "Delete Voice": "حذف الصوت",
     "Delete “%@”?": "هل تريد حذف \"%@\"؟",
     "You can download it again at any time.": "يمكنك تنزيله مرة أخرى في أي وقت.",
@@ -412,8 +425,8 @@ AR = {
         "يجعل الصوت أكثر حيوية وأقل كتمًا.",
     "Reduces the breathy sound of ق, ط and ش. The voice may sound slightly muffled.":
         "يقلّل صوت النَّفَس عند نطق ق وط وش، وقد يبدو الصوت مكتومًا قليلًا.",
-    "Barq is many times faster than Rawi, the default diacritizer. Diacritics that you type are always kept.":
-        "برق أسرع بأضعاف من راوي، أداة التشكيل الافتراضية. ويُحتفظ دائمًا بعلامات التشكيل التي تكتبها.",
+    "Rawi + Barq makes the fewest mistakes, and Barq is the fastest. Diacritics that you type are always kept.":
+        "يخطئ «راوي + برق» أقل من غيره، و«برق» هو الأسرع. وتبقى الحركات التي تكتبها دائمًا.",
     "When Full Case Endings is on, every case ending is pronounced, as in classical Arabic.":
         "عند تشغيل «الإعراب الكامل»، تُنطق علامات الإعراب كلها كما في القراءة الفصحى المتأنية.",
     "When Rate Boost is on, Fasih voices speak 2.5 times faster in VoiceOver and %@.":
@@ -432,4 +445,61 @@ AR = {
         "جميع الأصوات موجودة على هذا الجهاز، وأي صوت تحذفه يعود إلى هنا.",
     "Fasih Voices": "أصوات فصيح",
     "RHVoice Voices": "أصوات RHVoice",
+
+    # --- Fasih 2.1: several voices at once (Select), Install a Voice from a File, Save ---
+    "%lld Selected": {"zero": 'لم يُحدَّد أي صوت', "one": 'صوت واحد محدد', "two": 'صوتان محددان', "few": '%lld أصوات محددة', "many": '%lld صوتًا محددًا', "other": '%lld صوت محدد'},
+    "Download %lld Voices": {"zero": 'تنزيل', "one": 'تنزيل صوت واحد', "two": 'تنزيل صوتين', "few": 'تنزيل %lld أصوات', "many": 'تنزيل %lld صوتًا', "other": 'تنزيل %lld صوت'},
+    "Save %lld Voices": {"zero": 'حفظ', "one": 'حفظ صوت واحد', "two": 'حفظ صوتين', "few": 'حفظ %lld أصوات', "many": 'حفظ %lld صوتًا', "other": 'حفظ %lld صوت'},
+    "Save %lld Voices…": {"zero": 'حفظ…', "one": 'حفظ صوت واحد…', "two": 'حفظ صوتين…', "few": 'حفظ %lld أصوات…', "many": 'حفظ %lld صوتًا…', "other": 'حفظ %lld صوت…'},
+    "Delete %lld Voices": {"zero": 'حذف', "one": 'حذف صوت واحد', "two": 'حذف صوتين', "few": 'حذف %lld أصوات', "many": 'حذف %lld صوتًا', "other": 'حذف %lld صوت'},
+    "Delete %lld Voices…": {"zero": 'حذف…', "one": 'حذف صوت واحد…', "two": 'حذف صوتين…', "few": 'حذف %lld أصوات…', "many": 'حذف %lld صوتًا…', "other": 'حذف %lld صوت…'},
+    "Delete %lld Voices?": {"zero": 'هل تريد الحذف؟', "one": 'هل تريد حذف صوت واحد؟', "two": 'هل تريد حذف صوتين؟', "few": 'هل تريد حذف %lld أصوات؟', "many": 'هل تريد حذف %lld صوتًا؟', "other": 'هل تريد حذف %lld صوت؟'},
+    "%lld voices were deleted.": {"zero": 'لم يُحذف أي صوت.', "one": 'تم حذف صوت واحد.', "two": 'تم حذف صوتين.', "few": 'تم حذف %lld أصوات.', "many": 'تم حذف %lld صوتًا.', "other": 'تم حذف %lld صوت.'},
+    "%lld voices were saved.": {"zero": 'لم يُحفظ أي صوت.', "one": 'تم حفظ صوت واحد.', "two": 'تم حفظ صوتين.', "few": 'تم حفظ %lld أصوات.', "many": 'تم حفظ %lld صوتًا.', "other": 'تم حفظ %lld صوت.'},
+    "%lld voices will download one after the other.": {"zero": 'لا توجد أصوات للتنزيل.', "one": 'سيُنزَّل صوت واحد.', "two": 'سيُنزَّل الصوتان واحدًا تلو الآخر.', "few": 'ستُنزَّل %lld أصوات واحدًا تلو الآخر.', "many": 'سيُنزَّل %lld صوتًا واحدًا تلو الآخر.', "other": 'سيُنزَّل %lld صوت واحدًا تلو الآخر.'},
+    "Preparing %lld voices…": {"zero": 'جارٍ التجهيز…', "one": 'جارٍ تجهيز صوت واحد…', "two": 'جارٍ تجهيز صوتين…', "few": 'جارٍ تجهيز %lld أصوات…', "many": 'جارٍ تجهيز %lld صوتًا…', "other": 'جارٍ تجهيز %lld صوت…'},
+    "Select": "تحديد",
+    "Select All": "تحديد الكل",
+    "Deselect All": "إلغاء تحديد الكل",
+    "Selects the voice.": "يحدد الصوت.",
+    "Deselects the voice.": "يلغي تحديد الصوت.",
+    "Waiting to Download": "بانتظار التنزيل",
+    "You can download them again at any time.": "يمكنك تنزيلها مرة أخرى في أي وقت.",
+    "Save Voice": "حفظ الصوت",
+    "Save Voice…": "حفظ الصوت…",
+    "Preparing %@…": "جارٍ تجهيز %@…",
+    "Preparing Voices…": "جارٍ تجهيز الأصوات…",
+    "%@ was saved.": "تم حفظ %@.",
+    "The Voices Couldn’t Be Saved": "تعذّر حفظ الأصوات",
+    "Save keeps voices as voice packs (.zip), to install on another device or to share; Fasih on Windows installs them too.":
+        "يحفظ «حفظ» الأصوات حِزمَ أصوات (‎.zip) لتثبيتها على جهاز آخر أو لمشاركتها، ويثبّتها فصيح على Windows أيضًا.",
+    "Several voices download one after the other. Save keeps Fasih voices as voice packs (.zip), to install on another device or to share; Fasih on Windows installs them too.":
+        "تُنزَّل الأصوات المتعددة واحدًا تلو الآخر. ويحفظ «حفظ» أصوات فصيح حِزمَ أصوات (‎.zip) لتثبيتها على جهاز آخر أو لمشاركتها، ويثبّتها فصيح على Windows أيضًا.",
+    "Install a Voice from a File": "تثبيت صوت من ملف",
+    "Install a Voice from a File…": "تثبيت صوت من ملف…",
+    "Install a voice pack (.zip), official or not, or a voice saved as an NVDA add-on":
+        "تثبيت حزمة صوت (‎.zip) رسمية أو غير رسمية، أو صوت محفوظ إضافةً لـ NVDA",
+    "Reading the File…": "جارٍ قراءة الملف…",
+    "Install": "تثبيت",
+    "Replace": "استبدال",
+    "Install “%@”?": "هل تريد تثبيت \"%@\"؟",
+    "Replace “%@”?": "هل تريد استبدال \"%@\"؟",
+    "Language: %@": "اللغة: %@",
+    "Quality: %@": "الجودة: %@",
+    "Size: %@": "الحجم: %@",
+    "Made by: %@": "من إعداد: %@",
+    "Source of the recordings: %@": "مصدر التسجيلات: %@",
+    "Licence: %@": "الترخيص: %@",
+    "British English": "الإنجليزية البريطانية",
+    "A voice with this name is already installed. The new one replaces it.":
+        "يوجد صوت مثبَّت بهذا الاسم، وسيحلّ الجديد محلّه.",
+    "The voice is installed on this device.": "سيُثبَّت الصوت على هذا الجهاز.",
+    "Another voice named %@ is already on this device. Delete it first, or rename this voice.":
+        "يوجد على هذا الجهاز صوت آخر باسم %@. احذفه أولًا، أو غيِّر اسم هذا الصوت.",
+    "The Voice Couldn’t Be Installed": "تعذّر تثبيت الصوت",
+    "This file is not a voice: it is not a zip file.": "هذا الملف ليس صوتًا: إنه ليس ملف zip.",
+    "No voice was found in this file (it has no voice.info).": "لم يُعثر على صوت في هذا الملف (لا يحتوي على voice.info).",
+    "This voice speaks %@, a language Fasih doesn’t have.": "هذا الصوت يتحدث %@، وهي لغة غير موجودة في فصيح.",
+    "This voice is incomplete: it has neither a voice model nor recordings.":
+        "هذا الصوت غير مكتمل: لا يحتوي على نموذج صوتي ولا على تسجيلات.",
 }

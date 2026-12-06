@@ -24,13 +24,23 @@ enum SelfTest {
             var text: String; var firstBufferMs: Int; var seconds: Double; var rms: Double
             /// The markers the system delivered: kind, the text of its range, its time.
             var markers: [String] = []
+            /// How the system ended the utterance: "buffer" (an empty buffer), "didFinish" (the
+            /// delegate; iOS 27.3 no longer sends the empty buffer) or "timeout"; and when, after
+            /// the request started.
+            var endedBy = "timeout"
+            var endMs = 0
         }
     }
 
     final class MarkCollector: NSObject, AVSpeechSynthesizerDelegate {
         var marks: [String] = []
+        /// Called on the main queue when the system reports the utterance finished.
+        var onFinish: (() -> Void)?
         func speechSynthesizer(_ s: AVSpeechSynthesizer, willSpeak marker: AVSpeechSynthesisMarker, utterance: AVSpeechUtterance) {
             if marker.mark == .bookmark { marks.append(marker.bookmarkName) }
+        }
+        func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+            DispatchQueue.main.async { self.onFinish?() }
         }
     }
 
@@ -56,7 +66,14 @@ enum SelfTest {
             result.voice = voice.name
             let texts = ["السلام عليكم ورحمة الله وبركاته. مرحبا بكم في فصيح.", "زر موافق",
                          "اضغط Ctrl+C لنسخ النص", #"<speak>أول <mark name="here"/>ثاني</speak>"#,
-                         "ذهب الولد إلى المدرسة في الساعة 7:30 صباحا. Hello world! ثم عاد إلى البيت عام 2026م.\nفقرة ثانية & أخيرة."]
+                         "ذهب الولد إلى المدرسة في الساعة 7:30 صباحا. Hello world! ثم عاد إلى البيت عام 2026م.\nفقرة ثانية & أخيرة.",
+                         // Fasih 2.1: a question, the Uthmani script, times and counts, English and French front ends
+                         "هل أنت بخير؟", "مَٰلِكِ يَوْمِ ٱلدِّينِ ۝ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
+                         "الاجتماع الساعة 12:45 والمكالمة مدتها 0:05، ولديك 1 رسالة و2 رسالة.",
+                         "Read more about the record, then close the window. Ctrl+Alt+Del costs $12.50.",
+                         "Le week-end, je lis des podcasts sur YouTube. Louis XIV, 21 km, 25 °C.",
+                         // last: the extension's memory after all of the above (reported as each request starts)
+                         "انتهى."]
             for text in texts {
                 let u = text.hasPrefix("<speak>") ? AVSpeechUtterance(ssmlRepresentation: text)! : AVSpeechUtterance(string: text)
                 u.voice = voice
@@ -66,16 +83,18 @@ enum SelfTest {
                 var markers: [String] = []
                 // ranges are of the text, or of the SSML for an utterance made from SSML
                 let spoken = (text.hasPrefix("<speak>") ? text : u.speechString) as NSString
-                let finished: Bool = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+                let endedBy: String = await withCheckedContinuation { (c: CheckedContinuation<String, Never>) in
                     var done = false
+                    func end(_ how: String) { if !done { done = true; collector.onFinish = nil; c.resume(returning: how) } }
                     // the extension may be ended by the system (its memory limit) and never answer
                     DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
-                        if !done { done = true; synth.stopSpeaking(at: .immediate); c.resume(returning: false) }
+                        if !done { synth.stopSpeaking(at: .immediate); end("timeout") }
                     }
+                    collector.onFinish = { end("didFinish") }
                     synth.write(u, toBufferCallback: { buffer in
                         guard let pcm = buffer as? AVAudioPCMBuffer else { return }
                         if pcm.frameLength == 0 {
-                            DispatchQueue.main.async { if !done { done = true; c.resume(returning: true) } }
+                            DispatchQueue.main.async { end("buffer") }
                             return
                         }
                         if first == nil { first = Date() }
@@ -97,10 +116,10 @@ enum SelfTest {
                         }
                     })
                 }
-                if !finished { result.timedOut += 1 }
+                if endedBy == "timeout" { result.timedOut += 1 }
                 result.cases.append(.init(text: text, firstBufferMs: Int(((first ?? start).timeIntervalSince(start)) * 1000),
                                           seconds: Double(count) / 24000, rms: count > 0 ? (sum / Double(count)).squareRoot() : 0,
-                                          markers: markers))
+                                          markers: markers, endedBy: endedBy, endMs: Int(Date().timeIntervalSince(start) * 1000)))
             }
         }
         result.marks = collector.marks

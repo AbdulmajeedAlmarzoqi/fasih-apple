@@ -173,6 +173,17 @@ public final class SpeechEngine: @unchecked Sendable {
 
     public var arabicVoices: [EngineVoice] { voices.filter(\.isArabic) }
 
+    /// The language RHVoice lists a voice with ("ar", "en_US", "ar_EN" for a bilingual voice).
+    public func language(of voice: String) -> String? { languages[voice] }
+
+    /// Tests only: lists a voice with another language (routing for a bilingual voice without
+    /// one installed). Not while the engine speaks.
+    func setLanguage(_ language: String?, of voice: String) {
+        lock.lock()
+        languages[voice] = language
+        lock.unlock()
+    }
+
     // MARK: - voices for non-Arabic text (driver: _secondary_profile, _voice_for_language)
 
     /// `_secondary_profile`: the chosen secondary voice, or automatically a voice in the
@@ -256,8 +267,16 @@ public final class SpeechEngine: @unchecked Sendable {
         // the script decides, and the language of a long Latin run is recognized.
         var foreign = false
         if let l = sequence.language, let v = voiceForLanguage(l, options: options) { latin = v; foreign = true }
+        // 2.1: a bilingual voice (language ArabicEnglish, listed as ar_EN) reads English itself, in the same breath
+        let bilingual = isBilingual(primary)
+        // 2.1: Khaled holds the l of a lone أَلِف so long that it is heard as «اللف» (`lone_alif_tanween`)
+        let loneAlifTanween = primary.lowercased().hasPrefix("khaled")
         func pipelineOptions() -> ArabicPipeline.Options {
             var o = options.pipeline
+            o.loneAlifTanween = loneAlifTanween
+            // a long Arabic stretch without punctuation gets a forced breath only with a bilingual voice, whose
+            // phrasing was learned on less Arabic and rushed the end of such a stretch (`long_run_breaks`)
+            o.longRunBreaks = bilingual
             if foreign { o.mixedPriority = .secondary }   // numbers and symbols in that language
             return o
         }
@@ -267,7 +286,7 @@ public final class SpeechEngine: @unchecked Sendable {
         }
         func say(_ voice: String, _ items: [SpeechItem], final: Bool) {
             if cancel.isCancelled { return }
-            speakMessage(voice: voice, items: items, final: final, params: params, player: player)
+            speakMessage(voice: voice, items: Self.messageItems(items), final: final, params: params, player: player)
         }
 
         // The pause the engine makes before the next message (ClausePause): between two
@@ -320,15 +339,47 @@ public final class SpeechEngine: @unchecked Sendable {
             }
             curItems.append(item)
         }
-        func emitLatin(_ chunk: String) {
+        /// `emit_latin`: Latin text for the secondary voice, with its language's front end, or for
+        /// a bilingual voice in its own English. `spelling`: in character mode.
+        func emitLatin(_ chunk: String, spelling: Bool) {
             // the language of an unmarked run, when it is long enough to tell
-            let voice = foreign ? latin : (recognizedVoice(chunk, options: options) ?? latin)
-            if voice.isEmpty {
+            let v = foreign || bilingual ? latin : (recognizedVoice(chunk, options: options) ?? latin)
+            let fr = !v.isEmpty && !bilingual && isFrench(v)
+            if spelling {
+                // 2.1: the French language has no letter names (it said « caractère soixante-cinq »):
+                // the letter is named here and read as a word
+                if fr && !chunk.pyStrip.isEmpty {
+                    let one = chunk.pyStrip
+                    if one.pyLen == 1, let name = FrPrep.letterName(one) {
+                        emit(v, .characterMode(false))
+                        emit(v, .text(name))
+                        emit(v, .characterMode(true))
+                        return
+                    }
+                }
+                if bilingual && !chunk.pyStrip.isEmpty {
+                    // 2.1: spelling a Latin letter with a bilingual voice sent the engine into seconds of work and
+                    // said nothing: its language has no Latin letter names. Each letter is named in English and
+                    // read as a word, then character mode resumes.
+                    emit(primary, .characterMode(false))
+                    emit(primary, .text(Segmentation.englishLetters(chunk)))
+                    emit(primary, .characterMode(true))
+                    return
+                }
+                emit(bilingual || v.isEmpty ? primary : v, .text(chunk))
+            } else if bilingual {
+                // its own English lexicon (no homograph keys); numbers spelled in English
+                emit(primary, .text(Segmentation.enBilingual(chunk)))
+            } else if v.isEmpty {
                 emit(primary, .text(LatinTransliteration.toArabic(chunk)))
-            } else if isFrench(voice) {
-                emit(voice, .text(FrPrep.prepare(chunk)))
+            } else if fr {
+                emit(v, .text(Segmentation.fr(chunk)))
+            } else if (languages[v] ?? "").lowercased().hasPrefix("en") {
+                // homograph keys exist only in the American English lexicon (not British English's)
+                let lang = (languages[v] ?? "").lowercased()
+                emit(v, .text(Segmentation.en(chunk, homographs: lang.contains("gb") ? nil : pipeline.englishHomographs)))
             } else {
-                emit(voice, .text(chunk))
+                emit(v, .text(chunk))
             }
         }
         func emitRuns(_ text: String) {
@@ -336,12 +387,18 @@ public final class SpeechEngine: @unchecked Sendable {
                 // in text marked with another language, digits and symbols with no Arabic
                 // letter beside them are that language's too ("25%" typed on an English keyboard)
                 let arabic = run.isArabic && (!foreign || run.text.unicodeScalars.contains { Self.isArabicLetter($0) })
-                if arabic { emit(primary, .text(run.text)) } else { emitLatin(run.text) }
+                if arabic { emit(primary, .text(run.text)) } else { emitLatin(run.text, spelling: charMode) }
             }
         }
 
         for item in Self.speakablePieces(sequence.items) {
             if cancel.isCancelled { return }
+            if case .text(let t) = item, !charMode, case .text(let last)? = curItems.last,
+               let end = last.unicodeScalars.last, !end.pyIsSpace, let start = t.unicodeScalars.first, !start.pyIsSpace {
+                // 2.1: pieces of text sent one after the other (a name, a role, a position) are kept apart:
+                // joined with nothing in between, "Fasih.nvda-addon" and "1 of 4249" became "addonone of"
+                curItems[curItems.count - 1] = .text(last + " ")
+            }
             switch item {
             case .language(let l):
                 // an explicit language picks the voice for Latin text when one of that language
@@ -377,17 +434,19 @@ public final class SpeechEngine: @unchecked Sendable {
                     emit(primary, .characterMode(true))
                     names = []
                 }
-                /// Words said by the Latin voice in the middle of spelling.
+                /// Words said by the Latin voice (a bilingual voice: itself) in the middle of spelling.
                 func sayWordsInLatin(_ words: String) {
                     sayNames()
-                    let voice = latin.isEmpty ? primary : latin
+                    let voice = bilingual || latin.isEmpty ? primary : latin
                     emit(voice, .characterMode(false))
-                    emitLatin(" " + words + " ")
+                    emitLatin(" " + words + " ", spelling: false)
                     emit(voice, .characterMode(true))
                 }
                 for piece in Self.spelledCharacters(text) {
                     if cancel.isCancelled { return }
-                    if foreign && !latin.isEmpty {
+                    // (a bilingual voice names digits and punctuation in Arabic, as the driver does, and Latin
+                    // letters in English)
+                    if foreign && !latin.isEmpty && !bilingual {
                         // marked with another language (typing on an English keyboard): its voice
                         // spells letters, digits and ASCII punctuation ("comma"); other symbols
                         // are said by their Unicode name
@@ -444,6 +503,45 @@ public final class SpeechEngine: @unchecked Sendable {
         if let v = curVoice, hasText(curItems) || curItems.contains(where: { !$0.isText }) {
             say(v, curItems, final: true)
         }
+    }
+
+    /// A bilingual voice: its language is ArabicEnglish, which RHVoice lists as ar_EN (the
+    /// driver's `langs.get(primary, "").upper().endswith("_EN")`). It reads Arabic and English
+    /// itself; English text gets `_en_bilingual` and stays with it. (The add-on also removes
+    /// xml:lang from such a voice's SSML; this engine's SSML never has one, so the voice's own
+    /// language always reads both scripts.)
+    public func isBilingual(_ voice: String) -> Bool {
+        (languages[voice] ?? "").uppercased().hasSuffix("_EN")
+    }
+
+    /// What the driver's `say` does to a message's items before they become SSML
+    /// (`Segmentation.messageTexts`): `_engine_tidy` on each text (a punctuation run standing on
+    /// its own made the engine drop the sentence), and a wasl alif at the start of the first text
+    /// with something to say spoken as a plain alif (each message starts speech anew, after
+    /// another voice or a pause). Spelled text (character mode) is left as it is: there a comma
+    /// on its own is what is spelled (VoiceOver's typing echo on an English keyboard), which the
+    /// tidying would remove; the driver never sends one, it names punctuation in Arabic.
+    static func messageItems(_ items: [SpeechItem]) -> [SpeechItem] {
+        var out = items
+        var spelling = false
+        var first = true
+        for k in out.indices {
+            switch out[k] {
+            case .characterMode(let on):
+                spelling = on
+            case .text(let t):
+                let tidy = Segmentation.engineTidy(t)
+                var new = spelling ? t : tidy
+                if first && !tidy.pyStrip.isEmpty {
+                    new = Segmentation.speakLeadingWasl(new)
+                    first = false
+                }
+                out[k] = .text(new)
+            default:
+                break
+            }
+        }
+        return out
     }
 
     /// Invisible characters are never spoken, anywhere: direction marks and isolates,

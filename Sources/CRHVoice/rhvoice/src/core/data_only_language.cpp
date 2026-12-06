@@ -118,6 +118,43 @@ namespace RHVoice
     catch(const io::open_error& e)
       {
       }
+    try
+      {
+        const std::string en=path::join(info_.get_data_path(),"en");
+        en_lex_fst.reset(new fst(path::join(en,"cmulex.fst")));
+        try { en_lts.reset(new lts(path::join(en,"cmulex.lts"))); } catch(const io::open_error& e) {}
+        try { en_lseq_fst.reset(new fst(path::join(en,"lseq.fst"))); } catch(const io::open_error& e) {}
+      }
+    catch(const io::open_error& e)
+      {
+        en_lex_fst.reset();
+      }
+  }
+
+  bool data_only_language::is_latin_word(const std::string& name) const
+  {
+    bool latin=false;
+    for(unsigned char c: name)
+      {
+        if(c>=0x80) return false;
+        if((c>='a'&&c<='z')||(c>='A'&&c<='Z')) latin=true;
+      }
+    return latin;
+  }
+
+  std::vector<std::string> data_only_language::get_english_transcription(const item& word,const std::string& name) const
+  {
+    std::vector<utf8::uint32_t> chars;
+    for(unsigned char c: name)
+      if(c!='\'' ) chars.push_back((c>='A'&&c<='Z')?utf8::uint32_t(c-'A'+'a'):utf8::uint32_t(c));
+    std::vector<std::string> ph;
+    if(word.has_feature("lseq") && en_lseq_fst)
+      en_lseq_fst->translate(chars.begin(),chars.end(),std::back_inserter(ph));
+    else if(!en_lex_fst->translate(chars.begin(),chars.end(),std::back_inserter(ph)) && en_lts)
+      en_lts->apply(chars.begin(),chars.end(),std::back_inserter(ph));
+    for(auto& p: ph)
+      if(!p.empty() && p!="." && p!="pau") p=en_prefix+p;
+    return ph;
   }
 
   bool data_only_language::try_compound(const std::vector<std::string>& input, std::vector<std::string>& output) const
@@ -137,6 +174,8 @@ namespace RHVoice
   {
     std::vector<std::string> transcription;
     std::string name=word.get("name").as<std::string>();
+    if(en_lex_fst && is_latin_word(name))
+      return get_english_transcription(word,name);
         if(word.has_feature("lseq"))
       {
         lseq_fst.translate(str::utf8_string_begin(name),str::utf8_string_end(name),std::back_inserter(transcription));

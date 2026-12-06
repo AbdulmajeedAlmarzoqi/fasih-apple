@@ -136,6 +136,25 @@ enum DebugLog {
         queue.mark("debug-text:" + text)
         queue.mark("debug-unit:offline \(unit.isRenderingOffline), max frames \(unit.maximumFramesToRender), "
                    + "\(bus.sampleRate) Hz \(bus.channelCount) ch format \(bus.commonFormat.rawValue), allocated \(unit.renderResourcesAllocated)")
+        queue.mark("debug-mem:" + memory())
+    }
+
+    /// This process's memory as the system counts it against the extension's limit, before this
+    /// request: the footprint now, its peak, and how much more it may use (`os_proc_available_memory`).
+    static func memory() -> String {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        guard kr == KERN_SUCCESS else { return "unknown" }
+        let mb = { (b: UInt64) in String(format: "%.0f", Double(b) / 1_048_576) }
+        #if os(iOS)
+        let available = mb(UInt64(os_proc_available_memory()))
+        #else
+        let available = "-"
+        #endif
+        return "footprint \(mb(info.phys_footprint)) MB, peak \(mb(UInt64(max(0, info.ledger_phys_footprint_peak)))) MB, available \(available) MB"
     }
 }
 #endif

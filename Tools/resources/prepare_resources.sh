@@ -16,7 +16,16 @@ CORE=${FASIH_CORE:-Aseel Riad Elise}
 rm -rf "$OUT"; mkdir -p "$OUT/languages" "$OUT/voices" "$OUT/samples"
 cp -R "$REPO/lang/Arabic" "$OUT/languages/"
 cp -R "$REPO/lang_fr/French" "$OUT/languages/"
+# Fasih 2.1: British English (RP), for Arthur and other British voices, and the bilingual Arabic + English
+# language of bilingual voices (Bassam), as the add-on's build_release.sh carries them
+cp -R "$REPO/lang_en_gb/EnglishGB" "$OUT/languages/"
+cp -R "$REPO/lang/ArabicEnglish" "$OUT/languages/"
 mkdir -p "$OUT/languages/English"; cp -R "$REPO/third_party/rhvoice-english/." "$OUT/languages/English/"
+# the languages' FSTs in the layout the engine maps instead of reading (fst_map.cpp): Fasih 2.1's English and
+# French dictionaries then take none of the speech extension's memory, whose limit is about 375 MB on iOS
+TOOLS=$(mktemp -d); trap 'rm -rf "$TOOLS"' EXIT
+xcrun clang++ -std=c++17 -O2 -o "$TOOLS/fst_map" "$ROOT/Tools/resources/fst_map.cpp"
+find "$OUT/languages" -name '*.fst' -print0 | xargs -0 "$TOOLS/fst_map"
 for VN in $CORE; do
   V=$REPO/voices/$VN; D=$OUT/voices/$VN
   mkdir -p "$D/24000" "$D/variants"

@@ -241,7 +241,7 @@ struct UpdateSheet: View {
     private var inProgress: Bool {
         model.updates.updating && updates.contains { p in
             switch store.phases[p.id] {
-            case .downloading?, .installing?: return true
+            case .queued?, .downloading?, .installing?: return true
             default: return false
             }
         }

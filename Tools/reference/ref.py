@@ -9,6 +9,14 @@ Used to make the golden files the Swift port is tested against.
       pbt.pbt_textnorm.normalize_presentation_forms, arabic.ar_textnorm.normalize
   ref.py driver split|sentences|latin < lines.txt
       the driver's own helpers (script split, sentence split, Latin transliteration)
+  ref.py driver sentence_groups|engine_tidy|say|en|en_homographs|en_bilingual|en_spell_vowelless|
+                en_bilingual_breaks|en_letters|fr|fr_letter|bilingual < lines.txt
+      Fasih 2.1's helpers: _sentence_groups, _engine_tidy, what say() does to a message's first
+      text (_engine_tidy, then a wasl alif at its start spoken), _en (homographs off / on),
+      _en_bilingual and its parts, the English letter names of a bilingual voice's spelling
+      (_EN_LETTERS), _fr, French letter names in character mode (fr_prep.letter_name of a
+      single character), and the text a bilingual voice is given for a line (the pipeline with
+      long_run_breaks, then _split_by_script, with _en_bilingual on the Latin runs)
 
 Input lines may use \\n escapes for line breaks.
 """
@@ -51,9 +59,15 @@ def _driver_ns():
         src = f.read()
     a = src.index("_AR_RANGES = ")
     b = src.index("class SynthDriver(SynthDriver):", a)
+    # (_en and _fr import en_prep and fr_prep relatively: the package is fasih_ref; a failure is
+    # logged with exc_info, which print does not take)
     ns = {"unicodedata": unicodedata, "re": re, "_": lambda t: t, "os": os,
-          "threading": __import__("threading"), "log": types.SimpleNamespace(error=print)}
+          "threading": __import__("threading"), "__name__": "fasih_ref._driver", "__package__": "fasih_ref",
+          "log": types.SimpleNamespace(error=lambda *a, **k: print(*a, file=sys.stderr))}
     exec(src[a:b], ns)
+    # 2.1: the English letter names (above _AR_RANGES, among the engine's classes)
+    e = src.index("_EN_LETTERS = ")
+    exec(src[e:src.index("\n\n", e)], ns)
     return ns
 
 
@@ -99,6 +113,14 @@ def main():
     elif cmd == "driver":
         what = args.pop(0)
         ns = _driver_ns()
+        if what == "bilingual":
+            diac = args.pop(1) if len(args) > 1 and args[0] == "--diacritizer" else "rawi_barq"
+            ap.options["diacritizer"] = diac
+            ap.options["long_run_breaks"] = True     # what the driver sets for a bilingual voice
+            ap.init_dictionaries(CONFIG)
+            ap._boot()
+            ap.set_diacritizer(diac)
+        import re
         for line in lines():
             if what == "split":
                 out = [[bool(a), b] for a, b in ns["_split_by_script"](line)]
@@ -106,6 +128,34 @@ def main():
                 out = ns["_sentences"](line)
             elif what == "latin":
                 out = ap.latin_to_arabic(line)
+            elif what == "sentence_groups":
+                out = ns["_sentence_groups"](line)
+            elif what == "engine_tidy":
+                out = ns["_engine_tidy"](line)
+            elif what == "say":
+                out = ns["_engine_tidy"](line)
+                if out.strip():
+                    out = re.sub("^(\\s*)\u0671", "\\1\u0627", out)
+            elif what == "en":
+                out = ns["_en"](line)
+            elif what == "en_homographs":
+                out = ns["_en"](line, homographs=True)
+            elif what == "en_bilingual":
+                out = ns["_en_bilingual"](line)
+            elif what == "en_spell_vowelless":
+                out = ns["_en_spell_vowelless"](line)
+            elif what == "en_bilingual_breaks":
+                out = ns["_en_bilingual_breaks"](line)
+            elif what == "en_letters":
+                out = " ".join(ns["_EN_LETTERS"].get(c.lower(), c) for c in line if not c.isspace())
+            elif what == "fr":
+                out = ns["_fr"](line)
+            elif what == "fr_letter":
+                from fasih_ref import fr_prep
+                out = fr_prep.letter_name(line.strip()) if len(line.strip()) == 1 else None
+            elif what == "bilingual":
+                new = ap.process(line)
+                out = [[bool(a), b if a else ns["_en_bilingual"](b)] for a, b in ns["_split_by_script"](new)]
             else:
                 raise SystemExit("unknown driver helper " + what)
             emit({"in": line, "out": out})

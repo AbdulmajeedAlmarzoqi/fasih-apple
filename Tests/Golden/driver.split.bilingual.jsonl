@@ -1,0 +1,110 @@
+{"in": "افتح https://www.planetblindtech.com الآن", "out": [[true, "افتح "], [false, "https://www.planetblindtech.com "], [true, "الآن"]]}
+{"in": "حمّل NVDA من nvaccess.org", "out": [[true, "حمّل "], [false, "NVDA "], [true, "من "], [false, "nvaccess.org"]]}
+{"in": "تحديث iOS 18 متاح الآن على iPhone", "out": [[true, "تحديث "], [false, "iOS 18 "], [true, "متاح الآن على "], [false, "iPhone"]]}
+{"in": "عندي 3 files في المجلد", "out": [[true, "عندي "], [false, "3 files "], [true, "في المجلد"]]}
+{"in": "تابع PlanetBlindTech على YouTube", "out": [[true, "تابع "], [false, "PlanetBlindTech "], [true, "على "], [false, "YouTube"]]}
+{"in": "أرسلت الرسالة عبر WhatsApp إلى أحمد", "out": [[true, "أرسلت الرسالة عبر "], [false, "WhatsApp "], [true, "إلى أحمد"]]}
+{"in": "استخدم ChatGPT أو GitHub Copilot", "out": [[true, "استخدم "], [false, "ChatGPT "], [true, "أو "], [false, "GitHub Copilot"]]}
+{"in": "اضغط Ctrl+Alt+Del لإعادة التشغيل", "out": [[true, "اضغط "], [false, "Ctrl+Alt+Del "], [true, "لإعادة التشغيل"]]}
+{"in": "السعر $12.50 فقط", "out": [[true, "السعر $12.50 فقط"]]}
+{"in": "الملف report.pdf جاهز", "out": [[true, "الملف "], [false, "report.pdf "], [true, "جاهز"]]}
+{"in": "اقرأ ملف README.md أولا", "out": [[true, "اقرأ ملف "], [false, "README.md "], [true, "أولا"]]}
+{"in": "صيغة mp3 أفضل من wav", "out": [[true, "صيغة "], [false, "mp3 "], [true, "أفضل من "], [false, "wav"]]}
+{"in": "شاشة 4K بدقة عالية", "out": [[true, "شاشة "], [false, "4K "], [true, "بدقة عالية"]]}
+{"in": "معالج H264 و H265", "out": [[true, "معالج "], [false, "H264 "], [true, "و "], [false, "H265"]]}
+{"in": "الإصدار v2.0.1 من Fasih", "out": [[true, "الإصدار "], [false, "v2.0.1 "], [true, "من "], [false, "Fasih"]]}
+{"in": "عنوان IP هو 192.168.1.1", "out": [[true, "عنوان "], [false, "IP "], [true, "هو 192.168.1.1"]]}
+{"in": "اتصل على 1,234,567", "out": [[true, "اتصل على 1,234,567"]]}
+{"in": "اشتريت 2.5 kg من التفاح", "out": [[true, "اشتريت "], [false, "2.5 kg "], [true, "من التفاح"]]}
+{"in": "الموعد في 2026-12-04", "out": [[true, "الموعد في 2026-12-04"]]}
+{"in": "Read more عن الموضوع", "out": [[false, "Read more "], [true, "عن الموضوع"]]}
+{"in": "اضغط Close للخروج", "out": [[true, "اضغط "], [false, "Close "], [true, "للخروج"]]}
+{"in": "ftp و https و ssh بروتوكولات", "out": [[false, "ftp "], [true, "و "], [false, "https "], [true, "و "], [false, "ssh "], [true, "بروتوكولات"]]}
+{"in": "hmm و shh و psst كلمات", "out": [[false, "hmm "], [true, "و "], [false, "shh "], [true, "و "], [false, "psst "], [true, "كلمات"]]}
+{"in": "nvm، brb، lol، omg", "out": [[false, "nvm، brb، lol، omg"]]}
+{"in": "The quick brown fox jumps over the lazy dog and the cat that was sleeping near the door because it was tired", "out": [[false, "The quick brown fox jumps over the lazy dog and the cat that was sleeping near the door because it was tired"]]}
+{"in": "This is a very long English sentence without any punctuation that goes on and on because we want to test the breaks for the bilingual voice when it reads", "out": [[false, "This is a very long English sentence without any punctuation that goes on and on because we want to test the breaks for the bilingual voice when it reads"]]}
+{"in": "I think that we should go to the market before it closes because we need some bread and milk for the breakfast tomorrow morning", "out": [[false, "I think that we should go to the market before it closes because we need some bread and milk for the breakfast tomorrow morning"]]}
+{"in": "When you open the settings you will find the voice options which let you choose the rate and the pitch and the volume of the voice", "out": [[false, "When you open the settings you will find the voice options which let you choose the rate and the pitch and the volume of the voice"]]}
+{"in": "قال: Hello, how are you today? I am fine, thank you.", "out": [[true, "قال: "], [false, "Hello, how are you today? I am fine, thank you."]]}
+{"in": "مرحبا Welcome to Fasih, the Arabic voice for NVDA and VoiceOver", "out": [[true, "مرحبا "], [false, "Welcome to Fasih, the Arabic voice for NVDA and VoiceOver"]]}
+{"in": "تطبيق WhatsApp وتطبيق Telegram وتطبيق Signal", "out": [[true, "تطبيق "], [false, "WhatsApp "], [true, "وتطبيق "], [false, "Telegram "], [true, "وتطبيق "], [false, "Signal"]]}
+{"in": "eBay و iPad و iCloud", "out": [[false, "eBay "], [true, "و "], [false, "iPad "], [true, "و "], [false, "iCloud"]]}
+{"in": "macOS و tvOS و watchOS", "out": [[false, "macOS "], [true, "و "], [false, "tvOS "], [true, "و "], [false, "watchOS"]]}
+{"in": "x86 و arm64 و ARM", "out": [[false, "x86 "], [true, "و "], [false, "arm64 "], [true, "و "], [false, "ARM"]]}
+{"in": "Windows 11 و Windows 10", "out": [[false, "Windows 11 "], [true, "و "], [false, "Windows 10"]]}
+{"in": "Office 365 و Microsoft 365", "out": [[false, "Office 365 "], [true, "و "], [false, "Microsoft 365"]]}
+{"in": "COVID19 و H1N1", "out": [[false, "COVID19 "], [true, "و "], [false, "H1N1"]]}
+{"in": "MP3 و MP4 و JPG", "out": [[false, "MP3 "], [true, "و "], [false, "MP4 "], [true, "و "], [false, "JPG"]]}
+{"in": "Python3 و C++ و C#", "out": [[false, "Python3 "], [true, "و "], [false, "C++ "], [true, "و "], [false, "C#"]]}
+{"in": "USB-C و HDMI 2.1", "out": [[false, "USB-C "], [true, "و "], [false, "HDMI 2.1"]]}
+{"in": "Wi-Fi 6 و Bluetooth 5.3", "out": [[false, "Wi-Fi 6 "], [true, "و "], [false, "Bluetooth 5.3"]]}
+{"in": "الساعة 9:30 AM", "out": [[true, "الساعة "], [false, "9:30 AM"]]}
+{"in": "خصم 50% على كل شيء", "out": [[true, "خصم 50% على كل شيء"]]}
+{"in": "temperature 25 °C اليوم", "out": [[false, "temperature 25 °C "], [true, "اليوم"]]}
+{"in": "رقم 007 وليس 7", "out": [[true, "رقم 007 وليس 7"]]}
+{"in": "الفصل Chapter IV من الكتاب", "out": [[true, "الفصل "], [false, "Chapter IV "], [true, "من الكتاب"]]}
+{"in": "World War II انتهت عام 1945", "out": [[false, "World War II "], [true, "انتهت عام 1945"]]}
+{"in": "اسم المتغير userName و user_name", "out": [[true, "اسم المتغير "], [false, "userName "], [true, "و "], [false, "user_name"]]}
+{"in": "البريد support@fasih.app", "out": [[true, "البريد "], [false, "support@fasih.app"]]}
+{"in": "a", "out": [[false, "a"]]}
+{"in": "B", "out": [[false, "B"]]}
+{"in": "x y z", "out": [[false, "x y z"]]}
+{"in": "Fasih.nvda-addon 1 of 4249", "out": [[false, "Fasih.nvda-addon 1 of 4249"]]}
+{"in": "1 of 4249", "out": [[false, "1 of 4249"]]}
+{"in": "3", "out": [[true, "3"]]}
+{"in": "3.14", "out": [[true, "3.14"]]}
+{"in": "0.5", "out": [[true, "0.5"]]}
+{"in": "12345678901234567890", "out": [[true, "12345678901234567890"]]}
+{"in": "1,000,000", "out": [[true, "1,000,000"]]}
+{"in": "100,00", "out": [[true, "100,00"]]}
+{"in": "2026", "out": [[true, "2026"]]}
+{"in": "the 1990s", "out": [[false, "the 1990s"]]}
+{"in": "$5", "out": [[true, "$5"]]}
+{"in": "£3.99", "out": [[true, "£3.99"]]}
+{"in": "nth time", "out": [[false, "nth time"]]}
+{"in": "TV و DVD و CD", "out": [[false, "TV "], [true, "و "], [false, "DVD "], [true, "و "], [false, "CD"]]}
+{"in": "html و css و js", "out": [[false, "html "], [true, "و "], [false, "css "], [true, "و "], [false, "js"]]}
+{"in": "rhythm", "out": [[false, "rhythm"]]}
+{"in": "Strengths", "out": [[false, "Strengths"]]}
+{"in": "JPG PNG GIF", "out": [[false, "JPG PNG GIF"]]}
+{"in": "B2B و C2C", "out": [[false, "B2B "], [true, "و "], [false, "C2C"]]}
+{"in": "abc123def", "out": [[false, "abc123def"]]}
+{"in": "R2D2 و C3PO", "out": [[false, "R2D2 "], [true, "و "], [false, "C3PO"]]}
+{"in": "iOS17", "out": [[false, "iOS17"]]}
+{"in": "SQLite و MySQL", "out": [[false, "SQLite "], [true, "و "], [false, "MySQL"]]}
+{"in": "PlanetBlindTech", "out": [[false, "PlanetBlindTech"]]}
+{"in": "YouTube", "out": [[false, "YouTube"]]}
+{"in": "iOS", "out": [[false, "iOS"]]}
+{"in": "OK", "out": [[false, "OK"]]}
+{"in": "Settings", "out": [[false, "Settings"]]}
+{"in": "Do you want to save the changes that you made to the document before you close it and leave", "out": [[false, "Do you want to save the changes that you made to the document before you close it and leave"]]}
+{"in": "Go to the settings and choose the voice that you like and press OK to save it for later", "out": [[false, "Go to the settings and choose the voice that you like and press OK to save it for later"]]}
+{"in": "Is this the best way to read the text when the screen reader is on and the voice is bilingual", "out": [[false, "Is this the best way to read the text when the screen reader is on and the voice is bilingual"]]}
+{"in": "and but or so because that which who where when while if are is was were to for with from after before until although", "out": [[false, "and but or so because that which who where when while if are is was were to for with from after before until although"]]}
+{"in": "one two three four five six seven eight nine ten eleven twelve thirteen", "out": [[false, "one two three four five six seven eight nine ten eleven twelve thirteen"]]}
+{"in": "This, that, and the other; then: more! What? (Yes) [no] {maybe}", "out": [[false, "This, that, and the other; then: more! What? (Yes) [no] {maybe}"]]}
+{"in": "قال المعلم: The answer is 42، وهذا صحيح", "out": [[true, "قال المعلم: "], [false, "The answer is 42، "], [true, "وهذا صحيح"]]}
+{"in": "النسخة 3.0 من التطبيق", "out": [[true, "النسخة 3.0 من التطبيق"]]}
+{"in": "صفحة 2 من 10", "out": [[true, "صفحة 2 من 10"]]}
+{"in": "Chapter 1: Introduction", "out": [[false, "Chapter 1: Introduction"]]}
+{"in": "Step 1. Open the app. Step 2. Press Start.", "out": [[false, "Step 1. Open the app. Step 2. Press Start."]]}
+{"in": "x2 و 2x", "out": [[false, "x2 "], [true, "و "], [false, "2x"]]}
+{"in": "4K60", "out": [[false, "4K60"]]}
+{"in": "5G و 4G و LTE", "out": [[false, "5G "], [true, "و "], [false, "4G "], [true, "و "], [false, "LTE"]]}
+{"in": "COVID-19", "out": [[false, "COVID-19"]]}
+{"in": "A4 و A3", "out": [[false, "A4 "], [true, "و "], [false, "A3"]]}
+{"in": "F1 و F12", "out": [[false, "F1 "], [true, "و "], [false, "F12"]]}
+{"in": "pH 7", "out": [[false, "pH 7"]]}
+{"in": "km/h", "out": [[false, "km/h"]]}
+{"in": "1st 2nd 3rd 4th", "out": [[false, "1st 2nd 3rd 4th"]]}
+{"in": "24/7", "out": [[true, "24/7"]]}
+{"in": "9/11", "out": [[true, "9/11"]]}
+{"in": "50/50", "out": [[true, "50/50"]]}
+{"in": "+966 50 123 4567", "out": [[true, "+966 50 123 4567"]]}
+{"in": "tel: 555-1234", "out": [[false, "tel: 555-1234"]]}
+{"in": "رمز التحقق 482913", "out": [[true, "رمز التحقق 482913"]]}
+{"in": "ٱلْحَمْدُ لِلَّهِ و Thank God", "out": [[true, "ٱلْحَمْدُ لِلَّهِ و "], [false, "Thank God"]]}
+{"in": "... Hello", "out": [[false, "... Hello"]]}
+{"in": ": Start", "out": [[false, ": Start"]]}
+{"in": "اشترينا التفاح والبرتقال والموز والعنب والفراولة والبطيخ والخوخ والمشمش والكرز والتين والرمان والليمون من Carrefour", "out": [[true, "اشترينا التفاح والبرتقال والموز والعنب والفراولة والبطيخ والخوخ والمشمش والكرز والتين والرمان والليمون من "], [false, "Carrefour"]]}

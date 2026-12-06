@@ -207,7 +207,8 @@ final class VoiceOverInputTests: XCTestCase {
     }
 
     func testNumbers() throws {
-        XCTAssertTrue(try said("١٢٫٥").contains("فَاصِلَة"))
+        // (2.1: Rawi + Barq, the default diacritizer, says فَاصِلَةً, which contains no Character فَاصِلَة)
+        XCTAssertTrue(try said("١٢٫٥").contains("فَاصِلَ"))
         for ssml in ["1,234", "١٬٢٣٤"] {
             XCTAssertTrue(try said(ssml).contains("أَلْف وَمِئَتَان وَأَرْبَعَةٌ وَثَلَاثُون"), ssml)
         }

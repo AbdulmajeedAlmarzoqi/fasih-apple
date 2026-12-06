@@ -210,6 +210,25 @@ public enum ArabicTextNormalizer {
 
     static let rxJoiners = pyre("[\u{FE0E}\u{FE0F}\u{200D}]")
     static let rxThousands = pyre(#"(?<![\d,])\d{1,3}(?:,\d{3})+(?![\d,]|\.\d)"#)
+    static let rxDottedThousands = pyre(#"(?<![\d.])\d{1,3}(?:\.\d{3}){2,}(?![\d.])"#)
+    static let rxDottedThousandsBeforeCurrency = pyre(#"(?<![\d.])(\d{1,3})\.(\d{3})(?=\s*(?:ل\.ل|ليرة|ل\.س|دينار|ريال|درهم|جنيه|\$|€))"#)
+    static let rxIsoDate = pyre(#"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d./-])"#)
+    static let rxDottedDate = pyre(#"(?<![\d./])(\d{1,2})\.(\d{1,2})\.(\d{4})(?![\d.])"#)
+    /// Python: `((?:رمز|...|code)\s*:?\s*)(\d[\d\s-]{2,}\d)`. Not in the Python: `\s*:?\s*` is an
+    /// atomic group, which changes no match (a match needs a digit right after the spaces
+    /// and the colon, and giving any of them back puts a space or the colon where that digit
+    /// must be) but keeps a keyword followed by a long run of spaces linear (Python's `re`
+    /// retries the two `\s*` against each other: quadratic in the length of the run).
+    static let rxCode = pyre(#"((?:رمز|الرمز|كود|الكود|رقم الهاتف|رقم الجوال|رقم الموبايل|الهاتف|هاتف|جوال|موبايل|رقم الحساب|رمز التحقق|"#
+                             + #"كلمة المرور|الرقم السري|PIN|OTP|code)(?>\s*:?\s*))(\d[\d\s-]{2,}\d)"#)
+    /// literals one of which every match of `rxCode` contains (to skip the pass without them)
+    static let codeLiterals = ["رمز", "كود", "هاتف", "جوال", "موبايل", "رقم الحساب", "كلمة المرور", "الرقم السري", "PIN", "OTP", "code"]
+    static let rxHyphenPhone = pyre(#"(?<![\d-])(\d{2,3})-(\d{6,7})(?![\d-])"#)
+    static let rxCelsius = pyre(#"(\d)\s*°\s*(?:م|C|س)(?![\u0621-\u064Aa-zA-Z])"#)
+    static let rxFahrenheit = pyre(#"(\d)\s*°\s*F(?![a-zA-Z])"#)
+    static let vulgarFractions: [(String, String)] = [
+        ("½", " نصف "), ("¼", " ربع "), ("¾", " ثلاثة أرباع "), ("⅓", " ثلث "), ("⅔", " ثلثان "),
+    ]
     static let rxNegative = pyre(#"(?:(?<=^)|(?<=[\s(:=]))[-−](?=\d)"#)
     static let rxPageRef = pyre(#"(?<![\u0600-\u06FF\w])(ص|ج|ع|ط)\.?\s*(\d{1,4})(?!\d)"#)
     static let pageWords: [String: String] = ["ص": "صفحة", "ج": "الجزء", "ع": "العدد", "ط": "الطبعة"]
@@ -233,10 +252,11 @@ public enum ArabicTextNormalizer {
     static let unitRules: [UnitRule] = [
         (#"كم\s*/\s*س(?:اعة)?"#, "كيلومتر في الساعة", ["كم"]), (#"كم"#, "كيلومتر", ["كم"]), (#"سم"#, "سنتيمتر", ["سم"]),
         (#"مم"#, "مليمتر", ["مم"]), (#"كغ|كجم"#, "كيلوغرام", ["كغ", "كجم"]), (#"غ|جم"#, "غرام", ["غ", "جم"]),
-        (#"مل"#, "مليلتر", ["مل"]), (#"ل"#, "لتر", ["ل"]), (#"م²"#, "متر مربع", ["م²"]),
+        (#"مل"#, "مليلتر", ["مل"]), (#"ل(?!\.)"#, "لتر", ["ل"]), (#"م²"#, "متر مربع", ["م²"]),
         (#"km/h"#, "كيلومتر في الساعة", ["km/h"]), (#"kg"#, "كيلوغرام", ["kg"]), (#"km"#, "كيلومتر", ["km"]),
-        (#"cm"#, "سنتيمتر", ["cm"]), (#"GB|غيغا"#, "غيغابايت", ["GB", "غيغا"]), (#"MB|ميغا"#, "ميغابايت", ["MB", "ميغا"]),
-        (#"KB"#, "كيلوبايت", ["KB"]), (#"TB"#, "تيرابايت", ["TB"]),
+        (#"cm"#, "سنتيمتر", ["cm"]), (#"GB|غيغا|ج\.ب|جب"#, "غيغابايت", ["GB", "غيغا", "ج.ب", "جب"]),
+        (#"MB|ميغا|م\.ب|مب"#, "ميغابايت", ["MB", "ميغا", "م.ب", "مب"]),
+        (#"KB|ك\.ب|كب"#, "كيلوبايت", ["KB", "ك.ب", "كب"]), (#"TB"#, "تيرابايت", ["TB"]),
     ].map { (u, w, literals) in
         UnitRule(rx: pyre(#"(\d)\s*(?:"# + u + #")(?![\u0621-\u064Aa-zA-Z²/])"#), template: #"\1 "# + w, literals: literals)
     }
@@ -265,6 +285,33 @@ public enum ArabicTextNormalizer {
         // 1,250,000 -> 1250000 (groups of exactly three digits only)
         if digits && t.fastContains(",") {
             t = rxThousands.sub(t) { m in m.value.fastReplace(",", "") }
+        }
+        if digits && t.fastContains(".") {
+            // 2.1: 1.500.000 (dots between groups of three, as in Lebanon) is a thousands separator, not a version
+            t = rxDottedThousands.sub(t) { m in m.value.fastReplace(".", "") }
+            t = rxDottedThousandsBeforeCurrency.sub(#"\1\2"#, t)
+        }
+        // dates written year first (2026-12-05) or with dots (05.12.2026) are dates, not sums or versions
+        if digits && t.fastContains("-") {
+            t = rxIsoDate.sub(#"\3/\2/\1"#, t)
+        }
+        if digits && t.fastContains(".") {
+            t = rxDottedDate.sub(#"\1/\2/\3"#, t)
+        }
+        // codes and phone numbers are read digit by digit: رمز التحقق 482913, 71-234567, 03 123 456
+        if digits && codeLiterals.contains(where: { t.fastContains($0) }) {
+            t = rxCode.sub(t) { m in m.group(1)! + spellDigits(rxNonDigit.sub("", m.group(2)!)) }
+        }
+        if digits && t.fastContains("-") {
+            t = rxHyphenPhone.sub(t) { m in spellDigits(m.group(1)! + m.group(2)!) }
+        }
+        // degrees and fractions
+        if digits && t.fastContains("°") {
+            t = rxCelsius.sub(#"\1 درجة مئوية"#, t)
+            t = rxFahrenheit.sub(#"\1 درجة فهرنهايت"#, t)
+        }
+        for (a, b) in vulgarFractions where t.fastContains(a) {
+            t = t.fastReplace(a, b)
         }
         // -5 at the start of a number (not a range like 3-5)
         if digits && containsAny(t, "-", "−") {
@@ -377,13 +424,57 @@ public enum ArabicTextNormalizer {
     }
 
     static let periodWords = #"(?:صباحا|صباحًا|صباحاً|مساء|مساءً|مساءا|ظهرا|ظهرًا|ليلا|ليلًا|فجرا|فجرًا|عصرا|عصرًا|ص|م)(?![\u0621-\u064A])"#
-    static let rxDuration3 = pyre(#"(?<![\d:])(\d{1,2}):(\d{2}):(\d{2})(?![\d:])"#)
-    static let rxDurationZero = pyre(#"(?<![\d:])0:(\d{2})(?![\d:])"#)
-    static let rxDurationAfterWord = pyre(#"((?:فيديو|مقطع|صوتية|صوتي|المدة|مدة|الطول|طول|أغنية|حلقة|بودكاست)[^\d\n]{0,12}?)(?<![\d:])(\d{1,2}):(\d{2})(?![\d:])"#)
-    static let rxHourWord = pyre(#"(?:ال)?ساعة\s+(?=\d{1,2}:\d{2})"#)
-    static let rxClock = pyre(#"(?<![\d:])(\d{1,2}):(\d{2})(?![\d:])(\s*"# + periodWords + #")?"#)
+    /// a time, as a clock shows it or as a duration: 14:30, 1:02:03, 10:30 م
+    static let rxClockOrDuration = pyre(#"(?<![\d:])(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])(?:\s*("# + periodWords + #"))?"#)
+    /// an hour alone after الساعة
+    static let rxBareHour = pyre(#"(?<=الساعة\s)(\d{1,2})(?![\d:.,٫])(\s*"# + periodWords + #")?"#)
+    /// `dur_words`: the words for a recording, a call or a video
+    static let durWordList = ["فيديو", "الفيديو", "مقطع", "المقطع", "صوتية", "صوتي", "المدة", "مدة", "الطول", "طول", "أغنية",
+                              "الأغنية", "حلقة", "الحلقة", "بودكاست", "تسجيل", "التسجيل", "مكالمة", "المكالمة", "التشغيل"]
+    static let durWords = "(?:" + durWordList.joined(separator: "|") + ")"
+    /// `dur_words` by their first code point, each list in the pattern's order
+    static let durWordsByFirst: [Unicode.Scalar: [[Unicode.Scalar]]] = Dictionary(
+        grouping: durWordList.map { Array($0.unicodeScalars) }, by: { $0[0] })
+    /// The longest of `dur_words` (المكالمة), in code points.
+    static let durWordMaxLength = durWordList.map(\.unicodeScalars.count).max()!
+    static let rxDurWords = pyre(durWords)
+    static let rxLengthWord = pyre(#"(?:ال)?(?:مدة|طول)$"#)
+    static let rxTwoLetters = pyre(#"[\u0621-\u064A]{2,}"#)
 
-    /// durations: 1:02:03, 0:45, and m:ss after a word for a recording
+    /// `hour_name(hh)` of `_x_times`. 2.1: one o'clock is الساعة الواحدة, not الأولى (the ordinal
+    /// is for the first hour of a period)
+    static func hourName(_ hh: Int) -> String {
+        hh == 1 ? "الواحدة" : ordinalDef(hh, fem: true)
+    }
+
+    /// `day_part(h)` of `_x_times`: the hour on a 12-hour clock and the part of the day.
+    static func dayPart(_ h: Int) -> (Int, String) {
+        if h == 0 {
+            return (12, "ليلا")
+        }
+        if h < 12 {
+            return (h, "صباحا")
+        }
+        if h == 12 {
+            return (12, "ظهرا")
+        }
+        return (h - 12, "مساء")
+    }
+
+    /// The `to` table of `_x_times`: 2.1: twenty to and a quarter to are counted from the next
+    /// hour: 12:45 is الواحدة إلا ربعا
+    static func minutesTo(_ mi: Int) -> String? {
+        switch mi {
+        case 40: return "إلا ثلثا"
+        case 45: return "إلا ربعا"
+        case 50: return "إلا عشر دقائق"
+        case 55: return "إلا خمس دقائق"
+        default: return nil
+        }
+    }
+
+    /// `dur(h, mi, se)` of `_x_times`. Durations: what a phone shows for a recording, a call or a
+    /// video (0:05, 1:23, 00:01:23, 3:21 / 4:05)
     static func duration(_ h: Int, _ mi: Int, _ se: Int) -> String {
         var parts: [String] = []
         for (n, one, two, few, many) in [(h, "ساعة", "ساعتان", "ساعات", "ساعة"), (mi, "دقيقة", "دقيقتان", "دقائق", "دقيقة"),
@@ -403,51 +494,269 @@ public enum ArabicTextNormalizer {
     /// `_x_times(t, opts)`
     static func xTimes(_ t: String, _ o: Options) -> String {
         guard o.times else { return t }
-        // every pattern here has a colon
-        guard t.fastContains(":") && containsDigit(t) else { return t }
-        var t = rxDuration3.sub(t) { m in
-            duration(digitsInt(m.group(1)!), digitsInt(m.group(2)!), digitsInt(m.group(3)!))
-        }
-        t = rxDurationZero.sub(t) { m in duration(0, 0, digitsInt(m.group(1)!)) }
-        t = rxDurationAfterWord.sub(t) { m in
-            m.group(1)! + duration(0, digitsInt(m.group(2)!), digitsInt(m.group(3)!))
-        }
-        t = rxHourWord.sub("", t)
-        return rxClock.sub(t) { m in
-            let h = digitsInt(m.group(1)!)
-            let mi = digitsInt(m.group(2)!)
-            guard 0 <= h && h <= 23 && 0 <= mi && mi <= 59 else { return m.value }
-            let hh: Int
-            var period: String
-            if h == 0 {
-                (hh, period) = (12, "منتصف الليل")
-            } else if h < 12 {
-                (hh, period) = (h, "صباحا")
-            } else if h == 12 {
-                (hh, period) = (12, "ظهرا")
-            } else {
-                (hh, period) = (h - 12, "مساء")
+        guard containsDigit(t) else { return t }
+        var t = t
+        // every match of the first pattern has a colon
+        if t.fastContains(":") {
+            // `last`: where the time before ended, and whether it was read as a duration
+            var last = (end: -1, dur: false)
+            // the code points of `m.string` (the text the matches are made on), made at the first match
+            var sc: [Unicode.Scalar] = []
+            t = rxClockOrDuration.sub(t) { m in
+                if sc.isEmpty {
+                    sc = Array(m.string.unicodeScalars)
+                }
+                return timesOne(m, sc, &last)
             }
-            if let given = m.group(3), !given.isEmpty {
-                let g = given.pyStrip
-                period = g == "ص" ? "صباحا" : (g == "م" ? "مساء" : g)
-            }
-            var base = "الساعة \(ordinalDef(hh, fem: true))"
-            if mi == 15 {
-                base += " والربع"
-            } else if mi == 30 {
-                base += " والنصف"
-            } else if mi == 45 {
-                base += " إلا ربعا"
-            } else if mi == 1 {
-                base += " ودقيقة"
-            } else if mi == 2 {
-                base += " ودقيقتان"
-            } else if mi != 0 {
-                base += " و\(cardinal(mi, fem: true)) \(3 <= mi && mi <= 10 ? "دقائق" : "دقيقة")"
-            }
-            return base + " " + period
         }
+        // an hour alone after الساعة: الساعة 1 م is الساعة الواحدة مساء, الساعة 3 is الساعة الثالثة
+        if t.fastContains("الساعة") && containsDigit(t) {
+            t = rxBareHour.sub(t) { m in timesBare(m) }
+        }
+        return t
+    }
+
+    /// `one(m)` of `_x_times`: a time read as a clock time or as a duration. `sc` holds the
+    /// code points of `m.string`; `last` is the Python's `last` dict, shared by the matches of
+    /// one substitution.
+    static func timesOne(_ m: PyMatch, _ sc: [Unicode.Scalar], _ last: inout (end: Int, dur: Bool)) -> String {
+        let hours = m.group(1)!
+        let h = digitsInt(hours)
+        let mi = digitsInt(m.group(2)!)
+        let se = m.group(3)
+        let given = m.group(4)
+        let start = m.start()
+        let end = m.end()
+        // 1. a clock time: ص/م (or صباحا, مساء...) right after it, or الساعة right before it
+        let clock = !(given ?? "").isEmpty || clockWordBefore(sc, start)
+        if !clock {
+            // 2. a duration: hours:minutes:seconds, a lone 0:ss, the time after a word for a recording (in the same
+            //    clause), or the second of two times joined by / or من after a duration (3:21 / 4:05)
+            let joined = last.dur && isWordBetween(sc, last.end, start, joinWordScalars)
+            // the start or the end of a range (من 10:00 إلى 11:30, 9:00 - 9:45) is a clock time
+            let range = rangeAfter(sc, end)
+                || (!last.dur && last.end >= 0 && isWordBetween(sc, last.end, start, rangeWordScalars))
+            // (the Python searches ctx before testing range_; nothing depends on the order)
+            if !range {
+                let ctx = durContext(sc, start)
+                if se != nil || hours == "0" || joined || ctx != nil {
+                    last = (end, true)
+                    if let se {
+                        return duration(h, mi, digitsInt(se))
+                    }
+                    // مدة الرحلة 2:30 is two hours and a half; المدة 2:30 (a recording's) two minutes and a half
+                    // (ctx.group(0)[:len(ctx.group(0)) - len(ctx.group(1))] is the word)
+                    if let ctx, rxLengthWord.match(ctx.word) != nil, rxTwoLetters.search(ctx.rest) != nil,
+                       rxDurWords.search(ctx.rest) == nil, h <= 23 {
+                        return duration(h, mi, 0)
+                    }
+                    return duration(0, h, mi)
+                }
+            }
+        }
+        last = (end, false)
+        guard 0 <= h && h <= 23 && 0 <= mi && mi <= 59 && (se == nil || digitsInt(se!) <= 59) else {
+            return m.value
+        }
+        var out = replClock(h, mi, given, sc, start)
+        if let se, digitsInt(se) != 0 {
+            // 12:00:05 ص: the seconds before the part of the day
+            let s = digitsInt(se)
+            let (words, period) = rsplitSpace(out)
+            out = "\(words) و\(cardinal(s, fem: true)) \(3 <= s && s <= 10 ? "ثوان" : "ثانية")" + " " + period
+        }
+        // (given never ends with a space: the pattern's period words have none)
+        let spaceAfter = given?.unicodeScalars.last?.pyIsSpace ?? false
+        return out + (spaceAfter ? " " : "")
+    }
+
+    /// `repl_clock(h, mi, given, before)` of `_x_times`, `before` being `m.string[:start]`
+    /// (`sc` holds the code points of `m.string`).
+    static func replClock(_ h: Int, _ mi: Int, _ given: String?, _ sc: [Unicode.Scalar], _ start: Int) -> String {
+        let to = minutesTo(mi)
+        let part = dayPart(to != nil ? (h + 1) % 24 : h)
+        let hh = part.0
+        var period = part.1
+        if let given, !given.isEmpty {
+            let g = given.pyStrip
+            period = g == "ص" ? "صباحا" : (g == "م" ? "مساء" : g)
+            if to != nil && h % 12 == 11 {  // 11:45 م is a quarter to midnight; 11:45 ص a quarter to noon
+                period = period == "مساء" ? "ليلا" : "ظهرا"
+            }
+        }
+        // «الساعة الآن 1:00»: the word is already there, it is not said twice
+        let said = hourWordSaid(sc, start)
+        var base = (said ? "" : "الساعة ") + hourName(hh)
+        if let to {
+            base += " " + to
+        } else if mi == 15 {
+            base += " والربع"
+        } else if mi == 20 {
+            base += " والثلث"
+        } else if mi == 30 {
+            base += " والنصف"
+        } else if mi == 1 {
+            base += " ودقيقة"
+        } else if mi == 2 {
+            base += " ودقيقتان"
+        } else if mi != 0 {
+            base += " و\(cardinal(mi, fem: true)) \(3 <= mi && mi <= 10 ? "دقائق" : "دقيقة")"
+        }
+        return base + " " + period
+    }
+
+    /// `bare(m)` of `_x_times`: an hour alone after الساعة (الساعة 1 م, الساعة 3)
+    static func timesBare(_ m: PyMatch) -> String {
+        let h = digitsInt(m.group(1)!)
+        guard 0 <= h && h <= 24 else { return m.value }
+        let g = (m.group(2) ?? "").pyStrip
+        let hh = h % 12 == 0 ? 12 : h % 12  // h % 12 or 12
+        let period = g == "ص" ? "صباحا" : (g == "م" ? "مساء" : g)
+        return m.value.py(nil, m.start(1) - m.start()) + hourName(hh) + (period.isEmpty ? "" : " " + period)
+    }
+
+    // MARK: - what `_x_times` looks at around a time
+    //
+    // The Python searches its patterns in `m.string[:m.start()]` (and matches one in
+    // `m.string[m.end():]`, and two in the text between two times): a copy of the text before
+    // (after) every time and a search from its start, quadratic in a text full of times, and
+    // a regular expression run for every time. The patterns only ever look at the end of the
+    // text before (the start of the text after), so they are scanned by hand from the time.
+    // Each function says why that finds exactly what the Python's pattern finds.
+
+    static let saaScalars = Array("ساعة".unicodeScalars)
+    static let tamamScalars = Array("تمام".unicodeScalars)
+    /// `(?:إلى|الى|حتى|-|–)`, the words of a range
+    static let rangeWordScalars = ["إلى", "الى", "حتى", "-", "–"].map { Array($0.unicodeScalars) }
+    /// `(?:/|من|of)`, what joins the two times of a duration (3:21 / 4:05)
+    static let joinWordScalars = ["/", "من", "of"].map { Array($0.unicodeScalars) }
+
+    /// `clock_before.search(before)`: `(?:الساعة|ساعة|في تمام|تمام)\s*$` in the text before
+    /// `start`. The words end with a letter, so a match ends where the spaces at the end of
+    /// the text start (a `$` before a final newline changes nothing, the newline being a
+    /// space): the text before, without its final spaces, ends with ساعة or تمام (الساعة and
+    /// في تمام end with those).
+    static func clockWordBefore(_ sc: [Unicode.Scalar], _ start: Int) -> Bool {
+        var i = start
+        while i > 0 && sc[i - 1].pyIsSpace {
+            i -= 1
+        }
+        return endsWith(sc, i, saaScalars) || endsWith(sc, i, tamamScalars)
+    }
+
+    /// `said = re.search(r"ساعة(?:\s+\S+){0,2}\s*$", before)` of `repl_clock`. After ساعة come
+    /// at most two words (runs of non-spaces, each after spaces) and spaces to the end: one of
+    /// the last three words of the text before `start` ends with ساعة.
+    static func hourWordSaid(_ sc: [Unicode.Scalar], _ start: Int) -> Bool {
+        var i = start
+        while i > 0 && sc[i - 1].pyIsSpace {
+            i -= 1
+        }
+        var words = 0
+        while i > 0 {
+            // sc[i - 1] ends a word
+            if endsWith(sc, i, saaScalars) {
+                return true
+            }
+            words += 1
+            if words == 3 {
+                return false
+            }
+            while i > 0 && !sc[i - 1].pyIsSpace {
+                i -= 1
+            }
+            while i > 0 && sc[i - 1].pyIsSpace {
+                i -= 1
+            }
+        }
+        return false
+    }
+
+    /// `re.fullmatch(r"\s*(?:" + words + r")\s*", m.string[a:b])`, for `joined` (the words
+    /// `/ من of`) and the second half of `range_` (the words of a range): the text between `a`
+    /// and `b`, without the spaces at its ends, is one of the words (none of which starts or
+    /// ends with a space). Compared as code points, as Python does.
+    static func isWordBetween(_ sc: [Unicode.Scalar], _ a: Int, _ b: Int, _ words: [[Unicode.Scalar]]) -> Bool {
+        var i = a
+        var j = b
+        while i < j && sc[i].pyIsSpace {
+            i += 1
+        }
+        while j > i && sc[j - 1].pyIsSpace {
+            j -= 1
+        }
+        return words.contains { $0.count == j - i && sc[i..<j].elementsEqual($0) }
+    }
+
+    /// The first half of `range_`: `re.match(r"\s*(?:إلى|الى|حتى|-|–)\s*\d{1,2}:\d{2}", m.string[m.end():])`.
+    /// The words start with a non-space and differ in their first code point, so each step has
+    /// a single way to match.
+    static func rangeAfter(_ sc: [Unicode.Scalar], _ end: Int) -> Bool {
+        let n = sc.count
+        var i = end
+        while i < n && sc[i].pyIsSpace {
+            i += 1
+        }
+        guard let w = rangeWordScalars.first(where: { startsWith(sc, i, $0) }) else { return false }
+        i += w.count
+        while i < n && sc[i].pyIsSpace {
+            i += 1
+        }
+        func digit(_ j: Int) -> Bool { j < n && isDigit(sc[j]) }
+        func colon(_ j: Int) -> Bool { j < n && sc[j] == ":" }
+        // \d{1,2}:\d{2}, with two digits first, then one
+        return digit(i) && ((digit(i + 1) && colon(i + 2) && digit(i + 3) && digit(i + 4))
+                            || (colon(i + 1) && digit(i + 2) && digit(i + 3)))
+    }
+
+    /// `ctx = re.search(dur_words + r"([^\d\n.؛;]{0,16})$", before)`: the word for a recording
+    /// and group 1 (what follows it), nil if no match. Searched by hand back from `start`
+    /// rather than from the start of the text: a match ends at `E`, the end of the text before
+    /// `start` or, when that text ends with a newline, before it (`$`; the newline is not in
+    /// the class); it starts at the first position, then with the first of `dur_words` in the
+    /// pattern's order, from which a word and at most 16 code points of the class reach `E`
+    /// (the words that can start at a position are those that start with its code point).
+    static func durContext(_ sc: [Unicode.Scalar], _ start: Int) -> (word: String, rest: String)? {
+        let end = start > 0 && sc[start - 1] == "\n" ? start - 1 : start
+        // [^\d\n.؛;]
+        func inClass(_ c: Unicode.Scalar) -> Bool { !(isDigit(c) || c == "\n" || c == "." || c == "؛" || c == ";") }
+        // where the code points of the class before `end` start (looked at no further back
+        // than group 1 can reach): a match's group 1 lies in them
+        var classStart = end
+        while classStart > max(0, end - 16) && inClass(sc[classStart - 1]) {
+            classStart -= 1
+        }
+        for p in max(0, classStart - durWordMaxLength)..<end {
+            guard let words = durWordsByFirst[sc[p]] else { continue }
+            for w in words {
+                let q = p + w.count
+                if q <= end && q >= classStart && startsWith(sc, p, w) {
+                    return (String(scalars: w), String(scalars: sc[q..<end]))
+                }
+            }
+        }
+        return nil
+    }
+
+    /// `s.rsplit(" ", 1)` of a string that has a space.
+    static func rsplitSpace(_ s: String) -> (String, String) {
+        let sc = Array(s.unicodeScalars)
+        guard let i = sc.lastIndex(of: " ") else { return (s, "") }
+        return (String(scalars: sc[..<i]), String(scalars: sc[(i + 1)...]))
+    }
+
+    static func endsWith(_ sc: [Unicode.Scalar], _ end: Int, _ w: [Unicode.Scalar]) -> Bool {
+        end >= w.count && sc[(end - w.count)..<end].elementsEqual(w)
+    }
+
+    static func startsWith(_ sc: [Unicode.Scalar], _ at: Int, _ w: [Unicode.Scalar]) -> Bool {
+        at + w.count <= sc.count && sc[at..<(at + w.count)].elementsEqual(w)
+    }
+
+    /// `\d`: a decimal digit of any script (Python's and ICU's `\d`, general category Nd)
+    @inline(__always)
+    static func isDigit(_ c: Unicode.Scalar) -> Bool {
+        c.isASCII ? (c.value >= 0x30 && c.value <= 0x39) : c.properties.generalCategory == .decimalNumber
     }
 
     /// Not in the Python: prefixed to the patterns that start with `\d+`
@@ -624,11 +933,38 @@ public enum ArabicTextNormalizer {
     /// retrying the rest of the word from each of its letters.
     static let rxOrdinal = pyre(#"("# + noLetterBefore + #"[\u0621-\u064A]+\s+)?(?<![\u0621-\u064A])ال(?:ـ\s*)?(\d{1,3})(?!\d)"#)
 
-    /// `_x_ordinals(t, opts)`: الـ21 / الـ 21 / ال21 -> definite ordinal, feminine after a
-    /// feminine noun
+    /// The nouns of `_x_ordinals` that take the ordinal after them (`masc` and `fem`).
+    static let ordinalNounsMasc = "الفصل|الباب|الدرس|الجزء|الطابق|القرن|المجلد|الصف|العدد|المؤتمر|البند|المستوى|الأسبوع|اليوم|المركز|الشوط|الجيل|"
+        + "المقطع|المحور|الموسم|المهرجان|الكتاب|الإصحاح|العقد|الحزب|الربع|الفصل الدراسي|الاجتماع|المقال|السطر|التمرين|السؤال"
+    static let ordinalNounsFem = "الصفحة|الحلقة|المرحلة|السورة|الآية|الدورة|النسخة|الطبعة|السنة|الجولة|المادة|الفقرة|الدرجة|العالمية|القمة|"
+        + "الوحدة|المحاضرة|الحصة|المباراة|الليلة|الخطوة|المسألة|القاعدة|الجلسة|الفئة|المجموعة|الحركة|المرة|الدقيقة"
+    /// `fem.split("|")` (as a set: the noun is one of the pattern's words, code point for code point)
+    static let ordinalNounsFemSet = Set(ordinalNounsFem.pySplit("|"))
+    /// (also after و or ف: الفصل 1 والفصل 2)
+    static let rxCountedNounOrdinal = pyre(#"(?<![\u0621-\u064A])((?:[وف])?(?:"# + ordinalNounsMasc + "|" + ordinalNounsFem
+                                           + #"))\s+(\d{1,2})(?![\d.,:/٫])(?!\s*(?:من|/)\s*\d)"#)
+
+    /// `re.sub("^[وف](?=ال)", "", noun)`: the noun without the و or ف joined to its ال.
+    static func withoutWawFa(_ noun: String) -> String {
+        let sc = noun.unicodeScalars
+        guard let first = sc.first, first == "و" || first == "ف" else { return noun }
+        let rest = sc.dropFirst()
+        return rest.starts(with: "ال".unicodeScalars) ? String(scalars: rest) : noun
+    }
+
+    /// `_x_ordinals(t, opts)`
     static func xOrdinals(_ t: String, _ o: Options) -> String {
         guard o.ordinals else { return t }
         guard containsDigit(t) && t.fastContains("ال") else { return t }
+        // 2.1: a definite counted noun takes the ordinal: الفصل 3 -> الفصل الثالث, الصفحة 12 -> الصفحة الثانية عشرة,
+        // الحرب العالمية 2 -> الحرب العالمية الثانية (rooms, buses and lines keep their number: الغرفة 12)
+        let t = rxCountedNounOrdinal.sub(t) { m in
+            let n = digitsInt(m.group(2)!)
+            guard n >= 1 else { return m.value }
+            let noun = m.group(1)!
+            return noun + " " + ordinalDef(n, fem: ordinalNounsFemSet.contains(withoutWawFa(noun)))
+        }
+        // الـ21 / الـ 21 / ال21 -> definite ordinal, feminine after a feminine noun
         return rxOrdinal.sub(t) { m in
             let noun = m.group(1) ?? ""
             let fem = !noun.isEmpty && noun.pyRStrip.pyEndsWith("ة")
@@ -653,9 +989,9 @@ public enum ArabicTextNormalizer {
 
     static let rxVersionNumber = pyre(#"(?<![\d.])\d+(?:\.\d+){2,}(?![\d.])"#)
     static let rxDecimal = pyre(noDigitBefore + #"\d+\.\d+"#)
-    /// Python: `((?:^|[\u0621-\u064A]+)\s*)?(?<!\d)(\d+)(?!\d)(?=(\s*[\u0621-\u064A\u064B-\u0652]*))`,
-    /// with the word before tried only from its start (`noLetterBefore`).
-    static let rxInteger = pyre(#"((?:^|"# + noLetterBefore + #"[\u0621-\u064A]+)\s*)?(?<!\d)(\d+)(?!\d)(?=(\s*[\u0621-\u064A\u064B-\u0652]*))"#)
+    /// The tail of the `_int_repl` pattern of `_x_numbers` (see `subAfterWord`): a run of
+    /// digits, and what follows it (group 2: `(?=(\s*[\u0621-\u064A\u064B-\u0652]*))`).
+    static let rxIntegerTail = pyre(#"(?<!\d)(\d+)(?!\d)(?=(\s*[\u0621-\u064A\u064B-\u0652]*))"#)
 
     /// The last match of `[\u0621-\u064A]+` in `s` (`re.findall(...)[-1]`), nil if none.
     /// These small patterns run once per number on a few characters, so they are scanned
@@ -702,17 +1038,109 @@ public enum ArabicTextNormalizer {
         if dot {
             t = rxDecimal.sub(t) { m in cardinalDec(m.value) }
         }
+        // 2.1: one and two come after their noun, two as the dual: 1 رسالة جديدة -> رسالة واحدة جديدة,
+        // منذ 2 ساعة -> منذ ساعتين, 2 رسائل -> رسالتان (a plural is turned to its singular first)
+        if containsAny(t, "1", "2") {
+            t = subAfterWord(rxOneTwoTail, t) { before, m in oneTwo(before, m.group(1)!, m.group(2)!) }
+        }
         // look at the word before (case) and the word after (gender)
-        t = rxInteger.sub(t) { m in intRepl(m) }
+        t = subAfterWord(rxIntegerTail, t) { before, m in intRepl(before, m.group(1)!, m.group(2) ?? "") }
         return t
     }
 
-    /// `_int_repl(m)` of `_x_numbers`
-    static func intRepl(_ m: PyMatch) -> String {
-        let s = m.group(2)!
-        let before = m.group(1) ?? ""
+    /// The tail of the `_one_two` pattern of `_x_numbers` (see `subAfterWord`): the digit and
+    /// its noun.
+    static let rxOneTwoTail = pyre(#"(?<![\d.,])([12])\s+([\u0621-\u064A][\u0621-\u064A\u064B-\u0652]+)"#)
+
+    /// `re.sub(r"((?:^|[\u0621-\u064A]+)\s*)?" + tail, f, t)` for a `tail` whose matches start with a
+    /// digit: the patterns of `_one_two` and `_int_repl` in `_x_numbers`, whose group 1 is the
+    /// word before the number. `replace` gets group 1 (`m.group(1) or ""`) and the match of
+    /// the tail, and returns nil for the whole match unchanged (`return m.group(0)`).
+    ///
+    /// Not through the whole pattern: over its optional group 1 ICU takes about a microsecond
+    /// per letter of Arabic text that holds few numbers (it tries look-behinds at every letter
+    /// where a match then fails), several times the cost of all the other passes, while the
+    /// tail alone skips to the digits. So the tail finds the matches and group 1 is added by
+    /// hand, as Python's leftmost match takes it:
+    /// * group 1 only holds letters and spaces, never the digit a tail starts with, so the
+    ///   tail's matches are those of the whole pattern, with the same ends;
+    /// * group 1 is the spaces right before the digit, after the whole run of Arabic letters
+    ///   before them (the scan reaches its first letter before the others) or after the start
+    ///   of the text (`^`, tried first); with neither there is no group 1 and the match starts
+    ///   at the digit. Nothing before the end of the match before is taken: Python's scan
+    ///   goes on from there.
+    static func subAfterWord(_ tail: PyRegex, _ t: String, _ replace: (String, PyMatch) -> String?) -> String {
+        let matches = tail.finditer(t)
+        guard !matches.isEmpty else { return t }
+        let sc = Array(t.unicodeScalars)
+        var out: [Unicode.Scalar] = []
+        out.reserveCapacity(sc.count + sc.count / 2)
+        var last = 0  // the end of the match before
+        for m in matches {
+            let d = m.start()
+            var w = d
+            while w > last && sc[w - 1].pyIsSpace {
+                w -= 1
+            }
+            var r = w
+            while r > last && isArabicLetter(sc[r - 1]) {
+                r -= 1
+            }
+            // ^\s*, or [\u0621-\u064A]+\s*, or no group 1
+            let s = w == 0 ? 0 : (r < w ? r : d)
+            out.append(contentsOf: sc[last..<s])
+            if let replacement = replace(String(scalars: sc[s..<d]), m) {
+                out.append(contentsOf: replacement.unicodeScalars)
+            } else {
+                out.append(contentsOf: sc[s..<m.end()])
+            }
+            last = m.end()
+        }
+        out.append(contentsOf: sc[last...])
+        return String(scalars: out)
+    }
+
+    /// `re.match("^[وفبلك]?ال", s)`: s starts with ال, or with one of و ف ب ل ك and then ال.
+    static func startsWithArticle(_ s: String) -> Bool {
+        let sc = Array(s.unicodeScalars.prefix(3))
+        func al(_ i: Int) -> Bool { sc.count >= i + 2 && sc[i] == "\u{0627}" && sc[i + 1] == "\u{0644}" }
+        return al(0) || (sc.count == 3 && "وفبلك".unicodeScalars.contains(sc[0]) && al(1))
+    }
+
+    /// `_one_two(m)` of `_x_numbers`: a count of one or two said after its noun. `before` is
+    /// `m.group(1) or ""`, `number` and `noun` groups 2 and 3; nil stands for `m.group(0)`,
+    /// the match left as it is.
+    static func oneTwo(_ before: String, _ number: String, _ noun: String) -> String? {
+        let n = digitsInt(number)
+        let bare = String(scalars: noun.unicodeScalars.filter { !(0x064B...0x0652).contains($0.value) })
+        let prevWord = lastArabicRun(before) ?? ""
+        if countStop.contains(bare) || bare.pyLen < 2 || startsWithArticle(bare)
+            || (prevWord.pyStartsWith("ال") && !genBefore.contains(prevWord)) {
+            return nil  // not a counted noun, or the number labels the noun before it (المرتبة 1)
+        }
+        let sing = singular[bare] ?? bare
+        if sing == bare && (femBroken.contains(bare) || mascAt.contains(bare) || bare.pyEndsWith("ات")) {
+            return nil  // a plural whose singular is not known: left to the general rule
+        }
+        // prev = re.findall("[\u0621-\u064A]+", m.group(1) or ""); gen = bool(prev) and prev[-1] in _GEN_BEFORE
+        let gen = lastArabicRun(before).map { genBefore.contains($0) } ?? false
+        let fem = sing.pyEndsWith("ة") || femSing.contains(sing)
+        if n == 1 {
+            return before + sing + (fem ? " واحدة" : " واحد")
+        }
+        if sing.pyEndsWith("ة") {
+            return before + sing.py(nil, -1) + (gen ? "تين" : "تان")
+        }
+        if sing.pyEndsWith("ى") || sing.pyEndsWith("ا") || sing.pyEndsWith("ء") {
+            return nil
+        }
+        return before + sing + (gen ? "ين" : "ان")
+    }
+
+    /// `_int_repl(m)` of `_x_numbers`: `before` is `m.group(1) or ""`, `s` group 2 (the number)
+    /// and `follow` `m.group(3) or ""`.
+    static func intRepl(_ before: String, _ s: String, _ follow: String) -> String {
         let after = ""
-        let follow = m.group(3) ?? ""
         // A number with a leading zero (06, 007) is a code, not a cardinal;
         // a long run (phone numbers, IDs) is read digit by digit.
         if (s.pyLen > 1 && s.firstScalar == "0") || s.pyLen >= 10 {

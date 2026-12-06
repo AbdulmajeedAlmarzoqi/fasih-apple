@@ -235,6 +235,9 @@ namespace pitch
     void init(const hts_input*);
 
     void set_key(double k);
+    // Fasih: a voice without a key: the key is taken from each utterance's own pitch
+    void set_auto_key() { set_key(200); auto_key=true; }
+    bool has_auto_key() const { return auto_key; }
 
     bool has_work() const
     {
@@ -323,6 +326,7 @@ namespace pitch
     point_t prev_point;
     label_sequence::const_iterator lab;
     double key;
+    bool auto_key=false;
     double bottom_pitch;
     double top_pitch;
     double extra_bottom_pitch;

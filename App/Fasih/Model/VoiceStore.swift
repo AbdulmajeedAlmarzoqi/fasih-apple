@@ -20,6 +20,8 @@ final class VoiceStore {
 
     enum Phase: Equatable {
         case idle
+        /// Waiting its turn: several voices chosen together download one after the other.
+        case queued
         case downloading(DownloadProgress)
         case installing
         case failed(String)
@@ -42,6 +44,11 @@ final class VoiceStore {
     private var downloads: [String: Downloader] = [:]
     /// Incremented whenever voices are installed or removed (views and the engine refresh).
     private(set) var revision = 0
+    /// Voices chosen together, downloaded one after the other (the add-on's Install for checked voices).
+    private var queue: [(pack: VoicePack, quality: VoiceQuality)] = []
+    private var queueRunning = false
+    /// Voices being written or downloaded to be saved (Save).
+    private(set) var saving = 0
 
     init() {
         Self.removeUnfinishedInstalls()
@@ -142,7 +149,7 @@ final class VoiceStore {
     /// A download or install of this voice (or its update) is under way.
     func isBusy(_ id: String) -> Bool {
         switch phases[id] {
-        case .downloading, .installing: true
+        case .queued, .downloading, .installing: true
         default: false
         }
     }
@@ -189,7 +196,37 @@ final class VoiceStore {
     // MARK: - Fasih packs
 
     func install(_ pack: VoicePack, quality: VoiceQuality) {
-        guard phases[pack.id] == nil || phases[pack.id] == .idle || isFailed(pack.id), let url = URL(string: pack.dataUrl) else { return }
+        guard canStart(pack.id) else { return }
+        Task { await performInstall(pack, quality: quality) }
+    }
+
+    /// Downloads voices one after the other, each waiting its turn (`.queued`): the add-on's Install
+    /// acting on all the checked voices.
+    func installAll(_ packs: [VoicePack], quality: VoiceQuality) {
+        let list = packs.filter { canStart($0.id) }
+        guard !list.isEmpty else { return }
+        for p in list {
+            phases[p.id] = .queued
+            queue.append((p, quality))
+        }
+        if list.count > 1 { announce(String(localized: "\(list.count) voices will download one after the other.")) }
+        guard !queueRunning else { return }
+        queueRunning = true
+        Task {
+            while !queue.isEmpty {
+                let (p, q) = queue.removeFirst()
+                guard phases[p.id] == .queued else { continue }   // canceled while it waited
+                phases[p.id] = nil
+                await performInstall(p, quality: q)
+            }
+            queueRunning = false
+        }
+    }
+
+    private func canStart(_ id: String) -> Bool { phases[id] == nil || phases[id] == .idle || isFailed(id) }
+
+    private func performInstall(_ pack: VoicePack, quality: VoiceQuality) async {
+        guard let url = URL(string: pack.dataUrl) else { return }
         guard Self.hasRoom(for: pack) else {
             let message = String(localized: "There isn’t enough storage for \(pack.displayName). It needs about \(Format.bytes(Int64(pack.size) * 2)).")
             phases[pack.id] = .failed(message)
@@ -205,28 +242,26 @@ final class VoiceStore {
             Task { @MainActor in progress.value = p }
         }
         downloads[id] = d
-        Task {
-            defer { try? FileManager.default.removeItem(at: work) }
-            do {
-                let files = try await d.run()
-                phases[id] = .installing
-                try await Task.detached(priority: .userInitiated) {
-                    try Self.installPack(pack, zip: files["pack"]!, quality: quality)
-                }.value
+        defer { try? FileManager.default.removeItem(at: work) }
+        do {
+            let files = try await d.run()
+            phases[id] = .installing
+            try await Task.detached(priority: .userInitiated) {
+                try Self.installPack(pack, zip: files["pack"]!, quality: quality)
+            }.value
+            phases[id] = nil
+            downloads[id] = nil
+            refreshInstalled()
+            revision += 1
+            AVSpeechSynthesisProviderVoice.updateSpeechVoices()
+            announce(String(localized: "\(pack.displayName) is ready to use."))
+        } catch {
+            downloads[id] = nil
+            if case Downloader.DownloadError.cancelled = error {
                 phases[id] = nil
-                downloads[id] = nil
-                refreshInstalled()
-                revision += 1
-                AVSpeechSynthesisProviderVoice.updateSpeechVoices()
-                announce(String(localized: "\(pack.displayName) is ready to use."))
-            } catch {
-                downloads[id] = nil
-                if case Downloader.DownloadError.cancelled = error {
-                    phases[id] = nil
-                } else {
-                    phases[id] = .failed(error.localizedDescription)
-                    announce(String(localized: "\(pack.displayName) couldn’t be downloaded. \(error.localizedDescription)"))
-                }
+            } else {
+                phases[id] = .failed(error.localizedDescription)
+                announce(String(localized: "\(pack.displayName) couldn’t be downloaded. \(error.localizedDescription)"))
             }
         }
     }
@@ -236,13 +271,19 @@ final class VoiceStore {
     /// Unpacks a pack next to the installed ones, writes its voice for the current quality
     /// settings (a premium voice: rebuilds its unit table), then puts it in place in one step.
     nonisolated static func installPack(_ pack: VoicePack, zip: URL, quality: VoiceQuality) throws {
+        try installUnpacked(pack, quality: quality) { try ZipArchive(url: zip).extract(to: $0) }
+    }
+
+    /// Installs a pack that `unpack` writes into a staging folder in a pack's layout (data/,
+    /// variants/): a download, or a voice read from a file.
+    nonisolated static func installUnpacked(_ pack: VoicePack, quality: VoiceQuality, unpack: (URL) throws -> Void) throws {
         let fm = FileManager.default
         let paths = FasihPaths.shared
         let staging = paths.packs.appendingPathComponent(".\(pack.id).new")
         try? fm.removeItem(at: staging)
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: staging) }
-        try ZipArchive(url: zip).extract(to: staging)
+        try unpack(staging)
         if pack.isPremium {
             // recordings and a unit table instead of a model; the table comes packed, as the add-on
             // receives it, and is rebuilt before the engine ever sees the voice
@@ -283,13 +324,29 @@ final class VoiceStore {
     }
 
     func cancel(_ id: String) {
+        queue.removeAll { $0.pack.id == id }
         downloads[id]?.cancel()
         downloads[id] = nil
         phases[id] = nil
         announce(String(localized: "Download canceled."))
     }
 
-    func remove(_ pack: VoicePack, settings: inout FasihSettings) {
+    /// Deletes several voices, asked once (the add-on's Remove acting on all the checked voices).
+    func removeAll(_ voices: [RemovableVoice], settings: inout FasihSettings) {
+        for v in voices {
+            switch v {
+            case .pack(let p): remove(p, settings: &settings, announcing: false)
+            case .catalog(let c): remove(c, settings: &settings, announcing: false)
+            }
+        }
+        if voices.count == 1 {
+            announce(String(localized: "\(voices[0].name) was deleted."))
+        } else if !voices.isEmpty {
+            announce(String(localized: "\(voices.count) voices were deleted."))
+        }
+    }
+
+    func remove(_ pack: VoicePack, settings: inout FasihSettings, announcing: Bool = true) {
         let paths = FasihPaths.shared
         try? FileManager.default.removeItem(at: paths.packs.appendingPathComponent(pack.id))
         try? FileManager.default.removeItem(at: paths.builtVoices.appendingPathComponent(pack.name))
@@ -298,7 +355,7 @@ final class VoiceStore {
         refreshInstalled()
         revision += 1
         AVSpeechSynthesisProviderVoice.updateSpeechVoices()
-        announce(String(localized: "\(pack.displayName) was deleted."))
+        if announcing { announce(String(localized: "\(pack.displayName) was deleted.")) }
     }
 
     // MARK: - RHVoice catalogue
@@ -360,12 +417,95 @@ final class VoiceStore {
         }
     }
 
-    func remove(_ voice: CatalogVoiceInfo, settings: inout FasihSettings) {
+    func remove(_ voice: CatalogVoiceInfo, settings: inout FasihSettings, announcing: Bool = true) {
         try? FileManager.default.removeItem(at: FasihPaths.shared.catalogVoices.appendingPathComponent(voice.key))
         if settings.secondaryVoice == voice.voiceName { settings.secondaryVoice = nil }
         refreshInstalled()
         revision += 1
-        announce(String(localized: "\(voice.voiceName) was deleted."))
+        if announcing { announce(String(localized: "\(voice.voiceName) was deleted.")) }
+    }
+
+    // MARK: - voice files (Fasih 2.1: Install a voice from a file, Save)
+
+    /// Why a voice from a file cannot be installed beside the others: another voice has its name
+    /// (the engine knows voices by name). The same voice (its id) is replaced instead.
+    func nameConflict(for pack: VoicePack) -> Bool {
+        let lower = pack.name.lowercased()
+        return VoiceLibrary.shared.bundledVoices.contains { $0.name.lowercased() == lower }
+            || installed.values.contains { $0.id != pack.id && $0.name.lowercased() == lower }
+    }
+
+    /// Installs a voice read from a file, replacing an installed voice with its id.
+    func install(file c: VoicePackFile.Candidate, quality: VoiceQuality) async throws {
+        let id = c.pack.id
+        phases[id] = .installing
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try Self.installUnpacked(c.pack, quality: quality) { try VoicePackFile.unpack(c, into: $0) }
+            }.value
+        } catch {
+            phases[id] = nil
+            throw error
+        }
+        phases[id] = nil
+        refreshInstalled()
+        revision += 1
+        AVSpeechSynthesisProviderVoice.updateSpeechVoices()
+        announce(String(localized: "\(c.pack.displayName) is ready to use."))
+    }
+
+    /// Writes voices as voice packs into a new temporary folder, to be saved where the user chooses:
+    /// an installed voice from this device, any other downloaded (the add-on's Save). The files are
+    /// named as the add-on names them; Fasih on Windows installs them with Install a voice from a file.
+    func prepareSave(_ list: [VoicePack]) async throws -> [URL] {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-save-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        saving += 1
+        defer { saving -= 1 }
+        var out: [URL] = []
+        do {
+            for pack in list {
+                let file = folder.appendingPathComponent(VoicePackFile.fileName(for: pack))
+                if let have = installed[pack.id] {
+                    let source = FasihPaths.shared.packs.appendingPathComponent(have.id)
+                    try await Task.detached(priority: .userInitiated) {
+                        try VoicePackFile.save(packFolder: source, pack: have, to: file)
+                    }.value
+                } else {
+                    try await download(pack, to: file)
+                }
+                out.append(file)
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            throw error
+        }
+        return out
+    }
+
+    /// Downloads a voice's pack as it is published (a voice pack already), its progress on its row.
+    private func download(_ pack: VoicePack, to file: URL) async throws {
+        guard let url = URL(string: pack.dataUrl) else { throw ZipArchive.ZipError.damaged(pack.name) }
+        let id = pack.id
+        let progress = DownloadProgress(Downloader.Progress(total: Int64(pack.size)))
+        phases[id] = .downloading(progress)
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-\(id)-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: work) }
+        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size)], folder: work) { p in
+            Task { @MainActor in progress.value = p }
+        }
+        downloads[id] = d
+        defer { downloads[id] = nil; phases[id] = nil }
+        let files = try await d.run()
+        try FileManager.default.moveItem(at: files["pack"]!, to: file)
+    }
+
+    /// Removes what Save prepared and the user did not keep.
+    nonisolated static func discardSaved(_ files: [URL]) {
+        for folder in Set(files.map { $0.deletingLastPathComponent() }) where folder.lastPathComponent.hasPrefix("fasih-save-") {
+            try? FileManager.default.removeItem(at: folder)
+        }
     }
 
     private func announce(_ text: String) {

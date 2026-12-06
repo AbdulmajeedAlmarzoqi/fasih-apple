@@ -4,6 +4,7 @@
 #define ACCELERATE_NEW_LAPACK 1
 #include <Accelerate/Accelerate.h>
 #include <fcntl.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -123,6 +124,10 @@ static void bilstm(const rawi_model *m, const rawi_layer *L, const float *X, siz
 }
 
 int rawi_run(const rawi_model *m, const int32_t *ids, size_t T, int32_t *classes) {
+    return rawi_run_conf(m, ids, T, classes, NULL);
+}
+
+int rawi_run_conf(const rawi_model *m, const int32_t *ids, size_t T, int32_t *classes, float *conf) {
     if (T == 0) return 0;
     const size_t H = m->H, E = m->E, C = m->C;
     size_t floats = T * E + 2 * (T * 2 * H) + T * 4 * H + 4 * H + 3 * H + T * C + T;
@@ -143,7 +148,8 @@ int rawi_run(const rawi_model *m, const int32_t *ids, size_t T, int32_t *classes
     cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, (int)T, (int)C, (int)(2 * H), 1.0f, Y2, (int)(2 * H),
                 m->vw, (int)C, 0.0f, V, (int)C);
     for (size_t t = 0; t < T; t++) {
-        if (P[t] + m->pb[0] > 0.0f) {
+        const float p = P[t] + m->pb[0];
+        if (p > 0.0f) {
             const float *row = V + t * C;
             size_t best = 0;
             float bv = row[0] + m->vb[0];
@@ -152,8 +158,16 @@ int rawi_run(const rawi_model *m, const int32_t *ids, size_t T, int32_t *classes
                 if (v > bv) { bv = v; best = k; }
             }
             classes[t] = (int32_t)best;
+            if (conf) {
+                // Fasih 2.1's rawi_native.c: min(sigmoid(presence), largest softmax probability of the value head)
+                float sum = 0.0f;
+                for (size_t k = 0; k < C; k++) sum += expf(row[k] + m->vb[k] - bv);
+                const float pr = 1.0f / (1.0f + expf(-p)), sm = 1.0f / sum;
+                conf[t] = pr < sm ? pr : sm;
+            }
         } else {
             classes[t] = 0;
+            if (conf) conf[t] = 1.0f - 1.0f / (1.0f + expf(-p));   // 1 - sigmoid(presence)
         }
     }
     free(buf);

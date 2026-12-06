@@ -51,6 +51,7 @@ run driver.latin     $REF driver latin < "$C/mixed.txt"
 for c in numbers dates misc hijri options random; do
   run "ar_textnorm.normalize.$c" $REF call arabic.ar_textnorm.normalize < "$C/ar_textnorm_$c.txt"
 done
+run "ar_textnorm.normalize.v21" $REF call arabic.ar_textnorm.normalize < "$C/ar_textnorm_v21.txt"
 ARTN_ALL=$(mktemp); cat "$C"/ar_textnorm_{numbers,dates,misc}.txt > "$ARTN_ALL"
 run ar_textnorm.fold_digits $REF call arabic.ar_textnorm.fold_digits < "$ARTN_ALL"; rm -f "$ARTN_ALL"
 # normalize(text, opts) with options: ref.py passes none, so the module is called directly
@@ -140,3 +141,47 @@ run pipeline_docs_rawi            $REF process --diacritizer rawi < "$C/docs_ar.
 run pipeline_docs_barq            $REF process --diacritizer shams < "$C/docs_ar.txt"
 run pipeline_docs_fullcase_arabic $REF process --opt full_case=true --opt mixed_priority=arabic < "$C/docs_ar.txt"
 run ar_tashkeel.diacritize_strict.barq $REF call arabic.ar_tashkeel.diacritize_strict --diacritizer shams < "$ALL"
+
+# --- Fasih 2.1 (FasihText): Rawi + Barq, and Tests/Corpus/{quran,arabic_v21,english,french_v21,bilingual}.txt ---
+run pipeline_rawi_barq $REF process --diacritizer rawi_barq < "$ALL"
+run ar_tashkeel.diacritize_strict.rawi_barq $REF call arabic.ar_tashkeel.diacritize_strict --diacritizer rawi_barq < "$ALL"
+V21=$(mktemp); cat "$C/quran.txt" "$C/arabic_v21.txt" > "$V21"
+run pipeline_v21_rawi      $REF process --diacritizer rawi < "$V21"
+run pipeline_v21_barq      $REF process --diacritizer shams < "$V21"
+run pipeline_v21_rawi_barq $REF process --diacritizer rawi_barq < "$V21"
+# long_run_breaks (the driver sets it for bilingual voices): a pause in stretches of more than 14 words
+run pipeline_long_run_breaks $REF process --diacritizer rawi --opt long_run_breaks=true < <(cat "$ALL" "$C/arabic_v21.txt")
+run pipeline_v21_fullcase  $REF process --opt full_case=true < "$V21"
+run pipeline_v21_nowaqf    $REF process --opt pausal_ending=false < "$V21"
+run pipeline_v21_khaled    $REF process --opt lone_alif_tanween=true < "$V21"
+# (a lone alif, as Khaled says it, and the other characters as before)
+run pipeline_chars_khaled  $REF process --char --opt lone_alif_tanween=true < <(cat "$C/chars.txt"; printf 'ا\n ا \nاً\n')
+run ar_tashkeel.diacritize_strict.rawi_barq.v21 $REF call arabic.ar_tashkeel.diacritize_strict --diacritizer rawi_barq < "$V21"
+# the stages that work on vowelled text, on the diacritizer's output and the corpora themselves
+DIAC21=$(mktemp)
+python3 -c "import json,sys; [print(json.loads(l)['out'].replace(chr(10), chr(92)+'n')) for l in open(sys.argv[1], encoding='utf-8')]" "$G/ar_tashkeel.diacritize_strict.rawi_barq.v21.jsonl" > "$DIAC21"
+cat "$DIAC21" "$V21" > "$C/diacritized_v21.generated.txt"; rm -f "$DIAC21"
+run arabic_pipeline._uthmani.quran $REF call arabic_pipeline._uthmani < "$C/quran.txt"
+for f in _fixed_words _phrase_breaks _phrase_breaks_rules _engine_safe; do
+  run "arabic_pipeline.$f.v21" $REF call arabic_pipeline.$f < "$C/diacritized_v21.generated.txt"
+done
+run ar_prep.mark_wasl.v21 $REF call arabic.ar_prep.mark_wasl < "$C/diacritized_v21.generated.txt"
+for h in engine_tidy say; do
+  run "driver.$h.v21" $REF driver $h < "$V21"
+done
+SG=$(mktemp); cat "$C/docs_ar.txt" "$C/arabic_v21.txt" "$C/english.txt" > "$SG"
+run driver.sentence_groups $REF driver sentence_groups < "$SG"; rm -f "$SG" "$V21"
+# English (en_prep, en_homographs) and French (fr_prep), as modules and as the driver calls them
+run en_prep.prepare $REF call en_prep.prepare < "$C/english.txt"
+run en_homographs.disambiguate $REF call en_homographs.disambiguate < "$C/english.txt"
+for h in en en_homographs en_bilingual; do
+  run "driver.$h.english" $REF driver $h < "$C/english.txt"
+done
+run fr_prep.prepare.v21 $REF call fr_prep.prepare < "$C/french_v21.txt"
+for h in fr fr_letter; do
+  run "driver.$h.french_v21" $REF driver $h < "$C/french_v21.txt"
+done
+# bilingual voices: what their English is made of, and a whole line as the voice is given it
+for h in en_bilingual en_spell_vowelless en_bilingual_breaks en_letters split bilingual; do
+  run "driver.$h.bilingual" $REF driver $h < "$C/bilingual.txt"
+done

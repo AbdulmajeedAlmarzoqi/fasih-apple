@@ -76,6 +76,10 @@ namespace RHVoice
     cfg2.load(path::join(data_path,"voice.params"));
     if(int_key.is_set())
       pitch_editor.set_key(int_key);
+    else
+      // Fasih: a voice without a key still gets the language's pitch edits (question intonation), around the
+      // utterance's own mean pitch
+      pitch_editor.set_auto_key();
   }
 
   hts_engine_impl::pointer hts_engine_impl::create(quality_t q) const

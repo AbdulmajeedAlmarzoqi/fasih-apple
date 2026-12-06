@@ -1,21 +1,3 @@
-/*
- * BARQ — High-Speed Hybrid Arabic Diacritization Engine
- * Copyright (C) 2026 Planet BlindTech
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include "format.hpp"
@@ -261,7 +243,7 @@ inline SurfaceInfo analyze_surface(const uint8_t* syms, size_t n) {
         bool found = false;
         for (int k = 0; k < 9 && !found; ++k) {
             size_t pl = PREFIX_LEN[k];
-            size_t min_stem = pl == 0 ? 2 : 3;
+            size_t min_stem = 2;
             if (n < pl + 2 + min_stem) continue;
             bool ok = true;
             for (size_t j = 0; j < pl; ++j) if (syms[j] != PREFIXES[k][j]) { ok = false; break; }
@@ -280,7 +262,7 @@ inline SurfaceInfo analyze_surface(const uint8_t* syms, size_t n) {
         static const uint8_t LIL_PRE[3] = {0, S_WAW, S_FEH};
         for (int k = 0; k < 3 && !found; ++k) {
             size_t pl = k == 0 ? 0 : 1;
-            if (n < pl + 2 + 3) continue;
+            if (n < pl + 2 + 2) continue;
             if (pl == 1 && syms[0] != LIL_PRE[k]) continue;
             if (syms[pl] != S_LAM || syms[pl + 1] != S_LAM) continue;
             si.al_len = static_cast<uint8_t>(pl + 2);

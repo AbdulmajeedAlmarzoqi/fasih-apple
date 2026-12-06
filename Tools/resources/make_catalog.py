@@ -30,7 +30,8 @@ except Exception:
     packs = json.load(open(local, encoding="utf-8")) if os.path.exists(local) else {"version": 1, "voices": []}
 samples = {os.path.splitext(f)[0] for f in os.listdir(os.path.join(out, "samples"))}
 for v in packs["voices"]:
-    v["language"] = "en" if v["id"] == "evan" else "ar"
+    # English voices (Evan, and Fasih 2.1's British Arthur); every other one is Arabic, bilingual voices included
+    v["language"] = "en" if v["id"] in ("evan", "arthur", "arthur-premium") else "ar"
     v["sample"] = v["name"] in samples
 json.dump({"bundled": bundled, "packs": packs}, open(os.path.join(out, "catalog.json"), "w", encoding="utf-8"),
           ensure_ascii=False, indent=1)

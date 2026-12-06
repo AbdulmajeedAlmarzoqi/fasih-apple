@@ -10,21 +10,20 @@ T=$REPO/third_party; A=$REPO/addon_src
 rm -rf "$OUT"; mkdir -p "$OUT"
 VENV=$OUT/venv
 python3 -m venv "$VENV"
-"$VENV/bin/pip" install -q onnxruntime numpy
+"$VENV/bin/pip" install -q numpy
 D=$OUT/fasih_ref
 mkdir -p "$D/arabic/lib/vowelizers" "$D/arabic/lib/tashkeel_engine"
-cp "$A/arabic_pipeline.py" "$A/loudness.py" "$REPO/scripts/fr_prep.py" "$D/"
+cp "$A/arabic_pipeline.py" "$A/loudness.py" "$REPO/scripts/fr_prep.py" "$REPO/scripts/en_prep.py" \
+  "$REPO/scripts/en_homographs.py" "$REPO/tools/lexicons/en_homographs.tsv" "$D/"
 cp "$T"/claritysynth/*.py "$D/arabic/"; cp -r "$T/claritysynth/lib_pure" "$D/arabic/"
 cp "$REPO/scripts/ar_prep.py" "$D/arabic/"; touch "$D/arabic/__init__.py" "$D/__init__.py"
 # Fasih's diacritizer and letter-to-sound modules (real source since 2.0, no longer patches)
-cp "$A"/arabic/*.py "$D/arabic/"
+cp "$A"/arabic/*.py "$A/arabic/ar_fixed.tsv" "$A/arabic/ar_pauses.json" "$D/arabic/"
 cp -r "$A/pbt" "$D/pbt"; touch "$D/pbt/__init__.py"
-cp "$T/rawi/rawi_fasih.onnx" "$T/rawi/vocab.json" "$D/arabic/lib/vowelizers/"
-# Rawi helper (same C source as the Windows rawi_host.exe), linked at run time to the pip onnxruntime
-ORT_DIR=$("$VENV/bin/python" -I -c "import onnxruntime, os; print(os.path.join(os.path.dirname(onnxruntime.__file__), 'capi'))")
-ORT_LIB=$(ls "$ORT_DIR"/libonnxruntime*.dylib | head -1)
-clang -O2 -o "$D/arabic/lib/rawi_host" "$A/rawi_host/rawi_host.c" -I"$A/rawi_host"
-echo "$ORT_LIB" > "$OUT/ort_lib.txt"
+cp "$T/rawi/rawi_fasih.rawn" "$T/rawi/vocab.json" "$D/arabic/lib/vowelizers/"
+# Rawi helper: Fasih 2.1's native engine (rawi_native.c, the source of the Windows rawi_host.exe; no onnxruntime)
+clang -O2 -o "$D/arabic/lib/rawi_host" "$A/rawi_host/rawi_native.c" -lm
+echo "-" > "$OUT/ort_lib.txt"   # 2.0's onnxruntime path, no longer used
 # Barq (tashkeel engine), the same C++ source as Fasih's DLL
 B=$T/tashkeel_engine
 # (Barq 3's tashkeel.h marks nothing visible outside Windows, so symbols keep default visibility)

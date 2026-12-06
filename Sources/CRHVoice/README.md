@@ -19,12 +19,13 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `rhvoice/src/core/world` | WORLD (Masanori Morise, BSD: `LICENSE-WORLD.txt`) from Fasih's `engine/world`, placed in `src/core/world` as Fasih's BUILD-NOTES.md says |
 | `rhvoice/src/third-party/utf8`, `rhvoice/src/third-party/rapidxml` | utfcpp and RapidXml (Boost Software License / MIT) from the same RHVoice commit |
 | `boost/boost` | The 440 Boost 1.79 headers the engine includes (only `boost/algorithm/string.hpp`, from `voice.cpp`, and what it pulls in), from RHVoice's boost submodules at the commits that RHVoice commit records. Boost Software License: `boost/LICENSE_1_0.txt` |
-| `rhvoice/patches/rhvoice-world-vocoder.patch`, `rhvoice/patches/rhvoice-skip-bad-words.patch` | Fasih 2.0 (tag `v2.0`, [riadassoum/Fasih](https://github.com/riadassoum/Fasih), GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), kept for reference |
-| `rhvoice/src/core/us_core.cpp`, `us_engine_impl.cpp`, `rhvoice/src/include/core/us_*.hpp` | Fasih 2.0's unit-selection engine (`unit/src`, Riad Assoum, GPL-2.0-or-later), placed as Fasih's `unit/build_engine.sh` places it |
+| `rhvoice/patches/rhvoice-world-vocoder.patch`, `rhvoice/patches/rhvoice-skip-bad-words.patch`, `rhvoice/patches/rhvoice-bilingual.patch`, `rhvoice/patches/rhvoice-question-intonation.patch` | Fasih 2.1 ([riadassoum/Fasih](https://github.com/riadassoum/Fasih) at `f7e3888`, GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), applied in `unit/build_engine.sh`'s order and kept for reference |
+| `rhvoice/src/core/us_core.cpp`, `us_engine_impl.cpp`, `rhvoice/src/include/core/us_*.hpp` | Fasih 2.1's unit-selection engine (`unit/src`, Riad Assoum, GPL-2.0-or-later), placed as Fasih's `unit/build_engine.sh` places it |
 | `rhvoice/src/core/miniz` | miniz (MIT) from Fasih's `unit/src/miniz` |
 | `rhvoice/src/third-party/sonic` | sonic (Bill Cox, Apache-2.0: `COPYING`) at RHVoice's submodule commit `ba331411f17702e01f6c2d7016eefebaa695871f`; it changes premium voices' rate and pitch |
 | `rhvoice/patches/fasih-apple-msd-bounds.patch` | This project's fix to `src/hts_engine/HTS_pstream.c`, applied after Fasih's patches (see below) |
 | `rhvoice/patches/fasih-apple-unit-pool.patch` | This project's copy of `unit/build_engine.sh`'s edit of `hts_engine_pool.hpp`: a voice folder with `units.bin` gets the unit-selection engine |
+| `rhvoice/patches/fasih-apple-compact-fst.patch` | This project's compact storage of the languages' FSTs, applied last (see below) |
 | `port/us_vocoder_none.cpp` | This project's stand-in for Fasih's `us_vocoder.cpp` (see below) |
 
 Premium voices' recordings are Opus packets, decoded by libopus 1.5.2 (`Sources/COpus`, built with
@@ -39,10 +40,28 @@ and two tclap fixes (tclap is not vendored: only RHVoice's command-line tools us
 
 - `rhvoice-skip-bad-words.patch` (Fasih 2.0): a word the voice cannot tokenize, pronounce or syllabify is left out
   instead of silencing its whole sentence, and an invalid question pattern keeps the default sentence type.
+- `rhvoice-bilingual.patch` (Fasih 2.1): a data-only language whose folder holds `en/cmulex.fst` (and `cmulex.lts`,
+  `lseq.fst`) reads words in Latin letters with that English dictionary, giving English phones prefixed with `e`, so
+  a bilingual voice (language ArabicEnglish) reads Arabic and English in one breath.
+- `rhvoice-question-intonation.patch` (Fasih 2.1): a voice without a pitch key still gets its language's pitch edits
+  (`pitch-mod.dt`: a rise at the end of a question), around each utterance's own mean pitch.
 - Premium voices: `fasih-apple-unit-pool.patch` wires Fasih's unit-selection engine into RHVoice's engine pool.
   Its optional neural smoothing (`us_vocoder.cpp`) loads ONNX Runtime and a Vocos model at run time, which an app
   must not do, and no published voice uses it (`vocoder 0`, no `mel.bin`): `port/us_vocoder_none.cpp` stands in,
   so the engine speaks the recordings themselves, as Fasih does without its vocoder.
+- `fasih-apple-compact-fst.patch`: RHVoice kept every state of a language's FSTs as an object with a vector of its own
+  arcs, so a dictionary took about twice its file's size in memory. Fasih 2.1's English dictionary (`cmulex.fst`,
+  1.8 → 14 MB) and French one (`g2p.fst`, 31 → 75 MB) would have added about 105 MB to the speech extension. Each part
+  now keeps all its arcs in one array and an index of where each state's arcs start (its top bit marks a final state),
+  read in blocks: the same lookups and the same sound (the audio of the test texts is identical sample for sample),
+  with less memory than the files and a faster load. Measured on macOS: after English 52 MB instead of 94, after
+  French 158 MB instead of 231; English loads in 0.20 s instead of 0.29, French in 0.8 s instead of 1.0.
+  A file converted by `Tools/resources/fst_map.cpp` (prepare_resources.sh converts every language the app carries)
+  is mapped instead of read (`fst::load_mapped`): the same arrays, in the device's byte order and aligned, so its
+  pages are the file's, read when a lookup needs them, and do not count against the speech extension's memory
+  limit (about 375 MB on iOS, which a premium voice, about 190 MB, and French together went past: the system ended
+  the extension). Measured on macOS with the app's languages: after English 48 MB, after French 71 MB instead of
+  158; French loads in 0.1 s. `MappedFSTTests` checks that they speak sample for sample as Fasih's own files.
 - `fasih-apple-msd-bounds.patch`: when an utterance continues from a previous part, `HTS_PStreamSet_create` read
   the MSD flag of window frames before the first frame (or past the last) without checking the range, one byte
   outside the array. The byte was whatever lay there, and a process crashed (EXC_BAD_ACCESS) when the array

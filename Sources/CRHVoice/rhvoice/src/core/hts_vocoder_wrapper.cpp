@@ -84,6 +84,17 @@ namespace RHVoice
           ++l;
       }
     const auto m=i+n;
+    if(i==0 && pitch_editor->has_auto_key())
+      {
+        // Fasih: the key of a voice without one is the mean pitch of this utterance
+        double sum=0; std::size_t cnt=0, ll=0;
+        const auto total=HTS_PStreamSet_get_total_frame(pss);
+        for(std::size_t j=0; j<total; ++j)
+          if(HTS_PStreamSet_get_msd_flag(pss, 1, j) == TRUE)
+            { sum+=HTS_PStreamSet_get_parameter(pss, 1, ll, 0); ++ll; ++cnt; }
+        if(cnt>0)
+          pitch_editor->set_key(std::exp(sum/cnt));
+      }
     ms_filter();
     static FILE* dump=std::getenv("RHVOICE_DUMP_MGC")?std::fopen(std::getenv("RHVOICE_DUMP_MGC"), "ab"):nullptr;
     for(auto j=i; j<m; ++j)

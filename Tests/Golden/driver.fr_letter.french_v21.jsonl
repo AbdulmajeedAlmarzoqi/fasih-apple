@@ -1,0 +1,125 @@
+{"in": "a", "out": "a"}
+{"in": "A", "out": "a"}
+{"in": "b", "out": "bé"}
+{"in": "e", "out": "eu"}
+{"in": "é", "out": "e accent aigu"}
+{"in": "É", "out": "e accent aigu"}
+{"in": "è", "out": "e accent grave"}
+{"in": "ê", "out": "e accent circonflexe"}
+{"in": "ë", "out": "e tréma"}
+{"in": "à", "out": "a accent grave"}
+{"in": "â", "out": "a accent circonflexe"}
+{"in": "î", "out": "i accent circonflexe"}
+{"in": "ï", "out": "i tréma"}
+{"in": "ô", "out": "o accent circonflexe"}
+{"in": "ù", "out": "u accent grave"}
+{"in": "û", "out": "u accent circonflexe"}
+{"in": "ü", "out": "u tréma"}
+{"in": "ÿ", "out": "i grec tréma"}
+{"in": "ç", "out": "cé cédille"}
+{"in": "Ç", "out": "cé cédille"}
+{"in": "œ", "out": "o e collés"}
+{"in": "Œ", "out": "o e collés"}
+{"in": "æ", "out": "a e collés"}
+{"in": "w", "out": "double vé"}
+{"in": "W", "out": "double vé"}
+{"in": "y", "out": "i grec"}
+{"in": "z", "out": "zède"}
+{"in": "h", "out": "ache"}
+{"in": " x ", "out": "ixe"}
+{"in": "1", "out": null}
+{"in": ",", "out": null}
+{"in": "ß", "out": null}
+{"in": "Le fichier PDF est prêt.", "out": null}
+{"in": "Je prends le train de la SNCF.", "out": null}
+{"in": "Branchez la clé USB.", "out": null}
+{"in": "L'UNESCO et l'ONU travaillent ensemble.", "out": null}
+{"in": "La NASA et l'OTAN.", "out": null}
+{"in": "Le COVID et le SIDA.", "out": null}
+{"in": "Il travaille à la RATP depuis 2010.", "out": null}
+{"in": "XXI siècles et XIV.", "out": null}
+{"in": "Rendez-vous le 04/12/2026 à 10 h 30.", "out": null}
+{"in": "Né le 01/05/1990.", "out": null}
+{"in": "La réunion du 2026-12-06 est annulée.", "out": null}
+{"in": "Date invalide 45/13/2026.", "out": null}
+{"in": "Le 1er janvier et le 2e jour.", "out": null}
+{"in": "Il fait 30 °C aujourd'hui.", "out": null}
+{"in": "La ville est à 10 km.", "out": null}
+{"in": "Il pèse 1 kg et elle 55 kg.", "out": null}
+{"in": "Roulez à 90 km/h.", "out": null}
+{"in": "Le fichier fait 25 Mo et le disque 2 To.", "out": null}
+{"in": "Un processeur de 3 GHz.", "out": null}
+{"in": "Ajoutez 1 l d'eau et 200 ml de lait.", "out": null}
+{"in": "Il mesure 21 km.", "out": null}
+{"in": "Le ping est de 15 ms.", "out": null}
+{"in": "Il fait 5°.", "out": null}
+{"in": "Appuyez sur Ctrl+C puis Ctrl+V.", "out": null}
+{"in": "Utilisez Alt+F4 pour fermer.", "out": null}
+{"in": "NVDA+Maj+B donne la batterie.", "out": null}
+{"in": "Faites Ctrl + Alt + Suppr.", "out": null}
+{"in": "Touche Échap+Entrée", "out": null}
+{"in": "Visitez https://www.nvaccess.org/fr pour plus d'infos.", "out": null}
+{"in": "Allez sur www.service-public.fr maintenant.", "out": null}
+{"in": "Écrivez à contact@exemple.fr ou jean.dupont@mail.com.", "out": null}
+{"in": "Le site ftp://ftp.exemple.org/pub est fermé.", "out": null}
+{"in": "Louis XIV était le Roi-Soleil.", "out": null}
+{"in": "Au XXIe siècle et au XIXe siècle.", "out": null}
+{"in": "Le XVIIe siècle.", "out": null}
+{"in": "Henri IV et Louis XVI.", "out": null}
+{"in": "Louis I et Charles I.", "out": null}
+{"in": "Napoléon III fut empereur.", "out": null}
+{"in": "Chapitre III, page 12.", "out": null}
+{"in": "Le Ier siècle et le Ve siècle.", "out": null}
+{"in": "Jean-Paul II a visité la France.", "out": null}
+{"in": "Élisabeth II et François Ier.", "out": null}
+{"in": "Pie IX", "out": null}
+{"in": "Bon week-end à tous !", "out": null}
+{"in": "Les week-ends sont courts.", "out": null}
+{"in": "Envoyez un e-mail, ou des e-mails.", "out": null}
+{"in": "Le Wi-Fi ne marche pas, ni le wi-fi ni le WiFi.", "out": null}
+{"in": "Mon Wifi est lent.", "out": null}
+{"in": "Les poules du couvent couvent.", "out": null}
+{"in": "Ils président le comité.", "out": null}
+{"in": "Le président parle.", "out": null}
+{"in": "Elles excellent en mathématiques.", "out": null}
+{"in": "Un excellent repas.", "out": null}
+{"in": "Les parents parent les coups.", "out": null}
+{"in": "Nous portions des portions énormes.", "out": null}
+{"in": "Nous relations les faits.", "out": null}
+{"in": "J'ai six livres.", "out": null}
+{"in": "J'en ai six.", "out": null}
+{"in": "Dix jours et huit personnes.", "out": null}
+{"in": "Six enfants et dix amis.", "out": null}
+{"in": "Six cents euros.", "out": null}
+{"in": "Ils sont tous là.", "out": null}
+{"in": "Tous les jours.", "out": null}
+{"in": "Merci à tous.", "out": null}
+{"in": "Nous sommes tous partis.", "out": null}
+{"in": "Je n'en veux plus.", "out": null}
+{"in": "Il en veut plus.", "out": null}
+{"in": "De plus, il pleut.", "out": null}
+{"in": "Plus jamais ça !", "out": null}
+{"in": "En plus, c'est gratuit.", "out": null}
+{"in": "Il ne mange plus de viande.", "out": null}
+{"in": "Plus", "out": null}
+{"in": "Il habite à l'est de la ville.", "out": null}
+{"in": "Le vent vient du nord est.", "out": null}
+{"in": "C'est l'est.", "out": null}
+{"in": "Qui président les séances ?", "out": null}
+{"in": "Ces résidents résident ici.", "out": null}
+{"in": "Ils l'influent beaucoup.", "out": null}
+{"in": "Il a 21 ans et 101 amis.", "out": null}
+{"in": "Les amis sont arrivés à 21 heures.", "out": null}
+{"in": "M. Dupont et Mme Martin, etc.", "out": null}
+{"in": "Ça coûte 15 € ou 20 $.", "out": null}
+{"in": "La réduction est de 30 %.", "out": null}
+{"in": "Il y a 1 000 personnes.", "out": null}
+{"in": "Vingt et un, vingt-et-un.", "out": null}
+{"in": "neuf heures et neuf ans", "out": null}
+{"in": "Les hommes et les héros.", "out": null}
+{"in": "R&D et Q & A", "out": null}
+{"in": "Le prix est 3,05 €.", "out": null}
+{"in": "mſ 5 mſ", "out": null}
+{"in": "Il fait 5 mſ.", "out": null}
+{"in": "Le chapitre VVVVVXe est étrange.", "out": null}
+{"in": "Louis LLLLLC", "out": null}

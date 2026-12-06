@@ -7,34 +7,32 @@ import FasihTextSupport
 /// It returns its input unchanged when it cannot do better (never throws), as the
 /// add-on's backends do, so speech never stops because of tashkeel.
 public protocol DiacritizerBackend: AnyObject, Sendable {
-    /// The add-on's identifier ("rawi" or "shams", which is Barq).
+    /// The add-on's identifier ("rawi", "rawi_barq" or "shams", which is Barq).
     var id: String { get }
     func diacritize(_ text: String) -> String
 }
 
-/// The diacritizers Fasih offers (the add-on's `_DIAC` list).
+/// The diacritizers Fasih offers (the add-on's `_DIAC` list, in its order).
 public enum DiacritizerKind: String, CaseIterable, Codable, Sendable {
-    /// Rawi, the most accurate (the default).
+    /// Rawi + Barq (2.1, the default): Rawi, with Barq's word wherever Rawi is unsure.
+    case rawiBarq = "rawi_barq"
+    /// Rawi alone.
     case rawi
     /// Barq, PlanetBlindTech's engine, the fastest. "shams" is the add-on's internal id.
     case barq = "shams"
 }
 
-/// Rawi (TigreGotico's Rawi v3, fine-tuned for Fasih): port of `_Rawi` in the add-on's
-/// `ar_tashkeel.py` (rawi_client.py), with the model computed in process by CRawi.
-public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
-    public let id = "rawi"
-    private let model: OpaquePointer
-    private let charToIdx: [Unicode.Scalar: Int32]
-    private let multiCharToIdx: [String: Int32]
-    private let idxToDiac: [Int32: String]
-    private let unkID: Int32
-    private let lock = NSLock()
-    private var cache: [String: String] = [:]
-    private var cacheOrder: [String] = []
+/// Rawi's weights and vocabulary, loaded once and shared by the "rawi" and "rawi_barq"
+/// backends (the add-on runs one helper process per backend; here the model is read-only and
+/// thread-safe, so one copy serves both).
+final class RawiModel: @unchecked Sendable {
+    let model: OpaquePointer
+    let charToIdx: [Unicode.Scalar: Int32]
+    let multiCharToIdx: [String: Int32]
+    let idxToDiac: [Int32: String]
+    let unkID: Int32
 
-    /// `modelURL`: rawi_fasih.bin (Tools/rawi/export_rawi.py); `vocabURL`: Rawi's vocab.json.
-    public init?(modelURL: URL, vocabURL: URL) {
+    init?(modelURL: URL, vocabURL: URL) {
         guard let data = try? Data(contentsOf: vocabURL),
               let vocab = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let c2i = vocab["char_to_idx"] as? [String: Int],
@@ -54,37 +52,112 @@ public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
     }
 
     deinit { rawi_free(model) }
+}
+
+/// Rawi (TigreGotico's Rawi v3, fine-tuned for Fasih): port of `_Rawi` in the add-on's
+/// `ar_tashkeel.py` (rawi_client.py), with the model computed in process by CRawi.
+///
+/// With a partner (the "rawi_barq" choice, Rawi + Barq), Rawi also reports how sure it is of
+/// each character, and in each word where it is unsure anywhere (below 0.75) the whole word,
+/// every mark, comes from Barq (`_decode_hybrid`).
+public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
+    public let id: String
+    let core: RawiModel
+    /// `_partner`: Barq, for Rawi + Barq.
+    let partner: DiacritizerBackend?
+    /// `_gate`: below this confidence anywhere in a word, the partner's word is used.
+    let gate: Float = 0.75
+    private let lock = NSLock()
+    private var cache: [String: String] = [:]
+    private var cacheOrder: [String] = []
+
+    /// `modelURL`: rawi_fasih.bin (Tools/rawi/export_rawi.py); `vocabURL`: Rawi's vocab.json.
+    public init?(modelURL: URL, vocabURL: URL) {
+        guard let core = RawiModel(modelURL: modelURL, vocabURL: vocabURL) else { return nil }
+        self.core = core
+        self.partner = nil
+        self.id = "rawi"
+    }
+
+    /// Rawi + Barq (`_Rawi(path, hybrid=True)` with `_partner = _Shams()`): the model of `rawi`
+    /// (not loaded again), `partner` for the words Rawi is unsure of, and a cache of its own.
+    public init(hybridOf rawi: RawiDiacritizer, partner: DiacritizerBackend) {
+        self.core = rawi.core
+        self.partner = partner
+        self.id = "rawi_barq"
+    }
 
     /// `_encode`: one id per code point (unknown characters looked up again in NFC).
     func encode(_ text: String) -> [Int32] {
         text.unicodeScalars.map { ch in
-            if let i = charToIdx[ch] { return i }
+            if let i = core.charToIdx[ch] { return i }
             let nfc = String(ch).nfc
             let sc = Array(nfc.unicodeScalars)
-            if sc.count == 1, let i = charToIdx[sc[0]] { return i }
-            return multiCharToIdx[nfc] ?? unkID
+            if sc.count == 1, let i = core.charToIdx[sc[0]] { return i }
+            return core.multiCharToIdx[nfc] ?? core.unkID
         }
     }
 
     /// `_decode`: each character followed by the mark its class stands for.
-    func decode(_ base: String, _ classes: [Int32]) -> String {
+    func decode(_ base: String, _ classes: ArraySlice<Int32>) -> String {
         var out = String.UnicodeScalarView()
-        for (i, ch) in base.unicodeScalars.enumerated() {
+        var k = classes.startIndex
+        for ch in base.unicodeScalars {
             out.append(ch)
-            if i < classes.count, classes[i] != 0, let s = idxToDiac[classes[i]], !s.isEmpty {
+            if k < classes.endIndex, classes[k] != 0, let s = core.idxToDiac[classes[k]], !s.isEmpty {
                 out.append(contentsOf: s.unicodeScalars)
             }
+            k += 1
         }
         return String(out)
     }
+
+    func decode(_ base: String, _ classes: [Int32]) -> String { decode(base, classes[...]) }
 
     /// The model's raw mark classes for some ids (exposed for tests).
     func classes(_ ids: [Int32]) -> [Int32]? {
         var out = [Int32](repeating: 0, count: ids.count)
         let rc = ids.withUnsafeBufferPointer { inp in
-            out.withUnsafeMutableBufferPointer { o in rawi_run(model, inp.baseAddress, ids.count, o.baseAddress) }
+            out.withUnsafeMutableBufferPointer { o in rawi_run(core.model, inp.baseAddress, ids.count, o.baseAddress) }
         }
         return rc == 0 ? out : nil
+    }
+
+    /// The classes and, per character, the model's confidence in them (`rawi_host ... conf`).
+    func classesWithConfidence(_ ids: [Int32]) -> ([Int32], [Float])? {
+        var out = [Int32](repeating: 0, count: ids.count)
+        var conf = [Float](repeating: 0, count: ids.count)
+        let rc = ids.withUnsafeBufferPointer { inp in
+            out.withUnsafeMutableBufferPointer { o in
+                conf.withUnsafeMutableBufferPointer { c in
+                    rawi_run_conf(core.model, inp.baseAddress, ids.count, o.baseAddress, c.baseAddress)
+                }
+            }
+        }
+        return rc == 0 ? (out, conf) : nil
+    }
+
+    /// `_decode_hybrid`: words Rawi is unsure about (confidence below the gate anywhere in the
+    /// word) come from the partner engine (Barq). If the two engines split the text into a
+    /// different number of words, nil: Rawi's own output is used unchanged.
+    func decodeHybrid(_ base: String, _ cls: [Int32], _ conf: [Float], _ text: String, partner: DiacritizerBackend) -> String? {
+        let pieces = base.pySplit(" ")
+        let theirs = partner.diacritize(Tashkeel.strip(text)).pySplit(" ")
+        if theirs.count != pieces.count { return nil }
+        var out: [String] = []
+        out.reserveCapacity(pieces.count)
+        var pos = 0
+        for (k, w) in pieces.enumerated() {
+            let n = w.pyLen
+            let lo = min(pos, cls.count), hi = min(pos + n, cls.count)
+            var seg = decode(w, cls[lo..<hi])
+            if n > 1 && !theirs[k].isEmpty, let least = conf[min(pos, conf.count)..<min(pos + n, conf.count)].min(), least < gate {
+                seg = theirs[k]
+            }
+            out.append(seg)
+            pos += n + 1
+        }
+        return out.joined(separator: " ")
     }
 
     /// `_Rawi.__call__`.
@@ -98,8 +171,15 @@ public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
         if stripped.isEmpty { return text }
         let ids = encode(stripped)
         if ids.isEmpty { return text }
-        guard let cls = classes(ids) else { return text }
-        let result = Tashkeel.restoreHamza(text, decode(stripped, cls))
+        var decoded: String?
+        if let partner {
+            guard let (cls, conf) = classesWithConfidence(ids) else { return text }
+            decoded = decodeHybrid(stripped, cls, conf, text, partner: partner) ?? decode(stripped, cls)
+        } else {
+            guard let cls = classes(ids) else { return text }
+            decoded = decode(stripped, cls)
+        }
+        let result = Tashkeel.restoreHamza(text, decoded!)
         if text.pyLen <= 200 {
             lock.lock()
             if cache[text] == nil {

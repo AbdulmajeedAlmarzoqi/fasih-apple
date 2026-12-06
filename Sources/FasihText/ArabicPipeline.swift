@@ -16,7 +16,17 @@ public final class ArabicPipeline: @unchecked Sendable {
         public var pausalEnding = true
         public var fullCase = false
         public var mixedPriority: MixedPriority = .auto
-        public var diacritizer: DiacritizerKind = .rawi
+        /// 2.1: Rawi + Barq is the default (`options.get("diacritizer", "rawi_barq")`).
+        public var diacritizer: DiacritizerKind = .rawiBarq
+        /// `lone_alif_tanween` (2.1): set by the driver when the Arabic voice is Khaled, who
+        /// holds the l of a lone أَلِف so long that it is heard as «اللف»; a lone alif is then
+        /// named «أَلِفٌ».
+        public var loneAlifTanween = false
+        /// `long_run_breaks` (2.1): a stretch of more than 14 words without punctuation gets a
+        /// pause at the gap the pause model finds likeliest, until none is that long. Set by the
+        /// driver for bilingual voices only, whose phrasing was learned on less Arabic and rushed
+        /// the end of such a stretch.
+        public var longRunBreaks = false
         public init() {}
     }
 
@@ -33,16 +43,25 @@ public final class ArabicPipeline: @unchecked Sendable {
 
     let pbt: PBTAdapter
     private let models: URL
+    /// The folder of Default-dic.json, emojis.json, ar_fixed.tsv, ar_pauses.json and
+    /// en_homographs.tsv.
+    public let textResources: URL
     private let backendLock = NSLock()
     private var rawi: RawiDiacritizer??
     private var barq: BarqDiacritizer??
+    private var rawiBarq: RawiDiacritizer??
     private var userStamp: AnyHashable?
+    private let dataLock = NSLock()
+    private var fixedStorage: [String: FixedWord]?
+    private var pausesStorage: PauseModel??
+    private var homographsStorage: EnHomographs?
 
-    /// `textResources`: Default-dic.json and emojis.json; `models`: rawi_fasih.bin,
-    /// rawi_vocab.json and barq.tash.
+    /// `textResources`: Default-dic.json, emojis.json, ar_fixed.tsv, ar_pauses.json and
+    /// en_homographs.tsv; `models`: rawi_fasih.bin, rawi_vocab.json and barq.tash.
     public init(textResources: URL, models: URL) {
         pbt = PBTAdapter(resources: textResources)
         self.models = models
+        self.textResources = textResources
     }
 
     // MARK: - dictionaries and diacritizers
@@ -61,29 +80,56 @@ public final class ArabicPipeline: @unchecked Sendable {
         if !same { pbt.setUserEntries(entries()) }
     }
 
-    /// The diacritizer for a choice, loaded on first use; Barq falls back to Rawi if it
-    /// cannot load (`set_diacritizer`), and nil means none can (speech goes on without).
+    /// The diacritizer for a choice, loaded on first use; Barq, and Rawi + Barq, fall back to
+    /// Rawi if they cannot load (`set_diacritizer`), and nil means none can (speech goes on
+    /// without).
     public func backend(_ kind: DiacritizerKind) -> DiacritizerBackend? {
         backendLock.lock()
         defer { backendLock.unlock() }
-        if kind == .barq {
+        if kind == .barq || kind == .rawiBarq {
             if barq == nil { barq = .some(BarqDiacritizer(modelURL: models.appendingPathComponent("barq.tash"))) }
-            if case .some(.some(let b)) = barq { return b }
+            if kind == .barq, case .some(.some(let b)) = barq { return b }
         }
         if rawi == nil {
             rawi = .some(RawiDiacritizer(modelURL: models.appendingPathComponent("rawi_fasih.bin"),
                                          vocabURL: models.appendingPathComponent("rawi_vocab.json")))
         }
+        if kind == .rawiBarq {
+            // `_load("rawi_barq")`: Rawi, with Barq as its partner; the same Rawi model as the
+            // "rawi" choice (loaded once), with a cache of its own
+            if rawiBarq == nil {
+                if case .some(.some(let r)) = rawi, case .some(.some(let b)) = barq {
+                    rawiBarq = .some(RawiDiacritizer(hybridOf: r, partner: b))
+                } else {
+                    rawiBarq = .some(nil)
+                }
+            }
+            if case .some(.some(let h)) = rawiBarq { return h }
+        }
         if case .some(.some(let r)) = rawi { return r }
         return nil
     }
 
-    /// `preload`: loads the diacritizer so the first utterance is not slow.
+    /// `preload`: loads the diacritizer so the first utterance is not slow (and the pause
+    /// model and fixed words).
     public func preload(options: Options) {
+        _ = pauseModel()
+        _ = fixedTable()
         if let b = backend(options.diacritizer) {
             _ = Tashkeel.diacritizeStrict("بسم", backend: b)
         }
         _ = pbt.ready
+    }
+
+    /// The English homograph keys (`en_homographs._keys`), loaded on first use, for
+    /// `EnPrep.prepare(_:homographs:)`.
+    public var englishHomographs: EnHomographs {
+        dataLock.lock()
+        defer { dataLock.unlock() }
+        if let h = homographsStorage { return h }
+        let h = EnHomographs(resources: textResources)
+        homographsStorage = h
+        return h
     }
 
     // MARK: - small rewrites
@@ -280,9 +326,16 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let badWasl = re("(?<=[\u{0621}-\u{064A}\u{0671}-\u{06D3}])\u{0671}")
     static let badZh = re("(?<=[\u{0627}\u{0671}])[\u{0698}\u{06A8}]|[\u{0698}\u{06A8}](?=\u{0651})")
 
+    /// `_WASL_AFTER_PAUSE` (2.1): a wasl alif is silent only when a word before it carries the
+    /// voice on; at the start of speech or after a pause (punctuation, a line break, brackets,
+    /// quotes) it is spoken with its vowel, so it gets back a plain alif there (the engine drops
+    /// ٱ: "ٱللَّه أَكبر" alone was heard "llah").
+    static let waslAfterPause = re("(^|[.!?\u{061F}:\u{061B}\u{060C},;\n\"'\u{00AB}\u{00BB}()\\[\\]{}\u{2013}\u{2014}\u{2026}-])(\\s*)\u{0671}")
+
     /// `_engine_safe`.
-    static func engineSafe(_ s: String) -> String {
-        if s.isEmpty { return s }
+    static func engineSafe(_ input: String) -> String {
+        if input.isEmpty { return input }
+        let s = waslAfterPause.sub(input) { m in (m.group(1) ?? "") + (m.group(2) ?? "") + "\u{0627}" }
         let safe = badWasl.sub("\u{0627}", s.pyTranslate(rareLetters))
         return badZh.sub(safe) { $0.value == "\u{0698}" ? "\u{062C}" : "\u{06AF}" }
     }
@@ -308,6 +361,11 @@ public final class ArabicPipeline: @unchecked Sendable {
         var text = input
         if text.isEmpty || text.pyStrip.isEmpty { return text }
         let charRequest = !diacritize
+        // icon-font characters (Private Use Area) would collide with the placeholders used below
+        if text.unicodeScalars.contains(where: { (0xE000...0xF8FF).contains($0.value) }) {
+            text = Self.puaRx.sub("", text)
+            if text.pyStrip.isEmpty { return text }
+        }
         if Self.invisible.search(text) != nil || text.pyContains(Self.tatweel) {
             let new = Self.cleanInvisible(text)
             if new != text && new.pyStrip.isEmpty { return new }
@@ -321,6 +379,10 @@ public final class ArabicPipeline: @unchecked Sendable {
         if (charRequest || out.pyStrip.pyLen == 1) && Self.latinOrDigitAlone.fullmatch(out) == nil {
             // Arabic letters, harakat and symbols get spoken names; Latin letters stay for the English voice
             let name = out.pyStrip.isEmpty ? out : Self.step(pbt.getSingleCharName, out)
+            if name != out && out.pyStrip == "\u{0627}" && options.loneAlifTanween {
+                // 2.1: Khaled holds the l of a lone أَلِف so long that it is heard as «اللف»; only «أَلِفٌ» comes out right
+                return "\u{0623}\u{064E}\u{0644}\u{0650}\u{0641}\u{064C}"
+            }
             if name != out {
                 // a name is said on its own, so in its pausal form (شَدَّة, not شَدَّةٌ)
                 return Self.engineSafe(Self.step(ArPrep.markWasl, Self.step(ArPrep.pausalEnding, Self.alifFatha(name))))
@@ -358,15 +420,398 @@ public final class ArabicPipeline: @unchecked Sendable {
 
     static let abd = re("(?<![\u{0621}-\u{064A}])(\u{0639}\u{0628}\u{062F})(?=\u{0627}\u{0644}[\u{0621}-\u{064A}]{2})")
 
+    // MARK: - fixed words (2.1)
+
+    /// One line of ar_fixed.tsv: the vowelled word, and whether it is used exactly as written.
+    struct FixedWord: Sendable {
+        let vowelled: String
+        let exact: Bool
+    }
+
+    /// `_fixed_table`: names, places, brands and dialect words the diacritizers misread (they
+    /// learnt Modern Standard Arabic), with their vowels fixed in ar_fixed.tsv. A name keeps the
+    /// diacritizer's case ending; a line marked = is used as written. Loaded once.
+    func fixedTable() -> [String: FixedWord] {
+        dataLock.lock()
+        defer { dataLock.unlock() }
+        if let t = fixedStorage { return t }
+        var table: [String: FixedWord] = [:]
+        if let data = try? Data(contentsOf: textResources.appendingPathComponent("ar_fixed.tsv")) {
+            let text = String(decoding: data, as: UTF8.self)
+            for line in text.pySplit("\n") where !line.pyStartsWith("#") && line.pyContains("\t") {
+                let parts = line.pySplit("\t")
+                table[parts[0]] = FixedWord(vowelled: parts[1], exact: parts.count > 2 && parts[2] == "=")
+            }
+        }
+        fixedStorage = table
+        return table
+    }
+
+    static let wordRx = re("[\u{0621}-\u{064A}\u{0671}][\u{0621}-\u{0652}\u{0670}\u{0671}]*")
+    static let trailingMarksRx = re("[\u{064B}-\u{0652}]+$")
+    static let fixedPrefixLetters = Set("\u{0648}\u{0641}\u{0628}\u{0644}\u{0643}".unicodeScalars)
+    static func isMark(_ c: Unicode.Scalar) -> Bool { (0x064B...0x0652).contains(c.value) }
+
+    /// `_fixed_words`.
+    func fixedWords(_ text: String) -> String {
+        let table = fixedTable()
+        if table.isEmpty { return text }
+        return Self.wordRx.sub(text) { m in
+            let tok = m.value
+            let t = tok.scalars
+            var bareScalars = String.UnicodeScalarView()
+            for c in t where !Self.isMark(c) && c != "\u{0670}" {
+                bareScalars.append(c == "\u{0671}" ? "\u{0627}" : c)
+            }
+            let bare = Array(bareScalars)
+            for cut in 0...2 {
+                let pre = bare[..<min(cut, bare.count)]
+                let core = String(scalars: bare[min(cut, bare.count)...])
+                if cut > 0 && (pre.contains(where: { !Self.fixedPrefixLetters.contains($0) }) || core.pyLen < 3) {
+                    break
+                }
+                guard let hit = table[core] else { continue }
+                if cut > 0 && hit.exact && String(scalars: pre) != "\u{0648}" {
+                    continue         // an exact entry (= in ar_fixed.tsv) never stands for part of a longer word
+                }
+                // the prefix letters with the diacritizer's own marks
+                var i = 0, seen = 0
+                while seen < cut && i < t.count {
+                    if !Self.isMark(t[i]) { seen += 1 }
+                    i += 1
+                }
+                while i < t.count && Self.isMark(t[i]) { i += 1 }
+                let head = String(scalars: t[..<i])
+                if hit.exact { return head + hit.vowelled }
+                var e = t.count
+                while e > 0 && Self.isMark(t[e - 1]) { e -= 1 }
+                let ending = String(scalars: t[e...])
+                return head + Self.trailingMarksRx.sub("", hit.vowelled) + ending
+            }
+            return tok
+        }
+    }
+
+    // MARK: - pauses in long sentences (2.1)
+
+    /// `_pause_model`: a small learned model of where a writer puts a comma or a full stop
+    /// (logistic regression on the words around each gap, trained with tools/train_pauses.py on
+    /// asas-ai/arabic_punctuation, CC BY 4.0, and the punctuated Arabic MSA 25K transcripts).
+    /// Loaded once from ar_pauses.json; nil when it cannot be (then the hand rules are used).
+    final class PauseModel: Sendable {
+        let bias: Double
+        let w: [String: Double]
+        init(bias: Double, w: [String: Double]) { self.bias = bias; self.w = w }
+    }
+
+    func pauseModel() -> PauseModel? {
+        dataLock.lock()
+        defer { dataLock.unlock() }
+        if let m = pausesStorage { return m }
+        let m = (try? Data(contentsOf: textResources.appendingPathComponent("ar_pauses.json"))).flatMap(Self.parsePauseModel)
+        pausesStorage = .some(m)
+        return m
+    }
+
+    /// Reads ar_pauses.json, `{"bias": number, "w": {"feature": number, ...}}`, with numbers
+    /// read as Python's `float()` reads them (correctly rounded). A small reader of its own: the
+    /// file has 64,000 weights and this runs between a key press and the first sound.
+    static func parsePauseModel(_ data: Data) -> PauseModel? {
+        let b = [UInt8](data)
+        var i = 0
+        func ws() { while i < b.count, b[i] == 0x20 || b[i] == 0x0A || b[i] == 0x0D || b[i] == 0x09 { i += 1 } }
+        func expect(_ c: UInt8) -> Bool { ws(); guard i < b.count, b[i] == c else { return false }; i += 1; return true }
+        func string() -> String? {
+            guard expect(0x22) else { return nil }
+            // no escape (every key of the file): the bytes as they are
+            let start = i
+            while i < b.count, b[i] != 0x22, b[i] != 0x5C { i += 1 }
+            if i < b.count, b[i] == 0x22 {
+                i += 1
+                return String(decoding: b[start..<(i - 1)], as: UTF8.self)
+            }
+            var bytes = Array(b[start..<i])
+            while i < b.count, b[i] != 0x22 {
+                if b[i] == 0x5C {   // an escape: the few JSON has
+                    i += 1
+                    guard i < b.count else { return nil }
+                    switch b[i] {
+                    case 0x6E: bytes.append(0x0A)
+                    case 0x74: bytes.append(0x09)
+                    case 0x72: bytes.append(0x0D)
+                    case 0x62: bytes.append(0x08)
+                    case 0x66: bytes.append(0x0C)
+                    case 0x75:
+                        guard i + 4 < b.count, let v = UInt32(String(decoding: b[(i + 1)...(i + 4)], as: UTF8.self), radix: 16)
+                        else { return nil }
+                        i += 4
+                        var scalar = Unicode.Scalar(v)
+                        if (0xD800...0xDBFF).contains(v), i + 6 < b.count, b[i + 1] == 0x5C, b[i + 2] == 0x75,
+                           let lo = UInt32(String(decoding: b[(i + 3)...(i + 6)], as: UTF8.self), radix: 16) {
+                            scalar = Unicode.Scalar(0x10000 + ((v - 0xD800) << 10) + (lo - 0xDC00))
+                            i += 6
+                        }
+                        bytes += Array(String(scalar ?? "\u{FFFD}").utf8)
+                    default: bytes.append(b[i])
+                    }
+                    i += 1
+                } else {
+                    bytes.append(b[i])
+                    i += 1
+                }
+            }
+            guard i < b.count else { return nil }
+            i += 1
+            return String(decoding: bytes, as: UTF8.self)
+        }
+        func number() -> Double? {
+            ws()
+            let start = i
+            while i < b.count, (0x30...0x39).contains(b[i]) || b[i] == 0x2D || b[i] == 0x2B || b[i] == 0x2E || b[i] == 0x65 || b[i] == 0x45 {
+                i += 1
+            }
+            return Double(String(decoding: b[start..<i], as: UTF8.self))
+        }
+        guard expect(0x7B) else { return nil }
+        var bias: Double?
+        var w: [String: Double]?
+        while true {
+            guard let key = string(), expect(0x3A) else { return nil }
+            if key == "w" {
+                guard expect(0x7B) else { return nil }
+                var table: [String: Double] = [:]
+                table.reserveCapacity(70_000)
+                ws()
+                if i < b.count, b[i] == 0x7D { i += 1 } else {
+                    while true {
+                        guard let k = string(), expect(0x3A), let v = number() else { return nil }
+                        table[k] = v
+                        if expect(0x2C) { continue }
+                        guard expect(0x7D) else { return nil }
+                        break
+                    }
+                }
+                w = table
+            } else {
+                guard let v = number() else { return nil }
+                if key == "bias" { bias = v }
+            }
+            if expect(0x2C) { continue }
+            guard expect(0x7D) else { return nil }
+            break
+        }
+        guard let bias, let w else { return nil }
+        return PauseModel(bias: bias, w: w)
+    }
+
+    /// `_pause_norm`.
+    static func pauseNorm(_ w: String) -> String {
+        var out = String.UnicodeScalarView()
+        for c in w.unicodeScalars {
+            switch c.value {
+            case 0x064B...0x0652, 0x0670, 0x0640: continue
+            case 0x0625, 0x0623, 0x0622, 0x0671: out.append("\u{0627}")
+            case 0x0621...0x064A, 0x30...0x39: out.append(c)
+            default: continue
+            }
+        }
+        return String(out)
+    }
+
+    /// Python's `sum()` of floats (3.12 and later): Neumaier's compensated summation, the
+    /// first term added to the int 0.
+    static func pySum(_ xs: [Double]) -> Double {
+        guard let first = xs.first else { return 0 }
+        var f = 0 + first, c = 0.0
+        for x in xs.dropFirst() {
+            let t = f + x
+            if abs(f) >= abs(x) { c += (f - t) + x } else { c += (x - t) + f }
+            f = t
+        }
+        if c != 0 && c.isFinite { f += c }
+        return f
+    }
+
+    static let pauseThreshold = 0.7, pauseMinWords = 3, maxRun = 14
+    static let pauseLogit = log(pauseThreshold / (1 - pauseThreshold))
+    static let spaceSplitRx = re(#"(\s+)"#)
+    static let endsWithStopRx = re("[\u{060C},.;:!?\u{061F}\u{061B}]$")
+    static let endsWithStopOrDashRx = re("[\u{060C},.;:!?\u{061F}\u{061B}\\-]$")
+
+    /// `_phrase_breaks`: a long stretch without punctuation was read in one breath. A short pause
+    /// (،) is put where the pause model expects a writer's comma or full stop, after at least
+    /// three words since the last pause and never in the last two words. With `longRunBreaks`
+    /// (`options["long_run_breaks"]`), a stretch still longer than 14 words also gets one.
+    func phraseBreaks(_ text: String, longRunBreaks: Bool = false) -> String {
+        var tokens = Self.spaceSplitRx.split(text)
+        let idx = tokens.indices.filter { !tokens[$0].pyStrip.isEmpty }
+        guard let model = pauseModel() else { return Self.phraseBreaksRules(text) }
+        let words = idx.map { k -> String in
+            let w = Self.pauseNorm(tokens[k])
+            return w.isEmpty ? "_" : w
+        }
+        var since = 0
+        var zs: [Int: Double] = [:]
+        for i in 0..<max(0, idx.count - 1) {
+            let tok = tokens[idx[i]]
+            if Self.endsWithStopRx.search(tok) != nil {
+                since = 0
+                continue
+            }
+            let w = words[i], n = words[i + 1]
+            let p = i > 0 ? words[i - 1] : "<s>"
+            let n2 = i + 2 < words.count ? words[i + 2] : "</s>"
+            let feats = ["w=" + w, "n=" + n, "p=" + p, "wn=" + w + "|" + n, "ws=" + w.py(-2), "np=" + n.py(nil, 2),
+                         "np1=" + n.py(nil, 1), "n2p=" + n2.py(nil, 2), "s=\(min(since, 15))",
+                         "r=\(min(words.count - 1 - i, 6))", "nlen=\(min(n.pyLen, 8))"]
+            let z = model.bias + Self.pySum(feats.map { model.w[$0] ?? 0.0 })
+            zs[i] = z
+            if z > Self.pauseLogit && since >= Self.pauseMinWords && words.count - 1 - i >= 2 {
+                tokens[idx[i]] = tok + "\u{060C}"
+                since = 0
+            } else {
+                since += 1
+            }
+        }
+        // 2.1: a stretch still longer than _MAX_RUN words (a list of nouns joined by و, where a writer puts no comma) got
+        // no breath at all and its end was rushed: a pause goes at the gap the model finds likeliest, not in its first or
+        // last three words, until no stretch is that long (only for the bilingual voices)
+        func runEnds(_ i: Int) -> Bool { Self.endsWithStopRx.search(tokens[idx[i]]) != nil }
+        var changed = longRunBreaks
+        while changed {
+            changed = false
+            var start = 0
+            for end in 0..<idx.count where end == idx.count - 1 || runEnds(end) {
+                if end - start + 1 > Self.maxRun {
+                    // max(cands, key=zs): the first of the likeliest
+                    var best: Int?
+                    for i in stride(from: start + 3, to: end - 2, by: 1) {
+                        guard let z = zs[i] else { continue }
+                        if best == nil || z > zs[best!]! { best = i }
+                    }
+                    if let best {
+                        tokens[idx[best]] += "\u{060C}"
+                        changed = true
+                        break
+                    }
+                }
+                start = end + 1
+            }
+        }
+        return tokens.joined()
+    }
+
+    /// `_BREAK_WORDS`, `_WAW_CLAUSE`, `_BREAK_EVERY`: the hand rules the model replaced (used only
+    /// when ar_pauses.json cannot be read): before a word that opens a clause (لكن، حيث، لأن،
+    /// عندما، ثم...; not before الذي, which binds to its noun), or a clause opened by و (وقال،
+    /// وفي، وكان...), once the stretch is long, and never in the last two words.
+    static let breakWords = Set(("لكن لكنّ ولكن ولكنّ لكنه لكنها لكنهم ولكنه ولكنها بل ثم حيث لأن لان لأنه لأنها كما حتى إذ إذا "
+        + "عندما بينما حينما أما إلا كي لكي مما بعدما كلما وذلك فإن وإن وإذا ولكن وبينما وحيث وعندما إنما وهو وهي وهم "
+        + "فهو فهي فهم وقد فقد ولذلك لذلك لذا ولذا وأما").pySplit)
+    static let wawClause = Set(("قال كان كانت أكد أضاف أشار أوضح يقول تقول يعتبر تعتبر في من على إن أن قد لم لا ما يمكن تم سيتم بعد قبل خلال "
+        + "منذ هذا هذه ذلك تلك يجب").pySplit)
+    static let breakEvery = 8
+
+    /// `_phrase_breaks_rules`.
+    static func phraseBreaksRules(_ text: String) -> String {
+        let tokens = spaceSplitRx.split(text)
+        var since = 0
+        var wordsLeft = tokens.filter { !$0.pyStrip.isEmpty }.count
+        var out: [String] = []
+        for t in tokens {
+            if t.pyStrip.isEmpty {
+                out.append(t)
+                continue
+            }
+            let bare = marksRx.sub("", t).pyReplace("\u{0671}", "\u{0627}")
+            wordsLeft -= 1
+            let opens = breakWords.contains(bare) || (bare.py(nil, 1) == "\u{0648}" && wawClause.contains(bare.py(1)))
+            if opens && since >= breakEvery && wordsLeft >= 2 && !out.isEmpty {
+                var k = out.count - 1
+                while k >= 0 && out[k].pyStrip.isEmpty { k -= 1 }
+                if k >= 0 && endsWithStopOrDashRx.search(out[k]) == nil {
+                    out[k] += "\u{060C}"
+                    since = 0
+                }
+            }
+            since = endsWithStopRx.search(t) != nil ? 0 : since + 1
+            out.append(t)
+        }
+        return out.joined()
+    }
+
+    // MARK: - Qur'an (Uthmani script, 2.1)
+
+    static let uthChars = re("[\u{0653}\u{0654}\u{0670}\u{06D6}-\u{06ED}\u{08F0}-\u{08F2}\u{0656}\u{0657}\u{065E}]")
+    static let uthMap: [Unicode.Scalar: String?] = [
+        "\u{06E1}": "\u{0652}", "\u{0657}": "\u{064B}", "\u{065E}": "\u{064C}", "\u{0656}": "\u{064D}",
+        "\u{08F0}": "\u{064B}", "\u{08F1}": "\u{064C}", "\u{08F2}": "\u{064D}", "\u{06E2}": nil, "\u{06ED}": nil,
+        "\u{06E3}": nil, "\u{06E8}": nil, "\u{06EA}": nil, "\u{06EB}": nil, "\u{06EC}": nil, "\u{06DC}": nil,
+        "\u{06D9}": nil, "\u{06D6}": nil, "\u{06DB}": nil, "\u{06E0}": nil, "\u{06E4}": nil,
+    ]
+    static let uthPause = re("[\u{06D7}\u{06DA}\u{06D8}]")
+    static let uthTanween = re("([\u{064E}\u{064F}\u{0650}])\u{06E2}")
+    static let uthSilentLetter = re("[\u{0621}-\u{064A}]\u{06DF}")
+    static let uthWawDagger = re("\u{0648}\u{0670}")
+    static let uthYaDagger = re("\u{0649}\u{0670}")
+    static let uthDagger = re("\u{064E}?\u{0670}")
+    static let uthSmallWaw = re("(?<=\u{064F})\u{06E5}|\u{06E5}")
+    static let uthSmallYa = re("\u{06E6}|\u{06E7}")
+    static let uthTatweelHamza = re("\u{0640}([\u{064B}-\u{0652}]*)\u{0654}")
+    static let uthSeatHamza = re("([\u{0627}\u{0648}\u{064A}\u{0649}])([\u{064B}-\u{0652}]*)\u{0654}")
+    static let uthMadda = re("\u{0627}([\u{064B}-\u{0652}]*)\u{0653}")
+    static let uthDoublePause = re("\u{060C}\\s*\u{060C}")
+
+    /// `_uthmani`: the Mushaf's own marks, which the voices do not know, are turned into
+    /// ordinary spelling: the dagger alif is a long a (ذَٰلِكَ, مَٰلِكِ: maaliki, not maliki),
+    /// the small waw and ya after a pronoun are long vowels (إِنَّهُۥ, بِهِۦ), the Mushaf's
+    /// sukun, tanween and madda forms become the usual marks, a letter marked as never
+    /// pronounced is left out (أُو۟لَٰٓئِكَ), and the pause signs are pauses where stopping is
+    /// required or preferred.
+    static func uthmani(_ text: String) -> String {
+        if uthChars.search(text) == nil { return text }
+        var t = uthPause.sub("\u{060C}", text)                       // قلى، ج، م: a pause
+        t = uthTanween.sub(t) { m in                                  // تَوَّابَۢا: tanween
+            ["\u{064E}": "\u{064B}", "\u{064F}": "\u{064C}", "\u{0650}": "\u{064D}"][m.group(1)!]!
+        }
+        t = uthSilentLetter.sub("", t)                                // a letter never pronounced
+        t = t.pyReplace("\u{06DF}", "")
+        t = uthWawDagger.sub("\u{0627}", t)                           // ٱلصَّلَوٰة -> ٱلصَّلَاة
+        t = uthYaDagger.sub("\u{0649}", t)                            // عَلَىٰ: already long
+        t = uthDagger.sub("\u{064E}\u{0627}", t)                      // ذَٰلِكَ -> ذَالِكَ
+        t = uthSmallWaw.sub("\u{0648}", t)                            // إِنَّهُۥ -> إِنَّهُو
+        t = uthSmallYa.sub("\u{064A}", t)                             // بِهِۦ -> بِهِي
+        t = t.pyTranslate(uthMap)
+        // hamza written above a seat (ٱلۡـَٔاخِرَة, سُـِٔلَ): on a tatweel it is a bare hamza, on a letter the usual form
+        t = uthTatweelHamza.sub("\u{0621}\\1", t)
+        t = uthSeatHamza.sub(t) { m in
+            ["\u{0627}": "\u{0623}", "\u{0648}": "\u{0624}", "\u{064A}": "\u{0626}", "\u{0649}": "\u{0626}"][m.group(1)!]!
+                + (m.group(2) ?? "")
+        }
+        t = uthMadda.sub("\u{0622}\\1", t)                            // ٱلسَّمَآءِ: alif with madda
+        t = t.pyReplace("\u{0653}", "").pyReplace("\u{0654}", "\u{0621}")
+        t = uthDoublePause.sub("\u{060C}", t)
+        return t
+    }
+
+    static let arabicLetterRx = re("[\u{0621}-\u{064A}]")
+
     /// `_arabic_core`.
     func arabicCore(_ input: String, diacritize: Bool, options: Options, isCancelled: (() -> Bool)?) -> String {
-        var out = Self.step(pbt.normalizePresentationForms, input)
+        var out = Self.step(Self.uthmani, input)
+        out = Self.step(pbt.normalizePresentationForms, out)
         out = Self.abd.sub("\\1 ", out)        // names written joined: عبدالله -> عبد الله
         out = Self.step({ ArabicTextNormalizer.normalize($0) }, out)
         if pbt.isPreDiacritizedSpelling(out) {
             return Self.step(ArPrep.markWasl, Self.alifMarks(Self.alifFatha(out)))
         }
         out = Self.step(Self.tanweenPre, out)
+        // 2.1: a fully vowelled text (the Qur'an, poetry, hadith, school books) keeps the case endings its author wrote
+        var letters = 0, marks = 0
+        for c in out.unicodeScalars {
+            if (0x0621...0x064A).contains(c.value) { letters += 1 } else if Self.isMark(c) { marks += 1 }
+        }
+        let vowelled = letters > 3 && Double(marks) >= 0.6 * Double(letters)
         if diacritize, let backend = backend(options.diacritizer) {
             let (bare, had) = Self.stripLoneTanween(out)
             let d = Tashkeel.diacritizeStrict(bare, backend: backend, isCancelled: isCancelled)
@@ -376,7 +821,11 @@ public final class ArabicPipeline: @unchecked Sendable {
             out = Self.step(pbt.swapTanweenFathaAlif, out)
         }
         out = Self.step(Self.tanweenPost, out)
-        if !options.fullCase {
+        if diacritize && !vowelled {
+            out = Self.step(fixedWords, out)
+            out = Self.step({ self.phraseBreaks($0, longRunBreaks: options.longRunBreaks) }, out)
+        }
+        if !options.fullCase && !vowelled {
             out = Self.step(ArPrep.lightCase, out)      // everyday reading: no case endings mid-phrase
         }
         if options.pausalEnding {

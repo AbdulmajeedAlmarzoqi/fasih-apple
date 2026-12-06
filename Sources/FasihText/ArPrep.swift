@@ -125,14 +125,17 @@ public enum ArPrep {
         return word.py(nil, -1) + v
     }
 
-    static let rxLongVowelEnds = [re("\u{064E}[\u{0627}\u{0649}]\u{0652}?$"), re("\u{0650}\u{064A}\u{0652}?$"),
-                                  re("\u{064F}\u{0648}\u{0627}?\u{0652}?$")]
+    // the vowel may share its letter with a shadda, in either order (صَلَّى ٱللَّهُ -> صَلَّ ٱللَّهُ, ṣalla-llāhu)
+    static let rxLongVowelEnds = [re("\u{0651}?\u{064E}\u{0651}?[\u{0627}\u{0649}]\u{0652}?$"),
+                                  re("\u{0651}?\u{0650}\u{0651}?\u{064A}\u{0652}?$"),
+                                  re("\u{0651}?\u{064F}\u{0651}?\u{0648}\u{0627}?\u{0652}?$")]
+    static let rxLongVowelLetters = re("[\u{0627}\u{0649}\u{064A}\u{0648}\u{0652}]")
 
     /// `_short_before_wasl`: a final long vowel is shortened before hamzat al-wasl
     /// (بِهَذَا ٱلصَّوْتِ -> بِهَذَ ٱلصَّوْتِ). Only the spoken form changes.
     static func shortBeforeWasl(_ word: String) -> String {
         for rx in rxLongVowelEnds {
-            if let m = rx.search(word) { return word.py(nil, m.start() + 1) }
+            if let m = rx.search(word) { return m.before + rxLongVowelLetters.sub("", m.value) }
         }
         return word
     }

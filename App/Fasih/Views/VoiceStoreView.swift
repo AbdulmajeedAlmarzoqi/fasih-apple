@@ -117,7 +117,13 @@ struct VoiceStoreView: View {
 struct StoreLanguageView: View {
     let language: VoiceLanguage
     @Environment(VoiceStore.self) private var store
+    @Environment(AppModel.self) private var model
+    @Environment(\.saveVoices) private var saveVoices
     @State private var search = ""
+    /// Select: several voices are downloaded (one after the other) or saved together, as the add-on's
+    /// checked voices.
+    @State private var selecting = false
+    @State private var selected: Set<String> = []
     @State private var kind = KindFilter.all
     @State private var gender = GenderFilter.all
     @State private var order = Order.name
@@ -172,7 +178,26 @@ struct StoreLanguageView: View {
                 }
             }
 
-            if !packs.isEmpty {
+            if selecting {
+                let ids = packs.map(\.id) + catalog.map { store.catalogKey($0.language, $0.voice) }
+                Section {
+                    ForEach(packs) { pack in
+                        SelectableVoiceRow(name: pack.displayName,
+                                           details: Format.spoken([Format.gender(pack.gender), Format.voiceKind(premium: pack.isPremium),
+                                                                   Format.bytes(Int64(pack.size))]),
+                                           isSelected: selected.contains(pack.id)) { toggle(pack.id) }
+                    }
+                    ForEach(catalog, id: \.voice.id) { item in
+                        let key = store.catalogKey(item.language, item.voice)
+                        SelectableVoiceRow(name: item.voice.name, details: "RHVoice", isSelected: selected.contains(key)) { toggle(key) }
+                    }
+                } header: {
+                    Text("\(selected.intersection(ids).count) Selected").headerStyle()
+                } footer: {
+                    Text("Several voices download one after the other. Save keeps Fasih voices as voice packs (.zip), to install on another device or to share; Fasih on Windows installs them too.")
+                        .footnoteStyle()
+                }
+            } else if !packs.isEmpty {
                 Section {
                     ForEach(packs) { pack in StorePackRow(pack: pack) }
                 } header: {
@@ -184,7 +209,7 @@ struct StoreLanguageView: View {
                     }
                 }
             }
-            if !catalog.isEmpty {
+            if !catalog.isEmpty && !selecting {
                 Section {
                     ForEach(catalog, id: \.voice.id) { item in CatalogVoiceRow(language: item.language, voice: item.voice) }
                 } header: {
@@ -202,10 +227,60 @@ struct StoreLanguageView: View {
         .searchable(text: $search, prompt: Text("Search by Name"))
         #endif
         .navigationTitle(language.displayName)
-        .toolbar { if hasPacks { filterMenu } }
+        .toolbar {
+            if hasPacks && !selecting { filterMenu }
+            if !packs.isEmpty || !catalog.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(selecting ? "Done" : "Select") {
+                        selecting.toggle()
+                        selected = []
+                    }
+                }
+            }
+            #if os(iOS)
+            if selecting {
+                selectionBar(packs: packs, catalog: catalog)
+            }
+            #endif
+        }
         // VoiceOver hears how many voices a search or filter leaves, once the typing pauses
         .task(id: "\(search)|\(kind)|\(gender)") { await announceCount(of: packs.count + catalog.count) }
     }
+
+    private func toggle(_ id: String) {
+        if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+    }
+
+    #if os(iOS)
+    /// Select All, then Download and Save for the voices selected.
+    @ToolbarContentBuilder
+    private func selectionBar(packs: [VoicePack], catalog: [(language: CatalogLanguage, voice: CatalogVoice)]) -> some ToolbarContent {
+        let all = Set(packs.map(\.id) + catalog.map { store.catalogKey($0.language, $0.voice) })
+        let chosenPacks = packs.filter { selected.contains($0.id) }
+        let chosenCatalog = catalog.filter { selected.contains(store.catalogKey($0.language, $0.voice)) }
+        ToolbarItem(placement: .topBarLeading) {
+            Button(all.isSubset(of: selected) ? "Deselect All" : "Select All") {
+                selected = all.isSubset(of: selected) ? [] : all
+            }
+        }
+        ToolbarItemGroup(placement: .bottomBar) {
+            Button("Save \(chosenPacks.count) Voices") {
+                saveVoices?.callAsFunction(chosenPacks)
+                selecting = false
+                selected = []
+            }
+            .disabled(chosenPacks.isEmpty)
+            Spacer()
+            Button("Download \(chosenPacks.count + chosenCatalog.count) Voices") {
+                store.installAll(chosenPacks, quality: model.settings.engineQuality)
+                for item in chosenCatalog { store.install(item.voice, of: item.language) }
+                selecting = false
+                selected = []
+            }
+            .disabled(chosenPacks.isEmpty && chosenCatalog.isEmpty)
+        }
+    }
+    #endif
 
     @ViewBuilder
     private func emptyState(_ group: StoreLanguage?) -> some View {
@@ -291,6 +366,7 @@ struct StoreLanguageView: View {
 /// and description are its VoiceOver value, as the row shows them.
 struct StorePackRow: View {
     let pack: VoicePack
+    @Environment(\.saveVoices) private var saveVoices
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
     @Environment(Speaker.self) private var speaker
@@ -382,11 +458,14 @@ struct StorePackRow: View {
     @ViewBuilder
     private var actions: some View {
         switch phase {
-        case .downloading:
+        case .queued, .downloading:
             Button("Cancel Download", systemImage: "xmark.circle") { store.cancel(pack.id) }
         case .installing:
             EmptyView()
         default:
+            if let saveVoices {
+                Button("Save Voice…", systemImage: "square.and.arrow.up") { saveVoices([pack]) }
+            }
             Button("Download", systemImage: "arrow.down.circle") { download() }
         }
     }
@@ -409,7 +488,7 @@ struct StorePackRow: View {
     @ViewBuilder
     private var downloadControl: some View {
         switch phase {
-        case .downloading:
+        case .queued, .downloading:
             Button("Cancel", role: .cancel) { store.cancel(pack.id) }
                 .buttonStyle(.bordered)
         case .installing:

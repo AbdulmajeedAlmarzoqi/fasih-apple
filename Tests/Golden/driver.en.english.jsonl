@@ -1,0 +1,139 @@
+{"in": "The ticket costs $12.50 today.", "out": "The ticket costs 12 dollars and 50 cents today."}
+{"in": "It was only $1 and 5 cents.", "out": "It was only 1 dollar and 5 cents."}
+{"in": "I paid £5 for coffee and €20 for lunch.", "out": "I paid 5 pounds for coffee and 20 euros for lunch."}
+{"in": "The car sold for €1,000,000 last week.", "out": "The car sold for 1000000 euros last week."}
+{"in": "Prices start at 12.50 € per person.", "out": "Prices start at 12 euros and 50 cents per person."}
+{"in": "A refund of $0.99 was issued.", "out": "A refund of 99 cents was issued."}
+{"in": "He earned $1.05 in interest.", "out": "He earned 1 dollar and 5 cents in interest."}
+{"in": "It costs ¥500 in Tokyo.", "out": "It costs 500 yen in Tokyo."}
+{"in": "Save $3.5 now!", "out": "Save 3 dollars and 50 cents now!"}
+{"in": "$007 is not a price.", "out": "007 dollars is not a price."}
+{"in": "The budget is $1,234,567.89 this year.", "out": "The budget is 1234567 dollars and 89 cents this year."}
+{"in": "We spent 30$ and 45£.", "out": "We spent 30 dollars and 45 pounds."}
+{"in": "The meeting is on 2026-12-04 at noon.", "out": "The meeting is on the fourth of December twenty twenty-six at noon."}
+{"in": "Born on 04/12/2026 in London.", "out": "Born on the fourth of December twenty twenty-six in London."}
+{"in": "Due 12/04/2026, please pay.", "out": "Due the twelfth of April twenty twenty-six, please pay."}
+{"in": "The deadline was 31/12/99.", "out": "The deadline was the thirty-first of December nineteen ninety-nine."}
+{"in": "Event date: 15.08.2025.", "out": "Event date: the fifteenth of August twenty twenty-five."}
+{"in": "Invalid date 2026-13-45 stays.", "out": "Invalid date 2026-13-45 stays."}
+{"in": "On 01/02/03 we met.", "out": "On the first of February two thousand three we met."}
+{"in": "From 2026-01-01 to 2026-12-31.", "out": "From the first of January twenty twenty-six to the thirty-first of December twenty twenty-six."}
+{"in": "Music of the 1990s was great.", "out": "Music of the nineteen nineties was great."}
+{"in": "The 2000s and the 1900s were different.", "out": "The two thousands and the nineteen hundreds were different."}
+{"in": "Back in the '80s and the 60s.", "out": "Back in the eighties and the sixties."}
+{"in": "In 1066 the battle took place.", "out": "In 1066 the battle took place."}
+{"in": "Since 2015 we have grown.", "out": "Since 2015 we have grown."}
+{"in": "By 2050 things will change.", "out": "By 2050 things will change."}
+{"in": "The year 1999 was special, and in 2005 too.", "out": "The year 1999 was special, and in 2005 too."}
+{"in": "In 2020 percent of people... no, in 2020 20 percent.", "out": "In 2020 percent of people... no, in twenty twenty 20 percent."}
+{"in": "In 1984 Orwell wrote nothing new.", "out": "In 1984 Orwell wrote nothing new."}
+{"in": "It was built in 1200 BC and rebuilt in 1500 AD.", "out": "It was built in twelve hundred B C and rebuilt in fifteen hundred A D."}
+{"in": "around 1900 and during 1945", "out": "around 1900 and during nineteen forty-five"}
+{"in": "Growth was 5% this year and 12.5 % next year.", "out": "Growth was 5 percent this year and 12 point 5 percent next year."}
+{"in": "Pi is about 3.14159.", "out": "Pi is about 3 point 1 4 1 5 9."}
+{"in": "Version 2.0.1 is out.", "out": "Version 2 dot 0 dot 1 is out."}
+{"in": "Connect to 192.168.1.1 now.", "out": "Connect to 192 dot 168 dot 1 dot 1 now."}
+{"in": "Battery at 85%", "out": "Battery at 85 percent"}
+{"in": "The city is 10 km away.", "out": "The city is 10 kilometres away."}
+{"in": "It weighs 1 kg, not 2 kg.", "out": "It weighs 1 kilogram, not 2 kilograms."}
+{"in": "Drive at 60 km/h or 40 mph.", "out": "Drive at 60 kilometres per hour or 40 miles per hour."}
+{"in": "The file is 25 MB and the disk 2 TB.", "out": "The file is 25 megabytes and the disk 2 terabytes."}
+{"in": "A 3.5 GHz processor with 16 GB of memory.", "out": "A 3 point 5 gigahertz processor with 16 gigabytes of memory."}
+{"in": "It is 30 °C outside, 86 °F.", "out": "It is 30 degrees Celsius outside, 86 degrees Fahrenheit."}
+{"in": "The battery has 5000 mAh.", "out": "The battery has 5000 milliamp hours."}
+{"in": "Add 1 ml of water and 250 ml of milk.", "out": "Add 1 millilitre of water and 250 millilitres of milk."}
+{"in": "A 100 W bulb and a 2 kW heater at 230 V.", "out": "A 100 watts bulb and a 2 kilowatts heater at 230 volts."}
+{"in": "Ping 15 ms, speed 100 Mbps.", "out": "Ping 15 milliseconds, speed 100 megabits per second."}
+{"in": "1 ft equals 12 inches; 3 ft is a yard.", "out": "1 foot equals 12 inches; 3 feet is a yard."}
+{"in": "We walked 5 mi today.", "out": "We walked 5 miles today."}
+{"in": "It weighs 1,000 kg.", "out": "It weighs 1,000 kilograms."}
+{"in": "Press Ctrl+Alt+Del to restart.", "out": "Press Control Alt Delete to restart."}
+{"in": "Use Alt+F4 to close the window.", "out": "Use Alt F four to close the window."}
+{"in": "Press NVDA+Shift+B for the battery.", "out": "Press N V D A Shift B for the battery."}
+{"in": "Ctrl + C copies, Ctrl + V pastes.", "out": "Control C copies, Control V pastes."}
+{"in": "Press Ctrl to continue.", "out": "Press Control to continue."}
+{"in": "Try Win+D or Cmd+Space.", "out": "Try Windows D or Command Space."}
+{"in": "Press Shift+Tab to go back.", "out": "Press Shift Tab to go back."}
+{"in": "a+b is not a shortcut.", "out": "a+b is not a shortcut."}
+{"in": "Hit Fn+F12 for help.", "out": "Hit F N F twelve for help."}
+{"in": "Visit https://www.nvaccess.org/download for details.", "out": "Visit H T T P S colon slash slash W W W dot nvaccess dot org slash download for details."}
+{"in": "Go to http://example.com/path?q=1&lang=en#top now.", "out": "Go to H T T P colon slash slash example dot com slash path question mark Q equals 1 and lang equals en hash top now."}
+{"in": "Our site is www.fasih.app.", "out": "Our site is W W W dot fasih dot app."}
+{"in": "Download from ftp://files.example.org/pub/file.zip today.", "out": "Download from F T P colon slash slash files dot example dot org slash pub slash file dot zip today."}
+{"in": "Write to support@example.com or john.doe+test@mail.co.uk.", "out": "Write to support at example dot com or john dot doe plus test at mail dot co dot uk."}
+{"in": "My handle is @fasih on social media.", "out": "My handle is at fasih on social media."}
+{"in": "Follow #accessibility and #NVDA.", "out": "Follow hashtag accessibility and hashtag NVDA."}
+{"in": "Open report.pdf and data.xlsx.", "out": "Open report dot P D F and data dot X L S X."}
+{"in": "Install Fasih.nvda-addon now.", "out": "Install Fasih dot N V D A addon now."}
+{"in": "Run setup.exe or install.bat.", "out": "Run setup dot exe or install dot bat."}
+{"in": "Read the README.md and notes.txt files.", "out": "Read the README dot M D and notes dot T X T files."}
+{"in": "The image is photo.jpeg, not photo.png.", "out": "The image is photo dot jpeg, not photo dot P N G."}
+{"in": "Edit C:\\Users\\Me\\Documents\notes.txt now.", "out": "Edit C colon backslash Users backslash Me backslash Documents\notes dot T X T now."}
+{"in": "Path D:\\Program Files\\NVDA", "out": "Path D colon backslash Program Files\\NVDA"}
+{"in": "The backup is archive.tar.gz.", "out": "The backup is archive.tar.gz."}
+{"in": "file.pdf 4 of 10", "out": "file dot P D F 4 of 10"}
+{"in": "Dr. Smith met Prof. Jones.", "out": "Doctor Smith met Professor Jones."}
+{"in": "Mrs. Brown and Ms. Green arrived.", "out": "Missus Brown and Miz Green arrived."}
+{"in": "John Smith Jr. and Sr. were there.", "out": "John Smith Junior and Senior were there."}
+{"in": "Apples vs. oranges, e.g. fruit, i.e. food, etc.", "out": "Apples versus oranges, for example fruit, that is food, et cetera"}
+{"in": "See Fig. 3 and Vol. 2, pp. 45, p. 7.", "out": "See figure 3 and volume 2, pages 45, page 7."}
+{"in": "No. 5 is approx. 10 metres from St. James Ave.", "out": "number 5 is approximately 10 metres from Saint James Avenue"}
+{"in": "It was ca. 1500 in the Dept. of History.", "out": "It was circa 1500 in the Department of History."}
+{"in": "Choose no. 3 please.", "out": "Choose number 3 please."}
+{"in": "World War II ended in 1945.", "out": "World War two ended in nineteen forty-five."}
+{"in": "Read Chapter IV and Part III.", "out": "Read Chapter four and Part three."}
+{"in": "Henry VIII had six wives.", "out": "Henry the eighth had six wives."}
+{"in": "Louis XIV was the Sun King.", "out": "Louis the fourteenth was the Sun King."}
+{"in": "Pope John XXIII and Queen Elizabeth II.", "out": "Pope John the twenty-third and Queen Elizabeth the second."}
+{"in": "Season X, Episode IX.", "out": "Season ten, Episode nine."}
+{"in": "Act V Scene I", "out": "Act five Scene one"}
+{"in": "War VVVVVX is odd.", "out": "War five is odd."}
+{"in": "Chapter LLLLLC is odder.", "out": "Chapter LLLLLC is odder."}
+{"in": "Call getUserName and set_user_name.", "out": "Call get User Name and set user name."}
+{"in": "The variable myVariableName is long.", "out": "The variable myVariableName is long."}
+{"in": "Use snake_case_names or camelCaseNames.", "out": "Use snake case names or camel Case Names."}
+{"in": "iPhone and eBay are brands.", "out": "iPhone and eBay are brands."}
+{"in": "parseHTTPResponse is a function.", "out": "parseHTTPResponse is a function."}
+{"in": "Read more", "out": "Read more"}
+{"in": "I read the book yesterday.", "out": "I read the book yesterday."}
+{"in": "She has read it already.", "out": "She has read it already."}
+{"in": "Please read the instructions.", "out": "Please read the instructions."}
+{"in": "He read the letter.", "out": "He read the letter."}
+{"in": "I will record the record.", "out": "I will record the record."}
+{"in": "The records show progress.", "out": "The records show progress."}
+{"in": "They record every meeting.", "out": "They record every meeting."}
+{"in": "Where do they live?", "out": "Where do they live?"}
+{"in": "Watch the live stream now.", "out": "Watch the live stream now."}
+{"in": "We went live at noon.", "out": "We went live at noon."}
+{"in": "Close the door.", "out": "Close the door."}
+{"in": "The shop is close to home.", "out": "The shop is close to home."}
+{"in": "Close", "out": "Close"}
+{"in": "We were very close friends.", "out": "We were very close friends."}
+{"in": "I use it every day.", "out": "I use it every day."}
+{"in": "The use of force is wrong.", "out": "The use of force is wrong."}
+{"in": "Excuse me, please.", "out": "Excuse me, please."}
+{"in": "That is a poor excuse.", "out": "That is a poor excuse."}
+{"in": "She will present the present to him.", "out": "She will present the present to him."}
+{"in": "The object of the game is to object.", "out": "The object of the game is to object."}
+{"in": "Please update the app; the update is free.", "out": "Please update the app; the update is free."}
+{"in": "Separate the eggs into separate bowls.", "out": "Separate the eggs into separate bowls."}
+{"in": "He plays the bass; we caught a bass.", "out": "He plays the bass; we caught a bass."}
+{"in": "Polish the Polish silver.", "out": "Polish the Polish silver."}
+{"in": "The wind is strong; wind the clock.", "out": "The wind is strong; wind the clock."}
+{"in": "A tear fell; don't tear the paper.", "out": "A tear fell; don't tear the paper."}
+{"in": "The lead pipe and the lead singer.", "out": "The lead pipe and the lead singer."}
+{"in": "The wound was deep; he wound the clock.", "out": "The wound was deep; he wound the clock."}
+{"in": "Do not desert me in the desert.", "out": "Do not desert me in the desert."}
+{"in": "They house the refugees in the house.", "out": "They house the refugees in the house."}
+{"in": "The produce is fresh; they produce food.", "out": "The produce is fresh; they produce food."}
+{"in": "He estimates the estimate.", "out": "He estimates the estimate."}
+{"in": "They live in the desert where the wind blows.", "out": "They live in the desert where the wind blows."}
+{"in": "Lives were saved; she lives here.", "out": "Lives were saved; she lives here."}
+{"in": "The project will project an image.", "out": "The project will project an image."}
+{"in": "Fasih.nvda-addon 1 of 4249", "out": "Fasih dot N V D A addon 1 of 4249"}
+{"in": "Hello & welcome, R&D team.", "out": "Hello and welcome, R and D team."}
+{"in": "mms 5 mſ", "out": "mms 5 mſ"}
+{"in": "Ctrl", "out": "Control"}
+{"in": "100%", "out": "100 percent"}
+{"in": "It's 9:30 AM.", "out": "It's 9:30 AM."}
+{"in": "Q&A at 3pm.", "out": "Q and A at 3pm."}

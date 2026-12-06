@@ -48,10 +48,32 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
     /// A sample of the voice on the internet (https), for voices the app has no recorded sample of.
     public var sampleUrl: String?
 
+    public init(id: String, name: String, name_ar: String, gender: String, description: String, version: String,
+                dataUrl: String, dataMd5: String, size: Int, language: String? = nil, sample: Bool? = nil,
+                description_ar: String? = nil, quality: String? = nil, sampleUrl: String? = nil) {
+        self.id = id
+        self.name = name
+        self.name_ar = name_ar
+        self.gender = gender
+        self.description = description
+        self.version = version
+        self.dataUrl = dataUrl
+        self.dataMd5 = dataMd5
+        self.size = size
+        self.language = language
+        self.sample = sample
+        self.description_ar = description_ar
+        self.quality = quality
+        self.sampleUrl = sampleUrl
+    }
+
     /// The language of a pack the voice list does not say: Evan is English, the others Arabic.
     /// A pack's own `voice.info` says it for sure once it is downloaded
     /// (`VoiceLibrary.languageCode(ofPackAt:)`).
-    public var assumedLanguage: String { language ?? (id == "evan" ? "en" : "ar") }
+    /// The published list does not say a voice's language: English for the English voices (Evan, and Fasih
+    /// 2.1's British Arthur), Arabic for the others, bilingual Arabic + English voices included. Once a voice is
+    /// installed, its voice.info decides (`languageCode(ofPackAt:)`).
+    public var assumedLanguage: String { language ?? (["evan", "arthur", "arthur-premium"].contains(id) ? "en" : "ar") }
 
     /// A voice of real recordings joined unit by unit, spoken by Fasih's unit-selection engine.
     public var isPremium: Bool { quality == "premium" }
@@ -142,7 +164,10 @@ public final class VoiceLibrary: @unchecked Sendable {
     /// "Arabic" → "ar", "English" → "en", "Brazilian-Portuguese"... by the language's English name.
     public static func code(forLanguageName name: String) -> String? {
         // RHVoice's names that are not a language's plain English name
-        let known = ["arabic": "ar", "english": "en", "french": "fr", "brazilian-portuguese": "pt", "azerbaijan": "az", "setswana": "tn"]
+        // Fasih 2.1's languages: British English (Arthur) and the bilingual Arabic + English of bilingual voices
+        // (Bassam), which are Arabic voices that also read English
+        let known = ["arabic": "ar", "english": "en", "french": "fr", "englishgb": "en", "arabicenglish": "ar",
+                     "brazilian-portuguese": "pt", "azerbaijan": "az", "setswana": "tn"]
         let lower = name.lowercased()
         if let code = known[lower] { return code }
         let english = Locale(identifier: "en")
@@ -172,6 +197,15 @@ public final class VoiceLibrary: @unchecked Sendable {
         return dirs.compactMap { d in
             (try? Data(contentsOf: d.appendingPathComponent("info.json"))).flatMap { try? JSONDecoder().decode(CatalogVoiceInfo.self, from: $0) }
         }
+    }
+
+    /// A bilingual voice (Fasih 2.1: language ArabicEnglish, as its voice.info says): an Arabic voice that
+    /// reads English itself, in the same breath.
+    public func isBilingual(_ voice: FasihVoice) -> Bool {
+        guard !voice.bundled,
+              let text = try? String(contentsOf: source(of: voice).appendingPathComponent("data/voice.info"), encoding: .utf8)
+        else { return false }
+        return VoicePackFile.voiceInfo(text)["language"]?.lowercased() == "arabicenglish"
     }
 
     /// Every Fasih voice the user has, bundled first (Aseel, Riad), then the downloaded ones.
@@ -248,10 +282,14 @@ public final class VoiceLibrary: @unchecked Sendable {
         allVoices.contains { !$0.isPremium && VoiceWriter.hasSharpening(pack: source(of: $0)) }
     }
 
+    /// The languages Fasih bundles, as the add-on's build_release.sh lays them out (Fasih 2.1): British English
+    /// for British voices, and the bilingual Arabic + English language of bilingual voices.
+    public static let languages = ["Arabic", "English", "French", "EnglishGB", "ArabicEnglish"]
+
     /// The folders given to RHVoice: languages, then voices.
     public func resourcePaths(quality: VoiceQuality, write: Bool = true) -> [String] {
         var out: [String] = []
-        for lang in ["Arabic", "English", "French"] {
+        for lang in Self.languages {
             out.append(paths.data.appendingPathComponent("languages/" + lang).path)
         }
         for v in allVoices {
@@ -268,7 +306,7 @@ public final class VoiceLibrary: @unchecked Sendable {
             if let have = languages[c.languageID], !have.version.lexicographicallyPrecedes(v) { continue }
             languages[c.languageID] = (v, d.appendingPathComponent("langdata").path)
         }
-        out.insert(contentsOf: languages.values.map(\.path).sorted(), at: 3)
+        out.insert(contentsOf: languages.values.map(\.path).sorted(), at: Self.languages.count)
         return out
     }
 

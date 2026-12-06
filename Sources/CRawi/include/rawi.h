@@ -29,6 +29,11 @@ uint32_t rawi_class_count(const rawi_model *model);
 /// Thread-safe: the model is never modified. Returns 0, or -1 if memory ran out.
 int rawi_run(const rawi_model *model, const int32_t *ids, size_t count, int32_t *classes);
 
+/// Like rawi_run, and also writes into `conf` (when not NULL) how sure the model is of each
+/// character's class, as Fasih 2.1's native engine reports it for Rawi + Barq: with a mark,
+/// min(sigmoid(presence), the value head's largest softmax probability); without, 1 - sigmoid(presence).
+int rawi_run_conf(const rawi_model *model, const int32_t *ids, size_t count, int32_t *classes, float *conf);
+
 #ifdef __cplusplus
 }
 #endif

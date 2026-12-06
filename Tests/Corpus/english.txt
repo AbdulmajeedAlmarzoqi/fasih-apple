@@ -1,0 +1,139 @@
+The ticket costs $12.50 today.
+It was only $1 and 5 cents.
+I paid £5 for coffee and €20 for lunch.
+The car sold for €1,000,000 last week.
+Prices start at 12.50 € per person.
+A refund of $0.99 was issued.
+He earned $1.05 in interest.
+It costs ¥500 in Tokyo.
+Save $3.5 now!
+$007 is not a price.
+The budget is $1,234,567.89 this year.
+We spent 30$ and 45£.
+The meeting is on 2026-12-04 at noon.
+Born on 04/12/2026 in London.
+Due 12/04/2026, please pay.
+The deadline was 31/12/99.
+Event date: 15.08.2025.
+Invalid date 2026-13-45 stays.
+On 01/02/03 we met.
+From 2026-01-01 to 2026-12-31.
+Music of the 1990s was great.
+The 2000s and the 1900s were different.
+Back in the '80s and the 60s.
+In 1066 the battle took place.
+Since 2015 we have grown.
+By 2050 things will change.
+The year 1999 was special, and in 2005 too.
+In 2020 percent of people... no, in 2020 20 percent.
+In 1984 Orwell wrote nothing new.
+It was built in 1200 BC and rebuilt in 1500 AD.
+around 1900 and during 1945
+Growth was 5% this year and 12.5 % next year.
+Pi is about 3.14159.
+Version 2.0.1 is out.
+Connect to 192.168.1.1 now.
+Battery at 85%
+The city is 10 km away.
+It weighs 1 kg, not 2 kg.
+Drive at 60 km/h or 40 mph.
+The file is 25 MB and the disk 2 TB.
+A 3.5 GHz processor with 16 GB of memory.
+It is 30 °C outside, 86 °F.
+The battery has 5000 mAh.
+Add 1 ml of water and 250 ml of milk.
+A 100 W bulb and a 2 kW heater at 230 V.
+Ping 15 ms, speed 100 Mbps.
+1 ft equals 12 inches; 3 ft is a yard.
+We walked 5 mi today.
+It weighs 1,000 kg.
+Press Ctrl+Alt+Del to restart.
+Use Alt+F4 to close the window.
+Press NVDA+Shift+B for the battery.
+Ctrl + C copies, Ctrl + V pastes.
+Press Ctrl to continue.
+Try Win+D or Cmd+Space.
+Press Shift+Tab to go back.
+a+b is not a shortcut.
+Hit Fn+F12 for help.
+Visit https://www.nvaccess.org/download for details.
+Go to http://example.com/path?q=1&lang=en#top now.
+Our site is www.fasih.app.
+Download from ftp://files.example.org/pub/file.zip today.
+Write to support@example.com or john.doe+test@mail.co.uk.
+My handle is @fasih on social media.
+Follow #accessibility and #NVDA.
+Open report.pdf and data.xlsx.
+Install Fasih.nvda-addon now.
+Run setup.exe or install.bat.
+Read the README.md and notes.txt files.
+The image is photo.jpeg, not photo.png.
+Edit C:\Users\Me\Documents\notes.txt now.
+Path D:\Program Files\NVDA
+The backup is archive.tar.gz.
+file.pdf 4 of 10
+Dr. Smith met Prof. Jones.
+Mrs. Brown and Ms. Green arrived.
+John Smith Jr. and Sr. were there.
+Apples vs. oranges, e.g. fruit, i.e. food, etc.
+See Fig. 3 and Vol. 2, pp. 45, p. 7.
+No. 5 is approx. 10 metres from St. James Ave.
+It was ca. 1500 in the Dept. of History.
+Choose no. 3 please.
+World War II ended in 1945.
+Read Chapter IV and Part III.
+Henry VIII had six wives.
+Louis XIV was the Sun King.
+Pope John XXIII and Queen Elizabeth II.
+Season X, Episode IX.
+Act V Scene I
+War VVVVVX is odd.
+Chapter LLLLLC is odder.
+Call getUserName and set_user_name.
+The variable myVariableName is long.
+Use snake_case_names or camelCaseNames.
+iPhone and eBay are brands.
+parseHTTPResponse is a function.
+Read more
+I read the book yesterday.
+She has read it already.
+Please read the instructions.
+He read the letter.
+I will record the record.
+The records show progress.
+They record every meeting.
+Where do they live?
+Watch the live stream now.
+We went live at noon.
+Close the door.
+The shop is close to home.
+Close
+We were very close friends.
+I use it every day.
+The use of force is wrong.
+Excuse me, please.
+That is a poor excuse.
+She will present the present to him.
+The object of the game is to object.
+Please update the app; the update is free.
+Separate the eggs into separate bowls.
+He plays the bass; we caught a bass.
+Polish the Polish silver.
+The wind is strong; wind the clock.
+A tear fell; don't tear the paper.
+The lead pipe and the lead singer.
+The wound was deep; he wound the clock.
+Do not desert me in the desert.
+They house the refugees in the house.
+The produce is fresh; they produce food.
+He estimates the estimate.
+They live in the desert where the wind blows.
+Lives were saved; she lives here.
+The project will project an image.
+Fasih.nvda-addon 1 of 4249
+Hello & welcome, R&D team.
+mms 5 mſ
+Ctrl
+100%
+It's 9:30 AM.
+Q&A at 3pm.

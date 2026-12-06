@@ -34,8 +34,11 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     public var fullCaseEndings = false
     /// Mixed Arabic and Latin text.
     public var mixedPriority: ArabicPipeline.MixedPriority = .auto
-    /// Diacritizer: Rawi (most accurate) or Barq (fastest).
-    public var diacritizer: DiacritizerKind = .rawi
+    /// Diacritizer: Rawi + Barq (the default since Fasih 2.1: the fewest mistakes), Rawi, or Barq (the fastest).
+    public var diacritizer: DiacritizerKind = .rawiBarq
+    /// Whether the move from Rawi, 2.0's default, to Rawi + Barq was made: it is made once, as in Fasih 2.1
+    /// (`_migrate_diacritizer`), and whoever picks Rawi again afterwards keeps it.
+    public var diacritizerMovedToRawiBarq = true
     /// Start speaking without leading silence.
     public var trimLeadingSilence = true
     /// Check for updates automatically (once a day), and offer beta versions.
@@ -68,6 +71,11 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         fullCaseEndings = v(.fullCaseEndings, d.fullCaseEndings)
         mixedPriority = v(.mixedPriority, d.mixedPriority)
         diacritizer = v(.diacritizer, d.diacritizer)
+        diacritizerMovedToRawiBarq = v(.diacritizerMovedToRawiBarq, false)   // absent in settings before 2.1
+        if !diacritizerMovedToRawiBarq {
+            if diacritizer == .rawi { diacritizer = .rawiBarq }
+            diacritizerMovedToRawiBarq = true
+        }
         trimLeadingSilence = v(.trimLeadingSilence, d.trimLeadingSilence)
         checkForUpdatesAutomatically = v(.checkForUpdatesAutomatically, d.checkForUpdatesAutomatically)
         includeBetas = v(.includeBetas, d.includeBetas)

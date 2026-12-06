@@ -1,0 +1,110 @@
+{"in": "افتح https://www.planetblindtech.com الآن", "out": "افتح H T T P S colon slash slash W W W dot planetblindtech dot com الآن"}
+{"in": "حمّل NVDA من nvaccess.org", "out": "حمّل NVDA من nvaccess.org"}
+{"in": "تحديث iOS 18 متاح الآن على iPhone", "out": "تحديث i O S eighteen متاح الآن على i Phone"}
+{"in": "عندي 3 files في المجلد", "out": "عندي three files في المجلد"}
+{"in": "تابع PlanetBlindTech على YouTube", "out": "تابع Planet Blind Tech على You Tube"}
+{"in": "أرسلت الرسالة عبر WhatsApp إلى أحمد", "out": "أرسلت الرسالة عبر Whats App إلى أحمد"}
+{"in": "استخدم ChatGPT أو GitHub Copilot", "out": "استخدم ChatGPT أو Git Hub Copilot"}
+{"in": "اضغط Ctrl+Alt+Del لإعادة التشغيل", "out": "اضغط Control Alt Delete لإعادة التشغيل"}
+{"in": "السعر $12.50 فقط", "out": "السعر twelve dollars and fifty cents فقط"}
+{"in": "الملف report.pdf جاهز", "out": "الملف report dot P D F جاهز"}
+{"in": "اقرأ ملف README.md أولا", "out": "اقرأ ملف README dot M D أولا"}
+{"in": "صيغة mp3 أفضل من wav", "out": "صيغة M P three أفضل من wav"}
+{"in": "شاشة 4K بدقة عالية", "out": "شاشة four K بدقة عالية"}
+{"in": "معالج H264 و H265", "out": "معالج H two hundred sixty-four و H two hundred sixty-five"}
+{"in": "الإصدار v2.0.1 من Fasih", "out": "الإصدار V two point zero point one من Fasih"}
+{"in": "عنوان IP هو 192.168.1.1", "out": "عنوان IP هو one hundred ninety-two dot one hundred sixty-eight dot one dot one"}
+{"in": "اتصل على 1,234,567", "out": "اتصل على one thousand two hundred thirty-four thousand five hundred sixty-seven"}
+{"in": "اشتريت 2.5 kg من التفاح", "out": "اشتريت two point five kilograms من التفاح"}
+{"in": "الموعد في 2026-12-04", "out": "الموعد في the fourth of December twenty twenty-six"}
+{"in": "Read more عن الموضوع", "out": "Read more عن الموضوع"}
+{"in": "اضغط Close للخروج", "out": "اضغط Close للخروج"}
+{"in": "ftp و https و ssh بروتوكولات", "out": "F T P و H T T P S و S S H بروتوكولات"}
+{"in": "hmm و shh و psst كلمات", "out": "hmm و shh و psst كلمات"}
+{"in": "nvm، brb، lol، omg", "out": "N V M، B R B، lol، omg"}
+{"in": "The quick brown fox jumps over the lazy dog and the cat that was sleeping near the door because it was tired", "out": "The quick brown fox jumps over the lazy dog and the cat, that was sleeping near the door because it was tired"}
+{"in": "This is a very long English sentence without any punctuation that goes on and on because we want to test the breaks for the bilingual voice when it reads", "out": "This is a very long English sentence without any punctuation that goes on, and on because we want to test the breaks, for the bilingual voice when it reads"}
+{"in": "I think that we should go to the market before it closes because we need some bread and milk for the breakfast tomorrow morning", "out": "I think that we should go to the market before it closes, because we need some bread, and milk for the breakfast tomorrow morning"}
+{"in": "When you open the settings you will find the voice options which let you choose the rate and the pitch and the volume of the voice", "out": "When you open the settings you will find the voice options, which let you choose the rate, and the pitch and the volume of the voice"}
+{"in": "قال: Hello, how are you today? I am fine, thank you.", "out": "قال: Hello, how are you today? I am fine, thank you."}
+{"in": "مرحبا Welcome to Fasih, the Arabic voice for NVDA and VoiceOver", "out": "مرحبا Welcome to Fasih, the Arabic voice for NVDA and Voice Over"}
+{"in": "تطبيق WhatsApp وتطبيق Telegram وتطبيق Signal", "out": "تطبيق Whats App وتطبيق Telegram وتطبيق Signal"}
+{"in": "eBay و iPad و iCloud", "out": "e Bay و i Pad و i Cloud"}
+{"in": "macOS و tvOS و watchOS", "out": "macOS و tvOS و watchOS"}
+{"in": "x86 و arm64 و ARM", "out": "X eighty-six و A R M sixty-four و ARM"}
+{"in": "Windows 11 و Windows 10", "out": "Windows eleven و Windows ten"}
+{"in": "Office 365 و Microsoft 365", "out": "Office three hundred sixty-five و Microsoft three hundred sixty-five"}
+{"in": "COVID19 و H1N1", "out": "COVID nineteen و H one N one"}
+{"in": "MP3 و MP4 و JPG", "out": "M P three و M P four و J P G"}
+{"in": "Python3 و C++ و C#", "out": "Python three و C++ و C#"}
+{"in": "USB-C و HDMI 2.1", "out": "USB-C و HDMI two point one"}
+{"in": "Wi-Fi 6 و Bluetooth 5.3", "out": "Wi-Fi six و Bluetooth five point three"}
+{"in": "الساعة 9:30 AM", "out": "الساعة nine:thirty AM"}
+{"in": "خصم 50% على كل شيء", "out": "خصم fifty percent على كل شيء"}
+{"in": "temperature 25 °C اليوم", "out": "temperature twenty-five degrees Celsius اليوم"}
+{"in": "رقم 007 وليس 7", "out": "رقم seven وليس seven"}
+{"in": "الفصل Chapter IV من الكتاب", "out": "الفصل Chapter four من الكتاب"}
+{"in": "World War II انتهت عام 1945", "out": "World War two انتهت عام one thousand nine hundred forty-five"}
+{"in": "اسم المتغير userName و user_name", "out": "اسم المتغير user Name و user name"}
+{"in": "البريد support@fasih.app", "out": "البريد support at fasih dot app"}
+{"in": "a", "out": "a"}
+{"in": "B", "out": "B"}
+{"in": "x y z", "out": "x y z"}
+{"in": "Fasih.nvda-addon 1 of 4249", "out": "Fasih dot N V D A addon one of four thousand two hundred forty-nine"}
+{"in": "1 of 4249", "out": "one of four thousand two hundred forty-nine"}
+{"in": "3", "out": "three"}
+{"in": "3.14", "out": "three point one four"}
+{"in": "0.5", "out": "zero point five"}
+{"in": "12345678901234567890", "out": "twelve thousand three hundred forty-five thousand six hundred seventy-eight thousand nine hundred one thousand two hundred thirty-four thousand five hundred sixty-seven thousand eight hundred ninety"}
+{"in": "1,000,000", "out": "one thousand thousand"}
+{"in": "100,00", "out": "one hundred,00"}
+{"in": "2026", "out": "two thousand twenty-six"}
+{"in": "the 1990s", "out": "the nineteen nineties"}
+{"in": "$5", "out": "five dollars"}
+{"in": "£3.99", "out": "three pounds and ninety-nine pence"}
+{"in": "nth time", "out": "nth time"}
+{"in": "TV و DVD و CD", "out": "T V و D V D و C D"}
+{"in": "html و css و js", "out": "H T M L و C S S و J S"}
+{"in": "rhythm", "out": "rhythm"}
+{"in": "Strengths", "out": "Strengths"}
+{"in": "JPG PNG GIF", "out": "J P G P N G GIF"}
+{"in": "B2B و C2C", "out": "B two B و C two C"}
+{"in": "abc123def", "out": "A B C one hundred twenty-three def"}
+{"in": "R2D2 و C3PO", "out": "R two D two و C three PO"}
+{"in": "iOS17", "out": "I O S seventeen"}
+{"in": "SQLite و MySQL", "out": "SQLite و MySQL"}
+{"in": "PlanetBlindTech", "out": "Planet Blind Tech"}
+{"in": "YouTube", "out": "You Tube"}
+{"in": "iOS", "out": "i O S"}
+{"in": "OK", "out": "OK"}
+{"in": "Settings", "out": "Settings"}
+{"in": "Do you want to save the changes that you made to the document before you close it and leave", "out": "Do you want to save the changes that you made, to the document before you close it and leave"}
+{"in": "Go to the settings and choose the voice that you like and press OK to save it for later", "out": "Go to the settings and choose the voice, that you like and press OK to save it for later"}
+{"in": "Is this the best way to read the text when the screen reader is on and the voice is bilingual", "out": "Is this the best way to read the text, when the screen reader is on and the voice is bilingual"}
+{"in": "and but or so because that which who where when while if are is was were to for with from after before until although", "out": "and but or so because that which who where when while if, are is was were to for, with from after before until although"}
+{"in": "one two three four five six seven eight nine ten eleven twelve thirteen", "out": "one two three four five six seven eight nine ten eleven twelve thirteen"}
+{"in": "This, that, and the other; then: more! What? (Yes) [no] {maybe}", "out": "This, that, and the other; then: more! What? (Yes) [no] {maybe}"}
+{"in": "قال المعلم: The answer is 42، وهذا صحيح", "out": "قال المعلم: The answer is forty-two، وهذا صحيح"}
+{"in": "النسخة 3.0 من التطبيق", "out": "النسخة three point zero من التطبيق"}
+{"in": "صفحة 2 من 10", "out": "صفحة two من ten"}
+{"in": "Chapter 1: Introduction", "out": "Chapter one: Introduction"}
+{"in": "Step 1. Open the app. Step 2. Press Start.", "out": "Step one. Open the app. Step two. Press Start."}
+{"in": "x2 و 2x", "out": "X two و two x"}
+{"in": "4K60", "out": "four K sixty"}
+{"in": "5G و 4G و LTE", "out": "five grams و four grams و LTE"}
+{"in": "COVID-19", "out": "COVID-nineteen"}
+{"in": "A4 و A3", "out": "A four و A three"}
+{"in": "F1 و F12", "out": "F one و F twelve"}
+{"in": "pH 7", "out": "P H seven"}
+{"in": "km/h", "out": "K M/h"}
+{"in": "1st 2nd 3rd 4th", "out": "one S T two N D three R D four T H"}
+{"in": "24/7", "out": "twenty-four/seven"}
+{"in": "9/11", "out": "nine/eleven"}
+{"in": "50/50", "out": "fifty/fifty"}
+{"in": "+966 50 123 4567", "out": "+nine hundred sixty-six fifty one hundred twenty-three four thousand five hundred sixty-seven"}
+{"in": "tel: 555-1234", "out": "tel: five hundred fifty-five-one thousand two hundred thirty-four"}
+{"in": "رمز التحقق 482913", "out": "رمز التحقق four hundred eighty-two thousand nine hundred thirteen"}
+{"in": "ٱلْحَمْدُ لِلَّهِ و Thank God", "out": "ٱلْحَمْدُ لِلَّهِ و Thank God"}
+{"in": "... Hello", "out": "... Hello"}
+{"in": ": Start", "out": ": Start"}
+{"in": "اشترينا التفاح والبرتقال والموز والعنب والفراولة والبطيخ والخوخ والمشمش والكرز والتين والرمان والليمون من Carrefour", "out": "اشترينا التفاح والبرتقال والموز والعنب والفراولة والبطيخ والخوخ والمشمش والكرز والتين والرمان والليمون من Carrefour"}

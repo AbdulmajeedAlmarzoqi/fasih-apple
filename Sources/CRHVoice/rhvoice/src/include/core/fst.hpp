@@ -25,6 +25,7 @@
 #include <iterator>
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include "utf8.h"
 #include "exception.hpp"
 #include "item.hpp"
@@ -84,50 +85,54 @@ namespace RHVoice
       explicit arc(std::istream& in);
     };
 
+    // Fasih (Apple): a state is a view of its arcs in its part's single arc array (see part) instead of a vector
+    // of its own, so a large dictionary takes less memory than its file instead of about twice it; the arcs, and
+    // every lookup, are the same.
     class state
     {
     private:
-      struct compare_arcs: public std::binary_function<bool,const arc&,const arc&>
+      struct compare_arcs
       {
         bool operator()(const arc& arc1,const arc& arc2) const
         {
           return (arc1.isymbol<arc2.isymbol);
         }
       };
-
     public:
-      explicit state(std::istream& in);
-
+      typedef const arc* arc_iterator;
+      state():
+        final(false),
+        first(nullptr),
+        last(nullptr)
+      {
+      }
+      state(bool f,arc_iterator b,arc_iterator e):
+        final(f),
+        first(b),
+        last(e)
+      {
+      }
       bool is_final() const
       {
         return final;
       }
-
-      state():
-        final(false)
-      {
-      }
-
-      typedef std::vector<arc>::const_iterator arc_iterator;
-
       arc_iterator begin() const
       {
-        return arcs.begin();
+        return first;
       }
-
       arc_iterator find_arc(symbol_id id) const
       {
-        arc_iterator it=std::lower_bound(arcs.begin(),arcs.end(),arc(0,id,0),compare_arcs());
-        return (((it!=arcs.end())&&(it->isymbol==id))?it:arcs.end());
+        arc_iterator it=std::lower_bound(first,last,arc(0,id,0),compare_arcs());
+        return (((it!=last)&&(it->isymbol==id))?it:last);
       }
-
       arc_iterator end() const
       {
-        return arcs.end();
+        return last;
       }
     private:
       bool final;
-      std::vector<arc> arcs;
+      arc_iterator first;
+      arc_iterator last;
     };
 
     typedef state::arc_iterator arc_iterator;
@@ -135,24 +140,42 @@ namespace RHVoice
 struct part
 {
   alphabet symbols;
-  std::vector<state> states;
+  // Fasih (Apple): state i's arcs are arc_data[index_data[i]..index_data[i+1]) (top bit cleared); the top bit of
+  // index_data[i] marks a final state; the index ends with the number of arcs. They are the vectors below when
+  // the file is RHVoice's own format, or the file itself, mapped, when it was converted for Fasih (see
+  // load_mapped): then they take no memory of the process's own, and nothing is read before the first lookup.
+  std::vector<arc> arcs;
+  std::vector<uint32_t> index;
+  const arc* arc_data{nullptr};
+  const uint32_t* index_data{nullptr};
+  uint32_t num_states{0};
+  bool empty() const
+  {
+    return num_states==0;
+  }
+  state get(state_id i) const
+  {
+    const uint32_t b=index_data[i]&0x7fffffffu,e=index_data[i+1]&0x7fffffffu;
+    return state((index_data[i]&0x80000000u)!=0,arc_data+b,arc_data+e);
+  }
 };
 
     std::vector<part> parts;
+    // Fasih (Apple): the mapped file the parts point into (empty for a file read into the vectors)
+    std::shared_ptr<const void> mapping;
 
-    typedef std::vector<state>::const_iterator state_iterator;
     typedef std::pair<std::string,symbol_id> symbol_name;
     typedef std::vector<symbol_name> input_symbols;
 
     class arc_filter
     {
     public:
-      arc_filter(state_iterator sstate,symbol_id isymbol):
+      arc_filter(const state& sstate,symbol_id isymbol):
         source_state(sstate),
-        current_arc(source_state->find_arc(isymbol))
+        current_arc(source_state.find_arc(isymbol))
       {
-        if(current_arc==source_state->end())
-          current_arc=source_state->find_arc(0);
+        if(current_arc==source_state.end())
+          current_arc=source_state.find_arc(0);
       }
 
       const arc& get() const
@@ -164,10 +187,10 @@ struct part
 
       bool done() const
       {
-        return (current_arc==source_state->end());
+        return (current_arc==source_state.end());
       }
     private:
-      state_iterator source_state;
+      state source_state;
       arc_iterator current_arc;
     };
 
@@ -189,7 +212,8 @@ struct part
       append_input_symbol(i.get("name").as<std::string>(),dest);
     }
 
-    std::vector<state> load_states(std::istream& f);
+    void load_states(std::istream& f,part& p);
+    bool load_mapped(const std::string& path);
     bool do_translate(const part& p, const input_symbols& input, input_symbols& output) const;
 
   public:

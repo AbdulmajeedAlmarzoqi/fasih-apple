@@ -19,6 +19,7 @@
 #include "str.hpp"
 #include "property.hpp"
 #include "fst.hpp"
+#include "lts.hpp"
 #include "language.hpp"
 
 namespace RHVoice
@@ -77,6 +78,15 @@ std::unique_ptr<fst> gg2g_fst;
 std::unique_ptr<fst> c_split_fst;
 std::unique_ptr<fst> c_g2p_fst;
 std::unique_ptr<fst> sl_lex_fst;
+    // Fasih bilingual: a language whose folder also holds en/cmulex.fst (and en/cmulex.lts, en/lseq.fst) reads
+    // words written in Latin letters with that English dictionary, giving English phones marked with en_prefix,
+    // so one voice speaks both languages in one breath without handing over to another voice
+    std::unique_ptr<fst> en_lex_fst;
+    std::unique_ptr<lts> en_lts;
+    std::unique_ptr<fst> en_lseq_fst;
+    std::string en_prefix{"e"};
+    bool is_latin_word(const std::string& name) const;
+    std::vector<std::string> get_english_transcription(const item& word,const std::string& name) const;
   };
 }
 #endif

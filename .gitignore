@@ -10,4 +10,4 @@ build/
 .build-*/
 .build-wav/
 .build-tools/
-Tests/Corpus/diacritized.generated.txt
+Tests/Corpus/diacritized*.generated.txt

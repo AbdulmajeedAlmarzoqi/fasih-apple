@@ -16,10 +16,13 @@ enum Paths {
     }()
     /// WAV files written for listening.
     static let wav = package.appendingPathComponent(".build-rhvoice-work/wav")
+    /// The languages the app carries (Resources/FasihData/languages, made by prepare_resources.sh): their FSTs
+    /// converted by fst_map for the engine to map instead of read.
+    static let appLanguages = package.appendingPathComponent("Resources/FasihData/languages")
 }
 
 /// A temporary copy of Fasih's release data:
-///   data/languages/{Arabic, French, English}
+///   data/languages/{Arabic, French, English, EnglishGB, ArabicEnglish}
 ///   data/voices/{Riad, Aseel, Elise}/{voice.info, voice.params, 24000/{voice.data, bpf.txt, ms_gain.txt}}
 ///   data/voices/Bdl (gain=0.5, as the release build sets it)
 /// Everything is made read-only, as an app bundle is.
@@ -31,10 +34,13 @@ final class DataLayout {
     var languages: URL { data.appendingPathComponent("languages") }
     var voices: URL { data.appendingPathComponent("voices") }
 
-    static let languageDirs = ["Arabic": "lang/Arabic", "French": "lang_fr/French", "English": "third_party/rhvoice-english"]
+    static let languageDirs = ["Arabic": "lang/Arabic", "French": "lang_fr/French", "English": "third_party/rhvoice-english",
+                               // Fasih 2.1: British English and the bilingual Arabic + English language
+                               "EnglishGB": "lang_en_gb/EnglishGB", "ArabicEnglish": "lang/ArabicEnglish"]
     static let fasihVoices = ["Riad", "Aseel", "Elise"]
 
-    init() throws {
+    /// `languages`: where the languages come from instead of Fasih's checkout (Paths.appLanguages).
+    init(languages appLanguages: URL? = nil) throws {
         let fm = FileManager.default
         let src = Paths.fasih
         guard fm.fileExists(atPath: src.appendingPathComponent("voices/Riad/variants/base.data").path) else {
@@ -45,7 +51,8 @@ final class DataLayout {
         try fm.createDirectory(at: languages, withIntermediateDirectories: true)
         try fm.createDirectory(at: voices, withIntermediateDirectories: true)
         for (name, rel) in Self.languageDirs {
-            try fm.copyItem(at: src.appendingPathComponent(rel), to: languages.appendingPathComponent(name))
+            let from = appLanguages?.appendingPathComponent(name) ?? src.appendingPathComponent(rel)
+            try fm.copyItem(at: from, to: languages.appendingPathComponent(name))
         }
         for v in Self.fasihVoices {
             try Self.copyFasihVoice(src.appendingPathComponent("voices/\(v)"), to: voices.appendingPathComponent(v))

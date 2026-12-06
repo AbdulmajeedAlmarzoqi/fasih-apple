@@ -24,7 +24,13 @@ final class DiacritizeModel {
     private var cancelled = CancelFlag()
 
     init() {
-        diacritizer = DiacritizerKind(rawValue: UserDefaults.standard.string(forKey: "windowDiacritizer") ?? "") ?? .rawi
+        var saved = DiacritizerKind(rawValue: UserDefaults.standard.string(forKey: "windowDiacritizer") ?? "") ?? .rawiBarq
+        // Rawi was 2.0's default: moved to Rawi + Barq once, as the speech setting is (FasihSettings)
+        if !UserDefaults.standard.bool(forKey: "windowDiacritizerMovedToRawiBarq") {
+            if saved == .rawi { saved = .rawiBarq }
+            UserDefaults.standard.set(true, forKey: "windowDiacritizerMovedToRawiBarq")
+        }
+        diacritizer = saved
         keepMarks = UserDefaults.standard.object(forKey: "windowKeepMarks") as? Bool ?? true
     }
 

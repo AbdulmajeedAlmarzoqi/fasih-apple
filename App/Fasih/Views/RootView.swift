@@ -57,10 +57,13 @@ enum AppSection: String, CaseIterable, Identifiable {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @SceneStorage("section") private var section: AppSection = .listen
+    /// Voices to save as voice packs, asked for by a voice's Save Voice or several selected voices.
+    @State private var saveRequest: [VoicePack]?
 
     var body: some View {
         @Bindable var updates = model.updates
         content
+            .saveVoices($saveRequest)
             .sheet(isPresented: $updates.showResult) {
                 UpdateSheet()
             }

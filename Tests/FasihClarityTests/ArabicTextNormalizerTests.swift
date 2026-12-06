@@ -76,6 +76,15 @@ final class ArabicTextNormalizerTests: XCTestCase {
         try checkNormalize("ar_textnorm.normalize.random")
     }
 
+    /// What Fasih 2.1 changed: clock times (الواحدة, «إلا ربعا» from the next hour, الساعة not
+    /// said twice) against durations (after a word for a recording or a call, h:mm:ss, 0:ss,
+    /// 3:21 / 4:05) and ranges, ordinals after a definite noun, one and two after their noun,
+    /// ISO and dotted dates, codes and phone numbers read digit by digit, °C and °F, ½ ¾ and
+    /// thousands written with dots.
+    func testGoldenVersion21() throws {
+        try checkNormalize("ar_textnorm.normalize.v21")
+    }
+
     // MARK: - normalize with options
 
     func testGoldenHijriDates() throws {

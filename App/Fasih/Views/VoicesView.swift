@@ -14,6 +14,7 @@ struct VoicesView: View {
     @Environment(VoiceStore.self) private var store
     @State private var confirmRemove: RemovableVoice?
     @State private var search = ""
+    @State private var importing = false
 
     var body: some View {
         let query = SearchText.normalize(search)
@@ -56,6 +57,12 @@ struct VoicesView: View {
         .task { if !store.catalogLoaded { await store.loadFasihCatalog() } }
         .task(id: query) { await SearchAnnouncement.results(resultCount(query, groups), for: query) }
         .removeVoiceDialog($confirmRemove)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Install a Voice from a File", systemImage: "square.and.arrow.down.on.square") { importing = true }
+            }
+        }
+        .installVoiceFile(isPresented: $importing)
     }
 
     /// The languages and the voices a search finds; a voice is the same row as in its language.
@@ -106,23 +113,60 @@ struct VoicesView: View {
 struct InstalledLanguageView: View {
     let language: VoiceLanguage
     @Environment(VoiceStore.self) private var store
+    @Environment(\.saveVoices) private var saveVoices
     @State private var confirmRemove: RemovableVoice?
+    @State private var confirmRemoveAll: [RemovableVoice]?
+    /// Select: several downloaded voices are saved or deleted together (the add-on's checked voices).
+    @State private var selecting = false
+    @State private var selected: Set<String> = []
+
+    /// A downloaded voice, which can be chosen (one that came with the app can be neither saved nor deleted).
+    struct Choice: Identifiable {
+        let voice: RemovableVoice
+        let details: String
+        var id: String { voice.id }
+        var pack: VoicePack? { if case .pack(let p) = voice { p } else { nil } }
+    }
+
+    private func choices(_ group: InstalledLanguage) -> [Choice] {
+        group.voices.compactMap { v in
+            store.installed[v.id].map {
+                Choice(voice: .pack($0), details: Format.spoken([Format.gender(v.gender), v.isPremium ? Format.voiceKind(premium: true) : nil]))
+            }
+        } + group.catalogVoices.map { Choice(voice: .catalog($0), details: "RHVoice") }
+    }
 
     var body: some View {
         let group = store.installedLanguages.first { $0.id == language.id }
+        let choices = group.map(choices) ?? []
+        let chosen = choices.filter { selected.contains($0.id) }
         List {
             if let group, group.count > 0 {
-                Section {
-                    // ids unique across sections: an installed voice and its pack share an id,
-                    // and a Mac list reuses rows with the same id
-                    ForEach(group.voices, id: \.installedRowID) { voice in
-                        InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) }
+                if selecting {
+                    Section {
+                        ForEach(choices) { c in
+                            SelectableVoiceRow(name: c.voice.name, details: c.details, isSelected: selected.contains(c.id)) {
+                                if selected.contains(c.id) { selected.remove(c.id) } else { selected.insert(c.id) }
+                            }
+                        }
+                    } header: {
+                        Text("\(chosen.count) Selected").headerStyle()
+                    } footer: {
+                        Text("Save keeps voices as voice packs (.zip), to install on another device or to share; Fasih on Windows installs them too.").footnoteStyle()
                     }
-                    ForEach(group.catalogVoices, id: \.key) { voice in
-                        InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) }
+                } else {
+                    Section {
+                        // ids unique across sections: an installed voice and its pack share an id,
+                        // and a Mac list reuses rows with the same id
+                        ForEach(group.voices, id: \.installedRowID) { voice in
+                            InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) }
+                        }
+                        ForEach(group.catalogVoices, id: \.key) { voice in
+                            InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) }
+                        }
+                    } header: {
+                        Text("\(group.count) Voices").headerStyle()
                     }
-                } header: {
-                    Text("\(group.count) Voices").headerStyle()
                 }
             } else {
                 ContentUnavailableView("No Voices", systemImage: "waveform",
@@ -131,7 +175,36 @@ struct InstalledLanguageView: View {
             }
         }
         .navigationTitle(language.displayName)
+        .toolbar {
+            if !choices.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(selecting ? "Done" : "Select") {
+                        selecting.toggle()
+                        selected = []
+                    }
+                }
+            }
+            #if os(iOS)
+            if selecting {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(chosen.count == choices.count ? "Deselect All" : "Select All") {
+                        selected = chosen.count == choices.count ? [] : Set(choices.map(\.id))
+                    }
+                }
+                ToolbarItemGroup(placement: .bottomBar) {
+                    let packs = chosen.compactMap(\.pack)
+                    Button("Save \(packs.count) Voices") { saveVoices?.callAsFunction(packs); selecting = false; selected = [] }
+                        .disabled(packs.isEmpty)
+                    Spacer()
+                    Button("Delete \(chosen.count) Voices", role: .destructive) { confirmRemoveAll = chosen.map(\.voice) }
+                        .disabled(chosen.isEmpty)
+                }
+            }
+            #endif
+        }
+        .onChange(of: store.revision) { selected = selected.intersection(Set(choices.map(\.id))) }
         .removeVoiceDialog($confirmRemove)
+        .removeVoicesDialog($confirmRemoveAll)
     }
 }
 
@@ -196,6 +269,32 @@ extension View {
     func removeVoiceDialog(_ voice: Binding<RemovableVoice?>) -> some View {
         modifier(RemoveVoiceDialog(voice: voice))
     }
+
+    /// Asks once before deleting several voices (the add-on's Remove acting on the checked voices).
+    func removeVoicesDialog(_ voices: Binding<[RemovableVoice]?>) -> some View {
+        modifier(RemoveVoicesDialog(voices: voices))
+    }
+}
+
+private struct RemoveVoicesDialog: ViewModifier {
+    @Binding var voices: [RemovableVoice]?
+    @Environment(AppModel.self) private var model
+    @Environment(VoiceStore.self) private var store
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(Text("Delete \(voices?.count ?? 0) Voices?"),
+                                   isPresented: Binding(get: { voices != nil }, set: { if !$0 { voices = nil } }),
+                                   titleVisibility: .visible, presenting: voices) { list in
+            Button("Delete \(list.count) Voices", role: .destructive) {
+                var s = model.settings
+                store.removeAll(list, settings: &s)
+                model.settings = s
+                voices = nil
+            }
+        } message: { list in
+            Text(Format.spoken(list.map(\.name)) + "\n" + String(localized: "You can download them again at any time."))
+        }
+    }
 }
 
 private struct RemoveVoiceDialog: ViewModifier {
@@ -232,6 +331,7 @@ private struct RemoveVoiceDialog: ViewModifier {
 struct InstalledVoiceRow: View {
     let voice: FasihVoice
     let onRemove: (VoicePack) -> Void
+    @Environment(\.saveVoices) private var saveVoices
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
     @Environment(Speaker.self) private var speaker
@@ -322,10 +422,11 @@ struct InstalledVoiceRow: View {
     @ViewBuilder
     private var accessibilityActionList: some View {
         switch phase {
-        case .downloading: Button("Cancel Update") { store.cancel(voice.id) }
+        case .queued, .downloading: Button("Cancel Update") { store.cancel(voice.id) }
         case .installing: EmptyView()
         default:
             if let pack { Button("Delete") { onRemove(pack) } }
+            if let pack, let saveVoices { Button("Save Voice") { saveVoices([pack]) } }
             if let update { Button("Update") { store.install(update, quality: model.settings.engineQuality) } }
         }
         if canUse { Button("Use in This App") { use() } }
@@ -347,7 +448,7 @@ struct InstalledVoiceRow: View {
     @ViewBuilder
     private var trailingControls: some View {
         switch phase {
-        case .downloading:
+        case .queued, .downloading:
             Button("Cancel", role: .cancel) { store.cancel(voice.id) }
                 .buttonStyle(.bordered).controlSize(.small)
         case .installing:
@@ -384,13 +485,16 @@ struct InstalledVoiceRow: View {
             Button("Use in This App", systemImage: "checkmark.circle") { use() }
         }
         switch phase {
-        case .downloading:
+        case .queued, .downloading:
             Button("Cancel Update", systemImage: "xmark.circle") { store.cancel(voice.id) }
         case .installing:
             EmptyView()
         default:
             if let update {
                 Button("Update", systemImage: "arrow.down.circle") { store.install(update, quality: model.settings.engineQuality) }
+            }
+            if let pack, let saveVoices {
+                Button("Save Voice…", systemImage: "square.and.arrow.up") { saveVoices([pack]) }
             }
             if let pack {
                 Button("Delete", systemImage: "trash", role: .destructive) { onRemove(pack) }
@@ -546,6 +650,9 @@ struct DownloadProgressView: View {
         case .installing:
             Label { Text("Installing…") } icon: { ProgressView().controlSize(.mini) }
                 .font(.caption).foregroundStyle(.fasihSecondary)
+        case .queued:
+            Label("Waiting to Download", systemImage: "clock")
+                .font(.caption).foregroundStyle(.fasihSecondary)
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.red)
         default:
@@ -582,6 +689,8 @@ struct DownloadProgressView: View {
             return Format.spoken(parts)
         case .installing:
             return String(localized: "Installing…")
+        case .queued:
+            return String(localized: "Waiting to Download")
         case .failed(let message):
             return message
         case .idle:
@@ -630,7 +739,7 @@ struct CatalogVoiceRow: View {
                 }
                 Spacer()
                 switch phase {
-                case .downloading:
+                case .queued, .downloading:
                     Button("Cancel", role: .cancel) { store.cancel(key) }.buttonStyle(.bordered)
                 case .installing:
                     ProgressView()

@@ -125,6 +125,19 @@ namespace fasih_us
     try{ load_marks(join_path(dir,"marks.bin")); } catch(...) {mark_off.clear();}
     try{ load_models(join_path(dir,"models.bin")); } catch(...) {trees.clear(); questions.clear();}
     try{ load_phonesim(join_path(dir,"phonesim.txt")); } catch(...) {sim.clear();}
+    // 2.1: avoid.txt lists stretches of the recordings never to use, one per line: recording number, start and end
+    // in seconds. For words the speaker said differently from their spelling, such as a foreign name or loanword
+    // (Haytham's "argan" written with ghayn but said with g); the voice's recordings and models stay untouched.
+    {
+      std::ifstream af(join_path(dir,"avoid.txt")); std::string l;
+      while(std::getline(af,l))
+        {
+          std::istringstream is(l); uint32_t ut; double a0,a1;
+          if(l.empty()||l[0]=='#'||!(is>>ut>>a0>>a1)||ut>=utts.size()) continue;
+          const uint64_t b=utts[ut].first+uint64_t(a0*sr), e=utts[ut].first+uint64_t(a1*sr);
+          for(auto& x: u) if(x.utt==ut&&x.end>b&&x.start<e) x.quality=255;
+        }
+    }
     build_index();
   }
 
@@ -241,6 +254,10 @@ namespace fasih_us
         else if(p[0]=="spec") w.spec=v;
         else if(p[0]=="quality") w.quality=v;
       }
+    // 2.1: every join costs four times more in the search, so a sentence is built from longer stretches of
+    // recording and fewer splices. Measured on Samar, Jana and Haytham Premium: higher naturalness (UTMOS)
+    // for all three, the same clarity, and the same time to first sound.
+    w.join*=4.0;
   }
 
   void voice::load_units(const std::string& path)
@@ -748,11 +765,14 @@ namespace fasih_us
       const auto& T=v.trees;
       double d=c*w.ling;
       d+=w.dur*std::fabs(x.logdur-t.pdur)/T[0].sd[0];
-      if(x.lf0l>0&&x.lf0r>0) d+=w.f0*std::fabs(0.5*(x.lf0l+x.lf0r)-t.plf0)/T[1].sd[0];
       double e=0; int n=std::min<int>(v.jdim(),T[2].dim);
       for(int i=0;i<n;++i){ double z=(0.5*(half_to_float(x.jl[i])+half_to_float(x.jr[i]))-t.pspec[i])/T[2].sd[i]; e+=z*z; }
       d+=w.spec*std::sqrt(e/std::max(n,1));
       d+=w.quality*x.quality/20.0;
+      // 2.1: a consonant that is both stretched (over 1.4 times the predicted length) and flagged as poor is a sound held
+      // and devoiced before a pause; mid-phrase it is heard as an extra vowel (Khaled's مَرْحَبًا as مَرِ... حَبًا): a last resort
+      { bool vow=t.phone>=0&&t.phone<int(v.is_vowel.size())&&v.is_vowel[t.phone];
+        if(!vow&&x.quality>20&&x.logdur-t.pdur>0.34) d+=10.0; }
       return d;
     }
 

@@ -159,7 +159,7 @@ struct DiacritizeView: View {
                 }
                 progress
             } footer: {
-                Text("Barq is many times faster than Rawi, the default diacritizer. Diacritics that you type are always kept.")
+                Text("Rawi + Barq makes the fewest mistakes, and Barq is the fastest. Diacritics that you type are always kept.")
                     .footnoteStyle()
             }
         } secondary: {

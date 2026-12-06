@@ -85,6 +85,8 @@ struct FasihCommands: Commands {
         CommandGroup(replacing: .importExport) {
             Button("Import Dictionary…") { model.menuCommand = .importDictionary }
             Button("Export Dictionary…") { model.menuCommand = .exportDictionary }
+            Divider()
+            Button("Install a Voice from a File…") { model.menuCommand = .installVoiceFile }
         }
         CommandGroup(replacing: .help) {
             Button("Use Fasih with VoiceOver") { openWindow(id: GuideWindow.id) }

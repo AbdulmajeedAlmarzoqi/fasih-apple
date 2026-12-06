@@ -1,21 +1,3 @@
-/*
- * BARQ — High-Speed Hybrid Arabic Diacritization Engine
- * Copyright (C) 2026 Planet BlindTech
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include "arabic_grammar.hpp"
@@ -350,7 +332,7 @@ private:
     void build_oov(Ctx& ctx, Token& tok) const;
     void expand_cases(Ctx& ctx, Token& tok) const;
     void build_candidates(Ctx& ctx, Token& tok) const;
-    void finalize_cand(Cand& c, const uint8_t* syms, size_t n, const SurfaceInfo& si, uint8_t has_noun_lex) const;
+    void finalize_cand(Cand& c, const uint8_t* syms, size_t n, const SurfaceInfo& si, uint8_t has_noun_lex, bool forbid_suffix = false) const;
 
     void apply_unary_rules(Ctx& ctx, size_t idx) const;
     int32_t unary_rules(const Ctx& ctx, size_t idx, const Cand& c) const;

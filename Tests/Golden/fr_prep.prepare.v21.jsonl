@@ -1,0 +1,125 @@
+{"in": "a", "out": "a"}
+{"in": "A", "out": "A"}
+{"in": "b", "out": "b"}
+{"in": "e", "out": "e"}
+{"in": "é", "out": "é"}
+{"in": "É", "out": "É"}
+{"in": "è", "out": "è"}
+{"in": "ê", "out": "ê"}
+{"in": "ë", "out": "ë"}
+{"in": "à", "out": "à"}
+{"in": "â", "out": "â"}
+{"in": "î", "out": "î"}
+{"in": "ï", "out": "ï"}
+{"in": "ô", "out": "ô"}
+{"in": "ù", "out": "ù"}
+{"in": "û", "out": "û"}
+{"in": "ü", "out": "ü"}
+{"in": "ÿ", "out": "ÿ"}
+{"in": "ç", "out": "ç"}
+{"in": "Ç", "out": "Ç"}
+{"in": "œ", "out": "œ"}
+{"in": "Œ", "out": "Œ"}
+{"in": "æ", "out": "æ"}
+{"in": "w", "out": "w"}
+{"in": "W", "out": "W"}
+{"in": "y", "out": "y"}
+{"in": "z", "out": "z"}
+{"in": "h", "out": "h"}
+{"in": " x ", "out": " x "}
+{"in": "1", "out": "un"}
+{"in": ",", "out": ","}
+{"in": "ß", "out": "ß"}
+{"in": "Le fichier PDF est prêt.", "out": "Le fichier pé dé effe est prêt."}
+{"in": "Je prends le train de la SNCF.", "out": "Je prends le train de la esse enne cé effe."}
+{"in": "Branchez la clé USB.", "out": "Branchez la clé u esse bé."}
+{"in": "L'UNESCO et l'ONU travaillent ensemble.", "out": "L'UNESCO et l'ONU travaillent ensemble."}
+{"in": "La NASA et l'OTAN.", "out": "La NASA et l'OTAN."}
+{"in": "Le COVID et le SIDA.", "out": "Le COVID et le SIDA."}
+{"in": "Il travaille à la RATP depuis 2010.", "out": "Il travaille à la erre a té pé depuis deux mille dix."}
+{"in": "XXI siècles et XIV.", "out": "XXI siècles et ixe i vé."}
+{"in": "Rendez-vous le 04/12/2026 à 10 h 30.", "out": "Rendez-vous le quatre décembre deux mille vingt-six ‿zà dix ‿zheures trente."}
+{"in": "Né le 01/05/1990.", "out": "Né le premier mai mille neuf cent quatre-vingt-dix."}
+{"in": "La réunion du 2026-12-06 est annulée.", "out": "La réunion du sixc décembre deux mille vingt-six ‿zest ‿tannulée."}
+{"in": "Date invalide 45/13/2026.", "out": "Date invalide quarante-cinq/treize/deux mille vingt-six."}
+{"in": "Le 1er janvier et le 2e jour.", "out": "Le premier janvier et le deuxième jour."}
+{"in": "Il fait 30 °C aujourd'hui.", "out": "Il fait trente degrés aujourd'hui."}
+{"in": "La ville est à 10 km.", "out": "La ville est ‿tà dixc kilomètres."}
+{"in": "Il pèse 1 kg et elle 55 kg.", "out": "Il pèse un kilo et elle cinquante-cinq kilos."}
+{"in": "Roulez à 90 km/h.", "out": "Roulez à quatre-vingt-dixc kilomètres heure."}
+{"in": "Le fichier fait 25 Mo et le disque 2 To.", "out": "Le fichier fait vingt-cinq méga-octets et le disque deux téra-octets."}
+{"in": "Un processeur de 3 GHz.", "out": "Un processeur de trois gigahertz."}
+{"in": "Ajoutez 1 l d'eau et 200 ml de lait.", "out": "Ajoutez un litre d'eau et deux cents millilitres de lait."}
+{"in": "Il mesure 21 km.", "out": "Il mesure vingt ‿tet un kilomètre."}
+{"in": "Le ping est de 15 ms.", "out": "Le ping est de quinze millisecondes."}
+{"in": "Il fait 5°.", "out": "Il fait cinq degrés."}
+{"in": "Appuyez sur Ctrl+C puis Ctrl+V.", "out": "Appuyez sur Contrôle C puis Contrôle cinq."}
+{"in": "Utilisez Alt+F4 pour fermer.", "out": "Utilisez Alt F4 pour fermer."}
+{"in": "NVDA+Maj+B donne la batterie.", "out": "N V D A Majuscule B donne la batterie."}
+{"in": "Faites Ctrl + Alt + Suppr.", "out": "Faites Contrôle Alt Supprimer."}
+{"in": "Touche Échap+Entrée", "out": "Touche Échap+Entrée"}
+{"in": "Visitez https://www.nvaccess.org/fr pour plus d'infos.", "out": "Visitez ache té té pé esse deux-points barre oblique barre oblique trois double vé point nvaccess point org barre oblique effe erre pour plus d'infos."}
+{"in": "Allez sur www.service-public.fr maintenant.", "out": "Allez sur trois double vé point service tiret public point effe erre maintenant."}
+{"in": "Écrivez à contact@exemple.fr ou jean.dupont@mail.com.", "out": "Écrivez à contact arobase exemple point effe erre ou jean point dupont arobase mail point com."}
+{"in": "Le site ftp://ftp.exemple.org/pub est fermé.", "out": "Le site effe té pé deux-points barre oblique barre oblique effe té pé point exemple point org barre oblique pub est fermé."}
+{"in": "Louis XIV était le Roi-Soleil.", "out": "Louis quatorze était le Roi-Soleil."}
+{"in": "Au XXIe siècle et au XIXe siècle.", "out": "Au vingt ‿tet unième siècle et au dix-neuvième siècle."}
+{"in": "Le XVIIe siècle.", "out": "Le dix-septième siècle."}
+{"in": "Henri IV et Louis XVI.", "out": "Henri quatre et Louis seize."}
+{"in": "Louis I et Charles I.", "out": "Louis premier et Charles premier."}
+{"in": "Napoléon III fut empereur.", "out": "Napoléon trois fut empereur."}
+{"in": "Chapitre III, page 12.", "out": "Chapitre trois, page douze."}
+{"in": "Le Ier siècle et le Ve siècle.", "out": "Le Ier siècle et le cinquième siècle."}
+{"in": "Jean-Paul II a visité la France.", "out": "Jean-Paul deux ‿za visité la France."}
+{"in": "Élisabeth II et François Ier.", "out": "Élisabeth deux et François Ier."}
+{"in": "Pie IX", "out": "Pie neuf"}
+{"in": "Bon week-end à tous !", "out": "Bon weekend à touspron !"}
+{"in": "Les week-ends sont courts.", "out": "Les weekends sont courts."}
+{"in": "Envoyez un e-mail, ou des e-mails.", "out": "Envoyez un ‿nemail, ou des ‿zemails."}
+{"in": "Le Wi-Fi ne marche pas, ni le wi-fi ni le WiFi.", "out": "Le wifi ne marche pas, ni le wifi ni le wifi."}
+{"in": "Mon Wifi est lent.", "out": "Mon wifi est lent."}
+{"in": "Les poules du couvent couvent.", "out": "Les poules du couvent couventvb."}
+{"in": "Ils président le comité.", "out": "Ils présidentvb le comité."}
+{"in": "Le président parle.", "out": "Le président parle."}
+{"in": "Elles excellent en mathématiques.", "out": "Elles ‿zexcellentvb en mathématiques."}
+{"in": "Un excellent repas.", "out": "Un ‿nexcellent repas."}
+{"in": "Les parents parent les coups.", "out": "Les parents parentvb les coups."}
+{"in": "Nous portions des portions énormes.", "out": "Nous portionsvb des portions énormes."}
+{"in": "Nous relations les faits.", "out": "Nous relationsvb les faits."}
+{"in": "J'ai six livres.", "out": "J'ai sixc livres."}
+{"in": "J'en ai six.", "out": "J'en ‿nai six."}
+{"in": "Dix jours et huit personnes.", "out": "dixc jours et huitc personnes."}
+{"in": "Six enfants et dix amis.", "out": "Six ‿zenfants et dix ‿zamis."}
+{"in": "Six cents euros.", "out": "Six cents euros."}
+{"in": "Ils sont tous là.", "out": "Ils sont touspron là."}
+{"in": "Tous les jours.", "out": "Tous les jours."}
+{"in": "Merci à tous.", "out": "Merci à touspron."}
+{"in": "Nous sommes tous partis.", "out": "Nous sommes touspron partis."}
+{"in": "Je n'en veux plus.", "out": "Je n'en veux plus."}
+{"in": "Il en veut plus.", "out": "Il en veut plusfin."}
+{"in": "De plus, il pleut.", "out": "De plusfin, il pleut."}
+{"in": "Plus jamais ça !", "out": "Plus jamais ça !"}
+{"in": "En plus, c'est gratuit.", "out": "En plusfin, c'est gratuit."}
+{"in": "Il ne mange plus de viande.", "out": "Il ne mange plus de viande."}
+{"in": "Plus", "out": "plusfin"}
+{"in": "Il habite à l'est de la ville.", "out": "Il habite à l'estpoint de la ville."}
+{"in": "Le vent vient du nord est.", "out": "Le vent vient du nord estpoint."}
+{"in": "C'est l'est.", "out": "C'est l'est."}
+{"in": "Qui président les séances ?", "out": "Qui présidentvb les séances ?"}
+{"in": "Ces résidents résident ici.", "out": "Ces résidents résidentvb ici."}
+{"in": "Ils l'influent beaucoup.", "out": "Ils l'influentvb beaucoup."}
+{"in": "Il a 21 ans et 101 amis.", "out": "Il a vingt ‿tet un ‿nans et cent ‿tun ‿namis."}
+{"in": "Les amis sont arrivés à 21 heures.", "out": "Les ‿zamis sont ‿tarrivés à vingt ‿tet une heures."}
+{"in": "M. Dupont et Mme Martin, etc.", "out": "Monsieur Dupont et Madame Martin, et cetera"}
+{"in": "Ça coûte 15 € ou 20 $.", "out": "Ça coûte quinze euros ou vingt dollars."}
+{"in": "La réduction est de 30 %.", "out": "La réduction est de trente pour cent."}
+{"in": "Il y a 1 000 personnes.", "out": "Il y a mille personnes."}
+{"in": "Vingt et un, vingt-et-un.", "out": "Vingt ‿tet un, vingt-‿tet-un."}
+{"in": "neuf heures et neuf ans", "out": "neuve heures et neuve ans"}
+{"in": "Les hommes et les héros.", "out": "Les ‿zhommes et les héros."}
+{"in": "R&D et Q & A", "out": "R et D et Q et A"}
+{"in": "Le prix est 3,05 €.", "out": "Le prix est trois virgule zéro cinq euros."}
+{"in": "mſ 5 mſ", "out": {"error": "KeyError"}}
+{"in": "Il fait 5 mſ.", "out": {"error": "KeyError"}}
+{"in": "Le chapitre VVVVVXe est étrange.", "out": "Le chapitre seize cent quatre-vingt-dix-neuf milliards neuf cent quatre-vingt-dix-neuf millions neuf cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-cinquième est ‿tétrange."}
+{"in": "Louis LLLLLC", "out": "Louis seize cent quatre-vingt-dix-neuf milliards neuf cent quatre-vingt-dix-neuf millions neuf cent quatre-vingt-dix-neuf mille huitc cent cinquante"}

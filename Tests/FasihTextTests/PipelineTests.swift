@@ -10,8 +10,11 @@ final class PipelineTests: XCTestCase {
     static let pipeline = ArabicPipeline(textResources: resources.appendingPathComponent("Text"),
                                          models: resources.appendingPathComponent("Models"))
 
+    /// The goldens are made with ref.py's default diacritizer, Rawi (the add-on's default is
+    /// Rawi + Barq since 2.1).
     func run(_ golden: String, diacritize: Bool = true, _ change: (inout ArabicPipeline.Options) -> Void = { _ in }) throws {
         var o = ArabicPipeline.Options()
+        o.diacritizer = .rawi
         change(&o)
         let p = Self.pipeline
         try Golden.check(golden) { p.process($0, diacritize: diacritize, options: o) }
@@ -40,6 +43,7 @@ final class PipelineTests: XCTestCase {
 final class PipelineDocsTests: XCTestCase {
     func run(_ golden: String, _ change: (inout ArabicPipeline.Options) -> Void = { _ in }) throws {
         var o = ArabicPipeline.Options()
+        o.diacritizer = .rawi
         change(&o)
         let p = PipelineTests.pipeline
         try Golden.check(golden) { p.process($0, options: o) }

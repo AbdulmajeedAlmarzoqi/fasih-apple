@@ -20,12 +20,15 @@ struct MacVoicesView: View {
     @Environment(VoiceStore.self) private var store
     @Environment(Speaker.self) private var speaker
     @State private var languageID: String?
-    @State private var voiceID: String?
+    /// The voices selected: several act together (Download, Save, Delete), as the add-on's checked voices.
+    @State private var selection: Set<String> = []
     @State private var search = ""
     @State private var kind = StoreLanguageView.KindFilter.all
     @State private var gender = StoreLanguageView.GenderFilter.all
     @State private var order = StoreLanguageView.Order.name
     @State private var confirmRemove: RemovableVoice?
+    @State private var confirmRemoveAll: [RemovableVoice]?
+    @State private var importing = false
 
     private var actions: VoiceActions { VoiceActions(model: model, store: store, speaker: speaker) }
     private var query: String { SearchText.normalize(search) }
@@ -99,14 +102,28 @@ struct MacVoicesView: View {
         .navigationTitle(mode == .installed ? "Voices" : "Voice Store")
         .navigationSubtitle(selected?.language.displayName ?? "")
         .searchable(text: $search, placement: .toolbar, prompt: Text("Search Languages or Voices"))
-        .toolbar { if mode == .store, selected?.hasPacks == true { filterMenu } }
+        .toolbar {
+            if mode == .store, selected?.hasPacks == true { filterMenu }
+            ToolbarItem {
+                Button("Install a Voice from a File…", systemImage: "square.and.arrow.down.on.square") { importing = true }
+                    .help("Install a voice pack (.zip), official or not, or a voice saved as an NVDA add-on")
+            }
+        }
         .task {
             if !store.catalogLoaded { await store.loadFasihCatalog() }
             if mode == .store, store.languages.isEmpty { await store.loadRHVoiceCatalog() }
         }
         .task(id: query) { await SearchAnnouncement.results(shownLanguages.reduce(0) { $0 + $1.voices.count }, for: query) }
-        .onChange(of: languageID) { voiceID = nil }
+        .onChange(of: languageID) { selection = [] }
         .removeVoiceDialog($confirmRemove)
+        .removeVoicesDialog($confirmRemoveAll)
+        .installVoiceFile(isPresented: $importing)
+        .onChange(of: model.menuCommand, initial: true) { _, command in
+            if command == .installVoiceFile, mode == .installed {
+                model.menuCommand = nil
+                importing = true
+            }
+        }
     }
 
     // MARK: - languages
@@ -157,7 +174,7 @@ struct MacVoicesView: View {
 
     private func voiceList(_ language: MacLanguage) -> some View {
         let voices = voices(of: language)
-        return List(selection: $voiceID) {
+        return List(selection: $selection) {
             Section {
                 ForEach(voices) { v in
                     MacVoiceRow(voice: v, actions: actions) { confirmRemove = $0 }
@@ -188,14 +205,18 @@ struct MacVoicesView: View {
             }
         }
         .contextMenu(forSelectionType: String.self) { ids in
-            if let v = voices.first(where: { ids.contains($0.id) }) {
+            let chosen = voices.filter { ids.contains($0.id) }
+            if chosen.count > 1 {
+                MacVoicesMenu(voices: chosen, actions: actions) { confirmRemoveAll = $0 }
+            } else if let v = chosen.first {
                 MacVoiceMenu(voice: v, actions: actions, includeSample: true) { confirmRemove = $0 }
             }
         } primaryAction: { ids in
             if let v = voices.first(where: { ids.contains($0.id) }) { actions.primary(v) }
         }
         .onDeleteCommand {
-            if let v = voices.first(where: { $0.id == voiceID }), let r = actions.removable(v) { confirmRemove = r }
+            let removable = voices.filter { selection.contains($0.id) }.compactMap(actions.removable)
+            if removable.count == 1 { confirmRemove = removable[0] } else if removable.count > 1 { confirmRemoveAll = removable }
         }
     }
 
@@ -432,6 +453,16 @@ struct VoiceActions {
         AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(f.displayName) in this app.")).post()
     }
 
+    /// A Fasih voice that can be saved as a voice pack: a downloaded one (from this Mac), or one of
+    /// the store's (downloaded to be saved). Voices that came with the app and RHVoice's cannot.
+    func savable(_ v: MacVoice) -> VoicePack? {
+        switch v {
+        case .installed(let f): store.installed[f.id]
+        case .pack(let p): p
+        default: nil
+        }
+    }
+
     /// A downloaded voice, which can be deleted (one that came with the app cannot).
     func removable(_ v: MacVoice) -> RemovableVoice? {
         switch v {
@@ -558,7 +589,7 @@ struct MacVoiceRow: View {
                                           : playing ? String(localized: "Stop Sample") : String(localized: "Play Sample")))
             }
             switch phase {
-            case .downloading:
+            case .queued, .downloading:
                 Button("Cancel", role: .cancel) { actions.cancel(voice) }
                     .accessibilityLabel(named(actions.removable(voice) == nil ? String(localized: "Cancel Download") : String(localized: "Cancel Update")))
             case .installing:
@@ -605,6 +636,7 @@ struct MacVoiceMenu: View {
     let actions: VoiceActions
     let includeSample: Bool
     let onRemove: (RemovableVoice) -> Void
+    @Environment(\.saveVoices) private var saveVoices
 
     var body: some View {
         if includeSample, actions.sampleKey(voice) != nil {
@@ -615,7 +647,7 @@ struct MacVoiceMenu: View {
             Button("Use in This App") { actions.use(voice) }
         }
         switch actions.phase(voice) {
-        case .downloading:
+        case .queued, .downloading:
             Button(actions.removable(voice) == nil ? "Cancel Download" : "Cancel Update") { actions.cancel(voice) }
         case .installing:
             EmptyView()
@@ -629,10 +661,43 @@ struct MacVoiceMenu: View {
                     }
                 }
             }
+            if let p = actions.savable(voice), let saveVoices {
+                Button("Save Voice…") { saveVoices([p]) }
+            }
             if let r = actions.removable(voice) {
                 Divider()
                 Button("Delete…", role: .destructive) { onRemove(r) }
             }
+        }
+    }
+}
+
+/// The context menu of several selected voices: what can be done to them all at once (the add-on's
+/// Install, Save and Remove acting on the checked voices). Several voices download one after the other.
+struct MacVoicesMenu: View {
+    let voices: [MacVoice]
+    let actions: VoiceActions
+    let onRemove: ([RemovableVoice]) -> Void
+    @Environment(\.saveVoices) private var saveVoices
+
+    var body: some View {
+        let idle = voices.filter { !actions.busy($0) }
+        let packs = idle.compactMap { v -> VoicePack? in if case .pack(let p) = v { p } else { nil } }
+        let catalog = idle.filter { if case .catalog = $0 { true } else { false } }
+        let savable = voices.compactMap(actions.savable)
+        let removable = idle.compactMap(actions.removable)
+        if packs.count + catalog.count > 0 {
+            Button("Download \(packs.count + catalog.count) Voices") {
+                actions.store.installAll(packs, quality: actions.model.settings.engineQuality)
+                catalog.forEach(actions.download)
+            }
+        }
+        if !savable.isEmpty, let saveVoices {
+            Button("Save \(savable.count) Voices…") { saveVoices(savable) }
+        }
+        if !removable.isEmpty {
+            Divider()
+            Button("Delete \(removable.count) Voices…", role: .destructive) { onRemove(removable) }
         }
     }
 }

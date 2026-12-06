@@ -155,7 +155,7 @@ struct ReadingSettingsSection: View {
         } header: {
             Text("Reading").headerStyle()
         } footer: {
-            Text("Barq is many times faster than Rawi, the default diacritizer. Diacritics that you type are always kept.")
+            Text("Rawi + Barq makes the fewest mistakes, and Barq is the fastest. Diacritics that you type are always kept.")
                 .footnoteStyle()
         }
         Section {
@@ -242,14 +242,13 @@ struct UpdateSettingsSection: View {
     }
 }
 
-/// The choice between the two diacritizers.
+/// The choice of diacritizer: Rawi + Barq (the default), Rawi or Barq.
 struct DiacritizerPicker: View {
     @Binding var selection: DiacritizerKind
 
     var body: some View {
         Picker("Diacritizer", selection: $selection) {
-            Text(DiacritizerKind.rawi.title).tag(DiacritizerKind.rawi)
-            Text(DiacritizerKind.barq.title).tag(DiacritizerKind.barq)
+            ForEach([DiacritizerKind.rawiBarq, .rawi, .barq], id: \.self) { Text($0.title).tag($0) }
         }
     }
 }
@@ -257,6 +256,7 @@ struct DiacritizerPicker: View {
 extension DiacritizerKind {
     var title: String {
         switch self {
+        case .rawiBarq: String(localized: "Rawi + Barq")
         case .rawi: String(localized: "Rawi")
         case .barq: String(localized: "Barq")
         }
