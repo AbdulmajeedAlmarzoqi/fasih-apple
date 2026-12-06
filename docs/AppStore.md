@@ -1,6 +1,6 @@
 # App Store Connect: Fasih
 
-Drafts for the App Store Connect record (one app record for iPhone, iPad and Mac, bundle ID `com.abdulmajeedalmarzoqi.fasih`).
+The App Store Connect record (one app record for iPhone, iPad and Mac, bundle ID `com.abdulmajeedalmarzoqi.fasih`), as entered for Fasih 2.1.
 
 ## App information
 
@@ -8,9 +8,13 @@ Drafts for the App Store Connect record (one app record for iPhone, iPad and Mac
 - Primary language: Arabic (with an English localization)
 - Category: Utilities (secondary: Education)
 - Price: Free. No in-app purchases.
+- Availability: every country or region except China mainland (it needs an ICP filing, a security assessment and an AIGC declaration)
+- EU Digital Services Act: not a trader
 - Age rating: 4+ (no objectionable content, no user-generated content, no web browsing)
 - Privacy: "Data Not Collected"
-- Privacy policy URL: the public address where PRIVACY.md is published
+- Copyright: 2026 Abdulmajeed Almarzoqi
+- Support URL: https://abdulmajeedalmarzoqi.github.io/fasih-apple/
+- Privacy policy URL: https://abdulmajeedalmarzoqi.github.io/fasih-apple/privacy.html (the `gh-pages` branch; PRIVACY.md is the same text)
 - Export compliance: uses only exempt encryption (HTTPS); `ITSAppUsesNonExemptEncryption` is NO in the app
 
 ## Name and subtitle
@@ -18,46 +22,61 @@ Drafts for the App Store Connect record (one app record for iPhone, iPad and Mac
 - English: Fasih: Arabic Voices / Subtitle: Arabic speech for VoiceOver
 - Arabic: فصيح: أصوات عربية / Subtitle: أصوات عربية للتعليق الصوتي
 
+## Promotional text
+
+- English: Natural Arabic voices for VoiceOver on iPhone, iPad and Mac, fully diacritized and working entirely on your device.
+- Arabic: أصوات عربية طبيعية للتعليق الصوتي على iPhone وiPad وMac، مشكولة بالكامل وتعمل بالكامل على جهازك.
+
 ## Description (English)
 
-Fasih gives VoiceOver and your apps natural Arabic voices that read with full diacritization.
+Fasih brings natural Arabic voices to VoiceOver and Read & Speak on iPhone, iPad and Mac, with full diacritization so every word is pronounced correctly.
 
-• System voices for VoiceOver: Fasih includes a speech extension that adds its Arabic voices to your iPhone, iPad and Mac. Choose one in the VoiceOver settings, or for Read & Speak, and it reads everything on your device.
-• Automatic diacritization: two on-device diacritizers, Rawi and the many times faster Barq 3, add the harakat so every word is pronounced correctly.
-• Mixed text: English and French words inside Arabic sentences are read by a matching secondary voice.
-• Pronunciation dictionary: tell Fasih how to say names and terms; your entries apply everywhere Fasih speaks.
-• Diacritize text: paste text or open a text or Word file and get it back fully diacritized, ready to copy, save or share.
-• More voices: download additional Arabic voices, among them premium voices made from real recorded speech, and voices in other languages from the RHVoice catalog.
-• Private by design: everything happens on your device. No accounts, no analytics, no tracking.
+• Use Fasih’s voices with VoiceOver and Read & Speak
+• Diacritize Arabic automatically with Rawi + Barq
+• Hear questions, times, dates and numbers read naturally
+• Read the Qur’an in the Uthmani script, with pauses at its stopping signs
+• Read English and French words within Arabic text, or use bilingual voices
+• Download more voices, including premium voices made from real recordings
+• Install voices from a file, and save them to share or use on other devices
+• Choose how names and terms are pronounced with the pronunciation dictionary
+• Diacritize text, text files and Word documents
 
-Built on the open-source Fasih and RHVoice projects.
+Fasih works entirely on your device, with no accounts, analytics or tracking.
+
+Fasih is open source. It is based on Riad Assoum’s Fasih for NVDA and built on RHVoice.
 
 ## Description (Arabic)
 
-يمنح فصيح التعليقَ الصوتي وتطبيقاتك أصواتًا عربية طبيعية تقرأ النص مشكولًا بالكامل.
+يقدّم فصيح أصواتًا عربية طبيعية للتعليق الصوتي وميزة القراءة والنطق على iPhone وiPad وMac، مع تشكيل كامل يضمن نطق كل كلمة نطقًا صحيحًا.
 
-• أصوات للتعليق الصوتي في النظام: يتضمن فصيح امتداد نطق يضيف أصواته العربية إلى iPhone وiPad وMac. اختر أحدها من إعدادات التعليق الصوتي، أو لميزة القراءة والنطق، فيقرأ كل ما على جهازك.
-• تشكيل تلقائي: أداتا تشكيل تعملان على الجهاز، راوي وبرق 3 الأسرع بأضعاف، تضيفان الحركات لتُنطق كل كلمة نطقًا صحيحًا.
-• النص المختلط: تُقرأ الكلمات الإنجليزية والفرنسية داخل الجمل العربية بصوت ثانوي مناسب.
-• قاموس النطق: علّم فصيح كيف ينطق الأسماء والمصطلحات، وتُطبَّق مدخلاتك أينما تحدّث فصيح.
-• تشكيل النصوص: الصق نصًا أو افتح ملفًا نصيًا أو ملف Word واحصل عليه مشكولًا بالكامل، جاهزًا للنسخ أو الحفظ أو المشاركة.
-• أصوات إضافية: نزّل أصواتًا عربية أخرى، منها أصوات ممتازة مبنية على كلام مسجَّل حقيقي، وأصواتًا بلغات أخرى من فهرس RHVoice.
-• خصوصيتك محفوظة: كل شيء يحدث على جهازك. لا حسابات ولا تحليلات ولا تتبّع.
+• استخدام أصوات فصيح مع التعليق الصوتي وميزة القراءة والنطق
+• تشكيل تلقائي للنص العربي باستخدام «راوي + برق»
+• قراءة طبيعية للأسئلة والأوقات والتواريخ والأعداد
+• قراءة القرآن الكريم بالرسم العثماني مع الوقوف عند علامات الوقف
+• قراءة الكلمات الإنجليزية والفرنسية داخل النص العربي، ودعم الأصوات ثنائية اللغة
+• تنزيل أصوات إضافية، منها أصوات ممتازة مبنية على تسجيلات حقيقية
+• تثبيت الأصوات من ملف، وحفظها لمشاركتها أو استخدامها على أجهزة أخرى
+• تحديد طريقة نطق الأسماء والمصطلحات من خلال قاموس النطق
+• تشكيل النصوص والملفات النصية ومستندات Word
 
-مبني على مشروعي فصيح وRHVoice مفتوحي المصدر.
+يعمل فصيح بالكامل على جهازك، دون حسابات أو تحليلات أو تتبّع.
+
+فصيح مفتوح المصدر، وهو مبني على إضافة فصيح لقارئ الشاشة NVDA من تطوير Riad Assoum، وعلى محرك RHVoice.
 
 ## Keywords
 
-- English: Arabic,TTS,VoiceOver,speech,voice,diacritization,tashkeel,harakat,accessibility,screen reader
-- Arabic: عربي,تشكيل,نطق,صوت,التعليق الصوتي,تحويل النص إلى كلام,حركات,تسهيلات الاستخدام,قارئ الشاشة
+The name and subtitle are searched already, so their words are left out.
+
+- English: TTS,text to speech,tashkeel,harakat,diacritization,Quran,screen reader,accessibility,blind
+- Arabic: تشكيل,نطق,تحويل النص إلى كلام,حركات,قارئ الشاشة,تسهيلات الاستخدام,القرآن,مكفوفين,قراءة
 
 ## Notes for App Review
 
-Fasih adds Arabic system voices through an AVSpeechSynthesisProviderAudioUnit speech-synthesis extension (bundled with the app on iPhone, iPad and Mac).
+Fasih adds Arabic system voices through an AVSpeechSynthesisProviderAudioUnit speech-synthesis extension (bundled with the app on iPhone, iPad and Mac). No account or sign-in is needed.
 
 To try it:
 1. Open Fasih and tap Speak on the Listen tab to hear a voice in the app.
-2. To use it as a system voice: Settings > Accessibility > VoiceOver > Speech > (primary voice) > Voice, then choose a voice named "… (Fasih)". The app's "Use Fasih with VoiceOver" screen shows the steps for the device in use.
-3. Voices tab: additional voices are voice data (models or recordings, no executable code) downloaded at the user's request from the Fasih project's GitHub releases and the RHVoice catalog. The app works fully with its included voices without any download.
+2. To use it as a system voice: Settings > Accessibility > VoiceOver > Speech > (primary voice) > Voice, then choose one of Fasih's voices. The app's "Use Fasih with VoiceOver" screen shows the steps for the device in use.
+3. Voices tab: additional voices are voice data (models or recordings, no executable code) downloaded at the user's request from the Fasih project's GitHub releases and the RHVoice catalog. "Install a Voice from a File" reads the same voice data from a voice pack (.zip or .nvda-addon) the user chooses, and "Save Voice" writes voice packs to a folder the user chooses. The app works fully with its included voices without any download.
 
-The app collects no data, has no accounts and no purchases. The app itself is updated only through the App Store; the only update check is for newer versions of downloaded voice data, which can be turned off in Settings.
+The app collects no data, has no accounts and no purchases. The app itself is updated only through the App Store; the only update check is for newer versions of downloaded voice data, which can be turned off in Settings. Fasih is open source under the GPL-3.0: https://github.com/AbdulmajeedAlmarzoqi/fasih-apple
