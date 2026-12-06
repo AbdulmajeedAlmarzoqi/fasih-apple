@@ -1,6 +1,6 @@
 # Release Notes
 
-## Fasih 2.1 (7)
+## Fasih 2.1 (8)
 
 Fasih 2.1 introduces Rawi + Barq, a new diacritizer that makes fewer mistakes, more natural reading of Arabic, English and French, smoother premium voices, and support for bilingual voices. You can also install voices from a file, save voices, and manage several voices at once.
 
@@ -161,7 +161,7 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 
 # ملاحظات الإصدار
 
-## فصيح 2.1 (7)
+## فصيح 2.1 (8)
 
 يقدّم فصيح 2.1 أداة التشكيل الجديدة «راوي + برق» الأقل أخطاءً، وقراءة أكثر طبيعية للعربية والإنجليزية والفرنسية، وأصواتًا ممتازة أكثر سلاسة، ودعم الأصوات ثنائية اللغة. ويمكنك أيضًا تثبيت الأصوات من ملف، وحفظ الأصوات، وإدارة عدة أصوات معًا.
 

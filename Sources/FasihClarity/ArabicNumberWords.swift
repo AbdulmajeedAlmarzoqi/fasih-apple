@@ -211,6 +211,39 @@ extension ArabicTextNormalizer {
     ]
     /// `_FEM_SING`: feminine singulars without ة.
     static let femSing: Set<String> = Set("شمس أرض نفس عين يد رجل حرب دار ريح نار".pySplit)
+    /// The values of `_SINGULAR`, as `_is_dual` looks them up (`stem in _SINGULAR.values()`).
+    static let singularValues: Set<String> = Set(singular.values)
+    /// `_NOT_DUAL` (2.1.1): words ending in ان or ين that are not a dual.
+    static let notDual: Set<String> = Set("""
+        بستان فستان كتان سلطان شيطان بركان عنوان إنسان ديوان ميدان لسان
+        مكان زمان بيان سكان أمان إيمان ميزان حيوان عدوان طوفان إحسان برهان
+        فنان عثمان سليمان رمضان شعبان لبنان عمان بنيان دين طين تين سنين
+        مسكين ياسمين بساتين سكين تنين قانون يقين حين عجين تخمين جنين سجين
+        """.pySplit)
+    /// `_MASC_COUNTED` (2.1.1): masculine singulars counted on screens, whose dual is the singular and ان/ين.
+    static let mascCounted: Set<String> = Set("""
+        كتاب ملف يوم شهر عام أسبوع تعليق إشعار طلب منشور مقطع فيديو
+        رابط تحديث خطأ تطبيق جهاز حساب مستخدم عضو شخص صديق مجلد برنامج
+        سطر حرف رقم اتصال موعد درس سؤال جواب رد متابع مشترك ألبوم مرفق
+        """.pySplit)
+
+    /// `_is_dual(w)` (2.1.1): a noun already in the dual, as WhatsApp writes a count of two
+    /// (2 رسالتان، 2 ساعتين، 2 كتابان).
+    static func isDual(_ w: String) -> Bool {
+        if notDual.contains(w) || w.pyLen < 4 { return false }
+        if (w.pyEndsWith("تان") || w.pyEndsWith("تين")) && w.pyLen >= 5 {
+            return true  // رسالتان، ساعتين، دقيقتان
+        }
+        if w.pyEndsWith("انان") || w.pyEndsWith("ينين") || w.pyEndsWith("انين") || w.pyEndsWith("ينان") {
+            return true  // already doubled once: never again
+        }
+        if w.pyEndsWith("ان") || w.pyEndsWith("ين") {
+            // كتابان، يومين: a known singular + ان/ين
+            let stem = w.py(nil, -2)
+            return singularValues.contains(stem) || femSing.contains(stem) || mascCounted.contains(stem)
+        }
+        return false
+    }
     /// `_COUNT_STOP`: words that follow a number without being what it counts (1 من 10, 2 إلى 5, 3 و4)
     static let countStop: Set<String> = Set("""
         من إلى الى في على عن أو او و ثم مع بين حتى ـ نقطة فاصلة زائد ناقص ضرب على قسمة بالمئة بالمائة

@@ -1041,7 +1041,11 @@ public enum ArabicTextNormalizer {
         // 2.1: one and two come after their noun, two as the dual: 1 رسالة جديدة -> رسالة واحدة جديدة,
         // منذ 2 ساعة -> منذ ساعتين, 2 رسائل -> رسالتان (a plural is turned to its singular first)
         if containsAny(t, "1", "2") {
-            t = subAfterWord(rxOneTwoTail, t) { before, m in oneTwo(before, m.group(1)!, m.group(2)!) }
+            // the text the matches are in, for what follows a match (`m.string[m.end():]`)
+            let source = Array(t.unicodeScalars)
+            t = subAfterWord(rxOneTwoTail, t) { before, m in
+                oneTwo(before, m.group(1)!, m.group(2)!, wahidAfter: startsWithWahid(source, at: m.end()))
+            }
         }
         // look at the word before (case) and the word after (gender)
         t = subAfterWord(rxIntegerTail, t) { before, m in intRepl(before, m.group(1)!, m.group(2) ?? "") }
@@ -1107,16 +1111,32 @@ public enum ArabicTextNormalizer {
         return al(0) || (sc.count == 3 && "وفبلك".unicodeScalars.contains(sc[0]) && al(1))
     }
 
+    /// `re.match(r"\s*واحد", text[at:])`: what follows a match starts with واحد (or واحدة).
+    static func startsWithWahid(_ sc: [Unicode.Scalar], at: Int) -> Bool {
+        var i = at
+        while i < sc.count && sc[i].pyIsSpace { i += 1 }
+        let wahid = Array("واحد".unicodeScalars)
+        return i + wahid.count <= sc.count && Array(sc[i..<(i + wahid.count)]) == wahid
+    }
+
     /// `_one_two(m)` of `_x_numbers`: a count of one or two said after its noun. `before` is
     /// `m.group(1) or ""`, `number` and `noun` groups 2 and 3; nil stands for `m.group(0)`,
-    /// the match left as it is.
-    static func oneTwo(_ before: String, _ number: String, _ noun: String) -> String? {
+    /// the match left as it is. `wahidAfter`: the text after the match starts with واحد.
+    static func oneTwo(_ before: String, _ number: String, _ noun: String, wahidAfter: Bool = false) -> String? {
         let n = digitsInt(number)
         let bare = String(scalars: noun.unicodeScalars.filter { !(0x064B...0x0652).contains($0.value) })
         let prevWord = lastArabicRun(before) ?? ""
         if countStop.contains(bare) || bare.pyLen < 2 || startsWithArticle(bare)
             || (prevWord.pyStartsWith("ال") && !genBefore.contains(prevWord)) {
             return nil  // not a counted noun, or the number labels the noun before it (المرتبة 1)
+        }
+        // 2.1.1: the noun is already a dual, as WhatsApp writes it (2 رسالتان, 2 ساعتين, 2 كتابان): the number
+        // is dropped and the dual kept as written, instead of being made dual again (رسالتانان)
+        if n == 2 && isDual(bare) {
+            return before + noun
+        }
+        if n == 1 && wahidAfter {
+            return before + noun  // 1 رسالة واحدة: واحدة is already there
         }
         let sing = singular[bare] ?? bare
         if sing == bare && (femBroken.contains(bare) || mascAt.contains(bare) || bare.pyEndsWith("ات")) {
