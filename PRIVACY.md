@@ -1,6 +1,6 @@
 # Fasih Privacy Policy
 
-Last updated: November 29, 2026
+Last updated: December 6, 2026
 
 Fasih is an Arabic text-to-speech app for iPhone, iPad and Mac, with system voices for VoiceOver. This policy explains what happens to your information when you use it.
 
@@ -13,6 +13,7 @@ None. Fasih does not collect, store on any server, sell or share any personal in
 - Text you speak, diacritize or open in Fasih is processed entirely on your device and is never sent anywhere.
 - Speech for VoiceOver and other system features is generated on your device by Fasih's speech extension.
 - Your settings and your pronunciation dictionary are stored on your device, in a container shared only by the Fasih app and its speech extension. Deleting the app deletes them.
+- Voice files you install from a file or save are read from and written to only the places you choose.
 
 ## Network use
 
@@ -34,13 +35,13 @@ If this policy changes, the updated version will be published at the same addres
 
 ## Contact
 
-Abdulmajeed Almarzoqi — https://github.com/AbdulmajeedAlmarzoqi
+Abdulmajeed Almarzoqi, through the GitHub issues page: https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/issues
 
 ---
 
 # سياسة الخصوصية لتطبيق فصيح
 
-آخر تحديث: ٢٥ نوفمبر ٢٠٢٦
+آخر تحديث: ٦ ديسمبر ٢٠٢٦
 
 فصيح تطبيق لتحويل النص العربي إلى كلام على iPhone وiPad وMac، مع أصوات للتعليق الصوتي في النظام. توضّح هذه السياسة ما يحدث لمعلوماتك عند استخدامه.
 
@@ -53,12 +54,14 @@ Abdulmajeed Almarzoqi — https://github.com/AbdulmajeedAlmarzoqi
 - النص الذي تنطقه أو تشكّله أو تفتحه في فصيح يُعالَج بالكامل على جهازك ولا يُرسَل إلى أي مكان.
 - الكلام الذي يولّده فصيح للتعليق الصوتي وميزات النظام الأخرى يُولَّد على جهازك بواسطة امتداد النطق في فصيح.
 - إعداداتك وقاموس النطق محفوظة على جهازك، في حاوية لا يشاركها إلا تطبيق فصيح وامتداد النطق الخاص به، وتُحذف بحذف التطبيق.
+- ملفات الأصوات التي تثبّتها من ملف أو تحفظها تُقرأ وتُكتب في الأماكن التي تختارها أنت فقط.
 
 ## استخدام الشبكة
 
 يتصل فصيح بالإنترنت فقط من أجل:
 
 - تنزيل الأصوات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ‏(github.com)، ومن فهرس أصوات RHVoice ‏(rhvoice.kvark.crazedns.ru)؛
+- تشغيل العيّنة المنشورة مع صوت ليست له عيّنة في التطبيق، عند طلبك (من إصدارات GitHub نفسها)؛
 - البحث مرة يوميًا، أو عند طلبك، عن إصدارات أحدث من الأصوات التي نزّلتها (ويمكنك إيقاف ذلك من الإعدادات).
 
 لا تتضمن هذه الطلبات أي معلومات شخصية. وكأي موقع ويب، قد تحتفظ الخوادم التي تستضيف هذه الملفات بسجلات اتصال معتادة (مثل عناوين IP) وفق سياسات الخصوصية الخاصة بها.
@@ -73,4 +76,4 @@ Abdulmajeed Almarzoqi — https://github.com/AbdulmajeedAlmarzoqi
 
 ## التواصل
 
-Abdulmajeed Almarzoqi — https://github.com/AbdulmajeedAlmarzoqi
+Abdulmajeed Almarzoqi، عبر صفحة البلاغات في GitHub: https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/issues
