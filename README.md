@@ -10,6 +10,9 @@ voices, the same Arabic text pipeline, and the same diacritizers, Rawi and Barq.
 free for iPhone, iPad and Mac. Support and privacy policy:
 [abdulmajeedalmarzoqi.github.io/fasih-apple](https://abdulmajeedalmarzoqi.github.io/fasih-apple/).
 
+**What's new:** [Fasih 2.1.1](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases/tag/v2.1.1), and
+every version on the [releases page](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases).
+
 ## What it does (feature for feature with the NVDA add-on)
 
 | NVDA add-on | Here |
