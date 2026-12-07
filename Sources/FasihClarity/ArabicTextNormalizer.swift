@@ -226,9 +226,10 @@ public enum ArabicTextNormalizer {
     static let rxHyphenPhone = pyre(#"(?<![\d-])(\d{2,3})-(\d{6,7})(?![\d-])"#)
     static let rxCelsius = pyre(#"(\d)\s*°\s*(?:م|C|س)(?![\u0621-\u064Aa-zA-Z])"#)
     static let rxFahrenheit = pyre(#"(\d)\s*°\s*F(?![a-zA-Z])"#)
-    static let vulgarFractions: [(String, String)] = [
-        ("½", " نصف "), ("¼", " ربع "), ("¾", " ثلاثة أرباع "), ("⅓", " ثلث "), ("⅔", " ثلثان "),
-    ]
+    /// A fraction, its word, and the fraction after a number (3½ is ثلاثة ونصف, not "three half": Fasih 2.1.1).
+    static let vulgarFractions: [(fraction: String, word: String, afterDigit: PyRegex)] = [
+        ("½", "نصف"), ("¼", "ربع"), ("¾", "ثلاثة أرباع"), ("⅓", "ثلث"), ("⅔", "ثلثان"),
+    ].map { ($0.0, $0.1, pyre(#"([\d\u0660-\u0669])\s*"# + $0.0)) }
     static let rxNegative = pyre(#"(?:(?<=^)|(?<=[\s(:=]))[-−](?=\d)"#)
     static let rxPageRef = pyre(#"(?<![\u0600-\u06FF\w])(ص|ج|ع|ط)\.?\s*(\d{1,4})(?!\d)"#)
     static let pageWords: [String: String] = ["ص": "صفحة", "ج": "الجزء", "ع": "العدد", "ط": "الطبعة"]
@@ -310,8 +311,9 @@ public enum ArabicTextNormalizer {
             t = rxCelsius.sub(#"\1 درجة مئوية"#, t)
             t = rxFahrenheit.sub(#"\1 درجة فهرنهايت"#, t)
         }
-        for (a, b) in vulgarFractions where t.fastContains(a) {
-            t = t.fastReplace(a, b)
+        for f in vulgarFractions where t.fastContains(f.fraction) {
+            t = f.afterDigit.sub(#"\1 و"# + f.word + " ", t)
+            t = t.fastReplace(f.fraction, " \(f.word) ")
         }
         // -5 at the start of a number (not a range like 3-5)
         if digits && containsAny(t, "-", "−") {

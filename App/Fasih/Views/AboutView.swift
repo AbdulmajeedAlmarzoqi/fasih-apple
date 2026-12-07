@@ -16,6 +16,11 @@ enum Credits {
         String(localized: "Arabic voices for VoiceOver, built on the RHVoice engine: compact voices of statistical speech synthesis (HTS models and the WORLD vocoder), premium voices of real recordings joined unit by unit, and neural diacritization.")
     }
 
+    /// The credit Riad Assoum asked for, in his words: what this app is built on.
+    static var basedOn: String {
+        String(localized: "Based on Fasih for NVDA by Riad Assoum, github.com/riadassoum/Fasih.")
+    }
+
     /// Who developed this app.
     static var developer: Credit {
         Credit(title: "Abdulmajeed Almarzoqi",
@@ -56,7 +61,7 @@ enum Credits {
     }
 
     static var licenses: String {
-        String(localized: "Each voice is made from public recordings or synthetic speech and has its own license, listed in Fasih’s documentation. Nabil is for noncommercial use only. Evan’s voice data belongs to IBM and is for personal, noncommercial use only.")
+        String(localized: "Each voice is made from public recordings or synthetic speech and has its own license, given in its description and in Fasih’s documentation. Nabil and Bassam are for noncommercial use only. Evan’s voice data belongs to IBM (Embedded ViaVoice, as in OpenEVV) and is for personal, noncommercial use only; see the NOTICE in its voice pack.")
     }
 
     static var version: String {
@@ -76,6 +81,8 @@ struct AboutView: View {
                     Text("Fasih").font(.system(size: 40, weight: .bold, design: .serif))
                     Text(Credits.version).font(.headline)
                     Text(Credits.summary)
+                        .foregroundStyle(.fasihSecondary)
+                    Text(Credits.basedOn)
                         .foregroundStyle(.fasihSecondary)
                 }
                 .accessibilityElement(children: .combine)
@@ -132,7 +139,7 @@ enum AboutPanel {
                                                    .foregroundColor: NSColor.labelColor]
         let bold: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize),
                                                    .foregroundColor: NSColor.labelColor]
-        credits.append(NSAttributedString(string: Credits.summary + "\n\n", attributes: body))
+        credits.append(NSAttributedString(string: Credits.summary + "\n\n" + Credits.basedOn + "\n\n", attributes: body))
         for c in [Credits.developer] + Credits.all {
             var title = bold
             if let url = c.url { title[.link] = url }

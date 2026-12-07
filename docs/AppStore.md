@@ -43,7 +43,7 @@ Fasih brings natural Arabic voices to VoiceOver and Read & Speak on iPhone, iPad
 
 Fasih works entirely on your device, with no accounts, analytics or tracking.
 
-Fasih is open source. It is based on Riad Assoum’s Fasih for NVDA and built on RHVoice.
+Fasih is open source. It is based on Fasih for NVDA by Riad Assoum (github.com/riadassoum/Fasih), with the Barq diacritizer and voices by PlanetBlindTech, and built on RHVoice.
 
 ## Description (Arabic)
 
@@ -61,7 +61,9 @@ Fasih is open source. It is based on Riad Assoum’s Fasih for NVDA and built on
 
 يعمل فصيح بالكامل على جهازك، دون حسابات أو تحليلات أو تتبّع.
 
-فصيح مفتوح المصدر، وهو مبني على إضافة فصيح لقارئ الشاشة NVDA من تطوير Riad Assoum، وعلى محرك RHVoice.
+فصيح مفتوح المصدر، وهو مبني على فصيح لـNVDA من تطوير رياض أَسُّوم (Riad Assoum)، github.com/riadassoum/Fasih، ويستخدم مشكِّل «برق» وأصواتًا من كوكب المكفوفين التقني (PlanetBlindTech)، ومحرك RHVoice.
+
+The credit line is the one Riad Assoum asked for (December 7, 2026). It goes into the App Store description with the next version: a version in review cannot be edited.
 
 ## Keywords
 

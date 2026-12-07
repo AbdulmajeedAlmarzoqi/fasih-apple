@@ -4,7 +4,12 @@ Fasih's Arabic voices as **system voices** on Apple devices: VoiceOver, Spoken C
 (Speak Selection, Speak Screen) and any app that uses `AVSpeechSynthesizer` can speak with
 them. It is a port of [Fasih](https://github.com/riadassoum/Fasih), Riad Assoum's NVDA
 add-on: the same RHVoice engine with the WORLD vocoder and modulation postfilter, the same
-voices, the same Arabic text pipeline, and the same diacritizers, Rawi and Barq.
+voices, the same Arabic text pipeline, and the same diacritizers, Rawi and Barq. Riad Assoum lists
+it as the official Fasih for Apple devices.
+
+Based on Fasih for NVDA by Riad Assoum, [github.com/riadassoum/Fasih](https://github.com/riadassoum/Fasih),
+with PlanetBlindTech's Barq diacritizer (by Shamseddin) and their voices Zayd, Reem, Aseel and Leen,
+the RHVoice engine, and the people who made each voice, as its description says.
 
 **Download:** [Fasih: Arabic Voices on the App Store](https://apps.apple.com/app/id6839130639),
 free for iPhone, iPad and Mac. Support and privacy policy:

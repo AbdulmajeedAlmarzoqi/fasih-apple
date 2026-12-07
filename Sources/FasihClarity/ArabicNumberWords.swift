@@ -246,7 +246,7 @@ extension ArabicTextNormalizer {
     }
     /// `_COUNT_STOP`: words that follow a number without being what it counts (1 من 10, 2 إلى 5, 3 و4)
     static let countStop: Set<String> = Set("""
-        من إلى الى في على عن أو او و ثم مع بين حتى ـ نقطة فاصلة زائد ناقص ضرب على قسمة بالمئة بالمائة
+        ونصف وربع وثلث وثلثان وثلاثة من إلى الى في على عن أو او و ثم مع بين حتى ـ نقطة فاصلة زائد ناقص ضرب على قسمة بالمئة بالمائة
         في المئة ألف آلاف مليون ملايين مليار مليارات صفر
         """.pySplit)
 

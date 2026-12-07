@@ -806,7 +806,17 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "برق 3، محرك التشكيل من كوكب المكفوفين التقني، من برمجة Shamseddin. الترخيص: GPL-3.0."
+            "value": "برق 3، محرك التشكيل من كوكب المكفوفين التقني، من برمجة شمس الدين (Shamseddin). الترخيص: GPL-3.0."
+          }
+        }
+      }
+    },
+    "Based on Fasih for NVDA by Riad Assoum, github.com/riadassoum/Fasih.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مبني على فصيح لـNVDA من تطوير رياض أَسُّوم (Riad Assoum)، github.com/riadassoum/Fasih."
           }
         }
       }
@@ -846,7 +856,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "من تطوير Riad Assoum: قراءة الأعداد والتواريخ والعملات العربية، والحفاظ على علامات التشكيل التي تكتبها."
+            "value": "من تطوير رياض أَسُّوم (Riad Assoum): قراءة الأعداد والتواريخ والعملات العربية، والحفاظ على علامات التشكيل التي تكتبها."
           }
         }
       }
@@ -856,7 +866,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "من تطوير Riad Assoum: الأصوات، ومحرك الأصوات الممتازة الذي يختار المقاطع ويصلها، واللغتان العربية والفرنسية في RHVoice، وطريقة التدريب، وتحسينات المحرك. الترخيص: GPL-3.0."
+            "value": "من تطوير رياض أَسُّوم (Riad Assoum): الأصوات، ومحرك الأصوات الممتازة الذي يختار المقاطع ويصلها، واللغتان العربية والفرنسية في RHVoice، وطريقة التدريب، وتحسينات المحرك. الترخيص: GPL-3.0."
           }
         }
       }
@@ -1567,12 +1577,12 @@
         }
       }
     },
-    "Each voice is made from public recordings or synthetic speech and has its own license, listed in Fasih’s documentation. Nabil is for noncommercial use only. Evan’s voice data belongs to IBM and is for personal, noncommercial use only.": {
+    "Each voice is made from public recordings or synthetic speech and has its own license, given in its description and in Fasih’s documentation. Nabil and Bassam are for noncommercial use only. Evan’s voice data belongs to IBM (Embedded ViaVoice, as in OpenEVV) and is for personal, noncommercial use only; see the NOTICE in its voice pack.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "صُنع كل صوت من تسجيلات عامة أو من كلام مُولَّد، ولكل صوت ترخيصه الخاص المذكور في وثائق فصيح. صوت نبيل للاستخدام غير التجاري فقط. وبيانات صوت إيفان مملوكة لشركة IBM، وهو للاستخدام الشخصي غير التجاري فقط."
+            "value": "صُنع كل صوت من تسجيلات عامة أو من كلام مُولَّد، ولكل صوت ترخيصه الخاص المذكور في وصفه وفي وثائق فصيح. صوتا نبيل وبسّام للاستخدام غير التجاري فقط. وبيانات صوت إيفان مملوكة لشركة IBM (من Embedded ViaVoice كما في مشروع OpenEVV)، وهو للاستخدام الشخصي غير التجاري فقط؛ انظر ملف NOTICE في حزمة الصوت."
           }
         }
       }

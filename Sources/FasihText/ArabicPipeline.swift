@@ -333,6 +333,55 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let waslAfterPause = re("(^|[.!?\u{061F}:\u{061B}\u{060C},;\n\"'\u{00AB}\u{00BB}()\\[\\]{}\u{2013}\u{2014}\u{2026}-])(\\s*)\u{0671}")
 
     /// `_engine_safe`.
+    // MARK: - 2.1.1: digits in other forms
+
+    /// `_DIGIT_WORDS` and `_FRACTION_WORDS`.
+    static let digitWords = ["صفر", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة"]
+    static let fractionWords: [Unicode.Scalar: String] = ["½": "نصف", "¼": "ربع", "¾": "ثلاثة أرباع", "⅓": "ثلث", "⅔": "ثلثان",
+                                                          "⅛": "ثمن"]
+
+    /// `_fold_digits` (Fasih 2.1.1): digits written in other forms (fullwidth ０, superscript ⁰, subscript ₀,
+    /// mathematical 𝟎, circled ⓪) become ordinary digits, the other number forms their plain spelling (Ⅻ → XII,
+    /// ⅕ → 1/5), and a fraction that is the whole text a word (½ → نصف). They reached the engine as they were.
+    static func foldDigits(_ text: String) -> String {
+        if text.unicodeScalars.allSatisfy(\.isASCII) { return text }
+        let whole = text.pyStrip
+        var out: [String] = []
+        for ch in text.unicodeScalars {
+            let s = String(ch)
+            if (0x2150...0x218B).contains(ch.value) && fractionWords[ch] == nil {
+                out.append(s.nfkc.replacingOccurrences(of: "\u{2044}", with: "/"))
+            } else if let word = fractionWords[ch], !(out.last.map { $0.pyIsDigit || $0 == " " } ?? false), whole == s {
+                out.append(word)
+            } else if ch.pyIsDigit && !(("0"..."9").contains(ch) || (0x0660...0x0669).contains(ch.value) || (0x06F0...0x06F9).contains(ch.value)) {
+                out.append(ch.properties.numericValue.map { String(Int($0)) } ?? s)
+            } else {
+                out.append(s)
+            }
+        }
+        return out.joined()
+    }
+
+    /// `_numbers_to_words` (Fasih 2.1.1): a digit or number sign still in the Arabic text is said as a word, never
+    /// passed to the engine, whose Arabic language has no rules for them (a 0 could freeze it). Applied to the
+    /// Arabic text only: Fasih 2.1.1 applies it after putting back what was kept for the other voice, which also
+    /// said «Windows 11» as «Windows واحد واحد» and «mp3» as «mp ثلاثة».
+    static func numbersToWords(_ s: String) -> String {
+        guard s.unicodeScalars.contains(where: \.pyIsNumeric) else { return s }
+        var out = String.UnicodeScalarView()
+        for ch in s.unicodeScalars {
+            guard ch.pyIsNumeric else { out.append(ch); continue }
+            if let word = fractionWords[ch] {
+                out.append(contentsOf: " \(word) ".unicodeScalars)
+            } else if ch.pyIsDigit, let v = ch.properties.numericValue, let d = Int(exactly: v), digitWords.indices.contains(d) {
+                out.append(contentsOf: " \(digitWords[d]) ".unicodeScalars)
+            } else {
+                out.append(" ")
+            }
+        }
+        return String(out)
+    }
+
     static func engineSafe(_ input: String) -> String {
         if input.isEmpty { return input }
         let s = waslAfterPause.sub(input) { m in (m.group(1) ?? "") + (m.group(2) ?? "") + "\u{0627}" }
@@ -366,6 +415,7 @@ public final class ArabicPipeline: @unchecked Sendable {
             text = Self.puaRx.sub("", text)
             if text.pyStrip.isEmpty { return text }
         }
+        text = Self.foldDigits(text)
         if Self.invisible.search(text) != nil || text.pyContains(Self.tatweel) {
             let new = Self.cleanInvisible(text)
             if new != text && new.pyStrip.isEmpty { return new }
@@ -414,8 +464,11 @@ public final class ArabicPipeline: @unchecked Sendable {
             }
         }
         let (protected, keep) = Self.protect(out, mode: options.mixedPriority)
-        return Self.enginePunct(Self.unprotect(arabicCore(protected, diacritize: diacritize, options: options,
-                                                          isCancelled: isCancelled), keep))
+        // digits that are still left in the Arabic text are said as words (2.1.1's `_numbers_to_words`), before
+        // what was kept for the other voice is put back: a number kept for the secondary voice, or inside Latin
+        // text (Windows 11, mp3), stays for that voice to read
+        return Self.enginePunct(Self.unprotect(Self.numbersToWords(arabicCore(protected, diacritize: diacritize, options: options,
+                                                                                isCancelled: isCancelled)), keep))
     }
 
     static let abd = re("(?<![\u{0621}-\u{064A}])(\u{0639}\u{0628}\u{062F})(?=\u{0627}\u{0644}[\u{0621}-\u{064A}]{2})")
