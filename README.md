@@ -6,6 +6,10 @@ them. It is a port of [Fasih](https://github.com/riadassoum/Fasih), Riad Assoum'
 add-on: the same RHVoice engine with the WORLD vocoder and modulation postfilter, the same
 voices, the same Arabic text pipeline, and the same diacritizers, Rawi and Barq.
 
+**Download:** [Fasih: Arabic Voices on the App Store](https://apps.apple.com/app/id6839130639),
+free for iPhone, iPad and Mac. Support and privacy policy:
+[abdulmajeedalmarzoqi.github.io/fasih-apple](https://abdulmajeedalmarzoqi.github.io/fasih-apple/).
+
 ## What it does (feature for feature with the NVDA add-on)
 
 | NVDA add-on | Here |
