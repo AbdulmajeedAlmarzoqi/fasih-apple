@@ -56,8 +56,9 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
         #if DEBUG
         DebugLog.request(ssml: request.ssmlRepresentation, text: sequence.sourceText, unit: self, queue: queue)
         #endif
-        let voice = SystemVoices.voice(forIdentifier: request.voice.identifier)
-        let name = voice?.name ?? SettingsStore.shared.current.voice
+        // the voice the system chose: one of Fasih's Arabic voices, or one of another language
+        // (Bdl, Elise, a catalogue voice) chosen for its language in VoiceOver's rotor
+        let name = SystemVoices.engineVoice(forIdentifier: request.voice.identifier) ?? SettingsStore.shared.current.voice
         SynthesisHost.shared.speak(sequence, voice: name, forSystem: true, sink: queue) { _ in queue.finish() }
         if UserDefaults.standard.string(forKey: "lastVoice") != name {
             UserDefaults.standard.set(name, forKey: "lastVoice")
@@ -81,17 +82,29 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
             var complete = true
             if let queue {
                 // The system pulls speech faster than real time, so silence handed back is
-                // queued in front of the voice. Wait briefly for real samples instead of
-                // padding: fill the whole request unless the utterance has ended. Waiting is
-                // for offline rendering only (`isRenderingOffline`, which the speech system
-                // sets), as Apple's documentation allows; a real-time host is never held up.
-                let wait: UInt64 = self?.isRenderingOffline == false ? 0 : 400_000_000
+                // queued in front of the voice: in the middle of a request it is a cut in the
+                // speech, heard even when the next sentence was ready in time for playback. So
+                // the unit waits for real samples and fills the whole buffer unless the request
+                // has ended, as Apple's documentation allows when the host renders offline
+                // (`isRenderingOffline`, which the speech system sets: "allowing itself to block
+                // at render time if data being generated on secondary work threads is not ready
+                // in time"); a real-time host is never held up. A cancelled request stops
+                // waiting at once, and a long limit keeps an engine that never answers from
+                // holding the system.
+                let wait: UInt64 = self?.isRenderingOffline == false ? 0 : 5_000_000_000
                 let deadline = DispatchTime.now().uptimeNanoseconds + wait
+                var polls = 0
                 while true {
                     let r = queue.read(into: out + n, count: frames - n)
                     n += r.frames
                     complete = r.complete
                     if n == frames || complete || DispatchTime.now().uptimeNanoseconds > deadline { break }
+                    polls += 1
+                    // cancelled, or replaced by the next request: this one is over
+                    if polls % 8 == 0 && current.withLock({ $0.queue !== queue }) {
+                        complete = true
+                        break
+                    }
                     usleep(500)
                 }
                 // markers are known before their audio: report them with their position (the

@@ -190,8 +190,8 @@ struct ReadingSettingsSection: View {
     }
 }
 
-/// Who reads other languages: VoiceOver's Detect Languages setting decides (Fasih's voices
-/// are offered as Arabic voices only, see `SystemVoices.providerVoices`).
+/// Who reads other languages: VoiceOver's Detect Languages setting decides (each of Fasih's
+/// voices is offered under its own language, see `SystemVoices.providerVoices`).
 struct VoiceOverSettingsSection: View {
     @Binding var settings: FasihSettings
 
@@ -211,9 +211,9 @@ struct VoiceOverSettingsSection: View {
 
     private var otherLanguages: LocalizedStringKey {
         #if os(macOS)
-        "When Detect Languages is on in VoiceOver, VoiceOver reads other languages with its own voices. When it’s off, Fasih reads them."
+        "When Detect Languages is on in VoiceOver, VoiceOver reads each language with the voice chosen for it, Fasih’s voices included. When it’s off, Fasih reads other languages with the secondary voice."
         #else
-        "When Detect Languages is on in VoiceOver Speech settings, VoiceOver reads other languages with its own voices. When it’s off, Fasih reads them."
+        "When Detect Languages is on in VoiceOver Speech settings, VoiceOver reads each language with the voice chosen for it in the rotor, Fasih’s voices included. When it’s off, Fasih reads other languages with the secondary voice."
         #endif
     }
 }

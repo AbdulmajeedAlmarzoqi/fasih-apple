@@ -9,7 +9,13 @@ import Foundation
 /// The lock is only ever held for a copy, never while computing or allocating on the
 /// reading side, so the render block does not wait on the engine.
 public final class AudioQueue: SpeechSink, @unchecked Sendable {
-    private var lock = os_unfair_lock()
+    /// The lock, at an address of its own: an os_unfair_lock must not move, which a stored
+    /// property passed with & does not promise.
+    private let lock: UnsafeMutablePointer<os_unfair_lock> = {
+        let p = UnsafeMutablePointer<os_unfair_lock>.allocate(capacity: 1)
+        p.initialize(to: os_unfair_lock())
+        return p
+    }()
     private var samples: [Float] = []
     private var readIndex = 0
     private var framesRead = 0
@@ -44,12 +50,17 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
         samples.reserveCapacity(24000 * 4)
     }
 
+    deinit {
+        lock.deinitialize(count: 1)
+        lock.deallocate()
+    }
+
     // MARK: SpeechSink (engine side)
 
     public func write(_ pcm: [Int16]) {
         var f = [Float](repeating: 0, count: pcm.count)
         for i in pcm.indices { f[i] = Float(pcm[i]) / 32768 }
-        os_unfair_lock_lock(&lock)
+        os_unfair_lock_lock(lock)
         // drop what has been read, now and then, so the array does not grow forever
         if readIndex > 48000 && readIndex > samples.count / 2 {
             samples.removeFirst(readIndex)
@@ -57,13 +68,13 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
         }
         samples.append(contentsOf: f)
         framesWritten += pcm.count
-        os_unfair_lock_unlock(&lock)
+        os_unfair_lock_unlock(lock)
     }
 
     public func mark(_ name: String) {
-        os_unfair_lock_lock(&lock)
+        os_unfair_lock_lock(lock)
         markers.append(Marker(kind: .bookmark(name), frame: framesWritten))
-        os_unfair_lock_unlock(&lock)
+        os_unfair_lock_unlock(lock)
     }
 
     public func word(_ text: String, atFrame frame: Int) {
@@ -75,16 +86,16 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
             case .word(let r): Marker(kind: .word(toSSML(r)), frame: frame)
             }
         }
-        os_unfair_lock_lock(&lock)
+        os_unfair_lock_lock(lock)
         markers += found
-        os_unfair_lock_unlock(&lock)
+        os_unfair_lock_unlock(lock)
     }
 
     /// No more speech will come.
     public func finish() {
-        os_unfair_lock_lock(&lock)
+        os_unfair_lock_lock(lock)
         finished = true
-        os_unfair_lock_unlock(&lock)
+        os_unfair_lock_unlock(lock)
     }
 
     // MARK: render side
@@ -92,7 +103,7 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
     /// Copies up to `count` frames; returns how many, and whether the request is complete
     /// (finished and everything read).
     public func read(into out: UnsafeMutablePointer<Float>, count: Int) -> (frames: Int, complete: Bool) {
-        os_unfair_lock_lock(&lock)
+        os_unfair_lock_lock(lock)
         let n = min(count, samples.count - readIndex)
         if n > 0 {
             samples.withUnsafeBufferPointer { b in
@@ -102,15 +113,15 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
             framesRead += n
         }
         let complete = finished && readIndex >= samples.count
-        os_unfair_lock_unlock(&lock)
+        os_unfair_lock_unlock(lock)
         return (n, complete)
     }
 
     /// The markers found so far (they are reported before their audio plays, with their
     /// position, as the system expects: word highlighting is timed by them).
     public func takeMarkers() -> [Marker] {
-        os_unfair_lock_lock(&lock)
-        defer { os_unfair_lock_unlock(&lock) }
+        os_unfair_lock_lock(lock)
+        defer { os_unfair_lock_unlock(lock) }
         if markers.isEmpty { return [] }
         let m = markers
         markers = []
@@ -118,8 +129,8 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
     }
 
     public var isFinished: Bool {
-        os_unfair_lock_lock(&lock)
-        defer { os_unfair_lock_unlock(&lock) }
+        os_unfair_lock_lock(lock)
+        defer { os_unfair_lock_unlock(lock) }
         return finished
     }
 }

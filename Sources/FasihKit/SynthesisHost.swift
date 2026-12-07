@@ -67,8 +67,14 @@ public final class SynthesisHost: @unchecked Sendable {
             pipeline.preload(options: settings.pipelineOptions)
             log.notice("preload: \(settings.pipelineOptions.diacritizer.rawValue) warmed, footprint \(ProcessMemory.footprintMB) MB")
             guard let engine = self.currentEngine(settings: settings) else { return }
-            let primary = voice ?? settings.voice
-            engine.warm([primary, engine.secondaryVoice(settings.speakOptions(forSystem: true))])
+            let primary = Self.resolve(voice ?? settings.voice, in: engine)
+            let arabic = Self.resolve(settings.voice, in: engine)
+            let secondary = engine.secondaryVoice(settings.speakOptions(forSystem: true))
+            // the voice about to speak, the Arabic voice when that one is a voice of another
+            // language, and the secondary voice
+            var names: [String] = []
+            for v in [primary, arabic, secondary] where !v.isEmpty && !names.contains(v) { names.append(v) }
+            engine.warm(names)
             log.notice("preload: voices warmed, footprint \(ProcessMemory.footprintMB) MB")
         }
     }
@@ -93,6 +99,8 @@ public final class SynthesisHost: @unchecked Sendable {
             let primary = Self.resolve(voice ?? settings.voice, in: engine)
             var options = settings.speakOptions(forSystem: forSystem)
             if let secondaryVoice { options.secondaryVoice = secondaryVoice }
+            // Arabic text in an utterance for a voice of another language goes to the user's voice
+            options.arabicVoice = Self.resolve(settings.voice, in: engine)
             engine.speak(sequence, primary: primary, options: options, sink: sink, cancel: token)
             completion(!token.isCancelled)
         }
@@ -106,11 +114,12 @@ public final class SynthesisHost: @unchecked Sendable {
         stateLock.unlock()
     }
 
-    /// An Arabic voice the engine has: the one asked for, else Aseel, Riad, Jamal, else the first
+    /// A voice the engine has: the one asked for (an Arabic voice, or one of another language
+    /// the system chose for its language), else Aseel, Riad, Jamal, else the first Arabic voice
     /// (the add-on's fallback when a voice is not installed).
     static func resolve(_ name: String, in engine: SpeechEngine) -> String {
+        if engine.voices.contains(where: { $0.name == name }) { return name }
         let ar = engine.arabicVoices.map(\.name)
-        if ar.contains(name) { return name }
         return ["Aseel", "Riad", "Jamal"].first(where: ar.contains) ?? ar.first ?? name
     }
 }

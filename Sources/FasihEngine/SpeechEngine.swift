@@ -41,6 +41,9 @@ public struct EngineVoice: Hashable, Sendable {
 public struct SpeakOptions: Sendable {
     /// The secondary voice for non-Arabic text: nil is "Automatic".
     public var secondaryVoice: String?
+    /// The voice for Arabic text in an utterance spoken by a voice of another language (Bdl chosen
+    /// in VoiceOver's rotor for English): the user's Arabic voice. Nil: the first Arabic voice.
+    public var arabicVoice: String?
     /// The app's language, for the automatic secondary voice (NVDA's own language in the add-on).
     public var interfaceLanguage: String = Locale.preferredLanguages.first ?? "en"
     public var pipeline = ArabicPipeline.Options()
@@ -59,14 +62,23 @@ public struct SynthParams: Equatable, Sendable {
     public var absoluteRate = 0.0, absolutePitch = 0.0, absoluteVolume = 0.0
     public var relativeRate = 1.0, relativePitch = 1.0, relativeVolume = 1.0
     public var dontClipRate = false
+    /// A volume below the voice's own (0...1), applied to the finished audio as Apple's voices
+    /// apply theirs (`OutputVolume`): the app's Volume slider below its middle.
+    public var outputVolume = 1.0
     public init() {}
 
-    /// NVDA's sliders (0...100, 50 = the voice's default) and rate boost.
+    /// NVDA's sliders (0...100, 50 = the voice's default) and rate boost. Below 50 the volume is
+    /// turned down on Apple's scale, to silence at 0 (RHVoice's own volume stops at a quarter);
+    /// above it RHVoice makes the voice louder, as in NVDA.
     public static func nvda(rate: Int, pitch: Int, volume: Int, rateBoost: Bool) -> SynthParams {
         var p = SynthParams()
         p.absoluteRate = Double(rate) / 50 - 1
         p.absolutePitch = Double(pitch) / 50 - 1
-        p.absoluteVolume = Double(volume) / 50 - 1
+        if volume < 50 {
+            p.outputVolume = Double(max(volume, 0)) / 50
+        } else {
+            p.absoluteVolume = Double(volume) / 50 - 1
+        }
         if rateBoost {
             p.relativeRate = rateBoostFactor
             p.dontClipRate = true
@@ -200,13 +212,27 @@ public final class SpeechEngine: @unchecked Sendable {
         return others.first ?? ""
     }
 
-    /// `_voice_for_language`: an installed non-Arabic voice of this language, else nil.
-    func voiceForLanguage(_ lang: String?, options: SpeakOptions) -> String? {
-        let code = (lang ?? "").lowercased().replacingOccurrences(of: "-", with: "_").split(separator: "_").first.map(String.init) ?? ""
+    /// `_voice_for_language`: an installed non-Arabic voice of this language, else nil;
+    /// `preferring` first when it is one (the voice an utterance is spoken by).
+    func voiceForLanguage(_ lang: String?, options: SpeakOptions, preferring: String? = nil) -> String? {
+        let code = Self.languageCode(lang)
         if code.isEmpty || code == "ar" { return nil }
+        if let p = preferring, (languages[p] ?? "").lowercased().prefix(2) == code.prefix(2) { return p }
         let sec = secondaryVoice(options)
         if !sec.isEmpty, (languages[sec] ?? "").lowercased().prefix(2) == code.prefix(2) { return sec }
         return voices.first { !$0.isArabic && $0.language.lowercased().prefix(2) == code.prefix(2) }?.name
+    }
+
+    /// "en" for "en-US", "en_GB" or "EN"; "" for nil.
+    static func languageCode(_ lang: String?) -> String {
+        (lang ?? "").lowercased().replacingOccurrences(of: "-", with: "_").split(separator: "_").first.map(String.init) ?? ""
+    }
+
+    /// Whether a voice reads Arabic (an Arabic or a bilingual voice). A voice the engine does not
+    /// have is taken as Arabic, the add-on's primary voices being Arabic.
+    public func isArabicVoice(_ voice: String) -> Bool {
+        guard let l = languages[voice] else { return true }
+        return l.lowercased().hasPrefix("ar")
     }
 
     static func isArabicLetter(_ c: Unicode.Scalar) -> Bool {
@@ -235,9 +261,14 @@ public final class SpeechEngine: @unchecked Sendable {
 
     // MARK: - speaking (driver: speak / job)
 
-    /// Speaks one utterance with `primary` (an Arabic voice) and returns when it is done or
-    /// cancelled. Each finished segment (one voice) is spoken at once, while the next one is
-    /// still being prepared, and a cancel is noticed between every step.
+    /// Speaks one utterance with `primary` and returns when it is done or cancelled. Each
+    /// finished segment (one voice) is spoken at once, while the next one is still being
+    /// prepared, and a cancel is noticed between every step.
+    ///
+    /// `primary` is an Arabic voice, as in the add-on, or a voice of another language (Bdl, Elise,
+    /// a catalogue voice) that the system chose for its language: that voice then reads all the
+    /// Latin text, numbers and symbols included, as text marked with its language is read, and
+    /// Arabic text goes to the user's Arabic voice (`SpeakOptions.arabicVoice`).
     public func speak(_ sequence: SpeechSequence, primary: String, options: SpeakOptions,
                       sink: SpeechSink, cancel: CancelToken) {
         lock.lock()
@@ -250,7 +281,13 @@ public final class SpeechEngine: @unchecked Sendable {
         var params = options.params
         params.relativeRate *= sequence.rate
         params.relativePitch *= sequence.pitch
-        params.relativeVolume *= sequence.volume
+        // The volume the system asks for (VoiceOver's, an app's utterance volume) is applied to the
+        // finished audio, on Apple's scale (`OutputVolume`); RHVoice keeps its own level, so the
+        // silence gate and the limiter work on the voice as it is. Louder than the voice's own
+        // still goes through RHVoice and the limiter.
+        let requested = sequence.volume * params.outputVolume
+        if requested > 1 { params.relativeVolume *= requested }
+        player.gain = OutputVolume.gain(forVolume: min(requested, 1))
         if sequence.rate > 1 { params.dontClipRate = true }
 
         // the last pitch/rate/volume/char-mode command, re-sent when the voice changes
@@ -261,16 +298,39 @@ public final class SpeechEngine: @unchecked Sendable {
         var curVoice: String?
         var curItems: [SpeechItem] = []
         var charMode = false
-        var latin = secondary
+        // the voice for Arabic text: the primary voice, unless it is a voice of another language
+        let primaryIsArabic = isArabicVoice(primary)
+        let arabicVoice: String = {
+            if primaryIsArabic { return primary }
+            if let v = options.arabicVoice, voices.contains(where: { $0.name == v && $0.isArabic }) { return v }
+            return arabicVoices.first?.name ?? primary
+        }()
+        // the voice for Latin text when no language says otherwise: the secondary voice, or the
+        // primary voice itself when it is a voice of another language
+        let defaultLatin = primaryIsArabic ? secondary : primary
+        var latin = defaultLatin
         // Text marked with a language Fasih has a voice for (what is typed on an English
         // keyboard, a page in French) is read in that language, its numbers too; otherwise
-        // the script decides, and the language of a long Latin run is recognized.
-        var foreign = false
-        if let l = sequence.language, let v = voiceForLanguage(l, options: options) { latin = v; foreign = true }
+        // the script decides, and the language of a long Latin run is recognized. An utterance
+        // for a voice of another language is in that language throughout.
+        var foreign = !primaryIsArabic
+        /// The voice for Latin text from a language the system marked (xml:lang).
+        func setLanguage(_ l: String?) {
+            if let v = voiceForLanguage(l, options: options, preferring: primaryIsArabic ? nil : primary) {
+                latin = v
+                foreign = true
+            } else {
+                // an explicit language without a voice of its own, and Arabic: the script decides,
+                // and a voice of another language keeps reading the Latin text in its language
+                latin = defaultLatin
+                foreign = !primaryIsArabic && Self.languageCode(l) != "ar"
+            }
+        }
+        if let l = sequence.language { setLanguage(l) }
         // 2.1: a bilingual voice (language ArabicEnglish, listed as ar_EN) reads English itself, in the same breath
         let bilingual = isBilingual(primary)
         // 2.1: Khaled holds the l of a lone أَلِف so long that it is heard as «اللف» (`lone_alif_tanween`)
-        let loneAlifTanween = primary.lowercased().hasPrefix("khaled")
+        let loneAlifTanween = arabicVoice.lowercased().hasPrefix("khaled")
         func pipelineOptions() -> ArabicPipeline.Options {
             var o = options.pipeline
             o.loneAlifTanween = loneAlifTanween
@@ -286,7 +346,36 @@ public final class SpeechEngine: @unchecked Sendable {
         }
         func say(_ voice: String, _ items: [SpeechItem], final: Bool) {
             if cancel.isCancelled { return }
+            var items = items
+            if isArabicVoice(voice) { items = withoutDigits(items) }
             speakMessage(voice: voice, items: Self.messageItems(items), final: final, params: params, player: player)
+        }
+        /// An Arabic voice is never given digits: RHVoice's Arabic language has no number rules
+        /// (the pipeline says numbers in words) and a 0 sent it into a search that never ended,
+        /// which held the engine and every request after it. Numbers that still reach one (a voice
+        /// that cannot read them otherwise) are said in Arabic words; in spelling, as Arabic-Indic
+        /// digits, which it names.
+        func withoutDigits(_ items: [SpeechItem]) -> [SpeechItem] {
+            var spelling = false
+            var arabicNumbers = options.pipeline
+            arabicNumbers.mixedPriority = .arabic
+            return items.map { item in
+                switch item {
+                case .characterMode(let on):
+                    spelling = on
+                    return item
+                case .text(let t) where t.unicodeScalars.contains(where: Self.isASCIIDigit):
+                    if spelling { return .text(Self.arabicIndicDigits(t)) }
+                    let said = Self.splitNumbers(t).map { piece -> String in
+                        guard piece.isNumber else { return piece.text }
+                        let words = pipeline.process(piece.text, diacritize: true, options: arabicNumbers, isCancelled: nil)
+                        return " " + Self.arabicIndicDigits(words) + " "
+                    }
+                    return .text(said.joined())
+                default:
+                    return item
+                }
+            }
         }
 
         // The pause the engine makes before the next message (ClausePause): between two
@@ -361,17 +450,17 @@ public final class SpeechEngine: @unchecked Sendable {
                     // 2.1: spelling a Latin letter with a bilingual voice sent the engine into seconds of work and
                     // said nothing: its language has no Latin letter names. Each letter is named in English and
                     // read as a word, then character mode resumes.
-                    emit(primary, .characterMode(false))
-                    emit(primary, .text(Segmentation.englishLetters(chunk)))
-                    emit(primary, .characterMode(true))
+                    emit(arabicVoice, .characterMode(false))
+                    emit(arabicVoice, .text(Segmentation.englishLetters(chunk)))
+                    emit(arabicVoice, .characterMode(true))
                     return
                 }
-                emit(bilingual || v.isEmpty ? primary : v, .text(chunk))
+                emit(bilingual || v.isEmpty ? arabicVoice : v, .text(chunk))
             } else if bilingual {
                 // its own English lexicon (no homograph keys); numbers spelled in English
-                emit(primary, .text(Segmentation.enBilingual(chunk)))
+                emit(arabicVoice, .text(Segmentation.enBilingual(chunk)))
             } else if v.isEmpty {
-                emit(primary, .text(LatinTransliteration.toArabic(chunk)))
+                emit(arabicVoice, .text(LatinTransliteration.toArabic(chunk)))
             } else if fr {
                 emit(v, .text(Segmentation.fr(chunk)))
             } else if (languages[v] ?? "").lowercased().hasPrefix("en") {
@@ -383,11 +472,26 @@ public final class SpeechEngine: @unchecked Sendable {
             }
         }
         func emitRuns(_ text: String) {
+            // numbers the pipeline left as digits, for the voice of the Latin text to read: with
+            // "Numbers are also read by the secondary voice", and in text in another language
+            let numbersToLatin = foreign || options.pipeline.mixedPriority == .secondary
             for run in Segmentation.splitByScript(text) {
                 // in text marked with another language, digits and symbols with no Arabic
                 // letter beside them are that language's too ("25%" typed on an English keyboard)
                 let arabic = run.isArabic && (!foreign || run.text.unicodeScalars.contains { Self.isArabicLetter($0) })
-                if arabic { emit(primary, .text(run.text)) } else { emitLatin(run.text, spelling: charMode) }
+                if !arabic {
+                    emitLatin(run.text, spelling: charMode)
+                } else if numbersToLatin && !charMode && run.text.unicodeScalars.contains(where: Self.isDigit) {
+                    // a number between Arabic words ("الساعة 10:45 مساءً") stays with its script
+                    // run: it goes to the Latin voice, which reads it (never the Arabic voice: see
+                    // `withoutDigits`)
+                    for piece in Self.splitNumbers(run.text) {
+                        if piece.isNumber { emitLatin(" " + Self.asciiDigits(piece.text) + " ", spelling: false) }
+                        else { emit(arabicVoice, .text(piece.text)) }
+                    }
+                } else {
+                    emit(arabicVoice, .text(run.text))
+                }
             }
         }
 
@@ -403,13 +507,7 @@ public final class SpeechEngine: @unchecked Sendable {
             case .language(let l):
                 // an explicit language picks the voice for Latin text when one of that language
                 // is installed; otherwise, and for Arabic, the script decides
-                if let v = voiceForLanguage(l, options: options) {
-                    latin = v
-                    foreign = true
-                } else {
-                    latin = secondary
-                    foreign = false
-                }
+                setLanguage(l)
                 continue
             case .text(let text) where !charMode && (text.pyLen > 300 || Segmentation.sentences(text).count > 1):
                 // a long text is prepared and spoken sentence by sentence: speech starts after
@@ -429,15 +527,15 @@ public final class SpeechEngine: @unchecked Sendable {
                 var names: [String] = []
                 func sayNames() {
                     guard !names.isEmpty else { return }
-                    emit(primary, .characterMode(false))
-                    emit(primary, .text(" " + names.joined(separator: " ") + " "))
-                    emit(primary, .characterMode(true))
+                    emit(arabicVoice, .characterMode(false))
+                    emit(arabicVoice, .text(" " + names.joined(separator: " ") + " "))
+                    emit(arabicVoice, .characterMode(true))
                     names = []
                 }
                 /// Words said by the Latin voice (a bilingual voice: itself) in the middle of spelling.
                 func sayWordsInLatin(_ words: String) {
                     sayNames()
-                    let voice = bilingual || latin.isEmpty ? primary : latin
+                    let voice = bilingual || latin.isEmpty ? arabicVoice : latin
                     emit(voice, .characterMode(false))
                     emitLatin(" " + words + " ", spelling: false)
                     emit(voice, .characterMode(true))
@@ -503,6 +601,55 @@ public final class SpeechEngine: @unchecked Sendable {
         if let v = curVoice, hasText(curItems) || curItems.contains(where: { !$0.isText }) {
             say(v, curItems, final: true)
         }
+    }
+
+    // MARK: - numbers
+
+    static func isASCIIDigit(_ c: Unicode.Scalar) -> Bool { ("0"..."9").contains(c) }
+    static func isArabicIndicDigit(_ c: Unicode.Scalar) -> Bool { (0x0660...0x0669).contains(c.value) || (0x06F0...0x06F9).contains(c.value) }
+    static func isDigit(_ c: Unicode.Scalar) -> Bool { isASCIIDigit(c) || isArabicIndicDigit(c) }
+
+    /// The numbers of a text apart from the rest: a run of digits with the separators inside it
+    /// (10:45, 3.5, 1,000, 1/2) and a percent sign after it, as the pipeline keeps them
+    /// (`ArabicPipeline.numberRun`).
+    static func splitNumbers(_ text: String) -> [(isNumber: Bool, text: String)] {
+        let sc = Array(text.unicodeScalars)
+        var out: [(Bool, String)] = []
+        var rest = String.UnicodeScalarView()
+        var i = 0
+        while i < sc.count {
+            guard isDigit(sc[i]) else { rest.append(sc[i]); i += 1; continue }
+            var j = i
+            while j < sc.count {
+                if isDigit(sc[j]) { j += 1; continue }
+                if ".,:/".unicodeScalars.contains(sc[j]), j + 1 < sc.count, isDigit(sc[j + 1]) { j += 2; continue }
+                break
+            }
+            if j < sc.count && (sc[j] == "%" || sc[j] == "\u{066A}") { j += 1 }
+            if !rest.isEmpty { out.append((false, String(rest))); rest = String.UnicodeScalarView() }
+            var number = String.UnicodeScalarView()
+            number.append(contentsOf: sc[i..<j])
+            out.append((true, String(number)))
+            i = j
+        }
+        if !rest.isEmpty { out.append((false, String(rest))) }
+        return out
+    }
+
+    /// Arabic-Indic digits as ASCII digits, for a Latin voice.
+    static func asciiDigits(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.unicodeScalars.map { c in
+            if (0x0660...0x0669).contains(c.value) { return Unicode.Scalar(c.value - 0x0660 + 0x30)! }
+            if (0x06F0...0x06F9).contains(c.value) { return Unicode.Scalar(c.value - 0x06F0 + 0x30)! }
+            return c
+        }))
+    }
+
+    /// ASCII digits as Arabic-Indic digits, which RHVoice's Arabic language names one by one.
+    static func arabicIndicDigits(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.unicodeScalars.map { c in
+            isASCIIDigit(c) ? Unicode.Scalar(c.value - 0x30 + 0x0660)! : c
+        }))
     }
 
     /// A bilingual voice: its language is ArabicEnglish, which RHVoice lists as ar_EN (the
@@ -715,9 +862,35 @@ private final class NullSink: SpeechSink {
     func mark(_ name: String) {}
 }
 
+/// The volume of the finished audio, as Apple's own voices set theirs: AVSpeechUtterance's volume
+/// (0...1), which the system sends to a voice in its SSML as amplitude in decibels
+/// (`<prosody volume="-6.02dB">` for 0.5), is heard on a scale of 24 dB, `24 × (volume − 1)`
+/// dB, and 1% or less is silence. Measured on Majed (Arabic) and Samantha (English) alike, from
+/// 100% to 2%: 0.9 → −2.4 dB, 0.5 → −12 dB, 0.2 → −19.2 dB, 0.02 → −23.5 dB, 0.01 → silent.
+/// A Fasih voice then sounds as loud as Apple's at every volume, which matters when VoiceOver
+/// moves between them as the language changes. (Following the SSML amplitude literally, as
+/// RHVoice did, halved the volume for "50%", which is heard as hardly softer, and RHVoice
+/// stopped at a quarter: below 25% the voice got no softer at all.)
+public enum OutputVolume {
+    /// Apple's range: what the lowest volume still heard is below full volume.
+    public static let rangeDB = 24.0
+    /// At or below this the voice is silent (Apple's voices are silent at 1%, heard at 2%).
+    public static let silentBelow = 0.015
+
+    /// The factor the samples are multiplied by for a volume of 0...1.
+    public static func gain(forVolume v: Double) -> Float {
+        guard v.isFinite else { return 1 }
+        if v >= 1 { return 1 }
+        if v < silentBelow { return 0 }
+        return Float(pow(10, rangeDB * (v - 1) / 20))
+    }
+}
+
 /// The driver's `AudioPlayer` for one utterance: the silence gate, the output stage, and
 /// the order in which audio and bookmarks reach the sink.
 final class Player {
+    /// The utterance's volume (`OutputVolume`), applied to the audio last.
+    var gain: Float = 1
     let sink: SpeechSink
     let cancel: CancelToken
     let output = OutputStage(gainDB: 6.0)
@@ -741,6 +914,13 @@ final class Player {
         resampler = rate == outputRate ? nil : Resampler(from: rate, to: outputRate)
     }
 
+    /// The samples at the utterance's volume.
+    private func applyingGain(_ s: [Int16]) -> [Int16] {
+        if gain == 1 || s.isEmpty { return s }
+        if gain == 0 { return [Int16](repeating: 0, count: s.count) }
+        return s.map { Int16(clamping: Int((Float($0) * gain).rounded())) }
+    }
+
     /// `on_new_message`.
     func newMessage(final: Bool) {
         gate.newMessage(final: final)
@@ -752,7 +932,7 @@ final class Player {
         guard !cancel.isCancelled else { return }
         var d = data
         if let r = resampler { d = r.process(d) }
-        let out = output.process(d)
+        let out = applyingGain(output.process(d))
         if !out.isEmpty {
             sink.write(out)
             written += out.count
@@ -808,7 +988,7 @@ final class Player {
         if let p = prev { doPlay(p + tail) }
         prev = nil
         if !cancel.isCancelled {
-            let rest = output.flush()
+            let rest = applyingGain(output.flush())
             if !rest.isEmpty {
                 sink.write(rest)
                 written += rest.count

@@ -4113,22 +4113,22 @@
         }
       }
     },
-    "When Detect Languages is on in VoiceOver Speech settings, VoiceOver reads other languages with its own voices. When it’s off, Fasih reads them.": {
+    "When Detect Languages is on in VoiceOver Speech settings, VoiceOver reads each language with the voice chosen for it in the rotor, Fasih’s voices included. When it’s off, Fasih reads other languages with the secondary voice.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "عند تشغيل «اكتشاف اللغات» في إعدادات النطق في التعليق الصوتي، يقرأ التعليق الصوتي اللغات الأخرى بأصواته الخاصة، وعند إيقافه يقرؤها فصيح."
+            "value": "عند تشغيل «اكتشاف اللغات» في إعدادات النطق في التعليق الصوتي، يقرأ التعليق الصوتي كل لغة بالصوت المختار لها في الدوَّار، ومنها أصوات فصيح. وعند إيقافه يقرأ فصيح اللغات الأخرى بالصوت الثانوي."
           }
         }
       }
     },
-    "When Detect Languages is on in VoiceOver, VoiceOver reads other languages with its own voices. When it’s off, Fasih reads them.": {
+    "When Detect Languages is on in VoiceOver, VoiceOver reads each language with the voice chosen for it, Fasih’s voices included. When it’s off, Fasih reads other languages with the secondary voice.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "عند تشغيل «اكتشاف اللغات» في التعليق الصوتي، يقرأ التعليق الصوتي اللغات الأخرى بأصواته الخاصة، وعند إيقافه يقرؤها فصيح."
+            "value": "عند تشغيل «اكتشاف اللغات» في التعليق الصوتي، يقرأ التعليق الصوتي كل لغة بالصوت المختار لها، ومنها أصوات فصيح. وعند إيقافه يقرأ فصيح اللغات الأخرى بالصوت الثانوي."
           }
         }
       }

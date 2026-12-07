@@ -51,9 +51,12 @@ Tools/              reference harness, golden generator, resource and icon scrip
 ```
 
 The extension is a speech-synthesis audio unit (`ausp`, extension point `com.apple.AudioUnit`).
-It lists Fasih's Arabic voices (primary language `ar-001`, Arabic (World), as Apple's Arabic
-voices, with the regional varieties as supported languages; VoiceOver's Detect Languages decides who reads other
-languages), turns the system's SSML
+It lists every voice under its own language, as Apple's voices are: the Arabic voices under
+`ar-001`, Arabic (World), with the regional varieties as supported languages; Bdl and Evan under
+English, Elise under French, and RHVoice's catalogue voices under theirs, so each can be chosen
+for its language in VoiceOver's rotor. VoiceOver's Detect Languages decides who reads other
+languages: with it on, the rotor voice of each language; with it off, Fasih's secondary voice
+inside the same utterance. It turns the system's SSML
 into NVDA-style speech commands, runs the driver logic, and hands 24 kHz audio to the system,
 waiting for real samples rather than padding silence, and reporting SSML marks.
 
@@ -74,6 +77,7 @@ the App Group is `group.com.abdulmajeedalmarzoqi.fasih`. On the Mac, the app mus
 swift test                          # everything (FasihKit package)
 swift test --filter PipelineTests   # the text pipeline against the original Python
 swift test -c release --filter EngineTests   # end to end, with timings; WAVs in .build-wav/
+swift test -c release --filter StressTests   # long texts and numbers, fast navigation, under load
 ```
 
 The golden files in `Tests/Golden` come from Fasih's original Python, run outside NVDA by

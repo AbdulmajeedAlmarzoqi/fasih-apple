@@ -1,5 +1,6 @@
 @testable import FasihEngine
 @testable import FasihKit
+import AVFAudio
 import Foundation
 import XCTest
 
@@ -48,17 +49,88 @@ final class LanguageTests: XCTestCase {
         XCTAssertTrue(short.contains { $0.hasPrefix("Bdl:") }, "\(short)")
     }
 
-    /// Fasih's voices are Arabic voices only, so VoiceOver's Detect Languages decides who
-    /// reads other languages: a language a voice listed would be one VoiceOver never switched
-    /// away from.
+    /// Each voice is filed under its own language, as Apple's are, and reads no other without
+    /// the system switching voice: VoiceOver's Detect Languages then decides who reads other
+    /// languages (a language a voice listed would be one VoiceOver never switched away from).
     func testDeclaredLanguages() throws {
         let voices = SystemVoices.providerVoices()
-        XCTAssertFalse(voices.isEmpty)
-        for v in voices {
+        let library = VoiceLibrary.shared
+        XCTAssertEqual(voices.count, library.allVoices.count + library.installedCatalogVoices.filter { $0.languageCode != nil }.count)
+        func voice(_ id: String) throws -> AVSpeechSynthesisProviderVoice {
+            try XCTUnwrap(voices.first { $0.identifier == SystemVoices.prefix + id }, id)
+        }
+        for id in ["aseel", "riad"] {
             // listed under Arabic (World), as Apple's Arabic voices, and reading every variety
+            let v = try voice(id)
             XCTAssertEqual(v.primaryLanguages, ["ar-001"])
             XCTAssertTrue(v.supportedLanguages.contains("ar-SA"))
-            XCTAssertTrue((v.primaryLanguages + v.supportedLanguages).allSatisfy { $0.hasPrefix("ar") }, "\(v.supportedLanguages)")
+            XCTAssertTrue(v.supportedLanguages.allSatisfy { $0.hasPrefix("ar") }, "\(v.supportedLanguages)")
         }
+        let bdl = try voice("bdl")
+        XCTAssertEqual(bdl.primaryLanguages, ["en-US"])
+        XCTAssertTrue(bdl.supportedLanguages.contains("en-GB") && bdl.supportedLanguages.allSatisfy { $0.hasPrefix("en") })
+        let elise = try voice("elise")
+        XCTAssertEqual(elise.primaryLanguages, ["fr-FR"])
+        XCTAssertTrue(elise.supportedLanguages.allSatisfy { $0.hasPrefix("fr") })
+        XCTAssertEqual(elise.gender, .female)
+        // the engine finds the voice a request names
+        XCTAssertEqual(SystemVoices.engineVoice(forIdentifier: "com.abdulmajeedalmarzoqi.fasih.synth." + bdl.identifier), "Bdl")
+        XCTAssertEqual(SystemVoices.engineVoice(forIdentifier: "com.abdulmajeedalmarzoqi.fasih.synth." + SystemVoices.prefix + "aseel"), "Aseel")
+        XCTAssertNil(SystemVoices.engineVoice(forIdentifier: "com.apple.voice.compact.en-US.Samantha"))
+    }
+
+    /// The languages of RHVoice's catalogue voices and of British English: the region the voice
+    /// names, else the one the language is most used in.
+    func testLanguagesOfOtherVoices() {
+        XCTAssertEqual(SystemVoices.languages(code: "ru", region: nil).primary, "ru-RU")
+        XCTAssertEqual(SystemVoices.languages(code: "pt", region: nil).primary, "pt-BR")
+        XCTAssertEqual(SystemVoices.languages(code: "uk", region: nil).primary, "uk-UA")
+        XCTAssertEqual(SystemVoices.languages(code: "en", region: "GB").primary, "en-GB")
+        XCTAssertEqual(SystemVoices.languages(code: "ru", region: nil).supported, ["ru-RU", "ru"])
+        XCTAssertEqual(VoiceLibrary.region(fromCountry: "GB-GBR"), "GB")
+        XCTAssertEqual(VoiceLibrary.region(fromCountry: "USA"), "US")
+        XCTAssertEqual(VoiceLibrary.region(fromCountry: "RU"), "RU")
+        XCTAssertNil(VoiceLibrary.region(fromCountry: nil))
+    }
+
+    /// Detect Languages on, and Bdl (Fasih) chosen for English in the rotor: VoiceOver sends Bdl
+    /// the English, which it reads all of, its numbers and symbols too; Arabic that still reaches
+    /// it goes to the user's Arabic voice.
+    func testEnglishVoiceChosenInTheRotor() throws {
+        let english = try input.messages("Battery 25%, Wi-Fi on", primary: "Bdl")
+        XCTAssertFalse(english.isEmpty)
+        XCTAssertTrue(english.allSatisfy { $0.hasPrefix("Bdl:") }, "\(english)")
+        let tagged = try input.messages("", language: #"<speak xml:lang="en-US">Page 3 of 10</speak>"#, primary: "Bdl")
+        XCTAssertTrue(tagged.allSatisfy { $0.hasPrefix("Bdl:") }, "\(tagged)")
+        let spelled = try input.messages(#"<say-as interpret-as="characters">a</say-as>"#, primary: "Bdl")
+        XCTAssertTrue(spelled.allSatisfy { $0.hasPrefix("Bdl:") }, "\(spelled)")
+        let mixed = try input.messages("Open مرحبا بكم now", primary: "Bdl")
+        XCTAssertTrue(mixed.contains { $0.hasPrefix("Aseel:") && $0.contains("مَرْحَبًا") }, "\(mixed)")
+        XCTAssertTrue(mixed.contains { $0.hasPrefix("Bdl:") && $0.contains("Open") }, "\(mixed)")
+        // Arabic marked as Arabic: its digits are Arabic too
+        let arabic = try input.messages("", language: #"<speak xml:lang="en-US"><lang xml:lang="ar-SA">2</lang></speak>"#, primary: "Bdl")
+        XCTAssertTrue(arabic.contains { $0.hasPrefix("Aseel:") && $0.contains("اثْنَان") }, "\(arabic)")
+        // spelling an Arabic letter
+        let letter = try input.messages(#"<say-as interpret-as="characters">ب</say-as>"#, primary: "Bdl")
+        XCTAssertTrue(letter.contains { $0.hasPrefix("Aseel:") && $0.contains("بَاء") }, "\(letter)")
+    }
+
+    /// Elise chosen for French: French text, an English word in it included, stays with her
+    /// (the voice the system chose reads the Latin text), and her letter names are French.
+    func testFrenchVoiceChosenInTheRotor() throws {
+        let french = try input.messages("Les amis sont arrivés à 8 heures.", primary: "Elise")
+        XCTAssertFalse(french.isEmpty)
+        XCTAssertTrue(french.allSatisfy { $0.hasPrefix("Elise:") }, "\(french)")
+        let spelled = try input.messages(#"<say-as interpret-as="characters">e</say-as>"#, primary: "Elise")
+        XCTAssertTrue(spelled.allSatisfy { $0.hasPrefix("Elise:") }, "\(spelled)")
+    }
+
+    /// A voice the engine does not have (removed after VoiceOver chose it) is read by the
+    /// Arabic voice, as before.
+    func testUnknownVoiceFallsBackToArabic() throws {
+        let engine = try XCTUnwrap(SynthesisHost.shared.currentEngine(settings: FasihSettings()))
+        XCTAssertEqual(SynthesisHost.resolve("Nobody", in: engine), "Aseel")
+        XCTAssertEqual(SynthesisHost.resolve("Bdl", in: engine), "Bdl")
+        XCTAssertEqual(SynthesisHost.resolve("Riad", in: engine), "Riad")
     }
 }

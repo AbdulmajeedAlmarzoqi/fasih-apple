@@ -403,7 +403,9 @@ final class VoiceStore {
                 phases[key] = nil
                 downloads[key] = nil
                 refreshInstalled()
-                revision += 1   // the system's voices do not change: a catalog voice is a secondary voice
+                revision += 1
+                // a catalogue voice is also a system voice of its language (VoiceOver's rotor)
+                AVSpeechSynthesisProviderVoice.updateSpeechVoices()
                 announce(String(localized: "\(voice.name) is ready to use. You can now choose it as the secondary voice."))
             } catch {
                 downloads[key] = nil
@@ -422,6 +424,7 @@ final class VoiceStore {
         if settings.secondaryVoice == voice.voiceName { settings.secondaryVoice = nil }
         refreshInstalled()
         revision += 1
+        AVSpeechSynthesisProviderVoice.updateSpeechVoices()
         if announcing { announce(String(localized: "\(voice.voiceName) was deleted.")) }
     }
 
@@ -564,10 +567,6 @@ extension VoicePack {
 }
 
 extension CatalogVoiceInfo {
-    /// The folder name and the key of its download (`VoiceStore.catalogKey`).
-    var key: String { "\(languageID)-\(voiceID)" }
-    /// The language's ISO 639-1 code, from its English name.
-    var languageCode: String? { VoiceLibrary.code(forLanguageName: languageName) }
     /// The language's name in the interface language.
     var languageDisplayName: String {
         languageCode.flatMap { Locale.current.localizedString(forLanguageCode: $0) } ?? languageName

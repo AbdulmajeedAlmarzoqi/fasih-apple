@@ -11,7 +11,7 @@ final class VoiceOverInputTests: XCTestCase {
 
     /// The engine messages for `ssml` (the inside of `<speak>`, or `language`: a whole
     /// document), as "voice: text" with the SSML wrapper removed.
-    func messages(_ ssml: String, language document: String? = nil) throws -> [String] {
+    func messages(_ ssml: String, language document: String? = nil, primary: String = "Aseel") throws -> [String] {
         var out: [String] = []
         SpeechEngine.messageObserver = { voice, message in
             let body = message.replacingOccurrences(of: #"<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis">"#, with: "")
@@ -20,7 +20,9 @@ final class VoiceOverInputTests: XCTestCase {
         }
         defer { SpeechEngine.messageObserver = nil }
         let engine = try XCTUnwrap(SynthesisHost.shared.currentEngine(settings: FasihSettings()))
-        engine.speak(SSMLReader.read(document ?? ("<speak>" + ssml + "</speak>")), primary: "Aseel", options: SpeakOptions(),
+        var options = SpeakOptions()
+        options.arabicVoice = "Aseel"
+        engine.speak(SSMLReader.read(document ?? ("<speak>" + ssml + "</speak>")), primary: primary, options: options,
                      sink: EngineTests.Collect(), cancel: CancelToken())
         return out
     }
