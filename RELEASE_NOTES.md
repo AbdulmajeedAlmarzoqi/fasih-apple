@@ -1,5 +1,21 @@
 # Release Notes
 
+## Fasih 2.1.1 (9)
+
+This update makes Fasih's voices in every language available in the VoiceOver rotor, adjusts the speech volume the way Apple's voices do, and makes speech more reliable.
+
+### VoiceOver
+
+- Fasih’s English and French voices, and voices you download in other languages, are now available in the VoiceOver rotor under their own language
+- VoiceOver’s Detect Languages setting now decides who reads other languages: when it’s on, each language is read with the voice chosen for it in the rotor; when it’s off, Fasih reads them with its secondary voice, and bilingual voices read English themselves
+- Speech volume now changes the same way as Apple’s voices, all the way down
+
+### Performance and Reliability
+
+- Fixes an issue where speech could stop responding when reading certain numbers
+- Fixes brief interruptions in speech
+- Improves stability when moving quickly between items and when reading long text
+
 ## Fasih 2.1 (8)
 
 Fasih 2.1 introduces Rawi + Barq, a new diacritizer that makes fewer mistakes, more natural reading of Arabic, English and French, smoother premium voices, and support for bilingual voices. You can also install voices from a file, save voices, and manage several voices at once.

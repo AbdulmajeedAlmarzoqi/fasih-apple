@@ -70,6 +70,30 @@ The name and subtitle are searched already, so their words are left out.
 - English: TTS,text to speech,tashkeel,harakat,diacritization,Quran,screen reader,accessibility,blind
 - Arabic: تشكيل,نطق,تحويل النص إلى كلام,حركات,قارئ الشاشة,تسهيلات الاستخدام,القرآن,مكفوفين,قراءة
 
+## What's New in 2.1.1
+
+- English:
+
+  This update includes the following improvements and bug fixes:
+
+  • Fasih’s English and French voices, and voices you download in other languages, are now available in the VoiceOver rotor under their own language
+  • VoiceOver’s Detect Languages setting now decides who reads other languages: when it’s on, each language is read with the voice chosen for it in the rotor; when it’s off, Fasih reads them with its secondary voice, and bilingual voices read English themselves
+  • Speech volume now changes the same way as Apple’s voices, all the way down
+  • Fixes an issue where speech could stop responding when reading certain numbers
+  • Fixes brief interruptions in speech
+  • Improves stability when moving quickly between items and when reading long text
+
+- Arabic:
+
+  يتضمن هذا التحديث التحسينات وإصلاحات الأخطاء التالية:
+
+  • أصبحت أصوات فصيح الإنجليزية والفرنسية، والأصوات التي تنزّلها بلغات أخرى، متاحة في دوّار التعليق الصوتي ضمن لغاتها
+  • أصبح إعداد «اكتشاف اللغات» في التعليق الصوتي يحدد من يقرأ اللغات الأخرى: عند تشغيله تُقرأ كل لغة بالصوت المختار لها في الدوّار، وعند إيقافه يقرؤها فصيح بالصوت الثانوي، وتقرأ الأصوات ثنائية اللغة الإنجليزية بنفسها
+  • أصبح مستوى صوت النطق يتغيّر بالطريقة نفسها التي تتغيّر بها أصوات Apple، حتى أدنى المستويات
+  • يعالج مشكلة قد تؤدي إلى توقّف النطق عن الاستجابة عند قراءة بعض الأرقام
+  • يعالج انقطاعات قصيرة في النطق
+  • يحسّن ثبات النطق عند التنقل السريع بين العناصر وعند قراءة النصوص الطويلة
+
 ## Notes for App Review
 
 Fasih adds Arabic system voices through an AVSpeechSynthesisProviderAudioUnit speech-synthesis extension (bundled with the app on iPhone, iPad and Mac). No account or sign-in is needed.
