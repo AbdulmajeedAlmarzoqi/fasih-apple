@@ -27,6 +27,7 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `rhvoice/patches/fasih-apple-unit-pool.patch` | This project's copy of `unit/build_engine.sh`'s edit of `hts_engine_pool.hpp`: a voice folder with `units.bin` gets the unit-selection engine |
 | `rhvoice/patches/fasih-apple-compact-fst.patch` | This project's compact storage of the languages' FSTs, applied last (see below) |
 | `port/us_vocoder_none.cpp` | This project's stand-in for Fasih's `us_vocoder.cpp` (see below) |
+| `rhvoice/patches/fasih-apple-mapped-units.patch`, `port/FasihUnits.cpp`, `port/FasihUnits.h` | This project's mapped unit table for premium voices, applied to the unit-selection engine once placed (see below) |
 
 Premium voices' recordings are Opus packets, decoded by libopus 1.5.2 (`Sources/COpus`, built with
 `FASIH_US_OPUS`).
@@ -49,6 +50,21 @@ and two tclap fixes (tclap is not vendored: only RHVoice's command-line tools us
   Its optional neural smoothing (`us_vocoder.cpp`) loads ONNX Runtime and a Vocos model at run time, which an app
   must not do, and no published voice uses it (`vocoder 0`, no `mel.bin`): `port/us_vocoder_none.cpp` stands in,
   so the engine speaks the recordings themselves, as Fasih does without its vocoder.
+- `fasih-apple-mapped-units.patch` (premium voices): the unit-selection engine read `units.bin` into memory and built
+  from it, at every load, the unit table (120 bytes a unit), its candidate indexes with a copy of each unit's context,
+  the pitch marks (16 bits a mark in `marks.bin`, 32 in memory) and the recordings' packet offsets. For Bassam Premium
+  (1,048,626 units, 13.7 hours) that was about 225 MB written in the speech extension, whose iOS limit is about 375 MB:
+  the system ended it at that limit, or under memory pressure. The app now writes all of it once, at install, to
+  `units.map` beside the voice (`fasih_units_write_map`, port/FasihUnits.h; `UnitTable.writeMap`), in the device's
+  layout and aligned, and the engine maps it read-only (`voice::load_map`) when its stamp (the sizes and times of
+  `units.bin`, `marks.bin`, `audio.opa`, `avoid.txt` and the voice's text files, and the table's layout) matches;
+  otherwise it builds them in memory as before. The indexes are now flat (sorted keys, each list in its own order,
+  its contexts beside it), in memory or mapped alike, so the units chosen are the same: the audio of the test texts is
+  identical sample for sample (`PremiumMemoryTests`). Measured on macOS with Bassam Premium: the voice loads in
+  0.01 s instead of 0.16, and the process uses 64 MB after speaking instead of 284. Mapped pages are clean memory,
+  which the system does not count against the extension and can take back, and which the extension's processes
+  (VoiceOver's, Read & Speak's) share. The file is about 190 MB for that voice; saved voice packs leave it out. The
+  patch also unmaps an Opus voice's recordings when the voice is released (they stayed mapped).
 - `fasih-apple-compact-fst.patch`: RHVoice kept every state of a language's FSTs as an object with a vector of its own
   arcs, so a dictionary took about twice its file's size in memory. Fasih 2.1's English dictionary (`cmulex.fst`,
   1.8 → 14 MB) and French one (`g2p.fst`, 31 → 75 MB) would have added about 105 MB to the speech extension. Each part

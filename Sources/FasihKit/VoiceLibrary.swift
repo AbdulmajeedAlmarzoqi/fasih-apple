@@ -177,6 +177,34 @@ public final class VoiceLibrary: @unchecked Sendable {
         return nil
     }
 
+    /// When a premium voice's units.map was written ("-": none).
+    func unitMapStamp(of pack: VoicePack) -> String {
+        let map = paths.packs.appendingPathComponent(pack.id).appendingPathComponent("data/units.map")
+        guard let date = (try? FileManager.default.attributesOfItem(atPath: map.path))?[.modificationDate] as? Date else { return "-" }
+        return String(Int(date.timeIntervalSince1970))
+    }
+
+    /// Writes units.map for every installed premium voice that has none, or an outdated one (voices installed
+    /// before Fasih wrote it, or changed since): one after the other, in the app. Returns the voices written.
+    @discardableResult
+    public func prepareUnitMaps() -> [String] {
+        guard !FasihPaths.isExtension else { return [] }
+        var written: [String] = []
+        for p in installedPacks where p.isPremium {
+            let data = paths.packs.appendingPathComponent(p.id).appendingPathComponent("data")
+            guard !UnitTable.mapIsCurrent(in: data) else { continue }
+            let start = Date()
+            do {
+                try UnitTable.writeMap(in: data)
+                written.append(p.id)
+                Diagnostics.always("units.map written for \(p.id) in \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+            } catch {
+                Diagnostics.error("\(p.id): \(error.localizedDescription)")
+            }
+        }
+        return written
+    }
+
     /// Fasih voice packs installed from the app.
     public var installedPacks: [VoicePack] {
         let fm = FileManager.default
@@ -313,7 +341,10 @@ public final class VoiceLibrary: @unchecked Sendable {
     /// Changes whenever the engine must be created again (voices installed or removed,
     /// quality settings changed).
     public func generation(quality: VoiceQuality) -> String {
-        let packs = installedPacks.map { "\($0.id)@\($0.version)" }.joined(separator: ",")
+        // a premium voice's units.map, when the app writes it, makes the engine load the voice again from it
+        let packs = installedPacks.map { p in
+            "\(p.id)@\(p.version)" + (p.isPremium ? ":" + unitMapStamp(of: p) : "")
+        }.joined(separator: ",")
         let cat = installedCatalogVoices.map { "\($0.languageID)-\($0.voiceID)@\($0.version)" }.joined(separator: ",")
         return quality.stamp + "|" + packs + "|" + cat
     }

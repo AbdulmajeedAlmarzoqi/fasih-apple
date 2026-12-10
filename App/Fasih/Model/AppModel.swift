@@ -94,6 +94,8 @@ final class AppModel {
             + "voices \(VoiceLibrary.shared.allVoices.map(\.name).joined(separator: ", ")); \(ProcessMemory.summary)")
         SynthesisHost.shared.preload(voice: settings.voice)
         ExtensionRegistration.refreshAfterInstall()
+        // premium voices installed before Fasih mapped their unit tables get theirs now, once
+        Task.detached(priority: .utility) { VoiceLibrary.shared.prepareUnitMaps() }
         refreshEngineVoices()
     }
 

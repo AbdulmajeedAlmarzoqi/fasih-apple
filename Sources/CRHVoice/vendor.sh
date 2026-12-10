@@ -30,6 +30,9 @@ cp "$HERE/rhvoice/patches/fasih-apple-msd-bounds.patch" "$OWN_PATCH"
 # memory than the files instead of about twice them (Fasih 2.1's English and French dictionaries are much larger)
 FST_PATCH=$WORK/fasih-apple-compact-fst.patch
 cp "$HERE/rhvoice/patches/fasih-apple-compact-fst.patch" "$FST_PATCH"
+# this project's mapped unit table for premium voices (README.md): applied to the unit-selection engine once placed
+UNITS_PATCH=$WORK/fasih-apple-mapped-units.patch
+cp "$HERE/rhvoice/patches/fasih-apple-mapped-units.patch" "$UNITS_PATCH"
 VERSION=1.19.2   # getVersionFromGit("RHVOICE" "1.19.2") in RHVoice's CMakeLists.txt at $BASE
 
 # 1. RHVoice at the base commit, Fasih's patch, WORLD in src/core/world (BUILD-NOTES.md)
@@ -47,6 +50,7 @@ mkdir -p "$SRC/src/core/world"; cp -R "$FASIH/engine/world/." "$SRC/src/core/wor
 cp "$UNIT/us_core.hpp" "$UNIT/us_engine_impl.hpp" "$UNIT/us_vocoder.hpp" "$SRC/src/include/core/"
 cp "$UNIT/us_core.cpp" "$UNIT/us_engine_impl.cpp" "$SRC/src/core/"
 perl -pi -e 's|#include "us_core.hpp"|#include "core/us_core.hpp"|' "$SRC/src/core/us_core.cpp"
+(cd "$SRC" && git apply "$UNITS_PATCH")
 mkdir -p "$SRC/src/core/miniz"; cp "$UNIT/miniz/miniz.c" "$UNIT/miniz/miniz.h" "$SRC/src/core/miniz/"
 SONIC=$(git -C "$RHV" ls-tree "$BASE" external/libs/sonic | awk '{print $3}')
 mkdir -p "$SRC/src/third-party/sonic"
@@ -115,6 +119,7 @@ cat > "$HERE/include/module.modulemap" <<'EOF'
 module CRHVoice {
     header "RHVoice_common.h"
     header "RHVoice.h"
+    header "../port/FasihUnits.h"
     export *
 }
 EOF
@@ -126,7 +131,7 @@ cp -R "$S/third-party/utf8" "$S/third-party/rapidxml" "$S/third-party/sonic" "$H
 cp "$SRC/LICENSE.md" "$SRC/LICENSE_APPLE_APP_STORE.md" "$HERE/rhvoice/"
 cp "$SRC/licenses/gpl-2.0.txt" "$SRC/licenses/gpl-3.0.txt" "$HERE/rhvoice/licenses/"
 cp "$SRC/doc/en/License.md" "$HERE/rhvoice/doc/en/"
-cp "$PATCH" "$SKIP_PATCH" "$BI_PATCH" "$Q_PATCH" "$OWN_PATCH" "$POOL_PATCH" "$FST_PATCH" "$HERE/rhvoice/patches/"
+cp "$PATCH" "$SKIP_PATCH" "$BI_PATCH" "$Q_PATCH" "$OWN_PATCH" "$POOL_PATCH" "$FST_PATCH" "$UNITS_PATCH" "$HERE/rhvoice/patches/"
 cp "$FASIH/LICENSE" "$HERE/rhvoice/patches/LICENSE-Fasih-GPL-3.0.txt"
 while read -r f; do
   rel=${f#"$BOOST_FULL"/*/include/}

@@ -295,6 +295,9 @@ final class VoiceStore {
             guard fm.fileExists(atPath: data.appendingPathComponent("units.bin").path) else {
                 throw ZipArchive.ZipError.damaged("data/units.bin")
             }
+            // the table the speech extension maps instead of building in memory; without it the voice still
+            // speaks, built in memory as before
+            do { try UnitTable.writeMap(in: data) } catch { Diagnostics.error("\(pack.id): \(error.localizedDescription)") }
         } else if !fm.fileExists(atPath: staging.appendingPathComponent("variants/base.data").path) {
             throw ZipArchive.ZipError.damaged("variants/base.data")
         }

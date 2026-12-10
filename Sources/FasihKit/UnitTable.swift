@@ -1,3 +1,4 @@
+import CRHVoice
 import Foundation
 
 /// The unit table of a premium voice (`data/units.bin`, FSUV0003), which Fasih's packs carry in a
@@ -9,9 +10,11 @@ import Foundation
 public enum UnitTable {
     public enum UnitTableError: Error, LocalizedError {
         case damaged(String)
+        case mapNotWritten(String)
         public var errorDescription: String? {
             switch self {
             case .damaged(let f): return "The voice's unit table is damaged (\(f))."
+            case .mapNotWritten(let why): return "The voice's unit table could not be prepared (\(why))."
             }
         }
     }
@@ -119,5 +122,24 @@ public enum UnitTable {
             }
             return out
         }
+    }
+}
+
+extension UnitTable {
+    /// Writes `units.map` in a premium voice's data folder: the unit table, its indexes, the pitch marks and the
+    /// packet offsets, laid out as the engine uses them (`fasih_units_write_map`). The engine then maps it read-only
+    /// instead of building them in memory: about 190 MB for a 13-hour voice, which the system counted against the
+    /// speech extension's limit, become clean memory it does not count and can take back. For a moment it takes as
+    /// much memory as the voice did before: the app does it, never the extension.
+    public static func writeMap(in data: URL) throws {
+        var error = [CChar](repeating: 0, count: 512)
+        guard fasih_units_write_map(data.path, &error, UInt(error.count)) == 0 else {
+            throw UnitTableError.mapNotWritten(String(cString: error))
+        }
+    }
+
+    /// Whether the folder's `units.map` was made from its present files by this engine.
+    public static func mapIsCurrent(in data: URL) -> Bool {
+        fasih_units_map_is_current(data.path) == 1
     }
 }

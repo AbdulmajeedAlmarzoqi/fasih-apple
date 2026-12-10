@@ -37,7 +37,9 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
     private static let processStarted: Void = {
         Diagnostics.always("speech extension started: \(Diagnostics.versions); \(ProcessMemory.summary)")
         Diagnostics.log("settings: \(Diagnostics.settingsSummary(SettingsStore.shared.current))")
-        Diagnostics.watchMemoryPressure()
+        Diagnostics.watchMemoryPressure { event in
+            if event.contains(.critical) { SynthesisHost.shared.releaseEngine(reason: "critical memory pressure") }
+        }
     }()
 
     public override var outputBusses: AUAudioUnitBusArray { busses }

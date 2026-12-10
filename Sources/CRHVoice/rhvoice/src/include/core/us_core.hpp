@@ -16,6 +16,21 @@ namespace fasih_us
   constexpr int NC_MAX=24;
   float half_to_float(uint16_t h);
 
+  // A read-only run of values: in memory, or in a voice's mapped unit table (units.map)
+  template<class T> struct view
+  {
+    const T* p{nullptr}; size_t n{0};
+    view()=default;
+    view(const T* p_,size_t n_):p(p_),n(n_){}
+    explicit view(const std::vector<T>& v):p(v.data()),n(v.size()){}
+    const T& operator[](size_t i) const {return p[i];}
+    size_t size() const {return n;}
+    bool empty() const {return n==0;}
+    const T* data() const {return p;}
+    const T* begin() const {return p;}
+    const T* end() const {return p+n;}
+  };
+
   struct unit
   {
     uint16_t phone;
@@ -57,14 +72,22 @@ namespace fasih_us
   class voice
   {
   public:
-    explicit voice(const std::string& dir);
+    // use_map: read the unit table, its indexes, the pitch marks and the packet offsets from units.map when it is
+    // current (made by write_map), mapped read-only, instead of building them in memory
+    explicit voice(const std::string& dir,bool use_map=true);
+    // writes units.map: what the voice builds in memory at load, laid out as it is used, with the stamp of its sources
+    void write_map(const std::string& path) const;
+    static std::string map_stamp(const std::string& dir);
+    // whether dir's units.map was made from its present sources by this engine (without mapping it)
+    static bool map_current(const std::string& dir);
+    bool mapped() const {return umap!=nullptr;}
     int phone_id(const std::string& p) const;
     // label string -> target features; returns false for pauses
     bool parse_label(const std::string& lab, char utt_type, target& left, target& right) const;
-    const std::vector<unit>& units() const {return u;}
-    const std::vector<uint32_t>& candidates(int phone,int half,int neighbour) const;
+    view<unit> units() const {return u;}
+    view<uint32_t> candidates(int phone,int half,int neighbour) const;
     // the context bytes of a candidate list, contiguous (nctx per candidate), for fast scanning
-    const uint8_t* candidate_ctx(const std::vector<uint32_t>& pool) const;
+    const uint8_t* candidate_ctx(view<uint32_t> pool) const;
     int16_t sample(uint64_t pos) const;
     // samples [a,b) (global positions inside recording utt) as floats in [-1,1)
     void read(uint32_t utt,uint64_t a,uint64_t b,float* out) const;
@@ -94,6 +117,7 @@ namespace fasih_us
     ~voice();
   private:
     void load_units(const std::string& path);
+    bool load_map(const std::string& dir);
     void load_audio(const std::string& path);
     void load_layout(const std::string& path);
     void load_context(const std::string& path);
@@ -124,11 +148,13 @@ namespace fasih_us
     float creak_lf0{0};          // log F0 below which a unit counts as creaky (speaker's 10th percentile)// unvoiced stops: silent closure, safe place to cut for streaming   // -1 previous side, +1 next side, 0 other
     const float* predict(int t,const std::vector<std::string>& v,int half,char utt_type) const;
   private:
-    std::vector<uint32_t> mark_data;
-    std::vector<uint64_t> mark_off;
+    std::vector<uint32_t> mark_data_m; view<uint32_t> mark_data;
+    std::vector<uint64_t> mark_off_m; view<uint64_t> mark_off;
 
     int sr{24000}, jd{13}, nc{0};
-    std::vector<unit> u;
+    std::vector<unit> u_mem; view<unit> u;
+    // the mapped unit table (units.map), when there is one
+    const unsigned char* umap{nullptr}; size_t umap_size{0};
     std::vector<std::pair<uint64_t,uint32_t>> utts;
   public:
     std::vector<float> utt_pace, utt_lf0;   // log phones per second, log median F0
@@ -141,10 +167,22 @@ namespace fasih_us
     std::vector<ctxdef> ctxdefs;
     int f_name{-1}, f_prev{-1}, f_next{-1};
     int k_prev{-1}, k_next{-1}, pau_prev{-1}, pau_next{-1};
-    std::unordered_map<uint64_t,std::vector<uint32_t>> index;      // phone,half,neighbour
-    std::unordered_map<uint64_t,std::vector<uint32_t>> index_wide; // phone,half (sampled)
-    std::vector<uint32_t> empty;
-    std::unordered_map<const std::vector<uint32_t>*,std::vector<uint8_t>> pool_ctx;
+    // candidate lists by key, flat: sorted keys, where each key's list starts and how long it is, the unit ids of all
+    // lists one after the other, and the units' context bytes in the same order (nctx per id)
+    struct flat_index
+    {
+      std::vector<uint64_t> keys_m; std::vector<uint32_t> start_m, count_m, ids_m; std::vector<uint8_t> ctx_m;
+      view<uint64_t> keys; view<uint32_t> start, count, ids; view<uint8_t> ctx;
+      void use_memory(){keys=view<uint64_t>(keys_m); start=view<uint32_t>(start_m); count=view<uint32_t>(count_m); ids=view<uint32_t>(ids_m); ctx=view<uint8_t>(ctx_m);}
+      view<uint32_t> find(uint64_t key) const;
+      const uint8_t* ctx_of(view<uint32_t> pool,int nc) const
+      {
+        if(ids.empty()||pool.data()<ids.data()||pool.data()>=ids.data()+ids.size()) return nullptr;
+        return ctx.data()+size_t(pool.data()-ids.data())*size_t(nc);
+      }
+    };
+    flat_index index;      // phone,half,neighbour
+    flat_index index_wide; // phone,half (sampled)
     weights w;
     // audio: memory-mapped or read into memory
     const int16_t* pcm{nullptr};
@@ -158,7 +196,7 @@ namespace fasih_us
     uint32_t opa_frame{480}, opa_la{0};
     struct opa_utt{uint64_t off; uint32_t frames, samples; uint64_t first_off;};
     int opa_version{1};
-    std::vector<uint32_t> opa_offs;   // compact audio: packet offsets rebuilt at load
+    std::vector<uint32_t> opa_offs_m; view<uint32_t> opa_offs;   // compact audio: packet offsets rebuilt at load
     std::vector<opa_utt> opa_utts;
   };
 

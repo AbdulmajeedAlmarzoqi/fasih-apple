@@ -74,10 +74,12 @@ public final class SynthesisHost: @unchecked Sendable {
             log.notice("preload: \(settings.pipelineOptions.diacritizer.rawValue) warmed, footprint \(ProcessMemory.footprintMB) MB")
             guard let engine = self.currentEngine(settings: settings) else { return }
             let primary = Self.resolve(voice ?? settings.voice, in: engine)
-            let arabic = Self.resolve(settings.voice, in: engine)
             let secondary = engine.secondaryVoice(settings.speakOptions(forSystem: true))
-            // the voice about to speak, the Arabic voice when that one is a voice of another
-            // language, and the secondary voice
+            // the voice about to speak and the secondary voice; the app's Arabic voice only when the
+            // voice about to speak is one of another language (it reads the Arabic then). Warming it
+            // beside an Arabic voice loaded a second voice for nothing: two premium voices (VoiceOver's
+            // and the app's) took the extension past its memory limit
+            let arabic = engine.isArabicVoice(primary) ? "" : Self.resolve(settings.voice, in: engine)
             var names: [String] = []
             for v in [primary, arabic, secondary] where !v.isEmpty && !names.contains(v) { names.append(v) }
             engine.warm(names)
@@ -132,6 +134,21 @@ public final class SynthesisHost: @unchecked Sendable {
             completion(!token.isCancelled)
         }
         return token
+    }
+
+    /// Under critical memory pressure: lets the engine (its voices and their models) go once the request being
+    /// spoken ends, so the system need not end the extension; the next request loads it again, which a premium
+    /// voice's mapped unit table makes quick. ("Responding to low-memory warnings": release what can be recreated.)
+    public func releaseEngine(reason: String) {
+        queue.async {
+            self.stateLock.lock()
+            let had = self.engine != nil
+            self.engine = nil
+            self.generation = ""
+            self.stateLock.unlock()
+            self.preloaded = nil
+            if had { Diagnostics.always("engine released (\(reason)): \(ProcessMemory.summary)") }
+        }
     }
 
     /// Stops what is being spoken.

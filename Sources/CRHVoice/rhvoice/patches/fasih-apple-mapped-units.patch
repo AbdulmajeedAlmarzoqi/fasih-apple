@@ -1,0 +1,534 @@
+diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
+index c4975bb..071b209 100644
+--- a/src/core/us_core.cpp
++++ b/src/core/us_core.cpp
+@@ -99,7 +99,7 @@ namespace fasih_us
+   }
+   float half_to_float(uint16_t h){ return halves().t[h]; }
+ 
+-  voice::voice(const std::string& dir)
++  voice::voice(const std::string& dir,bool use_map)
+   {
+     for(int i=0;i<NC_MAX;++i) w.ctx[i]=0;
+     load_layout(join_path(dir,"layout.txt"));
+@@ -108,7 +108,9 @@ namespace fasih_us
+       while(std::getline(f,l)){ if(!l.empty()&&l.back()=='\r') l.pop_back(); if(l.empty()) continue; phone_ids[l]=phones.size(); phones.push_back(l);}
+     }
+     load_context(join_path(dir,"context.txt"));
+-    load_units(join_path(dir,"units.bin"));
++    // units.map, when current, holds what the rest of this constructor builds from units.bin, marks.bin and avoid.txt
++    const bool mapped_table=use_map&&load_map(dir);
++    if(!mapped_table) load_units(join_path(dir,"units.bin"));
+     bool mel=bool(std::ifstream(join_path(dir,"mel.bin"),std::ios::binary));
+ #ifdef FASIH_US_OPUS
+     {
+@@ -122,12 +124,14 @@ namespace fasih_us
+       { try { load_audio(join_path(dir,opus?"audio.opa":"audio.pcm")); } catch(...) { if(!mel) throw; } }
+     for(auto& x: utts) n_samples=std::max<uint64_t>(n_samples,x.first+x.second);
+     try{ load_weights(join_path(dir,"weights.txt")); } catch(...) {}
+-    try{ load_marks(join_path(dir,"marks.bin")); } catch(...) {mark_off.clear();}
++    if(!mapped_table)
++      try{ load_marks(join_path(dir,"marks.bin")); } catch(...) {mark_off_m.clear(); mark_data_m.clear(); mark_off={}; mark_data={};}
+     try{ load_models(join_path(dir,"models.bin")); } catch(...) {trees.clear(); questions.clear();}
+     try{ load_phonesim(join_path(dir,"phonesim.txt")); } catch(...) {sim.clear();}
+     // 2.1: avoid.txt lists stretches of the recordings never to use, one per line: recording number, start and end
+     // in seconds. For words the speaker said differently from their spelling, such as a foreign name or loanword
+     // (Haytham's "argan" written with ghayn but said with g); the voice's recordings and models stay untouched.
++    if(!mapped_table)
+     {
+       std::ifstream af(join_path(dir,"avoid.txt")); std::string l;
+       while(std::getline(af,l))
+@@ -135,10 +139,10 @@ namespace fasih_us
+           std::istringstream is(l); uint32_t ut; double a0,a1;
+           if(l.empty()||l[0]=='#'||!(is>>ut>>a0>>a1)||ut>=utts.size()) continue;
+           const uint64_t b=utts[ut].first+uint64_t(a0*sr), e=utts[ut].first+uint64_t(a1*sr);
+-          for(auto& x: u) if(x.utt==ut&&x.end>b&&x.start<e) x.quality=255;
++          for(auto& x: u_mem) if(x.utt==ut&&x.end>b&&x.start<e) x.quality=255;
+         }
+     }
+-    build_index();
++    if(!mapped_table) build_index();
+   }
+ 
+   voice::~voice()
+@@ -146,7 +150,10 @@ namespace fasih_us
+ #ifdef _WIN32
+     if(pcm && map_handle){ UnmapViewOfFile(pcm); CloseHandle((HANDLE)map_handle); CloseHandle((HANDLE)file_handle);}
+ #else
+-    if(pcm && map_size){ munmap((void*)pcm,map_size); }
++    // an Opus voice keeps its mapping in opa (pcm is null): it was never unmapped
++    const void* audio=pcm?(const void*)pcm:(const void*)opa;
++    if(audio && map_size){ munmap((void*)audio,map_size); }
++    if(umap && umap_size){ munmap((void*)umap,umap_size); }
+ #endif
+   }
+ 
+@@ -285,7 +292,7 @@ namespace fasih_us
+       else r=s|((e+112)<<23)|(m<<13);
+       float x; std::memcpy(&x,&r,4); return x;
+     };
+-    u.resize(nu);
++    u_mem.resize(nu);
+     std::vector<uint16_t> hb(jd+1);
+     if(uver==3)
+       {
+@@ -296,7 +303,7 @@ namespace fasih_us
+         std::vector<std::array<uint16_t,JD_MAX+1>> left(nu);
+         for(uint32_t i=0;i<nu;++i)
+           {
+-            unit& x=u[i]; f.read(rec.data(),fixed);
++            unit& x=u_mem[i]; f.read(rec.data(),fixed);
+             uint16_t p; uint8_t h,pad; uint32_t ut,a,b;
+             std::memcpy(&p,&rec[0],2); h=rec[2]; pad=rec[3]; std::memcpy(&ut,&rec[4],4); std::memcpy(&a,&rec[8],4); std::memcpy(&b,&rec[12],4);
+             x.phone=p; x.half=h; x.utt=ut; x.quality=pad; x.start=utts[ut].first+a; x.end=utts[ut].first+b;
+@@ -307,7 +314,7 @@ namespace fasih_us
+           }
+         for(uint32_t i=0;i<nu;++i)
+           {
+-            unit& x=u[i];
++            unit& x=u_mem[i];
+             bool shared=(mask[i>>3]>>(i&7))&1;
+             if(shared) for(uint32_t k=0;k<=jd;++k) hb[k]=left[i+1][k];
+             else f.read((char*)hb.data(),2*(jd+1));
+@@ -315,7 +322,7 @@ namespace fasih_us
+           }
+       }
+     else
+-    for(auto& x: u)
++    for(auto& x: u_mem)
+       {
+         uint16_t p; uint8_t h,pad; uint32_t ut,a,b;
+         f.read((char*)&p,2); f.read((char*)&h,1); f.read((char*)&pad,1); f.read((char*)&ut,4); f.read((char*)&a,4); f.read((char*)&b,4);
+@@ -327,6 +334,7 @@ namespace fasih_us
+         f.read((char*)hb.data(),2*(jd+1)); for(uint32_t i=0;i<jd;++i) x.jr[i]=hb[i]; x.lf0r=h2f(hb[jd]);
+       }
+     if(!f) throw std::runtime_error("fasih_us: truncated units.bin");
++    u=view<unit>(u_mem);
+   }
+ 
+   void voice::load_audio(const std::string& path)
+@@ -361,14 +369,23 @@ namespace fasih_us
+     for(auto& x: utts) n_samples=std::max<uint64_t>(n_samples,x.first+x.second);
+     if(opa_version==2)
+       {
+-        // packet offsets from the 16-bit sizes, once
++        // packet offsets from the 16-bit sizes, once (units.map holds them: then only where each recording starts)
+         size_t total=0; for(auto& x: opa_utts) total+=x.frames+1;
+-        opa_offs.resize(total); size_t k=0;
+-        for(auto& x: opa_utts)
++        if(umap)
+           {
+-            x.first_off=k; const uint16_t* sz=(const uint16_t*)(opa+x.off); uint32_t o=0;
+-            for(uint32_t i=0;i<x.frames;++i){ opa_offs[k++]=o; uint16_t z; std::memcpy(&z,sz+i,2); o+=z; }
+-            opa_offs[k++]=o;
++            size_t k=0; for(auto& x: opa_utts){ x.first_off=k; k+=x.frames+1; }
++            if(k!=opa_offs.size()) throw std::runtime_error("fasih_us: units.map does not match audio.opa");
++          }
++        else
++          {
++            opa_offs_m.resize(total); size_t k=0;
++            for(auto& x: opa_utts)
++              {
++                x.first_off=k; const uint16_t* sz=(const uint16_t*)(opa+x.off); uint32_t o=0;
++                for(uint32_t i=0;i<x.frames;++i){ opa_offs_m[k++]=o; uint16_t z; std::memcpy(&z,sz+i,2); o+=z; }
++                opa_offs_m[k++]=o;
++              }
++            opa_offs=view<uint32_t>(opa_offs_m);
+           }
+       }
+   }
+@@ -498,22 +515,23 @@ namespace fasih_us
+     if(std::memcmp(magic,"FSPM0002",8)!=0) throw std::runtime_error("bad marks");
+     uint32_t n; f.read((char*)&n,4);
+     if(n!=utts.size()) throw std::runtime_error("marks do not match");
+-    mark_off.assign(1,0);
++    mark_off_m.assign(1,0);
+     std::vector<uint16_t> d;
+     for(uint32_t i=0;i<n;++i)
+       {
+         uint32_t c; f.read((char*)&c,4);
+-        size_t o=mark_data.size(); mark_data.resize(o+c);
++        size_t o=mark_data_m.size(); mark_data_m.resize(o+c);
+         if(c)
+           {
+             uint32_t first; f.read((char*)&first,4);
+             d.resize(c-1); f.read((char*)d.data(),2*std::streamsize(d.size()));
+-            uint32_t v=first; mark_data[o]=v;
+-            for(uint32_t j=1;j<c;++j){ v+=d[j-1]; mark_data[o+j]=v; }
++            uint32_t v=first; mark_data_m[o]=v;
++            for(uint32_t j=1;j<c;++j){ v+=d[j-1]; mark_data_m[o+j]=v; }
+           }
+-        mark_off.push_back(mark_data.size());
++        mark_off_m.push_back(mark_data_m.size());
+       }
+     if(!f) throw std::runtime_error("truncated marks");
++    mark_data=view<uint32_t>(mark_data_m); mark_off=view<uint64_t>(mark_off_m);
+   }
+ 
+   void voice::load_models(const std::string& path)
+@@ -608,6 +626,8 @@ namespace fasih_us
+       for(size_t i=0;i<u.size();i+=7) if(u[i].lf0l>0&&u[i].lf0r>0) f.push_back(0.5f*(u[i].lf0l+u[i].lf0r));
+       if(!f.empty()){ std::nth_element(f.begin(),f.begin()+f.size()/10,f.end()); creak_lf0=f[f.size()/10]; }
+     }
++    std::unordered_map<uint64_t,std::vector<uint32_t>> lists;       // phone,half,neighbour
++    std::unordered_map<uint64_t,std::vector<uint32_t>> wide_lists;  // phone,half (sampled)
+     for(uint32_t i=0;i<u.size();++i)
+       {
+         const unit& x=u[i];
+@@ -621,12 +641,12 @@ namespace fasih_us
+             // ctx holds the vocabulary id; map back to the phone id
+             for(auto& kv: ctxdefs[kfeat].vals) if(kv.second==x.ctx[kfeat]){ auto it=phone_ids.find(kv.first); nb=(it==phone_ids.end())?-1:it->second; break;}
+           }
+-        index[key3(x.phone,x.half,nb)].push_back(i);
+-        auto& wide=index_wide[key3(x.phone,x.half,-2)];
++        lists[key3(x.phone,x.half,nb)].push_back(i);
++        auto& wide=wide_lists[key3(x.phone,x.half,-2)];
+         wide.push_back(i);
+       }
+     // keep the wide lists short: an even sample (contiguous context copies are made below)
+-    for(auto& kv: index_wide)
++    for(auto& kv: wide_lists)
+       {
+         auto& v=kv.second;
+         if(v.size()>400)
+@@ -636,17 +656,40 @@ namespace fasih_us
+             v.swap(s);
+           }
+       }
+-    for(auto* m: {&index,&index_wide})
+-      for(auto& kv: *m)
+-        {
+-          auto& c=pool_ctx[&kv.second]; c.resize(kv.second.size()*size_t(nc));
+-          for(size_t i=0;i<kv.second.size();++i) std::memcpy(&c[i*nc],u[kv.second[i]].ctx,nc);
+-        }
++    // flat, by key: each list in its own order, and its units' context bytes beside it
++    auto flatten=[&](std::unordered_map<uint64_t,std::vector<uint32_t>>& m,flat_index& x)
++      {
++        std::vector<uint64_t> keys; keys.reserve(m.size());
++        size_t total=0;
++        for(auto& kv: m){ keys.push_back(kv.first); total+=kv.second.size(); }
++        std::sort(keys.begin(),keys.end());
++        x.keys_m=keys; x.start_m.resize(keys.size()); x.count_m.resize(keys.size());
++        x.ids_m.clear(); x.ids_m.reserve(total); x.ctx_m.assign(total*size_t(nc),0);
++        for(size_t k=0;k<keys.size();++k)
++          {
++            const auto& v=m[keys[k]];
++            x.start_m[k]=uint32_t(x.ids_m.size()); x.count_m[k]=uint32_t(v.size());
++            for(uint32_t id: v){ if(nc) std::memcpy(&x.ctx_m[x.ids_m.size()*size_t(nc)],u[id].ctx,nc); x.ids_m.push_back(id); }
++          }
++        m.clear();
++        x.use_memory();
++      };
++    flatten(lists,index);
++    flatten(wide_lists,index_wide);
++  }
++
++  view<uint32_t> voice::flat_index::find(uint64_t key) const
++  {
++    auto it=std::lower_bound(keys.begin(),keys.end(),key);
++    if(it==keys.end()||*it!=key) return {};
++    const size_t i=size_t(it-keys.begin());
++    return {ids.data()+start[i],count[i]};
+   }
+-  const uint8_t* voice::candidate_ctx(const std::vector<uint32_t>& pool) const
++
++  const uint8_t* voice::candidate_ctx(view<uint32_t> pool) const
+   {
+-    auto it=pool_ctx.find(&pool);
+-    return it==pool_ctx.end()?nullptr:it->second.data();
++    if(const uint8_t* c=index.ctx_of(pool,nc)) return c;
++    return index_wide.ctx_of(pool,nc);
+   }
+ 
+   int voice::phone_id(const std::string& p) const
+@@ -655,13 +698,170 @@ namespace fasih_us
+     return it==phone_ids.end()?-1:it->second;
+   }
+ 
+-  const std::vector<uint32_t>& voice::candidates(int phone,int half,int neighbour) const
++  view<uint32_t> voice::candidates(int phone,int half,int neighbour) const
++  {
++    auto exact=index.find(key3(phone,half,neighbour));
++    if(exact.size()>=8) return exact;
++    auto wide=index_wide.find(key3(phone,half,-2));
++    if(!exact.empty()&&wide.empty()) return exact;
++    return wide;   // empty when neither list exists
++  }
++
++  // ---------------------------------------------------------------- units.map
++  // What the constructor builds from units.bin, marks.bin, audio.opa and avoid.txt, in this process's layout and byte
++  // order, so a voice can map it read-only instead: clean memory, which the system does not count against a process
++  // and can take back under pressure, shared by every process that maps it.
++  namespace
++  {
++    constexpr uint32_t MAP_REVISION=1;
++    enum map_section {S_UNITS,S_UTT_BEGIN,S_UTT_LEN,S_UTT_PACE,S_UTT_LF0,
++                      S_KEYS,S_START,S_COUNT,S_IDS,S_CTX,S_WKEYS,S_WSTART,S_WCOUNT,S_WIDS,S_WCTX,
++                      S_MARK_DATA,S_MARK_OFF,S_OPA_OFFS,S_STAMP,S_COUNT_SECTIONS};
++    struct map_header
++    {
++      char magic[8];
++      uint32_t revision, unit_size, jd_max, nc_max, nc, jd, sr, nutt;
++      uint64_t nu;
++      float creak_lf0; uint32_t has_marks;
++      uint64_t section[S_COUNT_SECTIONS][2];   // offset, count
++    };
++  }
++
++  std::string voice::map_stamp(const std::string& dir)
++  {
++    std::string s="r"+std::to_string(MAP_REVISION)+" u"+std::to_string(sizeof(unit));
++    for(const char* name: {"units.bin","marks.bin","audio.opa","audio.pcm","avoid.txt","context.txt","layout.txt","phones.txt"})
++      {
++        struct stat st;
++        if(::stat(join_path(dir,name).c_str(),&st)==0)
++          s+=std::string(" ")+name+":"+std::to_string(uint64_t(st.st_size))+":"+std::to_string(int64_t(st.st_mtime));
++        else s+=std::string(" ")+name+":-";
++      }
++    return s;
++  }
++
++  bool voice::map_current(const std::string& dir)
++  {
++    std::ifstream f(join_path(dir,"units.map"),std::ios::binary);
++    map_header h;
++    if(!f.read((char*)&h,sizeof(h))||std::memcmp(h.magic,"FSUM0001",8)!=0||h.revision!=MAP_REVISION||h.unit_size!=sizeof(unit))
++      return false;
++    std::string stamp(size_t(h.section[S_STAMP][1]),'\0');
++    f.seekg(std::streamoff(h.section[S_STAMP][0]));
++    if(!f.read(&stamp[0],std::streamsize(stamp.size()))) return false;
++    return stamp==map_stamp(dir);
++  }
++
++  void voice::write_map(const std::string& path) const
++  {
++    std::ofstream f(path,std::ios::binary|std::ios::trunc);
++    if(!f) throw std::runtime_error("fasih_us: cannot write units.map");
++    map_header h{};
++    std::memcpy(h.magic,"FSUM0001",8);
++    h.revision=MAP_REVISION; h.unit_size=sizeof(unit); h.jd_max=JD_MAX; h.nc_max=NC_MAX;
++    h.nc=uint32_t(nc); h.jd=uint32_t(jd); h.sr=uint32_t(sr); h.nutt=uint32_t(utts.size());
++    h.nu=u.size(); h.creak_lf0=creak_lf0; h.has_marks=mark_off.empty()?0:1;
++    f.write((const char*)&h,sizeof(h));
++    uint64_t pos=sizeof(h);
++    auto put=[&](map_section k,const void* p,size_t count,size_t size)
++      {
++        static const char zeros[64]={0};
++        const uint64_t pad=(64-pos%64)%64;
++        f.write(zeros,std::streamsize(pad)); pos+=pad;
++        h.section[k][0]=pos; h.section[k][1]=count;
++        if(count) f.write((const char*)p,std::streamsize(count*size));
++        pos+=count*size;
++      };
++    std::vector<uint64_t> ub(utts.size()); std::vector<uint32_t> ul(utts.size());
++    for(size_t i=0;i<utts.size();++i){ ub[i]=utts[i].first; ul[i]=utts[i].second; }
++    std::string stamp=map_stamp(path.substr(0,path.find_last_of('/')));
++    put(S_UNITS,u.data(),u.size(),sizeof(unit));
++    put(S_UTT_BEGIN,ub.data(),ub.size(),8); put(S_UTT_LEN,ul.data(),ul.size(),4);
++    put(S_UTT_PACE,utt_pace.data(),utt_pace.size(),4); put(S_UTT_LF0,utt_lf0.data(),utt_lf0.size(),4);
++    put(S_KEYS,index.keys.data(),index.keys.size(),8); put(S_START,index.start.data(),index.start.size(),4);
++    put(S_COUNT,index.count.data(),index.count.size(),4); put(S_IDS,index.ids.data(),index.ids.size(),4);
++    put(S_CTX,index.ctx.data(),index.ctx.size(),1);
++    put(S_WKEYS,index_wide.keys.data(),index_wide.keys.size(),8); put(S_WSTART,index_wide.start.data(),index_wide.start.size(),4);
++    put(S_WCOUNT,index_wide.count.data(),index_wide.count.size(),4); put(S_WIDS,index_wide.ids.data(),index_wide.ids.size(),4);
++    put(S_WCTX,index_wide.ctx.data(),index_wide.ctx.size(),1);
++    put(S_MARK_DATA,mark_data.data(),mark_data.size(),4); put(S_MARK_OFF,mark_off.data(),mark_off.size(),8);
++    put(S_OPA_OFFS,opa_offs.data(),opa_offs.size(),4);
++    put(S_STAMP,stamp.data(),stamp.size(),1);
++    f.seekp(0); f.write((const char*)&h,sizeof(h));
++    f.flush();
++    if(!f) throw std::runtime_error("fasih_us: cannot write units.map");
++  }
++
++  bool voice::load_map(const std::string& dir)
+   {
+-    auto it=index.find(key3(phone,half,neighbour));
+-    if(it!=index.end()&&it->second.size()>=8) return it->second;
+-    auto jt=index_wide.find(key3(phone,half,-2));
+-    if(it!=index.end()&&!it->second.empty()&&(jt==index_wide.end())) return it->second;
+-    return jt==index_wide.end()?empty:jt->second;
++#ifdef _WIN32
++    (void)dir; return false;
++#else
++    const std::string path=join_path(dir,"units.map");
++    int fd=::open(path.c_str(),O_RDONLY);
++    if(fd<0) return false;
++    struct stat st; fstat(fd,&st);
++    const size_t size=size_t(st.st_size);
++    void* p=size>=sizeof(map_header)?mmap(nullptr,size,PROT_READ,MAP_SHARED,fd,0):MAP_FAILED;
++    ::close(fd);
++    if(p==MAP_FAILED) return false;
++    const unsigned char* m=(const unsigned char*)p;
++    map_header h; std::memcpy(&h,m,sizeof(h));
++    auto reject=[&](){ munmap(p,size); return false; };
++    if(std::memcmp(h.magic,"FSUM0001",8)!=0||h.revision!=MAP_REVISION||h.unit_size!=sizeof(unit)||h.jd_max!=JD_MAX
++       ||h.nc_max!=NC_MAX||int(h.nc)!=nc||h.jd>JD_MAX) return reject();
++    const size_t sizes[S_COUNT_SECTIONS]={sizeof(unit),8,4,4,4, 8,4,4,4,1, 8,4,4,4,1, 4,8,4,1};
++    const size_t aligns[S_COUNT_SECTIONS]={alignof(unit),8,4,4,4, 8,4,4,4,1, 8,4,4,4,1, 4,8,4,1};
++    for(int k=0;k<S_COUNT_SECTIONS;++k)
++      {
++        const uint64_t off=h.section[k][0], n=h.section[k][1];
++        if(off>size||n>(size-off)/sizes[k]||off%aligns[k]) return reject();
++      }
++    auto sec=[&](map_section k){ return m+h.section[k][0]; };
++    auto cnt=[&](map_section k){ return size_t(h.section[k][1]); };
++    // made from these very sources (sizes and times), by this layout
++    if(std::string((const char*)sec(S_STAMP),cnt(S_STAMP))!=map_stamp(dir)) return reject();
++    if(cnt(S_UNITS)!=h.nu||cnt(S_UTT_BEGIN)!=h.nutt||cnt(S_UTT_LEN)!=h.nutt||cnt(S_UTT_PACE)!=h.nutt||cnt(S_UTT_LF0)!=h.nutt
++       ||cnt(S_START)!=cnt(S_KEYS)||cnt(S_COUNT)!=cnt(S_KEYS)||cnt(S_CTX)!=cnt(S_IDS)*size_t(nc)
++       ||cnt(S_WSTART)!=cnt(S_WKEYS)||cnt(S_WCOUNT)!=cnt(S_WKEYS)||cnt(S_WCTX)!=cnt(S_WIDS)*size_t(nc)) return reject();
++    // the recordings' packet count, from audio.opa's table of recordings, as load_audio will find it
++    {
++      std::ifstream a(join_path(dir,"audio.opa"),std::ios::binary);
++      if(a)
++        {
++          char magic[8]; uint32_t ah[4]; a.read(magic,8); a.read((char*)ah,16);
++          if(!a||ah[0]!=h.nutt) return reject();
++          uint64_t packets=0;
++          if(std::memcmp(magic,"FSOP0002",8)==0)
++            {
++              for(uint32_t i=0;i<ah[0];++i){ char rec[16]; a.read(rec,16); uint32_t fr; std::memcpy(&fr,rec+8,4); packets+=uint64_t(fr)+1; }
++              if(!a||packets!=cnt(S_OPA_OFFS)) return reject();
++            }
++          else if(cnt(S_OPA_OFFS)) return reject();
++        }
++    }
++    umap=m; umap_size=size;
++    jd=int(h.jd); sr=int(h.sr); creak_lf0=h.creak_lf0;
++    u=view<unit>((const unit*)sec(S_UNITS),cnt(S_UNITS));
++    utts.resize(h.nutt); utt_pace.resize(h.nutt); utt_lf0.resize(h.nutt);
++    for(uint32_t i=0;i<h.nutt;++i)
++      {
++        uint64_t b; uint32_t n; std::memcpy(&b,sec(S_UTT_BEGIN)+8*size_t(i),8); std::memcpy(&n,sec(S_UTT_LEN)+4*size_t(i),4);
++        utts[i]={b,n};
++      }
++    std::memcpy(utt_pace.data(),sec(S_UTT_PACE),4*size_t(h.nutt)); std::memcpy(utt_lf0.data(),sec(S_UTT_LF0),4*size_t(h.nutt));
++    auto set=[&](flat_index& x,map_section k,map_section st_,map_section c,map_section ids,map_section ctx)
++      {
++        x.keys=view<uint64_t>((const uint64_t*)sec(k),cnt(k)); x.start=view<uint32_t>((const uint32_t*)sec(st_),cnt(st_));
++        x.count=view<uint32_t>((const uint32_t*)sec(c),cnt(c)); x.ids=view<uint32_t>((const uint32_t*)sec(ids),cnt(ids));
++        x.ctx=view<uint8_t>(sec(ctx),cnt(ctx));
++      };
++    set(index,S_KEYS,S_START,S_COUNT,S_IDS,S_CTX);
++    set(index_wide,S_WKEYS,S_WSTART,S_WCOUNT,S_WIDS,S_WCTX);
++    if(h.has_marks){ mark_data=view<uint32_t>((const uint32_t*)sec(S_MARK_DATA),cnt(S_MARK_DATA)); mark_off=view<uint64_t>((const uint64_t*)sec(S_MARK_OFF),cnt(S_MARK_OFF)); }
++    opa_offs=view<uint32_t>((const uint32_t*)sec(S_OPA_OFFS),cnt(S_OPA_OFFS));
++    return true;
++#endif
+   }
+ 
+   const int16_t* voice::samples(uint64_t pos) const {return pcm+pos;}
+diff --git a/src/include/core/us_core.hpp b/src/include/core/us_core.hpp
+index 4330b34..a03bc35 100644
+--- a/src/include/core/us_core.hpp
++++ b/src/include/core/us_core.hpp
+@@ -16,6 +16,21 @@ namespace fasih_us
+   constexpr int NC_MAX=24;
+   float half_to_float(uint16_t h);
+ 
++  // A read-only run of values: in memory, or in a voice's mapped unit table (units.map)
++  template<class T> struct view
++  {
++    const T* p{nullptr}; size_t n{0};
++    view()=default;
++    view(const T* p_,size_t n_):p(p_),n(n_){}
++    explicit view(const std::vector<T>& v):p(v.data()),n(v.size()){}
++    const T& operator[](size_t i) const {return p[i];}
++    size_t size() const {return n;}
++    bool empty() const {return n==0;}
++    const T* data() const {return p;}
++    const T* begin() const {return p;}
++    const T* end() const {return p+n;}
++  };
++
+   struct unit
+   {
+     uint16_t phone;
+@@ -57,14 +72,22 @@ namespace fasih_us
+   class voice
+   {
+   public:
+-    explicit voice(const std::string& dir);
++    // use_map: read the unit table, its indexes, the pitch marks and the packet offsets from units.map when it is
++    // current (made by write_map), mapped read-only, instead of building them in memory
++    explicit voice(const std::string& dir,bool use_map=true);
++    // writes units.map: what the voice builds in memory at load, laid out as it is used, with the stamp of its sources
++    void write_map(const std::string& path) const;
++    static std::string map_stamp(const std::string& dir);
++    // whether dir's units.map was made from its present sources by this engine (without mapping it)
++    static bool map_current(const std::string& dir);
++    bool mapped() const {return umap!=nullptr;}
+     int phone_id(const std::string& p) const;
+     // label string -> target features; returns false for pauses
+     bool parse_label(const std::string& lab, char utt_type, target& left, target& right) const;
+-    const std::vector<unit>& units() const {return u;}
+-    const std::vector<uint32_t>& candidates(int phone,int half,int neighbour) const;
++    view<unit> units() const {return u;}
++    view<uint32_t> candidates(int phone,int half,int neighbour) const;
+     // the context bytes of a candidate list, contiguous (nctx per candidate), for fast scanning
+-    const uint8_t* candidate_ctx(const std::vector<uint32_t>& pool) const;
++    const uint8_t* candidate_ctx(view<uint32_t> pool) const;
+     int16_t sample(uint64_t pos) const;
+     // samples [a,b) (global positions inside recording utt) as floats in [-1,1)
+     void read(uint32_t utt,uint64_t a,uint64_t b,float* out) const;
+@@ -94,6 +117,7 @@ namespace fasih_us
+     ~voice();
+   private:
+     void load_units(const std::string& path);
++    bool load_map(const std::string& dir);
+     void load_audio(const std::string& path);
+     void load_layout(const std::string& path);
+     void load_context(const std::string& path);
+@@ -124,11 +148,13 @@ namespace fasih_us
+     float creak_lf0{0};          // log F0 below which a unit counts as creaky (speaker's 10th percentile)// unvoiced stops: silent closure, safe place to cut for streaming   // -1 previous side, +1 next side, 0 other
+     const float* predict(int t,const std::vector<std::string>& v,int half,char utt_type) const;
+   private:
+-    std::vector<uint32_t> mark_data;
+-    std::vector<uint64_t> mark_off;
++    std::vector<uint32_t> mark_data_m; view<uint32_t> mark_data;
++    std::vector<uint64_t> mark_off_m; view<uint64_t> mark_off;
+ 
+     int sr{24000}, jd{13}, nc{0};
+-    std::vector<unit> u;
++    std::vector<unit> u_mem; view<unit> u;
++    // the mapped unit table (units.map), when there is one
++    const unsigned char* umap{nullptr}; size_t umap_size{0};
+     std::vector<std::pair<uint64_t,uint32_t>> utts;
+   public:
+     std::vector<float> utt_pace, utt_lf0;   // log phones per second, log median F0
+@@ -141,10 +167,22 @@ namespace fasih_us
+     std::vector<ctxdef> ctxdefs;
+     int f_name{-1}, f_prev{-1}, f_next{-1};
+     int k_prev{-1}, k_next{-1}, pau_prev{-1}, pau_next{-1};
+-    std::unordered_map<uint64_t,std::vector<uint32_t>> index;      // phone,half,neighbour
+-    std::unordered_map<uint64_t,std::vector<uint32_t>> index_wide; // phone,half (sampled)
+-    std::vector<uint32_t> empty;
+-    std::unordered_map<const std::vector<uint32_t>*,std::vector<uint8_t>> pool_ctx;
++    // candidate lists by key, flat: sorted keys, where each key's list starts and how long it is, the unit ids of all
++    // lists one after the other, and the units' context bytes in the same order (nctx per id)
++    struct flat_index
++    {
++      std::vector<uint64_t> keys_m; std::vector<uint32_t> start_m, count_m, ids_m; std::vector<uint8_t> ctx_m;
++      view<uint64_t> keys; view<uint32_t> start, count, ids; view<uint8_t> ctx;
++      void use_memory(){keys=view<uint64_t>(keys_m); start=view<uint32_t>(start_m); count=view<uint32_t>(count_m); ids=view<uint32_t>(ids_m); ctx=view<uint8_t>(ctx_m);}
++      view<uint32_t> find(uint64_t key) const;
++      const uint8_t* ctx_of(view<uint32_t> pool,int nc) const
++      {
++        if(ids.empty()||pool.data()<ids.data()||pool.data()>=ids.data()+ids.size()) return nullptr;
++        return ctx.data()+size_t(pool.data()-ids.data())*size_t(nc);
++      }
++    };
++    flat_index index;      // phone,half,neighbour
++    flat_index index_wide; // phone,half (sampled)
+     weights w;
+     // audio: memory-mapped or read into memory
+     const int16_t* pcm{nullptr};
+@@ -158,7 +196,7 @@ namespace fasih_us
+     uint32_t opa_frame{480}, opa_la{0};
+     struct opa_utt{uint64_t off; uint32_t frames, samples; uint64_t first_off;};
+     int opa_version{1};
+-    std::vector<uint32_t> opa_offs;   // compact audio: packet offsets rebuilt at load
++    std::vector<uint32_t> opa_offs_m; view<uint32_t> opa_offs;   // compact audio: packet offsets rebuilt at load
+     std::vector<opa_utt> opa_utts;
+   };
+ 
