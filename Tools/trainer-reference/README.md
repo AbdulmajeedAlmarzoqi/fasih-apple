@@ -12,9 +12,20 @@ scripts it runs), on the same recordings.
 3. `build/venv/bin/python make_reference.py CORPUS OUT 1 Arabic female` runs the original's shared stages (prepare,
    corpus, labels, features, alignment, aligned labels). One worker keeps the original's sums in a fixed order.
 4. `FASIH_TRAIN_CORPUS=CORPUS FASIH_TRAIN_REF=OUT/train swift test -c release --filter ReferenceTests`.
+5. Premium voices: `build/venv/bin/python make_premium_reference.py OUT/train POUT 8 Arabic female` runs the
+   original's premium stages and pruning on that root (the voice in `POUT/train/voice/Test`, before pruning in
+   `POUT/unpruned`). For the stage-by-stage tests, the voice folder after each stage (`STAGES/units`, `models`,
+   `encoded`): run `unit/build_units.py` (and its `marks`), `unit/build_models.py` and `fasih-us-encode … 48 celt 0`
+   on copies, as `make_premium_reference.py` does. Then
+   `FASIH_TRAIN_CORPUS=CORPUS FASIH_TRAIN_REF=POUT/train FASIH_TRAIN_PREMIUM_REF=STAGES swift test -c release --filter ReferenceTests`.
 
 What matches: the prepared recordings and `text.tsv`, the labels, F0, the 31 mel-cepstra and the band
 aperiodicities bit for bit; the 40 mel-cepstra to the last bit but one value in millions (the FFT); the alignment,
 its files and the aligned labels byte for byte. Differences by design: recordings not at 24 kHz go through Core
 Audio's best sample-rate converter instead of soxr's (about 72 dB apart), and 16-bit samples are rounded to the
 nearest where some libsndfile builds floor them (one step at most, only when a recording's gain is lowered).
+
+Premium voices match byte for byte as well: the unit database, pitch marks, models (the trees and the quality
+cost), Opus audio, compaction, pruning, and the finished voice from the recordings. The pack's quantized unit table
+is learnt with full-batch k-means where the original uses scikit-learn's MiniBatchKMeans on random batches (its
+error is as low or lower), and the level is measured by this project's engine.

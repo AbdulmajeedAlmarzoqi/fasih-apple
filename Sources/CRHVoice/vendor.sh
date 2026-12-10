@@ -121,6 +121,7 @@ module CRHVoice {
     header "RHVoice.h"
     header "../port/FasihUnits.h"
     header "../port/FasihLabels.h"
+    header "../port/FasihUsage.h"
     export *
 }
 EOF

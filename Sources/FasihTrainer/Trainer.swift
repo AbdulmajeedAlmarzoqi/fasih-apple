@@ -36,4 +36,51 @@ public enum Trainer {
             try Labels.makeAligned(root, language)
         }
     }
+
+    /// The folder of the voice being trained (the original's R/voice/NAME).
+    public static func voiceFolder(_ root: TrainingRoot, name: String) -> URL {
+        root.url.appendingPathComponent("voice/\(name)", isDirectory: true)
+    }
+
+    /// pipeline_py.premium and prune, then job.py's match_level: the unit database, pitch marks, models, Opus audio,
+    /// compaction, weights and voice.info, pruning, and the speech level. Each stage is skipped when its result is
+    /// there. Returns the voice folder.
+    @discardableResult
+    public static func premiumStages(_ root: TrainingRoot, name: String, language: TrainingLanguage, gender: Gender,
+                                     log: @escaping @Sendable (String) -> Void = { _ in },
+                                     progress: @escaping @Sendable (String, Int, Int) -> Void = { _, _, _ in },
+                                     cancelled: @escaping @Sendable () -> Bool = { false }) throws -> URL {
+        let voice = voiceFolder(root, name: name)
+        func step(_ stage: String, done: Bool, _ work: () throws -> Void) throws {
+            if cancelled() { throw CancellationError() }
+            if done { return }
+            progress(stage, 0, 1)
+            try work()
+        }
+        try step("units", done: TrainingRoot.ok(voice.appendingPathComponent("units.bin"))) {
+            let (u, r) = try UnitDatabase.build(root, language: language, voice: voice)
+            log("\(u) units of \(r) recordings")
+        }
+        try step("marks", done: TrainingRoot.ok(voice.appendingPathComponent("marks.bin"))) {
+            log("\(try UnitDatabase.buildMarks(root, voice: voice)) pitch marks")
+        }
+        try step("models", done: TrainingRoot.ok(voice.appendingPathComponent("models.bin"))) {
+            try Models.build(voice: voice, language: language, log: log)
+        }
+        try step("audio", done: TrainingRoot.ok(voice.appendingPathComponent("audio.opa"))) {
+            try PremiumVoice.encode(voice)
+        }
+        try PremiumVoice.compact(voice)
+        try PremiumVoice.writeVoiceFiles(voice, name: name, language: language, gender: gender)
+        let pruned = voice.appendingPathComponent(".pruned")
+        try step("prune", done: FileManager.default.fileExists(atPath: pruned.path)) {
+            let (kept, units) = try PremiumVoice.prune(root, voice: voice)
+            log("kept \(kept) of \(units) units")
+            FileManager.default.createFile(atPath: pruned.path, contents: Data())
+        }
+        try step("level", done: false) {
+            if let db = try Level.match(root, voice: voice, name: name, language: language) { log("level_db \(db)") }
+        }
+        return voice
+    }
 }

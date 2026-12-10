@@ -13,10 +13,17 @@ mkdir -p "$B/bin"
 uv venv --python 3.12.10 "$B/venv"
 uv pip install --python "$B/venv/bin/python" numpy==2.5.5 scipy==1.18.1 scikit-learn==1.9.1 numba==0.68.1 \
   llvmlite==0.50.0 pyworld==0.3.5 soundfile==0.14.0 soxr==1.2.0 setuptools==80.10.2
-(cd "$REPO" && swift build -c release --target CRHVoice)
+(cd "$REPO" && swift build -c release --target CRHVoice && swift build -c release --target COpus)
 R=$REPO/Sources/CRHVoice/rhvoice/src
 xcrun clang++ -O2 -std=gnu++17 -w -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION -D_LIBCPP_DISABLE_DEPRECATION_WARNINGS \
   -I"$REPO/Sources/CRHVoice/include" -I"$R/include" -I"$R/hts_engine" -I"$R/third-party/utf8" -I"$R/third-party/rapidxml" \
   -I"$REPO/Sources/CRHVoice/boost" -I"$RHV/src/third-party/tclap" -o "$B/bin/RHVoice-make-hts-labels" \
   "$RHV/src/utils/make-hts-labels.cpp" "$REPO/.build/release/CRHVoice.o" "$REPO/.build/release/COpus.o"
+# premium voices: Fasih's fasih-us-encode and fasih-us-usage (its unit/src), with this project's libopus
+UP=${FASIH_UPSTREAM:-$REPO/../upstream/Fasih}
+U=$UP/unit/src
+xcrun clang -O2 -c -w -o "$B/bin/miniz.o" "$U/miniz/miniz.c"
+xcrun clang++ -O2 -std=c++17 -w -I"$REPO/Sources/COpus/include" -o "$B/bin/fasih-us-encode" "$U/us_encode.cpp" "$REPO/.build/release/COpus.o"
+xcrun clang++ -O2 -std=c++17 -w -DFASIH_US_OPUS -I"$U" -I"$REPO/Sources/COpus/include" -o "$B/bin/fasih-us-usage" \
+  "$U/us_usage.cpp" "$U/us_core.cpp" "$U/us_vocoder.cpp" "$B/bin/miniz.o" "$REPO/.build/release/COpus.o"
 echo "ready: $B/venv/bin/python Tools/trainer-reference/make_reference.py CORPUS OUT [workers] [language] [gender]"

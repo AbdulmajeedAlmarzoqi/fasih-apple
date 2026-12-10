@@ -4,6 +4,7 @@
 #ifndef CTRAINER_H
 #define CTRAINER_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -71,6 +72,45 @@ void ctr_align_totals_free(ctr_align_totals *totals);
 /// to_models: means and variances, each variance at least 1% of the global variance. phones: the number of phone ids.
 ctr_align_models *ctr_align_models_new(const ctr_align_totals *totals, int phones);
 void ctr_align_models_free(ctr_align_models *models);
+
+// ---------------------------------------------------------------- premium voices (unit/build_units.py)
+
+/// numpy's float32 to float16 rounding (the join features are stored in half precision).
+void ctr_float_to_half(const float *in, size_t count, uint16_t *out);
+/// pitch_marks: the recording's epochs, pos*2+voiced each, from its log F0 (5 ms frames); out holds at least n values.
+/// Returns how many there are.
+int ctr_pitch_marks(const int16_t *x, int n, const float *lf0, int frames, int64_t *out);
+
+/// fasih-us-encode VOICE_DIR kbps [celt] [boost]: units.bin and audio.pcm to audio.opa (FSOP0001). Audio farther than
+/// keep_ms from every kept unit is silenced. Returns 0, or -1 with a message.
+int ctr_opus_encode_voice(const char *voice_dir, int kbps, int celt, double boost_db, int keep_ms, char *error,
+                          unsigned long error_size);
+
+/// k-means (k-means++ seeding, Lloyd's iterations to convergence, the best of `seedings`): k centers of n points of dim
+/// values each, into centers (k × dim). Returns the total squared distance.
+double ctr_kmeans(const float *X, int n, int dim, int k, int seedings, int max_iter, uint64_t seed, float *centers);
+/// The nearest of k centers for every point.
+void ctr_nearest(const float *X, int n, int dim, const float *centers, int k, uint8_t *codes);
+
+/// np.random.default_rng(seed).choice(population, size, replace=False): numpy's tail shuffle for a population over
+/// 10000 when size > population / 50, Floyd's algorithm otherwise. Returns 0, or -1 when size is out of range.
+int ctr_numpy_choice(uint32_t seed, int64_t population, int64_t size, int64_t *out);
+
+/// DecisionTreeRegressor(min_samples_leaf, max_leaf_nodes, random_state) of scikit-learn 1.9.1, fitted to n samples
+/// of `features` integer features stored column by column (Xcol[feature * n + sample]) and `outputs` targets per
+/// sample (y[sample * outputs + k]). seed: the splitter's state for the random_state (209652396 for 0).
+typedef struct ctr_tree ctr_tree;
+ctr_tree *ctr_tree_fit(const int16_t *Xcol, int64_t n, int64_t features, const double *y, int outputs,
+                       int min_samples_leaf, int max_leaf_nodes, uint32_t seed);
+int64_t ctr_tree_node_count(const ctr_tree *tree);
+int64_t ctr_tree_leaf_count(const ctr_tree *tree);
+/// tree_.feature, threshold, children_left, children_right (node_count each) and value (node_count × outputs).
+void ctr_tree_export(const ctr_tree *tree, int32_t *feature, double *threshold, int32_t *left, int32_t *right, double *value);
+/// tree_.impurity and tree_.n_node_samples.
+void ctr_tree_node_stats(const ctr_tree *tree, double *impurity, int64_t *samples);
+/// predict: out[sample * outputs + k].
+void ctr_tree_predict(const ctr_tree *tree, const int16_t *Xcol, int64_t n, double *out);
+void ctr_tree_free(ctr_tree *tree);
 
 #ifdef __cplusplus
 }

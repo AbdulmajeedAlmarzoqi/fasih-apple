@@ -130,6 +130,135 @@ final class ReferenceTests: XCTestCase {
         XCTAssertLessThanOrEqual(try differingFiles(root.feat2.appendingPathComponent("mgc"), ref.work.appendingPathComponent("feat2/mgc"), suffix: ".mgc").count, 1)
     }
 
+    /// The premium stages' reference: FASIH_TRAIN_PREMIUM_REF holds the original's voice folder after each stage
+    /// (units/, models/, encoded/), made from the FASIH_TRAIN_REF root.
+    func premiumReference() throws -> URL {
+        guard let p = ProcessInfo.processInfo.environment["FASIH_TRAIN_PREMIUM_REF"] else { throw XCTSkip("set FASIH_TRAIN_PREMIUM_REF") }
+        return URL(fileURLWithPath: p)
+    }
+
+    func testUnitDatabase() throws {
+        let ref = try reference(), stages = try premiumReference()
+        let voice = try scratch("units")
+        var start = Date()
+        let (units, recordings) = try UnitDatabase.build(TrainingRoot(ref.root), language: .arabic, voice: voice)
+        print("unit database: \(units) units of \(recordings) recordings in \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        start = Date()
+        let marks = try UnitDatabase.buildMarks(TrainingRoot(ref.root), voice: voice)
+        print("pitch marks: \(marks) in \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        for f in ["layout.txt", "phones.txt", "context.txt", "unit_labels.txt", "audio.pcm", "units.bin", "marks.bin"] {
+            let a = try Data(contentsOf: voice.appendingPathComponent(f)), b = try Data(contentsOf: stages.appendingPathComponent("units/" + f))
+            if a != b {
+                let first = zip(a, b).enumerated().first { $0.element.0 != $0.element.1 }?.offset ?? min(a.count, b.count)
+                XCTFail("\(f) differs: \(a.count) vs \(b.count) bytes, first difference at byte \(first)")
+            }
+        }
+    }
+
+    func sameFiles(_ names: [String], _ a: URL, _ b: URL, _ stage: String) throws {
+        for f in names {
+            let x = try Data(contentsOf: a.appendingPathComponent(f)), y = try Data(contentsOf: b.appendingPathComponent(f))
+            if x != y {
+                let first = zip(x, y).enumerated().first { $0.element.0 != $0.element.1 }?.offset ?? min(x.count, y.count)
+                XCTFail("\(stage): \(f) differs: \(x.count) vs \(y.count) bytes, first difference at byte \(first)")
+            }
+        }
+    }
+
+    /// Opus, compaction, voice files and pruning from the original's models stage (FASIH_TRAIN_PREMIUM_REF/models).
+    func testPremiumFinish() throws {
+        let ref = try reference(), stages = try premiumReference()
+        let voice = try scratch("finish").appendingPathComponent("Test")
+        try FileManager.default.copyItem(at: stages.appendingPathComponent("models"), to: voice)
+        var start = Date()
+        try PremiumVoice.encode(voice)
+        print("Opus: \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        try sameFiles(["audio.opa"], voice, stages.appendingPathComponent("encoded"), "encode")
+        try PremiumVoice.compact(voice)
+        try PremiumVoice.writeVoiceFiles(voice, name: "Test", language: .arabic, gender: .female)
+        let unpruned = ref.root.deletingLastPathComponent().appendingPathComponent("unpruned")
+        try sameFiles(["units.bin", "audio.opa", "weights.txt", "voice.info"], voice, unpruned, "compact")
+        start = Date()
+        let (kept, units) = try PremiumVoice.prune(TrainingRoot(ref.root), voice: voice)
+        print("pruning: kept \(kept) of \(units) units in \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        try sameFiles(["units.bin", "audio.opa"], voice, ref.root.appendingPathComponent("voice/Test"), "prune")
+    }
+
+    /// The pack from the original's finished voice: the quantized unit table (against the original's quantizer's
+    /// error), the app's own reader of it, the level, and the zip.
+    func testPackAndLevel() throws {
+        let ref = try reference()
+        let voice = try scratch("pack").appendingPathComponent("Test")
+        try FileManager.default.copyItem(at: ref.root.appendingPathComponent("voice/Test"), to: voice)
+        let units = try Data(contentsOf: voice.appendingPathComponent("units.bin"))
+        var start = Date()
+        let (q, err) = try VoicePack.quantizedUnits(units)
+        print("quantized units: \(q.count) bytes from \(units.count), relative error \(String(format: "%.3f", err)) (the original's MiniBatchKMeans: 0.171), \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        XCTAssertLessThanOrEqual(err, 0.171)
+        // the app rebuilds units.bin from it: everything but the join features is the voice's own
+        let rebuilt = try UnitTable.unpackQuantized(q)
+        XCTAssertEqual(rebuilt.count, units.count)
+        let h = 28 + 4 * 13 + 20 * 300 + (66596 + 7) / 8, rec = 16 + 19 + 2 * 14
+        XCTAssertEqual(rebuilt.prefix(h), units.prefix(h))
+        var fixedSame = true
+        for i in 0..<66596 where rebuilt[(h + i * rec)..<(h + i * rec + 35)] != units[(h + i * rec)..<(h + i * rec + 35)] { fixedSame = false; break }
+        XCTAssertTrue(fixedSame)
+        start = Date()
+        let db = try Level.match(TrainingRoot(ref.root), voice: voice, name: "Test", language: .arabic)
+        print("level_db \(db.map { String($0) } ?? "nil") in \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        XCTAssertNotNil(db)
+        let m = VoicePack.Manifest(name: "Test", nameAr: "تجربة", gender: .female, language: .arabic, quality: .premium, author: "", description: "",
+                                   descriptionAr: "", source: "", license: "", officialRequest: false, hours: 0.62, recordings: 300, fasihVersion: "2.1.1")
+        let zip = try VoicePack.writePremium(voice: voice, manifest: m, readme: "Test\n", to: voice.deletingLastPathComponent())
+        let archive = try ZipArchive(url: zip)
+        XCTAssertEqual(Set(archive.entries.map(\.path)), ["data/voice.info", "data/units.bin.q", "data/audio.opa", "data/marks.bin", "data/models.bin",
+                                                         "data/phonesim.txt", "data/layout.txt", "data/phones.txt", "data/context.txt", "data/weights.txt",
+                                                         "README.md", "fasih-voice.json"])
+        XCTAssertEqual(try archive.contents(ofPath: "data/audio.opa"), try Data(contentsOf: voice.appendingPathComponent("audio.opa")))
+        XCTAssertTrue(String(decoding: try archive.contents(ofPath: "data/voice.info")!, as: UTF8.self).contains("name=Test Premium"))
+        print("pack: \(zip.lastPathComponent), \(((try? zip.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) / 1000) kB")
+    }
+
+    /// The models from the original's unit database (FASIH_TRAIN_PREMIUM_REF/units → models).
+    func testModels() throws {
+        let stages = try premiumReference()
+        let voice = try scratch("models").appendingPathComponent("Test")
+        try FileManager.default.copyItem(at: stages.appendingPathComponent("units"), to: voice)
+        let start = Date()
+        let summary = try Models.build(voice: voice, language: .arabic, log: { print("  " + $0) })
+        print("models: \(summary.questions) questions, leaves \(summary.leaves) in \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        try sameFiles(["models.bin", "units.bin", "phonesim.txt"], voice, stages.appendingPathComponent("models"), "models")
+    }
+
+    /// Recordings to a finished premium voice, against the original's (FASIH_TRAIN_CORPUS, FASIH_TRAIN_REF the
+    /// premium reference's train/ folder).
+    func testPremiumEndToEnd() throws {
+        let ref = try reference()
+        guard let corpus = ProcessInfo.processInfo.environment["FASIH_TRAIN_CORPUS"] else { throw XCTSkip("set FASIH_TRAIN_CORPUS") }
+        let scan = try CorpusScan.scan([URL(fileURLWithPath: corpus)], extractTo: try scratch("unpacked"))
+        let rows = try Recordings.rows(scan, language: .arabic, diacritize: true).map {
+            Recordings.Row(id: $0.audio.deletingPathExtension().lastPathComponent, audio: $0.audio, text: $0.text)
+        }
+        let root = TrainingRoot(try scratch("premium"))
+        var start = Date()
+        try Trainer.sharedStages(rows, root: root, language: .arabic, quality: .premium, pitch: Trainer.pitchRange(.female))
+        let shared = Date().timeIntervalSince(start)
+        start = Date()
+        let voice = try Trainer.premiumStages(root, name: "Test", language: .arabic, gender: .female, log: { print("  " + $0) })
+        print("premium end to end: shared stages \(String(format: "%.2f", shared)) s, premium stages \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        try sameFiles(["units.bin", "audio.opa", "marks.bin", "models.bin", "phonesim.txt", "layout.txt", "phones.txt", "context.txt", "voice.info"],
+                      voice, ref.root.appendingPathComponent("voice/Test"), "end to end")
+        // the voice speaking a sentence it never recorded (FASIH_TRAIN_SAMPLE_OUT: a WAV file to listen to)
+        if let out = ProcessInfo.processInfo.environment["FASIH_TRAIN_SAMPLE_OUT"] {
+            let text = "مَرْحَبًا، هٰذا صَوْتٌ مُمْتازٌ دَرَّبَهُ فَصِيحٌ عَلى الْماك مِنْ تَسْجِيلاتٍ قَصِيرَةٍ، وَيَتَحَدَّثُ بِجُمَلٍ لَمْ يُسَجِّلْها مِنْ قَبْلُ."
+            let spoken = Level.speak([text], voice: voice, name: "Test", language: .arabic, config: root.url.appendingPathComponent("samplecfg"))
+            let samples = try XCTUnwrap(spoken?.first ?? nil)
+            XCTAssertGreaterThan(samples.count, 24000)
+            try WAV.write(samples, rate: 24000, to: URL(fileURLWithPath: out))
+            print("sample: \(String(format: "%.1f", Double(samples.count) / 24000)) s in \(out)")
+        }
+    }
+
     func testAlignment() throws {
         let ref = try reference()
         let root = TrainingRoot(try scratch("align"))

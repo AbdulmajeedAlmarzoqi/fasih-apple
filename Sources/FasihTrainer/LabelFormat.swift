@@ -23,6 +23,20 @@ public struct LabelFormat: Sendable {
             if i + 1 < items.count, case .text(let t) = items[i + 1] { right = t }
             fields.append(Field(name: name, left: left, right: right))
         }
+        self.init(fields: fields)
+    }
+
+    /// The fields as a voice's layout.txt lists them (name, left and right text, tab-separated).
+    public init(layout: URL) throws {
+        let fields = try String(contentsOf: layout, encoding: .utf8).split(separator: "\n").compactMap { line -> Field? in
+            guard !line.pyStrip().isEmpty else { return nil }
+            let t = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init) + ["", "", ""]
+            return Field(name: t[0], left: t[1], right: t[2])
+        }
+        self.init(fields: fields)
+    }
+
+    public init(fields: [Field]) {
         self.fields = fields
         var pattern = "^"
         for f in fields {

@@ -65,8 +65,8 @@ let package = Package(
 
         // The voice trainer's numerical work (the original trainer's numpy, numba and pyworld): WORLD's analysis
         // files (WORLD's shared code comes from CRHVoice), features and alignment. See Sources/CTrainer/README.md.
-        .target(name: "CTrainer", dependencies: ["CRHVoice"], path: "Sources/CTrainer",
-                exclude: ["README.md", "vendor.sh", "world/LICENSE-WORLD.txt"],
+        .target(name: "CTrainer", dependencies: ["CRHVoice", "COpus"], path: "Sources/CTrainer",
+                exclude: ["README.md", "vendor.sh", "world/LICENSE-WORLD.txt", "licenses"],
                 sources: ["world", "src"],
                 cxxSettings: [.headerSearchPath("world"), .headerSearchPath("src"), .unsafeFlags(["-O3"])],
                 linkerSettings: [.linkedFramework("Accelerate")]),
