@@ -4,8 +4,9 @@ Fasih's Arabic voices as **system voices** on Apple devices: VoiceOver, Spoken C
 (Speak Selection, Speak Screen) and any app that uses `AVSpeechSynthesizer` can speak with
 them. It is a port of [Fasih](https://github.com/riadassoum/Fasih), Riad Assoum's NVDA
 add-on: the same RHVoice engine with the WORLD vocoder and modulation postfilter, the same
-voices, the same Arabic text pipeline, and the same diacritizers, Rawi and Barq. Riad Assoum lists
-it as the official Fasih for Apple devices.
+voices, the same Arabic text pipeline, and the same diacritizers, Rawi and Barq. It is made with
+Riad Assoum's blessing; he has no part in making or maintaining it, so questions and problems about
+it go to this project's [issues](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/issues).
 
 Based on Fasih for NVDA by Riad Assoum, [github.com/riadassoum/Fasih](https://github.com/riadassoum/Fasih),
 with PlanetBlindTech's Barq diacritizer (by Shamseddin) and their voices Zayd, Reem, Aseel and Leen,
@@ -87,6 +88,12 @@ swift test --filter PipelineTests   # the text pipeline against the original Pyt
 swift test -c release --filter EngineTests   # end to end, with timings; WAVs in .build-wav/
 swift test -c release --filter StressTests   # long texts and numbers, fast navigation, under load
 ```
+
+On a device, Settings > Diagnostics > Detailed Diagnostics makes the app and its speech extension
+write what they do (each request, its timing, memory, the system's memory warnings) to the
+device's log. `Tools/diagnostics/pull.sh [minutes]` pulls that log and the crash and memory
+(jetsam) reports that name Fasih from a connected iPhone or iPad, with no administrator rights
+(it needs libimobiledevice).
 
 The golden files in `Tests/Golden` come from Fasih's original Python, run outside NVDA by
 `Tools/reference/build_reference.sh` and `Tools/golden/make_goldens.sh`.

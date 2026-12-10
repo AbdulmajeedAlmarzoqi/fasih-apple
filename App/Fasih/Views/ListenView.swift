@@ -273,6 +273,13 @@ struct SystemVoiceStatus: View {
         AVSpeechSynthesisProviderVoice.updateSpeechVoices()
         try? await Task.sleep(for: .milliseconds(600))
         available = AVSpeechSynthesisVoice.speechVoices().filter { $0.identifier.contains(SystemVoices.prefix) }.count
+        // none listed: the system may hold the extension at an old path (after an update), so it is
+        // declared to the system again (`ExtensionRegistration`), and the voices counted again
+        if available == 0 {
+            ExtensionRegistration.refresh(reason: "no voices listed")
+            try? await Task.sleep(for: .seconds(2))
+            available = AVSpeechSynthesisVoice.speechVoices().filter { $0.identifier.contains(SystemVoices.prefix) }.count
+        }
     }
 }
 

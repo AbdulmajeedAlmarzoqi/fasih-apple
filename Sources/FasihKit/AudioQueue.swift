@@ -23,6 +23,18 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
     private var markers: [Marker] = []
     private var finished = false
     public let id: UInt64
+    /// Whether detailed diagnostics are on for this request (read once, when it starts).
+    public var diagnostics = false
+    /// When the request started (uptime, nanoseconds).
+    public let createdAt = DispatchTime.now().uptimeNanoseconds
+    // timing, for detailed diagnostics: when the engine wrote its first audio, when the system was
+    // given its first frame, the render calls, the longest a call waited, silence given for a late request
+    private var firstWriteAt: UInt64 = 0
+    private var firstReadAt: UInt64 = 0
+    private var renderCalls = 0
+    private var longestWait: UInt64 = 0
+    private var paddedFrames = 0
+    private var summarized = false
     /// Finds the spoken words in the request's text (used on the engine's side only).
     private let aligner: WordAligner?
     /// Turns a range of the request's text into one of its SSML, as the system takes them.
@@ -68,6 +80,7 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
         }
         samples.append(contentsOf: f)
         framesWritten += pcm.count
+        if firstWriteAt == 0 { firstWriteAt = DispatchTime.now().uptimeNanoseconds }
         os_unfair_lock_unlock(lock)
     }
 
@@ -126,6 +139,36 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
         let m = markers
         markers = []
         return m
+    }
+
+    /// One render call, for detailed diagnostics: the frames asked for and given, and how long it waited.
+    public func noteRender(asked: Int, given: Int, waited: UInt64) {
+        os_unfair_lock_lock(lock)
+        renderCalls += 1
+        if given > 0 && firstReadAt == 0 { firstReadAt = DispatchTime.now().uptimeNanoseconds }
+        if waited > longestWait { longestWait = waited }
+        if given < asked && !finished { paddedFrames += asked - given }
+        os_unfair_lock_unlock(lock)
+    }
+
+    /// The request's timing in one line, once (nil after the first time).
+    public func takeSummary(_ how: String) -> String? {
+        os_unfair_lock_lock(lock)
+        defer { os_unfair_lock_unlock(lock) }
+        if summarized { return nil }
+        summarized = true
+        let ms = { (t: UInt64) -> String in t == 0 ? "-" : String((t - self.createdAt) / 1_000_000) }
+        return "request #\(id) \(how): engine's first audio after \(ms(firstWriteAt)) ms, system's after \(ms(firstReadAt)) ms, "
+            + "\(framesRead) frames (\(String(format: "%.2f", Double(framesRead) / 24000)) s) in \(renderCalls) render calls, "
+            + "longest wait \(longestWait / 1_000_000) ms, silence for late audio \(paddedFrames) frames, "
+            + "\(markers.count) markers left, ended after \((DispatchTime.now().uptimeNanoseconds - createdAt) / 1_000_000) ms"
+    }
+
+    /// Frames the system has read so far.
+    public var framesDelivered: Int {
+        os_unfair_lock_lock(lock)
+        defer { os_unfair_lock_unlock(lock) }
+        return framesRead
     }
 
     public var isFinished: Bool {

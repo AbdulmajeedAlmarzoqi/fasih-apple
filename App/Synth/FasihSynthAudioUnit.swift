@@ -24,10 +24,21 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
         try super.init(componentDescription: componentDescription, options: options)
         outputBus = try AUAudioUnitBus(format: format)
         busses = AUAudioUnitBusArray(audioUnit: self, busType: .output, busses: [outputBus])
+        _ = Self.processStarted
+        Diagnostics.log("audio unit created; \(ProcessMemory.summary)")
         // Load the text pipeline, the engine and the voice about to speak now, so the first
         // utterance is not delayed.
         SynthesisHost.shared.preload(voice: UserDefaults.standard.string(forKey: "lastVoice"))
     }
+
+    /// Once per process (the system makes several audio units at once in it), always (no user
+    /// text): how often the system starts the extension again, after ending it for its memory,
+    /// says as much as a jetsam report.
+    private static let processStarted: Void = {
+        Diagnostics.always("speech extension started: \(Diagnostics.versions); \(ProcessMemory.summary)")
+        Diagnostics.log("settings: \(Diagnostics.settingsSummary(SettingsStore.shared.current))")
+        Diagnostics.watchMemoryPressure()
+    }()
 
     public override var outputBusses: AUAudioUnitBusArray { busses }
 
@@ -52,6 +63,7 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
         let sequence = SSMLReader.read(request.ssmlRepresentation)
         // the words of the request's text are found as they are spoken, for the markers
         let queue = AudioQueue(id: nextID, request: sequence)
+        queue.diagnostics = Diagnostics.isOn
         current.withLock { $0 = Current(queue: queue, request: request) }
         #if DEBUG
         DebugLog.request(ssml: request.ssmlRepresentation, text: sequence.sourceText, unit: self, queue: queue)
@@ -59,6 +71,10 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
         // the voice the system chose: one of Fasih's Arabic voices, or one of another language
         // (Bdl, Elise, a catalogue voice) chosen for its language in VoiceOver's rotor
         let name = SystemVoices.engineVoice(forIdentifier: request.voice.identifier) ?? SettingsStore.shared.current.voice
+        Diagnostics.log(if: queue.diagnostics, "request #\(nextID): voice \(request.voice.name) (\(request.voice.identifier)) -> \(name), "
+            + "rate \(String(format: "%.2f", sequence.rate)), pitch \(String(format: "%.2f", sequence.pitch)), "
+            + "volume \(String(format: "%.2f", sequence.volume)), language \(sequence.language ?? "-"), offline \(isRenderingOffline), "
+            + "max frames \(maximumFramesToRender); \(ProcessMemory.summary); SSML: \(Diagnostics.clip(request.ssmlRepresentation))")
         SynthesisHost.shared.speak(sequence, voice: name, forSystem: true, sink: queue) { _ in queue.finish() }
         if UserDefaults.standard.string(forKey: "lastVoice") != name {
             UserDefaults.standard.set(name, forKey: "lastVoice")
@@ -66,7 +82,14 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
     }
 
     public override func cancelSpeechRequest() {
-        current.withLock { $0 = Current() }
+        let cancelled = current.withLock { c -> AudioQueue? in
+            let q = c.queue
+            c = Current()
+            return q
+        }
+        if let q = cancelled, q.diagnostics, let summary = q.takeSummary("cancelled") {
+            Diagnostics.log(if: true, summary)
+        }
         SynthesisHost.shared.cancel()
     }
 
@@ -94,6 +117,7 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
                 let wait: UInt64 = self?.isRenderingOffline == false ? 0 : 5_000_000_000
                 let deadline = DispatchTime.now().uptimeNanoseconds + wait
                 var polls = 0
+                let renderStart = DispatchTime.now().uptimeNanoseconds
                 while true {
                     let r = queue.read(into: out + n, count: frames - n)
                     n += r.frames
@@ -106,6 +130,12 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
                         break
                     }
                     usleep(500)
+                }
+                if queue.diagnostics {
+                    queue.noteRender(asked: frames, given: n, waited: DispatchTime.now().uptimeNanoseconds - renderStart)
+                    if complete, let summary = queue.takeSummary(queue.isFinished ? "finished" : "replaced") {
+                        Diagnostics.log(if: true, summary)
+                    }
                 }
                 // markers are known before their audio: report them with their position (the
                 // system times word highlighting by them, and may hold speech back for them)

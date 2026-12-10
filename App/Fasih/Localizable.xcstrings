@@ -1363,6 +1363,16 @@
         }
       }
     },
+    "Detailed Diagnostics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التشخيص المفصّل"
+          }
+        }
+      }
+    },
     "Developer": {
       "localizations": {
         "ar": {
@@ -1419,6 +1429,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ التشكيل…"
+          }
+        }
+      }
+    },
+    "Diagnostics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التشخيص"
           }
         }
       }
@@ -2851,6 +2871,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ قراءة الملف…"
+          }
+        }
+      }
+    },
+    "Records in your device’s log how Fasih speaks, including the text it reads, to help find problems. It turns off by itself after a week.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يسجّل في سجل جهازك طريقة نطق فصيح، ومنها النص الذي يقرؤه، للمساعدة في اكتشاف المشكلات. ويتوقف تلقائيًا بعد أسبوع."
           }
         }
       }

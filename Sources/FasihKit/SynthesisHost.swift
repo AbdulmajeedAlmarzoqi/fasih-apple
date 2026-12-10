@@ -17,6 +17,9 @@ public final class SynthesisHost: @unchecked Sendable {
     private var generation = ""
     private var pipeline: ArabicPipeline?
     private var current: CancelToken?
+    /// What the last preload loaded (the voice and the engine's generation): the extension's
+    /// audio units, several at once, each asked for it.
+    private var preloaded: String?
 
     private init() {}
 
@@ -62,6 +65,9 @@ public final class SynthesisHost: @unchecked Sendable {
     public func preload(voice: String? = nil) {
         queue.async {
             let settings = SettingsStore.shared.current
+            let key = (voice ?? settings.voice) + "|" + VoiceLibrary.shared.generation(quality: settings.engineQuality)
+                + "|" + settings.pipelineOptions.diacritizer.rawValue
+            if self.preloaded == key { return }
             let pipeline = self.textPipeline()
             log.notice("preload: text pipeline, footprint \(ProcessMemory.footprintMB) MB")
             pipeline.preload(options: settings.pipelineOptions)
@@ -75,6 +81,7 @@ public final class SynthesisHost: @unchecked Sendable {
             var names: [String] = []
             for v in [primary, arabic, secondary] where !v.isEmpty && !names.contains(v) { names.append(v) }
             engine.warm(names)
+            self.preloaded = key   // only once everything loaded: a preload that failed is tried again
             log.notice("preload: voices warmed, footprint \(ProcessMemory.footprintMB) MB")
         }
     }
@@ -89,10 +96,22 @@ public final class SynthesisHost: @unchecked Sendable {
         current?.cancel()
         current = token
         stateLock.unlock()
+        let asked = DispatchTime.now().uptimeNanoseconds
+        let label = (sink as? AudioQueue).map { "request #\($0.id)" } ?? "app speech"
         queue.async {
-            guard !token.isCancelled else { completion(false); return }
+            let started = DispatchTime.now().uptimeNanoseconds
+            let diagnostics = Diagnostics.isOn
+            guard !token.isCancelled else {
+                Diagnostics.log(if: diagnostics, "\(label): cancelled before the engine started, after \((started - asked) / 1_000_000) ms in the queue")
+                completion(false)
+                return
+            }
             let settings = SettingsStore.shared.current
-            guard let engine = self.currentEngine(settings: settings) else { completion(false); return }
+            guard let engine = self.currentEngine(settings: settings) else {
+                Diagnostics.error("\(label): the engine could not be created (\(ProcessMemory.summary))")
+                completion(false)
+                return
+            }
             // the user's dictionary, rebuilt when the app changed it
             let dict = PronunciationDictionary.shared
             self.textPipeline().setUserDictionary(dict.entries.map { ($0.original, $0.replacement) }, stamp: dict.stamp)
@@ -101,7 +120,15 @@ public final class SynthesisHost: @unchecked Sendable {
             if let secondaryVoice { options.secondaryVoice = secondaryVoice }
             // Arabic text in an utterance for a voice of another language goes to the user's voice
             options.arabicVoice = Self.resolve(settings.voice, in: engine)
+            let ready = DispatchTime.now().uptimeNanoseconds
             engine.speak(sequence, primary: primary, options: options, sink: sink, cancel: token)
+            if diagnostics {
+                let done = DispatchTime.now().uptimeNanoseconds
+                Diagnostics.log(if: true, "\(label): engine \(token.isCancelled ? "cancelled" : "done") with \(primary) "
+                    + "(Arabic \(options.arabicVoice ?? "-"), secondary \(options.secondaryVoice ?? "automatic")): "
+                    + "\((started - asked) / 1_000_000) ms in the queue, \((ready - started) / 1_000_000) ms to get ready, "
+                    + "\((done - ready) / 1_000_000) ms to speak; \(ProcessMemory.summary)")
+            }
             completion(!token.isCancelled)
         }
         return token

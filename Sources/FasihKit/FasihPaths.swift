@@ -21,6 +21,12 @@ public final class FasihPaths: @unchecked Sendable {
     public static let extensionName = "FasihSynth.appex"
     public static let shared = FasihPaths()
 
+    /// Whether this process is the speech extension. On iOS its access to the App Group is
+    /// read-only: the sandbox denies every write (a folder, its data protection, its backup
+    /// flag) and reports each one, so the extension creates and changes nothing there; the app
+    /// makes the folders and writes the files.
+    public static let isExtension = Bundle.main.bundleURL.pathExtension == "appex"
+
     /// For tests and command-line tools: the folders to use instead of the bundle's.
     public static var overrideBundleData: URL?
     public static var overrideSupport: URL?
@@ -58,7 +64,7 @@ public final class FasihPaths: @unchecked Sendable {
             base = (fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory)
                 .appendingPathComponent("Fasih", isDirectory: true)
         }
-        createUnprotectedDirectory(base)
+        if !Self.isExtension { createUnprotectedDirectory(base) }
         return base
     }()
 
@@ -72,16 +78,27 @@ public final class FasihPaths: @unchecked Sendable {
     public var engineData: URL { sub("Engine") }
     public var caches: URL { sub("Caches") }
 
+    private let subLock = NSLock()
+    private var subFolders: [String: URL] = [:]
+
+    /// A folder of the support directory, made once per process (it was made again, with its
+    /// protection and backup flag set again, every time its path was asked for).
     private func sub(_ name: String) -> URL {
+        subLock.lock()
+        defer { subLock.unlock() }
+        if let u = subFolders[name] { return u }
         var u = supportDirectory.appendingPathComponent(name, isDirectory: true)
-        createUnprotectedDirectory(u)
-        // voices can be downloaded or written again, so they stay out of backups (a premium
-        // voice is up to 300 MB once unpacked), as Apple's data storage guidelines ask
-        if ["Packs", "Voices", "RHVoice", "Engine", "Caches"].contains(name) {
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try? u.setResourceValues(values)
+        if !Self.isExtension {
+            createUnprotectedDirectory(u)
+            // voices can be downloaded or written again, so they stay out of backups (a premium
+            // voice is up to 300 MB once unpacked), as Apple's data storage guidelines ask
+            if ["Packs", "Voices", "RHVoice", "Engine", "Caches"].contains(name) {
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                try? u.setResourceValues(values)
+            }
         }
+        subFolders[name] = u
         return u
     }
 

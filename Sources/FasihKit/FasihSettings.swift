@@ -48,6 +48,15 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     public var lastUpdateCheck: Date?
     /// A version the user chose to skip.
     public var skippedVersion: String?
+    /// Detailed diagnostics (Settings > Diagnostics) are on until this date: the app and the speech
+    /// extension write how Fasih speaks, the text included, to the device's log. Nil: off.
+    public var diagnosticsUntil: Date?
+
+    /// Whether detailed diagnostics are on now.
+    public var detailedDiagnostics: Bool { (diagnosticsUntil ?? .distantPast) > Date() }
+
+    /// How long detailed diagnostics stay on once turned on.
+    public static let diagnosticsDuration: TimeInterval = 7 * 24 * 3600
 
     public init() {}
 
@@ -81,6 +90,7 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         includeBetas = v(.includeBetas, d.includeBetas)
         lastUpdateCheck = (try? c.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)) ?? nil
         skippedVersion = (try? c.decodeIfPresent(String.self, forKey: .skippedVersion)) ?? nil
+        diagnosticsUntil = (try? c.decodeIfPresent(Date.self, forKey: .diagnosticsUntil)) ?? nil
     }
 
     /// The text pipeline's options (`arabic_pipeline.options`).

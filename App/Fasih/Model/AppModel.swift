@@ -85,8 +85,15 @@ final class AppModel {
                 self.settings.preparedQuality = quality
             }
         }
+        // `-FasihDiagnostics YES`: detailed diagnostics on, for a development install (launched with devicectl)
+        if UserDefaults.standard.bool(forKey: "FasihDiagnostics") && !settings.detailedDiagnostics {
+            settings.diagnosticsUntil = Date().addingTimeInterval(FasihSettings.diagnosticsDuration)
+            SettingsStore.shared.save(settings)
+        }
+        Diagnostics.log("app started: \(Diagnostics.versions); \(Diagnostics.settingsSummary(settings)); "
+            + "voices \(VoiceLibrary.shared.allVoices.map(\.name).joined(separator: ", ")); \(ProcessMemory.summary)")
         SynthesisHost.shared.preload(voice: settings.voice)
-        Self.declareVoicesAfterUpdate()
+        ExtensionRegistration.refreshAfterInstall()
         refreshEngineVoices()
     }
 
@@ -101,16 +108,6 @@ final class AppModel {
     /// Voices that can read non-Arabic text (Bdl, Elise, Evan, catalogue voices).
     var secondaryChoices: [EngineVoice] { engineVoices.filter { !$0.isArabic } }
 
-    /// The first time a new build opens, the system is asked to read Fasih's voices again, so
-    /// what changed in how they are offered (a name, a language) shows in VoiceOver's and
-    /// Spoken Content's voice lists.
-    private static func declareVoicesAfterUpdate() {
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-        let key = "voicesDeclaredForBuild"
-        guard UserDefaults.standard.string(forKey: key) != build else { return }
-        AVSpeechSynthesisProviderVoice.updateSpeechVoices()
-        UserDefaults.standard.set(build, forKey: key)
-    }
 
     /// Called after voices are installed or removed.
     func voicesChanged() {
