@@ -60,6 +60,23 @@ public enum Level {
         }
     }
 
+    /// Collects the spectrum frames the engine generates on this thread.
+    final class SpectrumSink { var frames: [Float] = [] }
+
+    /// speak with the engine's generated spectrum collected as well (the original's RHVOICE_DUMP_MGC): every line's
+    /// samples, and all the frames one after another.
+    public static func speakCapturing(_ lines: [String], voice: URL, name: String, language: TrainingLanguage,
+                                      config: URL) -> (samples: [[Int16]?], spectrum: [Float])? {
+        let sink = SpectrumSink()
+        fasih_mgc_capture({ frame, count, user in
+            guard let frame, let user else { return }
+            Unmanaged<SpectrumSink>.fromOpaque(user).takeUnretainedValue().frames.append(contentsOf: UnsafeBufferPointer(start: frame, count: Int(count)))
+        }, Unmanaged.passUnretained(sink).toOpaque())
+        defer { fasih_mgc_capture(nil, nil) }
+        guard let spoken = withExtendedLifetime(sink, { speak(lines, voice: voice, name: name, language: language, config: config) }) else { return nil }
+        return (spoken, sink.frames)
+    }
+
     /// numpy's pairwise sum of float64 values.
     static func pairwiseSum(_ a: ArraySlice<Double>) -> Double {
         let n = a.count, s = a.startIndex

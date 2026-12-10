@@ -24,9 +24,7 @@ std::vector<double *> rows(double *data, int frames, int bins) {
 
 }  // namespace
 
-extern "C" {
-
-int ctr_world_frames(int fs, int n, double frame_period_ms) { return GetSamplesForHarvest(fs, n, frame_period_ms); }
+extern "C" int ctr_world_frames(int fs, int n, double frame_period_ms) { return GetSamplesForHarvest(fs, n, frame_period_ms); }
 
 int ctr_cheaptrick_fft_size(int fs) {
     CheapTrickOption option;
@@ -70,7 +68,8 @@ void ctr_d4c(const double *x, int n, int fs, const double *t, const double *f0, 
 }
 
 // sptk_lite.sp2mc: c = irfft(log P); c[0] /= 2; the first bins values warped to the mel scale by SPTK's freqt.
-void ctr_sp2mc(const double *sp, int frames, int bins, int order, double alpha, float *mc) {
+template <class T>
+static void sp2mc(const double *sp, int frames, int bins, int order, double alpha, T *mc) {
     const int N = 2 * (bins - 1), H = N / 2;
     vDSP_Length log2n = 0;
     while ((1 << log2n) < N) log2n++;
@@ -95,11 +94,15 @@ void ctr_sp2mc(const double *sp, int frames, int bins, int order, double alpha, 
             if (order >= 1) g[1] = b * d[0] + alpha * d[1];
             for (int j = 2; j <= order; j++) g[j] = d[j - 1] + alpha * (d[j] - g[j - 1]);
         }
-        float *out = mc + (size_t)f * (order + 1);
-        for (int j = 0; j <= order; j++) out[j] = (float)g[j];
+        T *out = mc + (size_t)f * (order + 1);
+        for (int j = 0; j <= order; j++) out[j] = (T)g[j];
     }
     vDSP_destroy_fftsetupD(setup);
 }
+
+void ctr_sp2mc(const double *sp, int frames, int bins, int order, double alpha, float *mc) { sp2mc(sp, frames, bins, order, alpha, mc); }
+
+void ctr_sp2mc_f64(const double *sp, int frames, int bins, int order, double alpha, double *mc) { sp2mc(sp, frames, bins, order, alpha, mc); }
 
 void ctr_band_aperiodicity(const double *ap, int frames, int bins, int fs, float *bap) {
     static const double bands[8] = {0, 1000, 2000, 4000, 6000, 8000, 10000, 12000};
@@ -136,5 +139,3 @@ void ctr_log_f0(const double *f0, int frames, float *lf0) {
     for (int i = 0; i < frames; i++)
         lf0[i] = f0[i] > 0 ? (float)std::log(std::fmax(f0[i], 1e-3)) : -1e10f;
 }
-
-}  // extern "C"

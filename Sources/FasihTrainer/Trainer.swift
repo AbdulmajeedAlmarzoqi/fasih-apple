@@ -37,6 +37,30 @@ public enum Trainer {
         }
     }
 
+    /// pipeline_py.compact after the shared stages, and write_compact: the training (with its calibration), the voice
+    /// and its variants, and the modulation-spectrum postfilter. The voice folder is root/voice/NAME (24000/bpf.txt,
+    /// voice.info, voice.params, variants/). Returns it.
+    @discardableResult
+    public static func compactStages(_ root: TrainingRoot, name: String, language: TrainingLanguage, gender: Gender,
+                                     log: @escaping @Sendable (String) -> Void = { _ in },
+                                     progress: @escaping @Sendable (String, Int, Int) -> Void = { _, _, _ in },
+                                     cancelled: @escaping @Sendable () -> Bool = { false }) throws -> URL {
+        try CompactVoice.train(root, language: language, calibrate: { try CompactCalibration.calibrate($0, language: language) },
+                               log: log, progress: progress, cancelled: cancelled)
+        // the features are not needed any more (the original deletes them here too)
+        for d in ["feat", "feat2", "lab0"] { try? FileManager.default.removeItem(at: root.work.appendingPathComponent(d)) }
+        let voice = voiceFolder(root, name: name)
+        let gains = voice.appendingPathComponent("variants/ms_gain.txt")
+        if TrainingRoot.ok(gains) { return voice }
+        if cancelled() { throw CancellationError() }
+        progress("voice", 0, 1)
+        try CompactVoice.writeVoice(root, name: name, language: language, gender: gender, voice: voice)
+        progress("postfilter", 0, 1)
+        let g = try CompactCalibration.modulationGains(root, voiceData: voice.appendingPathComponent("variants/base.data"), name: name, language: language)
+        try g.write(to: gains, atomically: true, encoding: .utf8)
+        return voice
+    }
+
     /// The folder of the voice being trained (the original's R/voice/NAME).
     public static func voiceFolder(_ root: TrainingRoot, name: String) -> URL {
         root.url.appendingPathComponent("voice/\(name)", isDirectory: true)

@@ -32,6 +32,8 @@ void ctr_d4c(const double *x, int n, int fs, const double *t, const double *f0, 
 
 /// sptk_lite.sp2mc: rows of a power spectrum (bins = fft_size/2+1) to order+1 mel-cepstral coefficients (float32).
 void ctr_sp2mc(const double *sp, int frames, int bins, int order, double alpha, float *mc);
+/// The same in float64 (the calibration and the modulation-spectrum filter keep sp2mc's own precision).
+void ctr_sp2mc_f64(const double *sp, int frames, int bins, int order, double alpha, double *mc);
 /// feats.py's band aperiodicities in dB for bands [0, 1, 2, 4, 6, 8, 10, 12] kHz at 24 kHz: frames rows of 7.
 void ctr_band_aperiodicity(const double *ap, int frames, int bins, int fs, float *bap);
 /// feats.py's log F0: log(max(f0, 1e-3)) when voiced, -1e10 when not.
@@ -111,6 +113,37 @@ void ctr_tree_node_stats(const ctr_tree *tree, double *impurity, int64_t *sample
 /// predict: out[sample * outputs + k].
 void ctr_tree_predict(const ctr_tree *tree, const int16_t *Xcol, int64_t n, double *out);
 void ctr_tree_free(ctr_tree *tree);
+
+// ---------------------------------------------------------------- compact voices (scripts/train.py)
+
+/// cmd_stats for one utterance: per unit and state the duration, and the mgc ([n, Σ, Σ²] of 3×dMgc values), bap
+/// ([n, Σ, Σ²] of 21) and lf0 ([T, n ok, Σ ok·x, Σ ok·x²] of 3 windows) statistics, rows of float32 (any output may be
+/// NULL). segs: the alignment's (unit, state, start, end) rows; voiceless: per unit, states 1-3 forced unvoiced.
+/// Returns the frames used.
+int ctr_hts_stats_utterance(const float *mgc, int mgcFrames, int dMgc, int noMgc, const float *bap, int bapFrames,
+                            const float *lf0, int lf0Frames, const int32_t *segs, int nsegs, int nunits,
+                            const uint8_t *voiceless, int lf0Clean, float *dur, float *mgcRows, float *bapRows, float *lf0Rows);
+
+/// grow_tree: MDL clustering of n rows of K statistics (S32 float32 or S64 float64), lf0 for the MSD pitch stream.
+/// codes: n × fields value codes. The questions come per field, in the order the original builds them: fieldColumn
+/// (the label field), fieldQuestions (Q), fieldValues (V), membership (Q × V of 0/1, fields one after another) and
+/// questionIds (the global question number of each). pdfGvar: the variance floor's global variance for the leaves'
+/// pdfs, or NULL for the rows' own.
+typedef struct ctr_mdl_tree ctr_mdl_tree;
+ctr_mdl_tree *ctr_mdl_grow(const float *S32, const double *S64, int64_t n, int K, int lf0, const int32_t *codes, int fields,
+                           int fieldCount, const int32_t *fieldColumn, const int32_t *fieldQuestions, const int32_t *fieldValues,
+                           const double *membership, const int32_t *questionIds, double mdl, double minOcc,
+                           const double *pdfGvar);
+int ctr_mdl_node_count(const ctr_mdl_tree *tree);
+/// Floats per leaf pdf: 2 × d (means, variances), or 7 for lf0 (3 means, 3 variances, the voicing weight).
+int ctr_mdl_pdf_size(const ctr_mdl_tree *tree);
+/// question (-1 for a leaf), yes and no per node; the leaves' pdfs in node order; each row's leaf (leafOf may be NULL).
+void ctr_mdl_export(const ctr_mdl_tree *tree, int32_t *question, int32_t *yes, int32_t *no, float *pdfs, int32_t *leafOf);
+void ctr_mdl_free(ctr_mdl_tree *tree);
+
+/// cmd_realign for one utterance: T frames of D mel-cepstra, the S states' tied pdfs (2 × 3D floats each). path gets
+/// the state per frame. Returns the score, or -1e30 when it cannot be aligned.
+double ctr_hts_realign_utterance(const float *mgc, int T, int D, const float *pdfs, int S, int32_t *path);
 
 #ifdef __cplusplus
 }

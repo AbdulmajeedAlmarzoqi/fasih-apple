@@ -26,4 +26,7 @@ xcrun clang -O2 -c -w -o "$B/bin/miniz.o" "$U/miniz/miniz.c"
 xcrun clang++ -O2 -std=c++17 -w -I"$REPO/Sources/COpus/include" -o "$B/bin/fasih-us-encode" "$U/us_encode.cpp" "$REPO/.build/release/COpus.o"
 xcrun clang++ -O2 -std=c++17 -w -DFASIH_US_OPUS -I"$U" -I"$REPO/Sources/COpus/include" -o "$B/bin/fasih-us-usage" \
   "$U/us_usage.cpp" "$U/us_core.cpp" "$U/us_vocoder.cpp" "$B/bin/miniz.o" "$REPO/.build/release/COpus.o"
+# compact voices: the engine as a library for the original's calibration (ctypes)
+xcrun clang++ -dynamiclib -o "$B/bin/libRHVoice.dylib" "$REPO/.build/release/CRHVoice.o" "$REPO/.build/release/COpus.o" \
+  -install_name @rpath/libRHVoice.dylib
 echo "ready: $B/venv/bin/python Tools/trainer-reference/make_reference.py CORPUS OUT [workers] [language] [gender]"

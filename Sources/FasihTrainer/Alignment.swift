@@ -167,6 +167,12 @@ public enum Npy {
         try d.write(to: url, options: .atomic)
     }
 
+    public static func write(float64 values: [Double], shape: [Int], to url: URL) throws {
+        var d = header(descr: "<f8", shape: shape)
+        values.withUnsafeBytes { d.append(contentsOf: $0) }
+        try d.write(to: url, options: .atomic)
+    }
+
     public static func write(float32 values: [Float], shape: [Int], to url: URL) throws {
         var d = header(descr: "<f4", shape: shape)
         values.withUnsafeBytes { d.append(contentsOf: $0) }

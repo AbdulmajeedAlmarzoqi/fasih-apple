@@ -33,6 +33,9 @@ cp "$HERE/rhvoice/patches/fasih-apple-compact-fst.patch" "$FST_PATCH"
 # this project's mapped unit table for premium voices (README.md): applied to the unit-selection engine once placed
 UNITS_PATCH=$WORK/fasih-apple-mapped-units.patch
 cp "$HERE/rhvoice/patches/fasih-apple-mapped-units.patch" "$UNITS_PATCH"
+# this project's callback for the generated spectrum (README.md), for the voice trainer
+CAPTURE_PATCH=$WORK/fasih-apple-mgc-capture.patch
+cp "$HERE/rhvoice/patches/fasih-apple-mgc-capture.patch" "$CAPTURE_PATCH"
 VERSION=1.19.2   # getVersionFromGit("RHVOICE" "1.19.2") in RHVoice's CMakeLists.txt at $BASE
 
 # 1. RHVoice at the base commit, Fasih's patch, WORLD in src/core/world (BUILD-NOTES.md)
@@ -43,7 +46,7 @@ git -C "$RHV" archive "$BASE" src/core src/hts_engine src/include src/lib src/th
   licenses/gpl-3.0.txt doc/en/License.md | tar -x -C "$SRC"
 (cd "$SRC" && git init -q && git add -A && git -c user.name=vendor -c user.email=vendor@localhost commit -qm base \
   && git apply "$PATCH" && git apply "$SKIP_PATCH" && git apply "$BI_PATCH" && git apply "$Q_PATCH" \
-  && git apply "$OWN_PATCH" && git apply "$POOL_PATCH" && git apply "$FST_PATCH")
+  && git apply "$OWN_PATCH" && git apply "$POOL_PATCH" && git apply "$FST_PATCH" && git apply "$CAPTURE_PATCH")
 mkdir -p "$SRC/src/core/world"; cp -R "$FASIH/engine/world/." "$SRC/src/core/world/"
 # the unit-selection engine (no us_vocoder.cpp: its optional neural smoothing loads ONNX Runtime at
 # run time; port/us_vocoder_none.cpp stands in for it), miniz, and sonic at the base commit's submodule
@@ -122,6 +125,7 @@ module CRHVoice {
     header "../port/FasihUnits.h"
     header "../port/FasihLabels.h"
     header "../port/FasihUsage.h"
+    header "../port/FasihCapture.h"
     export *
 }
 EOF
@@ -133,7 +137,7 @@ cp -R "$S/third-party/utf8" "$S/third-party/rapidxml" "$S/third-party/sonic" "$H
 cp "$SRC/LICENSE.md" "$SRC/LICENSE_APPLE_APP_STORE.md" "$HERE/rhvoice/"
 cp "$SRC/licenses/gpl-2.0.txt" "$SRC/licenses/gpl-3.0.txt" "$HERE/rhvoice/licenses/"
 cp "$SRC/doc/en/License.md" "$HERE/rhvoice/doc/en/"
-cp "$PATCH" "$SKIP_PATCH" "$BI_PATCH" "$Q_PATCH" "$OWN_PATCH" "$POOL_PATCH" "$FST_PATCH" "$UNITS_PATCH" "$HERE/rhvoice/patches/"
+cp "$PATCH" "$SKIP_PATCH" "$BI_PATCH" "$Q_PATCH" "$OWN_PATCH" "$POOL_PATCH" "$FST_PATCH" "$UNITS_PATCH" "$CAPTURE_PATCH" "$HERE/rhvoice/patches/"
 cp "$FASIH/LICENSE" "$HERE/rhvoice/patches/LICENSE-Fasih-GPL-3.0.txt"
 while read -r f; do
   rel=${f#"$BOOST_FULL"/*/include/}

@@ -161,6 +161,11 @@ final class ReferenceTests: XCTestCase {
             if x != y {
                 let first = zip(x, y).enumerated().first { $0.element.0 != $0.element.1 }?.offset ?? min(x.count, y.count)
                 XCTFail("\(stage): \(f) differs: \(x.count) vs \(y.count) bytes, first difference at byte \(first)")
+                if f.hasSuffix(".json") || f.hasSuffix(".txt") {
+                    let lo = max(0, first - 60)
+                    print("ours:   " + String(decoding: x[lo..<min(x.count, first + 60)], as: UTF8.self))
+                    print("theirs: " + String(decoding: y[lo..<min(y.count, first + 60)], as: UTF8.self))
+                }
             }
         }
     }
@@ -254,6 +259,160 @@ final class ReferenceTests: XCTestCase {
             let spoken = Level.speak([text], voice: voice, name: "Test", language: .arabic, config: root.url.appendingPathComponent("samplecfg"))
             let samples = try XCTUnwrap(spoken?.first ?? nil)
             XCTAssertGreaterThan(samples.count, 24000)
+            try WAV.write(samples, rate: 24000, to: URL(fileURLWithPath: out))
+            print("sample: \(String(format: "%.1f", Double(samples.count) / 24000)) s in \(out)")
+        }
+    }
+
+    /// The compact reference: FASIH_TRAIN_COMPACT_REF is the original's training root (train/, its work/train1…
+    /// folders, tree_*.ref.json from Tools/trainer-reference/export_trees.py); FASIH_TRAIN_REF the shared stages' root.
+    func compactReference() throws -> URL {
+        guard let p = ProcessInfo.processInfo.environment["FASIH_TRAIN_COMPACT_REF"] else { throw XCTSkip("set FASIH_TRAIN_COMPACT_REF") }
+        return URL(fileURLWithPath: p)
+    }
+
+    /// A training root over the shared stages' results (its alignment before any realignment), with a work folder of its own.
+    func compactRoot(_ ref: Ref) throws -> TrainingRoot {
+        let root = TrainingRoot(try scratch("compact"))
+        let fm = FileManager.default
+        try TrainingRoot.makeDirectory(root.work)
+        try fm.createSymbolicLink(at: root.corpus, withDestinationURL: ref.root.appendingPathComponent("corpus"))
+        for f in ["full", "feat", "feat2", "mono"] { try fm.createSymbolicLink(at: root.work.appendingPathComponent(f), withDestinationURL: ref.work.appendingPathComponent(f)) }
+        try fm.copyItem(at: ref.work.appendingPathComponent("align"), to: root.align)
+        try fm.copyItem(at: ref.work.appendingPathComponent("ids.txt"), to: root.ids)
+        return root
+    }
+
+    func sameTrees(_ ours: URL, _ theirs: URL) throws {
+        var same = 0, total = 0
+        for f in try FileManager.default.contentsOfDirectory(atPath: theirs.path) where f.hasSuffix(".ref.json") {
+            let name = String(f.dropLast(9))
+            guard FileManager.default.fileExists(atPath: ours.appendingPathComponent(name + ".json").path) else { continue }
+            total += 1
+            let a = try JSONDecoder().decode(CompactTrees.Tree.self, from: Data(contentsOf: ours.appendingPathComponent(name + ".json")))
+            let b = try JSONDecoder().decode(CompactTrees.Tree.self, from: Data(contentsOf: theirs.appendingPathComponent(f)))
+            let leaf = name.replacingOccurrences(of: "tree_", with: "leafof_") + ".npy"
+            let leafSame = (try? Data(contentsOf: ours.appendingPathComponent(leaf))) == (try? Data(contentsOf: theirs.appendingPathComponent(leaf)))
+            if a.question == b.question && a.yes == b.yes && a.no == b.no && a.pdfs.map(\.bitPattern) == b.pdfs.map(\.bitPattern) && leafSame {
+                same += 1
+            } else {
+                XCTFail("\(name): \(a.leafCount) vs \(b.leafCount) leaves, structure \(a.question == b.question), pdfs \(a.pdfs.map(\.bitPattern) == b.pdfs.map(\.bitPattern)), leaves of rows \(leafSame)")
+            }
+        }
+        print("trees identical: \(same) of \(total)")
+    }
+
+    func testCompactStatsAndTrees() throws {
+        let ref = try reference(), cref = try compactReference()
+        let root = try compactRoot(ref)
+        var start = Date()
+        try CompactStats.run(root, train: "train1", language: .arabic, options: CompactStats.Options())
+        print("stats: \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        let theirs = cref.appendingPathComponent("train/work/train1"), ours = root.work.appendingPathComponent("train1")
+        var names = ["codes.npy", "durs.npy", "offsets.json", "vocab.json"]
+        for k in ["mgc", "bap", "lf0"] { for j in 0..<5 { names.append("st_\(k)_\(j).npy") } }
+        try sameFiles(names, ours, theirs, "stats")
+        start = Date()
+        var t = CompactTrees.Options()
+        t.minOccMgc = 200
+        try CompactTrees.run(root, train: "train1", language: .arabic, options: t, log: { print("  " + $0) })
+        print("trees: \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        try sameFiles(["questions.json"], ours, theirs, "questions")
+        try sameTrees(ours, theirs)
+    }
+
+    /// The compact training up to the final trees, against the original (calibration taken from it here).
+    func testCompactTraining() throws {
+        let ref = try reference(), cref = try compactReference()
+        let root = try compactRoot(ref)
+        let theirs = cref.appendingPathComponent("train/work")
+        let start = Date()
+        try CompactVoice.train(root, language: .arabic, calibrate: { r in
+            try FileManager.default.copyItem(at: theirs.appendingPathComponent("train2v2/vratio.npy"), to: r.work.appendingPathComponent("train2v2/vratio.npy"))
+        }, log: { FileHandle.standardError.write(Data(("  " + $0 + "\n").utf8)) },
+           progress: { stage, _, _ in FileHandle.standardError.write(Data(("stage " + stage + "\n").utf8)) })
+        print("compact training (without calibration): \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        XCTAssertEqual(try differingFiles(root.align, theirs.appendingPathComponent("align"), suffix: ".npy"), [], "realigned")
+        var names = ["codes.npy", "durs.npy", "offsets.json", "vocab.json"]
+        for k in ["mgc", "bap", "lf0"] { for j in 0..<5 { names.append("st_\(k)_\(j).npy") } }
+        try sameFiles(names, root.work.appendingPathComponent("train2"), theirs.appendingPathComponent("train2"), "stats 2")
+        try sameFiles((0..<5).map { "st_lf0_\($0).npy" }, root.work.appendingPathComponent("train2v4_lf0st"), theirs.appendingPathComponent("train2v4_lf0st"), "pitch stats")
+        for d in ["train2", "train2v2", "train2v3", "train2v5"] {
+            print(d + ":")
+            try sameTrees(root.work.appendingPathComponent(d), theirs.appendingPathComponent(d))
+        }
+        try sameFiles(["calib.txt"], root.work, theirs, "calib.txt")
+        // the voice and its variants
+        let voice = root.url.appendingPathComponent("voice/Test")
+        let w = Date()
+        try CompactVoice.writeVoice(root, name: "Test", language: .arabic, gender: .female, voice: voice)
+        print("voice and variants: \(String(format: "%.2f", Date().timeIntervalSince(w))) s")
+        let refVoice = cref.appendingPathComponent("voice/Test")
+        try sameFiles(["voice.info", "voice.params", "24000/bpf.txt", "variants/gain.txt", "variants/base.data", "variants/b6.patch",
+                       "variants/b12.patch", "variants/b20.patch", "variants/repair.patch"], voice, refVoice, "voice")
+    }
+
+    /// Calibration (vratio.npy) and the modulation-spectrum postfilter (ms_gain.txt), from the original's trained folders.
+    func testCompactCalibration() throws {
+        let ref = try reference(), cref = try compactReference()
+        let root = try compactRoot(ref)
+        let theirs = cref.appendingPathComponent("train/work")
+        var start = Date()
+        try CompactVoice.train(root, language: .arabic, calibrate: { r in
+            try CompactCalibration.calibrate(r, language: .arabic)
+        })
+        print("training with calibration: \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        let a = try CompactStats.readNpy(root.work.appendingPathComponent("train2v2/vratio.npy"), as: Double.self).values
+        let b = try CompactStats.readNpy(theirs.appendingPathComponent("train2v2/vratio.npy"), as: Double.self).values
+        let worst = zip(a, b).map { abs($0 / $1 - 1) }.max() ?? 1
+        print("vratio: \(zip(a, b).filter { $0.bitPattern == $1.bitPattern }.count) of \(b.count) identical, largest relative difference \(worst)")
+        XCTAssertLessThan(worst, 1e-9)
+        let voice = root.url.appendingPathComponent("voice/Test")
+        try CompactVoice.writeVoice(root, name: "Test", language: .arabic, gender: .female, voice: voice)
+        start = Date()
+        let gains = try CompactCalibration.modulationGains(root, voiceData: voice.appendingPathComponent("variants/base.data"), name: "Test", language: .arabic)
+        print("modulation gains: \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        let refGains = try String(contentsOf: cref.appendingPathComponent("voice/Test/variants/ms_gain.txt"), encoding: .utf8)
+        let ours = gains.split(whereSeparator: { $0 == " " || $0 == "\n" }), theirsG = refGains.split(whereSeparator: { $0 == " " || $0 == "\n" })
+        XCTAssertEqual(ours.count, theirsG.count)
+        let differing = zip(ours, theirsG).filter { $0 != $1 }
+        let maxDiff = zip(ours, theirsG).map { abs((Double($0) ?? 0) - (Double($1) ?? 0)) }.max() ?? 0
+        print("ms_gain.txt: \(ours.count - differing.count) of \(ours.count) values identical, largest difference \(maxDiff)")
+        XCTAssertLessThanOrEqual(maxDiff, 0.0001 + 1e-12)
+        try sameFiles(["variants/base.data"], voice, cref.appendingPathComponent("voice/Test"), "base with native calibration")
+    }
+
+    /// Recordings to a finished compact voice, against the original's (FASIH_TRAIN_CORPUS, FASIH_TRAIN_REF the shared
+    /// stages' root, FASIH_TRAIN_COMPACT_REF the original's compact root). FASIH_TRAIN_SAMPLE_OUT: a WAV of the voice.
+    func testCompactEndToEnd() throws {
+        _ = try reference()
+        let cref = try compactReference()
+        guard let corpus = ProcessInfo.processInfo.environment["FASIH_TRAIN_CORPUS"] else { throw XCTSkip("set FASIH_TRAIN_CORPUS") }
+        let scan = try CorpusScan.scan([URL(fileURLWithPath: corpus)], extractTo: try scratch("unpacked"))
+        let rows = try Recordings.rows(scan, language: .arabic, diacritize: true).map {
+            Recordings.Row(id: $0.audio.deletingPathExtension().lastPathComponent, audio: $0.audio, text: $0.text)
+        }
+        let root = TrainingRoot(try scratch("compact-e2e"))
+        var start = Date()
+        try Trainer.sharedStages(rows, root: root, language: .arabic, quality: .compact, pitch: Trainer.pitchRange(.female))
+        let shared = Date().timeIntervalSince(start)
+        start = Date()
+        let voice = try Trainer.compactStages(root, name: "Test", language: .arabic, gender: .female,
+                                              log: { FileHandle.standardError.write(Data(("  " + $0 + "\n").utf8)) })
+        print("compact end to end: shared stages \(String(format: "%.2f", shared)) s, compact stages \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+        try sameFiles(["voice.info", "voice.params", "24000/bpf.txt", "variants/gain.txt", "variants/base.data", "variants/b6.patch",
+                       "variants/b12.patch", "variants/b20.patch", "variants/repair.patch", "variants/ms_gain.txt"],
+                      voice, cref.appendingPathComponent("voice/Test"), "compact end to end")
+        if let out = ProcessInfo.processInfo.environment["FASIH_TRAIN_SAMPLE_OUT"] {
+            // the voice as the engine loads it: voice.data and the postfilter in 24000/
+            let v = root.url.appendingPathComponent("sample/Test")
+            try TrainingRoot.makeDirectory(v.deletingLastPathComponent())
+            try FileManager.default.copyItem(at: voice, to: v)
+            try FileManager.default.copyItem(at: v.appendingPathComponent("variants/base.data"), to: v.appendingPathComponent("24000/voice.data"))
+            try FileManager.default.copyItem(at: v.appendingPathComponent("variants/ms_gain.txt"), to: v.appendingPathComponent("24000/ms_gain.txt"))
+            let text = "مَرْحَبًا، هٰذا صَوْتٌ مُدْمَجٌ دَرَّبَهُ فَصِيحٌ عَلى الْماك مِنْ تَسْجِيلاتٍ قَصِيرَةٍ، وَيَتَحَدَّثُ بِجُمَلٍ لَمْ يُسَجِّلْها مِنْ قَبْلُ."
+            let spoken = Level.speak([text], voice: v, name: "Test", language: .arabic, config: root.url.appendingPathComponent("samplecfg"))
+            let samples = try XCTUnwrap(spoken?.first ?? nil)
             try WAV.write(samples, rate: 24000, to: URL(fileURLWithPath: out))
             print("sample: \(String(format: "%.1f", Double(samples.count) / 24000)) s in \(out)")
         }

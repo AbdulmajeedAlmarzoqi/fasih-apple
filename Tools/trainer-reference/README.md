@@ -29,3 +29,12 @@ Premium voices match byte for byte as well: the unit database, pitch marks, mode
 cost), Opus audio, compaction, pruning, and the finished voice from the recordings. The pack's quantized unit table
 is learnt with full-batch k-means where the original uses scikit-learn's MiniBatchKMeans on random batches (its
 error is as low or lower), and the level is measured by this project's engine.
+
+Compact voices: `build/venv/bin/python make_compact_reference.py OUT/train COUT 8 Arabic female` runs the original's
+compact training on that root (calibration and the postfilter with this project's engine, `build/bin/libRHVoice.dylib`,
+which `setup.sh` builds), then `build/venv/bin/python export_trees.py COUT/train/work/train1` (and train2, train2v2,
+train2v3, train2v5) exports its trees for comparison. Then
+`FASIH_TRAIN_CORPUS=CORPUS FASIH_TRAIN_REF=OUT/train FASIH_TRAIN_COMPACT_REF=COUT swift test -c release --filter ReferenceTests`.
+Everything matches byte for byte: the statistics, all the trees, the realignment, voice.data, the variants' patches
+and the postfilter's gains; the calibration's variance ratios to a few parts in 10^16 (FFT rounding), which leaves the
+voice unchanged.
