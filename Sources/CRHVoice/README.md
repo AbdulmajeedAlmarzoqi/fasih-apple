@@ -28,6 +28,7 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `rhvoice/patches/fasih-apple-compact-fst.patch` | This project's compact storage of the languages' FSTs, applied last (see below) |
 | `port/us_vocoder_none.cpp` | This project's stand-in for Fasih's `us_vocoder.cpp` (see below) |
 | `rhvoice/patches/fasih-apple-mapped-units.patch`, `port/FasihUnits.cpp`, `port/FasihUnits.h` | This project's mapped unit table for premium voices, applied to the unit-selection engine once placed (see below) |
+| `port/FasihLabels.cpp`, `port/FasihLabels.h` | The voice trainer's labeller: RHVoice's `src/utils/make-hts-labels.cpp` (Olga Yakovleva, GPL-2.0-or-later) in the engine, the same labels without its command line (`fasih_labels_write`) |
 
 Premium voices' recordings are Opus packets, decoded by libopus 1.5.2 (`Sources/COpus`, built with
 `FASIH_US_OPUS`).

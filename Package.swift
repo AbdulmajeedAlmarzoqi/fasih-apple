@@ -10,6 +10,7 @@ let package = Package(
         .library(name: "FasihText", targets: ["FasihText"]),
         .library(name: "FasihEngine", targets: ["FasihEngine"]),
         .library(name: "FasihKit", targets: ["FasihKit"]),
+        .library(name: "FasihTrainer", targets: ["FasihTrainer"]),
     ],
     targets: [
         // Python `re` / `str` semantics for the ported code (PyRegex, PyString).
@@ -62,11 +63,23 @@ let package = Package(
         // dictionary in the App Group, the voice library, the engine host, system voices.
         .target(name: "FasihKit", dependencies: ["FasihEngine", "FasihText"], path: "Sources/FasihKit"),
 
+        // The voice trainer's numerical work (the original trainer's numpy, numba and pyworld): WORLD's analysis
+        // files (WORLD's shared code comes from CRHVoice), features and alignment. See Sources/CTrainer/README.md.
+        .target(name: "CTrainer", dependencies: ["CRHVoice"], path: "Sources/CTrainer",
+                exclude: ["README.md", "vendor.sh", "world/LICENSE-WORLD.txt"],
+                sources: ["world", "src"],
+                cxxSettings: [.headerSearchPath("world"), .headerSearchPath("src"), .unsafeFlags(["-O3"])],
+                linkerSettings: [.linkedFramework("Accelerate")]),
+
+        // Voice training (the Mac app): corpus, stages and voice packs, as Fasih's trainer makes them.
+        .target(name: "FasihTrainer", dependencies: ["CTrainer", "CRHVoice", "FasihKit", "FasihText", "FasihTextSupport"], path: "Sources/FasihTrainer"),
+
         .testTarget(name: "FasihEngineTests", dependencies: ["FasihEngine", "FasihText", "FasihKit"], path: "Tests/FasihEngineTests"),
         .testTarget(name: "FasihTextTests", dependencies: ["FasihText", "FasihTextSupport", "FasihPBT"], path: "Tests/FasihTextTests"),
         .testTarget(name: "FasihPBTTests", dependencies: ["FasihPBT", "FasihTextSupport"], path: "Tests/FasihPBTTests"),
         .testTarget(name: "FasihClarityTests", dependencies: ["FasihClarity", "FasihTextSupport"], path: "Tests/FasihClarityTests"),
         .testTarget(name: "CRHVoiceTests", dependencies: ["CRHVoice"], path: "Tests/CRHVoiceTests"),
+        .testTarget(name: "FasihTrainerTests", dependencies: ["FasihTrainer", "CTrainer", "FasihKit"], path: "Tests/FasihTrainerTests"),
     ],
     swiftLanguageModes: [.v5],
     cLanguageStandard: .c11,

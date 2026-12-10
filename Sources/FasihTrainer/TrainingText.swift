@@ -1,0 +1,112 @@
+import FasihText
+import FasihTextSupport
+import Foundation
+
+/// The languages Fasih's trainer makes voices in: RHVoice language folders of the app's data.
+public enum TrainingLanguage: String, CaseIterable, Codable, Sendable {
+    case arabic = "Arabic", english = "English", french = "French", arabicEnglish = "ArabicEnglish"
+
+    /// The SSML language the labeller is given (the bilingual language answers to ar).
+    var ssmlCode: String { self == .english ? "en" : self == .french ? "fr" : "ar" }
+}
+
+/// The text of each recording as the labeller reads it (the original's scripts/make_ssml.py and full_labels.py).
+public enum TrainingText {
+    private static let latinEnds = PyRegex(#"[.!?]+(?=.*\w)"#)
+    private static let arabicEnds = PyRegex("[.!?\u{061F}\u{06D4}]+(?=.*[\u{0621}-\u{064A}])")
+
+    /// make_ssml.py: one recording is one sentence, so a sentence end inside the line becomes a comma (the pause stays).
+    public static func sentence(_ text: String, _ language: TrainingLanguage) -> String {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        switch language {
+        case .arabicEnglish: return BiPrep.trainingText(t)
+        case .english: return latinEnds.sub(",", t)
+        case .french: return FrPrep.prepare(latinEnds.sub(",", t))
+        case .arabic: return ArPrep.markWasl(arabicEnds.sub("\u{060C}", t))
+        }
+    }
+
+    /// full_labels.py's text for the aligned labels. For Arabic it marks wasl without make_ssml.py's comma step, as the
+    /// original does: the aligned pauses decide the phrasing there.
+    public static func alignedSentence(_ text: String, _ language: TrainingLanguage) -> String {
+        switch language {
+        case .arabic: return ArPrep.markWasl(text)
+        default: return sentence(text, language)
+        }
+    }
+
+    /// xml.sax.saxutils.escape
+    static func escape(_ s: String) -> String {
+        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+    }
+
+    /// One SSML document, one <s> per sentence, as make_ssml.py writes it.
+    public static func ssml(_ sentences: [String], _ language: TrainingLanguage) -> String {
+        "<speak xml:lang=\"\(language.ssmlCode)\">\n" + sentences.map { "<s>" + escape($0) + "</s>\n" }.joined() + "</speak>\n"
+    }
+}
+
+/// The training part of the original's scripts/bi_prep.py (Fasih's bilingual Arabic + English voices).
+enum BiPrep {
+    private static let glue = PyRegex(#"(?<![ء-ْٰٱ])"#
+        + #"((?:[وف][َ]?)?(?:[بلك][َِ]?)?(?:[اٱ]?ل[ْ]?)?)[ً-ْ]*ـ* ?(?=[A-Za-z])"#)
+    private static let art = PyRegex(#"^((?:[وف]َ?)?(?:[بك]ِ?)?)[اٱ]?لْ?$"#)
+    private static let liArt = PyRegex(#"^((?:[وف]َ?)?)لِ?لْ?$"#)
+    private static let waFa = PyRegex("^([وف])(?!\u{064E})")
+    private static let biKa = PyRegex("([بك])(?!\u{0650})")
+    private static let waFaAny = PyRegex("([وف])(?![\u{064E}\u{0650}])")
+    private static let biLiKa = PyRegex("([بلك])(?![\u{064E}\u{0650}])")
+    private static let glued = PyRegex(#"\b([A-Za-z]+)(\d+)\b"#)
+    private static let spaced = PyRegex(#"(\b[A-Za-z]{2,}) (\d{1,3})\b"#)
+
+    /// _prefix: an Arabic prefix in front of an English word gets its marks; the article loses its hamza.
+    static func prefix(_ p: String) -> String {
+        if p.isEmpty { return "" }
+        // Python counts code points: a letter with its mark is one Swift Character
+        if let m = liArt.match(p), p.unicodeScalars.filter({ $0 == "ل" }).count == 2 {
+            return waFa.sub("\\1\u{064E}", m.group(1) ?? "") + "لِلْ"
+        }
+        if let m = art.match(p), p.unicodeScalars.contains("ل") {
+            var lead = m.group(1) ?? ""
+            lead = waFa.sub("\\1\u{064E}", lead)
+            lead = biKa.sub("\\1\u{0650}", lead)
+            return lead + (lead.isEmpty ? "الْ" : "ٱلْ")
+        }
+        var q = waFaAny.sub("\\1\u{064E}", p)
+        q = biLiKa.sub("\\1\u{0650}", q)
+        return q
+    }
+
+    private static let ones = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(separator: " ").map(String.init)
+    private static let tens = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split(separator: " ").map(String.init)
+
+    /// en_number: 0...999 in English words; larger numbers digit by digit.
+    static func number(_ n: Int) -> String {
+        if n < 20 { return ones[n] }
+        if n < 100 { return tens[n / 10] + (n % 10 != 0 ? "-" + ones[n % 10] : "") }
+        if n < 1000 { return ones[n / 100] + " hundred" + (n % 100 != 0 ? " and " + number(n % 100) : "") }
+        return String(n).map { ones[Int(String($0))!] }.joined(separator: " ")
+    }
+
+    /// Python's int() of a run of (any script's) decimal digits.
+    static func intValue(_ digits: String) -> Int {
+        digits.unicodeScalars.reduce(0) { $0 * 10 + Int($1.properties.numericValue ?? 0) }
+    }
+
+    /// english_digits: digits on an English word, or right after one, are read in English.
+    static func englishDigits(_ line: String) -> String {
+        let a = glued.sub(line) { ($0.group(1) ?? "") + " " + number(intValue($0.group(2) ?? "0")) }
+        return spaced.sub(a) { ($0.group(1) ?? "") + " " + number(intValue($0.group(2) ?? "0")) }
+    }
+
+    /// script_text without a diacritizer: prefixes split off English words.
+    static func scriptText(_ line: String) -> String {
+        glue.sub(line) { m in
+            let g = m.group(1) ?? ""
+            return g.isEmpty ? (m.group(0) ?? "") : prefix(g) + " "
+        }
+    }
+
+    /// training_text: a recorded sentence as its reader said it.
+    static func trainingText(_ line: String) -> String { ArPrep.markWasl(englishDigits(scriptText(line))) }
+}

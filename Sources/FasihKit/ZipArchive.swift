@@ -9,7 +9,7 @@ public struct ZipArchive {
         public let path: String
         let method: UInt16
         let compressedSize: Int
-        let size: Int
+        public let size: Int
         let localHeaderOffset: Int
         public var isDirectory: Bool { path.hasSuffix("/") }
     }
@@ -45,6 +45,10 @@ public struct ZipArchive {
         UInt32(u16(d, o)) | UInt32(u16(d, o + 2)) << 16
     }
 
+    private static func u64(_ d: Data, _ o: Int) -> UInt64 {
+        UInt64(u32(d, o)) | UInt64(u32(d, o + 4)) << 32
+    }
+
     private static func readDirectory(_ d: Data) throws -> [Entry] {
         guard d.count >= 22 else { throw ZipError.notAZip }
         // the end-of-central-directory record is within the last 64 KB + 22 bytes
@@ -56,18 +60,42 @@ public struct ZipArchive {
             i -= 1
         }
         guard eocd >= 0 else { throw ZipError.notAZip }
-        let count = Int(u16(d, eocd + 10))
+        var count = Int(u16(d, eocd + 10))
         var p = Int(u32(d, eocd + 16))
+        // ZIP64 (archives over 4 GB or 65,535 entries, such as a corpus of recordings): the locator just before the
+        // record points to the ZIP64 end record, which holds the real entry count and directory offset
+        if eocd >= 20, u32(d, eocd - 20) == 0x07064b50 {
+            let z = Int(u64(d, eocd - 20 + 8))
+            guard z >= 0, z + 56 <= d.count, u32(d, z) == 0x06064b50 else { throw ZipError.damaged("ZIP64 end record") }
+            count = Int(u64(d, z + 32))
+            p = Int(u64(d, z + 48))
+        }
         var out: [Entry] = []
         for _ in 0..<count {
             guard p + 46 <= d.count, u32(d, p) == 0x02014b50 else { throw ZipError.damaged("central directory") }
             let method = u16(d, p + 10)
-            let csize = Int(u32(d, p + 20)), size = Int(u32(d, p + 24))
+            var csize = Int(u32(d, p + 20)), size = Int(u32(d, p + 24))
             let nlen = Int(u16(d, p + 28)), xlen = Int(u16(d, p + 30)), clen = Int(u16(d, p + 32))
-            let local = Int(u32(d, p + 42))
-            guard p + 46 + nlen <= d.count else { throw ZipError.damaged("name") }
+            var local = Int(u32(d, p + 42))
+            guard p + 46 + nlen + xlen <= d.count else { throw ZipError.damaged("name") }
             let nameData = d.subdata(in: (d.startIndex + p + 46)..<(d.startIndex + p + 46 + nlen))
             let name = String(data: nameData, encoding: .utf8) ?? String(decoding: nameData, as: UTF8.self)
+            // ZIP64 extra field (0x0001): the 64-bit values of the fields set to 0xFFFFFFFF, in this order
+            if size == 0xFFFFFFFF || csize == 0xFFFFFFFF || local == 0xFFFFFFFF {
+                var x = p + 46 + nlen
+                let end = x + xlen
+                while x + 4 <= end {
+                    let id = u16(d, x), len = Int(u16(d, x + 2))
+                    if id == 0x0001 {
+                        var f = x + 4
+                        if size == 0xFFFFFFFF, f + 8 <= x + 4 + len { size = Int(u64(d, f)); f += 8 }
+                        if csize == 0xFFFFFFFF, f + 8 <= x + 4 + len { csize = Int(u64(d, f)); f += 8 }
+                        if local == 0xFFFFFFFF, f + 8 <= x + 4 + len { local = Int(u64(d, f)) }
+                        break
+                    }
+                    x += 4 + len
+                }
+            }
             out.append(Entry(path: name, method: method, compressedSize: csize, size: size, localHeaderOffset: local))
             p += 46 + nlen + xlen + clen
         }
@@ -122,6 +150,9 @@ public struct ZipArchive {
         }
     }
 
+    /// Writes one entry to a file (a stored entry in pieces, never whole in memory).
+    public func extract(_ entry: Entry, to file: URL) throws { try write(entry, to: file) }
+
     public func contents(ofPath path: String) throws -> Data? {
         guard let e = entries.first(where: { $0.path == path }) else { return nil }
         return try contents(of: e)
@@ -135,7 +166,7 @@ public struct ZipArchive {
     /// unreliable: standardizing drops a leading `/private` only from paths that already
     /// exist, so an existing folder in `/private/var/...` (every app container on iPhone
     /// and iPad) and a file about to be created in it no longer share a prefix.
-    static func safeComponents(of path: String) -> [String]? {
+    public static func safeComponents(of path: String) -> [String]? {
         if path.contains("\0") { return nil }
         let normalized = path.replacingOccurrences(of: "\\", with: "/")
         if normalized.hasPrefix("/") { return nil }
