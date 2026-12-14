@@ -32,4 +32,20 @@ public enum VoicePackMembers {
             if let why = problem(with: n) { throw ZipArchive.ZipError.unsafePath("\(n): \(why)") }
         }
     }
+
+    /// Why a member of a language pack (Fasih 2.2: German, Norwegian, Turkish) may not be unpacked, or nil: a language
+    /// pack holds the language as the engine reads it in data/, and NOTICE.md, nothing else.
+    public static func languageProblem(with name: String) -> String? {
+        if let why = problem(with: name) { return why }
+        if name == "NOTICE.md" || name.hasPrefix("data/") { return nil }
+        return "not a language file"
+    }
+
+    /// Throws for the first member of a language pack that may not be unpacked, or when there are too many.
+    public static func checkLanguage(_ names: [String]) throws {
+        if names.count > maxMembers { throw ZipArchive.ZipError.damaged("too many files (\(names.count))") }
+        for n in names {
+            if let why = languageProblem(with: n) { throw ZipArchive.ZipError.unsafePath("\(n): \(why)") }
+        }
+    }
 }

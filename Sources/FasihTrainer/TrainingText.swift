@@ -2,12 +2,37 @@ import FasihText
 import FasihTextSupport
 import Foundation
 
-/// The languages Fasih's trainer makes voices in: RHVoice language folders of the app's data.
+/// The languages Fasih's trainer makes voices in: RHVoice language folders of the app's data, and (Fasih 2.2) the
+/// languages Fasih reads with a language pack, which must be installed to train a voice in them.
 public enum TrainingLanguage: String, CaseIterable, Codable, Sendable {
     case arabic = "Arabic", english = "English", french = "French", arabicEnglish = "ArabicEnglish"
+    case german = "German", norwegian = "Norwegian", turkish = "Turkish"
 
-    /// The SSML language the labeller is given (the bilingual language answers to ar).
-    var ssmlCode: String { self == .english ? "en" : self == .french ? "fr" : "ar" }
+    /// The SSML language the labeller is given (the bilingual language answers to ar; Norwegian is Bokmål, nb).
+    var ssmlCode: String {
+        switch self {
+        case .english: "en"
+        case .french: "fr"
+        case .german: "de"
+        case .norwegian: "nb"
+        case .turkish: "tr"
+        case .arabic, .arabicEnglish: "ar"
+        }
+    }
+
+    /// Whether the language comes from a language pack (German, Norwegian, Turkish) rather than with the app.
+    public var needsLanguagePack: Bool { [.german, .norwegian, .turkish].contains(self) }
+
+    /// Fasih 2.2's front end of a language that has one of its own (de_prep, nb_prep, tr_prep); the text unchanged
+    /// for the others.
+    func prepareOther(_ text: String) -> String {
+        switch self {
+        case .german: DePrep.prepare(text)
+        case .norwegian: NbPrep.prepare(text)
+        case .turkish: TrPrep.prepare(text)
+        default: text
+        }
+    }
 }
 
 /// The text of each recording as the labeller reads it (the original's scripts/make_ssml.py and full_labels.py).
@@ -22,6 +47,8 @@ public enum TrainingText {
         case .arabicEnglish: return BiPrep.trainingText(t)
         case .english: return latinEnds.sub(",", t)
         case .french: return FrPrep.prepare(latinEnds.sub(",", t))
+        // 2.2: German, Norwegian and Turkish as French: the comma, then their own front end
+        case .german, .norwegian, .turkish: return language.prepareOther(latinEnds.sub(",", t))
         case .arabic: return ArPrep.markWasl(arabicEnds.sub("\u{060C}", t))
         }
     }

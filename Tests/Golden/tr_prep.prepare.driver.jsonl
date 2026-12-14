@@ -1,0 +1,27 @@
+{"in": "21", "out": "yirmi bir"}
+{"in": "1.250", "out": "bin iki yüz elli"}
+{"in": "3. sınıf", "out": "üçüncü sınıf"}
+{"in": "21. yüzyıl", "out": "yirmi birinci yüzyıl"}
+{"in": "2. kat", "out": "ikinci kat"}
+{"in": "6. gün", "out": "altıncı gün"}
+{"in": "2023'te", "out": "iki bin yirmi üçte"}
+{"in": "%50", "out": "yüzde elli"}
+{"in": "3,5", "out": "üç virgül beş"}
+{"in": "14:30", "out": "on dört otuz"}
+{"in": "12.10.2026", "out": "on iki Ekim iki bin yirmi altı"}
+{"in": "Toplantı 01.01.2026 tarihinde, 31/12/1999 ve 32.13.2020 değil.", "out": "Toplantı bir Ocak iki bin yirmi altı tarihinde, otuz bir Aralık bin dokuz yüz doksan dokuz ve otuz iki.on üç.iki bin yirmi değil."}
+{"in": "Saat 09:05, 23:59, 00:00, 25:00 ve 12:75.", "out": "Saat dokuz beş, yirmi üç elli dokuz, sıfır , yirmi beş:sıfır ve on iki:yetmiş beş."}
+{"in": "1. sınıf, 3. kat, 4. gün, 5. ay, 9. sıra, 10. yıl, 30. gün, 40. yıl, 60. yıl, 100. yıl, 1000. gün.", "out": "birinci sınıf, üçüncü kat, dörtüncü gün, beşinci ay, dokuzuncu sıra, onuncu yıl, otuzuncu gün, kırkıncı yıl, altmışıncı yıl, yüzüncü yıl, bininci gün."}
+{"in": "2023’te, 1990'da, 5'i, 3'ten, 100'den, 1.000'e, 2'si.", "out": "iki bin yirmi üçte, bin dokuz yüz doksanda, beşi, üçten, yüzden, bine, ikisi."}
+{"in": "%3,5 ve % 25 ve %100 indirim.", "out": "yüzde üç virgül beş ve yüzde yirmi beş ve yüzde yüz indirim."}
+{"in": "Fiyat 1.250 TL, 15 ₺, 3,50 TL, 100 $, 2.500$ ve 99 €.", "out": "Fiyat bin iki yüz elli lira, on beş lira, üç virgül elli lira, yüz dolar, iki bin beş yüz dolar ve doksan dokuz avro."}
+{"in": "Dr. Ahmet, Prof. Ayşe, Doç. Mehmet, örn. bu, vb. şeyler, vs. 20. yy. No. 5, Tel. 123, sn. Bakan.", "out": "doktor Ahmet, profesör Ayşe, doçent Mehmet, örneğin bu, ve benzeri şeyler, vesaire yirminci yüzyıl numara beş, telefon yüz yirmi üç, sayın Bakan."}
+{"in": "TBMM ve ABD 80 km/sa hızla 70 kg, 3 cm ve 5 km.", "out": "Türkiye Büyük Millet Meclisi ve A B D seksen kilometre saat hızla yetmiş kilogram, üç santimetre ve beş kilometre."}
+{"in": "Nüfus 1.234.567 ve 3,14159 sayısı.", "out": "Nüfus bir milyon iki yüz otuz dört bin beş yüz altmış yedi ve üç virgül on dört bin yüz elli dokuz sayısı."}
+{"in": "Sayılar 1234567890 ve 987654321012 ve 1234567890123.", "out": "Sayılar bir milyar iki yüz otuz dört milyon beş yüz altmış yedi bin sekiz yüz doksan ve dokuz yüz seksen yedi milyar altı yüz elli dört milyon üç yüz yirmi bir bin on iki ve 1234567890123."}
+{"in": "Sayılar 0, 1, 2, 10, 11, 19, 20, 99, 100, 101, 111, 200, 999, 1000, 1001, 2000, 10000, 100000, 1000000.", "out": "Sayılar sıfır, bir, iki, on, on bir, on dokuz, yirmi, doksan dokuz, yüz, yüz bir, yüz on bir, iki yüz, dokuz yüz doksan dokuz, bin, bin bir, iki bin, on bin, yüz bin, bir milyon."}
+{"in": "Bütçe 999.999.999.999 lira ve 1.000.000.000.000 lira.", "out": "Bütçe 999.999.999.999 lira ve 1.000.000.000.000 lira."}
+{"in": "Bütçe 123.456.789.012.345 TL.", "out": "Bütçe 123.456.789.012.345 TL."}
+{"in": "Bu sayı ٣٤٥ ve tarih ١٢.٣.٢٠٢٦.", "out": "Bu sayı üç yüz kırk beş ve tarih on iki Mart iki bin yirmi altı."}
+{"in": "Kitabın 0. bölümü ve 8. bölümü.", "out": "Kitabın sıfırıncı bölümü ve sekizinci bölümü."}
+{"in": "3,05 ve 3,50 ve 0,5.", "out": "üç virgül beş ve üç virgül elli ve sıfır virgül beş."}

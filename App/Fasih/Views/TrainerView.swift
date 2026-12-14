@@ -185,6 +185,10 @@ private struct VoicePage: View {
                 Picker("Language", selection: $trainer.draft.language) {
                     ForEach(TrainingLanguage.allCases, id: \.self) { Text(TrainerModel.name($0)).tag($0) }
                 }
+                // 2.2: German, Norwegian and Turkish are read with a language pack, downloaded here when it is missing
+                if trainer.draft.language.needsLanguagePack {
+                    LanguagePackRow(language: trainer.draft.language)
+                }
             } footer: {
                 Text("Arabic and English creates one voice that reads both languages, from recordings that mix them.")
                     .footnoteStyle()
@@ -213,6 +217,59 @@ private struct VoicePage: View {
         .formStyle(.grouped)
         .onChange(of: trainer.draft.gender) { trainer.genderChanged() }
         .onChange(of: trainer.draft.language) { trainer.namesChanged() }
+    }
+}
+
+/// The language pack a language needs (2.2: German, Norwegian, Turkish): its download, offered when it is missing.
+private struct LanguagePackRow: View {
+    let language: TrainingLanguage
+    @Environment(AppModel.self) private var model
+    @State private var failure: String?
+
+    private var store: VoiceStore { model.voiceStore }
+    private var name: String { TrainerModel.name(language) }
+
+    var body: some View {
+        let _ = store.revision   // follows installs
+        if LanguagePacks.isInstalled(language.rawValue) {
+            EmptyView()
+        } else if let progress = store.languageProgress[language.rawValue] {
+            HStack(spacing: 8) {
+                ProgressView(value: progress.value.fraction ?? 0)
+                    .accessibilityLabel(Text("Downloading \(name)"))
+                Button("Cancel Download") { store.cancelLanguage(language.rawValue) }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                LabeledContent {
+                    if failure == nil {
+                        Button("Download") { download() }
+                    } else {
+                        Button("Try Again") { download() }
+                    }
+                } label: {
+                    Text("Download the \(name) language to train a voice in it.")
+                }
+                if let failure {
+                    Text(failure).footnoteStyle()
+                }
+            }
+        }
+    }
+
+    private func download() {
+        failure = nil
+        Task {
+            do {
+                try await store.installLanguage(language.rawValue)
+                AccessibilityNotification.Announcement(String(localized: "\(name) is ready to use.")).post()
+            } catch Downloader.DownloadError.cancelled {
+                failure = nil
+            } catch {
+                failure = VoiceStore.reason(error)
+                AccessibilityNotification.Announcement(failure ?? "").post()
+            }
+        }
     }
 }
 

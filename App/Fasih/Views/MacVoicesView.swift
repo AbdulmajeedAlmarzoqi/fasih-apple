@@ -480,6 +480,7 @@ struct MacVoiceRow: View {
     let voice: MacVoice
     let actions: VoiceActions
     let onRemove: (RemovableVoice) -> Void
+    @Environment(VoiceStore.self) private var store
 
     private var phase: VoiceStore.Phase { actions.phase(voice) }
     private var playing: Bool { actions.isPlaying(voice) }
@@ -490,8 +491,9 @@ struct MacVoiceRow: View {
         case .installed(let v):
             return [Format.gender(v.gender)] + (v.isPremium ? [Format.voiceKind(premium: true)] : [])
                 + (v.bundled ? [String(localized: "Included")] : [])
-        case .installedCatalog:
-            return ["RHVoice"]
+        case .installedCatalog(let c):
+            // 2.2: an RHVoice Turkish voice is silent while a Fasih Turkish voice is installed
+            return ["RHVoice"] + [store.unavailableNote(c)].compactMap { $0 }
         case .pack(let p):
             return [Format.gender(p.gender), Format.voiceKind(premium: p.isPremium), Format.bytes(Int64(p.size))]
         case .catalog(_, let v):

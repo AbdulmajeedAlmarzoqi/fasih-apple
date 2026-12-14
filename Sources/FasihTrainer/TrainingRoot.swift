@@ -66,8 +66,26 @@ public struct CorpusLine: Equatable, Sendable {
 
 /// Where the trainer finds the app's language data.
 public enum TrainingData {
+    /// The language's folder: the app's own, or (2.2: German, Norwegian, Turkish) its installed language pack's.
     public static func languageFolder(_ language: TrainingLanguage) -> URL {
-        FasihPaths.shared.data.appendingPathComponent("languages/\(language.rawValue)", isDirectory: true)
+        if language.needsLanguagePack {
+            return LanguagePacks.dataFolder(for: language.rawValue)
+                ?? FasihPaths.shared.languagePacks.appendingPathComponent("\(language.rawValue)/data", isDirectory: true)
+        }
+        return FasihPaths.shared.data.appendingPathComponent("languages/\(language.rawValue)", isDirectory: true)
+    }
+
+    /// A language whose pack is not installed (2.2): it is installed with a voice of that language, or from the trainer.
+    public struct LanguageMissing: LocalizedError {
+        public let language: TrainingLanguage
+        public var errorDescription: String? {
+            "the \(language.rawValue) language is not installed: download it when you choose the language, or with a voice in it"
+        }
+    }
+
+    /// Throws when the language comes from a language pack that is not installed (the original's job.py lang_dir).
+    public static func checkLanguage(_ language: TrainingLanguage) throws {
+        if language.needsLanguagePack && !LanguagePacks.isInstalled(language.rawValue) { throw LanguageMissing(language: language) }
     }
 
     /// The engine's band-pass filters (Fasih's engine/bpf.txt), as the compact voices carry them.

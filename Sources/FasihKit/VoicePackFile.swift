@@ -90,7 +90,8 @@ public enum VoicePackFile {
         let compact = names.contains(root + "variants/base.data") || inVoice.contains("24000/voice.data")
         guard premium || compact else { throw Problem.incomplete }
         let languageName = info["language"] ?? "Arabic"
-        guard VoiceLibrary.languages.contains(where: { $0.caseInsensitiveCompare(languageName) == .orderedSame }),
+        // 2.2: a voice of a language Fasih reads with a language pack (German, Norwegian, Turkish) is installed with it
+        guard VoiceLibrary.voiceLanguages.contains(where: { $0.caseInsensitiveCompare(languageName) == .orderedSame }),
               let code = VoiceLibrary.code(forLanguageName: languageName) else { throw Problem.unknownLanguage(languageName) }
         let name = info["name"] ?? text("name") ?? url.deletingPathExtension().lastPathComponent
         let size = zip.entries.filter { $0.path.hasPrefix(root) }.reduce(0) { $0 + $1.size }

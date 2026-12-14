@@ -302,6 +302,8 @@ public final class TrainingRun: @unchecked Sendable {
         job.log("training \(settings.name): \(settings.language.rawValue), \(settings.quality.rawValue), \(settings.gender.rawValue), "
                 + "\(ProcessInfo.processInfo.activeProcessorCount) cores")
         do {
+            // 2.2: German, Norwegian and Turkish are read with their language pack, which must be installed
+            try TrainingData.checkLanguage(settings.language)
             let root = job.root
             try TrainingRoot.makeDirectory(root.url)
             var exclude = URLResourceValues()
@@ -392,6 +394,7 @@ public final class TrainingRun: @unchecked Sendable {
                 .process(text, diacritize: true, options: ArabicPipeline.Options())
         case .english: text = EnPrep.prepare(text)
         case .french: text = FrPrep.prepare(text)
+        case .german, .norwegian, .turkish: text = s.language.prepareOther(text)
         }
         // the engine's layout of the voice (a compact voice: its base model and postfilter in 24000/)
         let dir = job.work.appendingPathComponent("sampledata/\(s.name)", isDirectory: true)
@@ -429,6 +432,9 @@ extension TrainingJob {
         case .arabic: return "مَرْحَبًا، أَنَا \(ar)، صَوْتٌ جَدِيدٌ مِنْ أَصْوَاتِ فَصِيحٍ. يُسْعِدُنِي أَنْ أَقْرَأَ لَكَ مَا تَشَاءُ."
         case .english: return "Hello, I'm \(name), a new Fasih voice. I'm happy to read anything you like."
         case .french: return "Bonjour, je m'appelle \(name), une nouvelle voix de Fasih. Je lis volontiers tout ce que vous voulez."
+        case .german: return "Hallo, ich bin \(name), eine neue Stimme von Fasih. Ich lese Ihnen gern alles vor, was Sie möchten."
+        case .norwegian: return "Hei, jeg heter \(name), en ny stemme fra Fasih. Jeg leser gjerne alt du vil for deg."
+        case .turkish: return "Merhaba, ben \(name), Fasih'in yeni sesiyim. İstediğiniz her şeyi seve seve okurum."
         case .arabicEnglish:
             return "مَرْحَبًا، أَنَا \(ar)، صَوْتٌ جَدِيدٌ مِنْ أَصْوَاتِ فَصِيحٍ، أَقْرَأُ العَرَبِيَّةَ وَالEnglish مَعًا. "
                 + "Hello, I'm \(name), وَأَنْتَقِلُ بَيْنَ اللُّغَتَيْنِ in the same sentence دُونَ أَيِّ تَوَقُّفٍ."

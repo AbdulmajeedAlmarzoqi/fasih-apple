@@ -547,10 +547,12 @@ struct InstalledCatalogVoiceRow: View {
     let voice: CatalogVoiceInfo
     let onRemove: () -> Void
     @Environment(Speaker.self) private var speaker
+    @Environment(VoiceStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var playing: Bool { speaker.isPlayingSample(of: voice.key) }
-    private var details: [String] { [voice.languageDisplayName, "RHVoice"] }
+    // 2.2: an RHVoice Turkish voice is silent while a Fasih Turkish voice is installed
+    private var details: [String] { [voice.languageDisplayName, "RHVoice"] + [store.unavailableNote(voice)].compactMap { $0 } }
 
     var body: some View {
         HStack(spacing: 12) {

@@ -33,9 +33,9 @@ public enum SystemVoices {
         let library = VoiceLibrary.shared
         if id.hasPrefix(catalogPrefix) {
             let key = id.dropFirst(catalogPrefix.count)
-            return library.installedCatalogVoices.first { $0.key == key }?.voiceName
+            return library.availableCatalogVoices.first { $0.key == key }?.voiceName
         }
-        return library.allVoices.first { $0.id == id }?.name
+        return library.allVoices.first { $0.id == id && library.isAvailable($0) }?.name
     }
 
     /// The language Fasih's Arabic voices are filed under: Arabic (World), as Apple's own Arabic
@@ -50,6 +50,10 @@ public enum SystemVoices {
     /// reads them all, as Apple's do.
     static let english = ["en", "en-US", "en-GB", "en-AU", "en-CA", "en-IE", "en-IN", "en-NZ", "en-ZA", "en-001"]
     static let french = ["fr", "fr-FR", "fr-CA", "fr-BE", "fr-CH"]
+    /// Fasih 2.2's German and Norwegian: German in its countries; Norwegian is filed under Bokmål (nb-NO), as Apple's
+    /// Norwegian voices are, and reads text marked no or nn too, as the add-on reads them with a Bokmål voice.
+    static let german = ["de", "de-DE", "de-AT", "de-CH", "de-LI", "de-LU"]
+    static let norwegian = ["nb", "nb-NO", "no", "no-NO", "nn", "nn-NO"]
 
     /// A voice's languages as the system takes them: the one it is filed under (`primaryLanguages`),
     /// and those it reads without the system switching voice (`supportedLanguages`): its own
@@ -67,6 +71,11 @@ public enum SystemVoices {
         case "fr":
             let p = "fr-" + (region ?? "FR")
             return (p, french.contains(p) ? french : [p] + french)
+        case "de":
+            let p = "de-" + (region ?? "DE")
+            return (p, german.contains(p) ? german : [p] + german)
+        case "nb", "no", "nn":
+            return ("nb-NO", norwegian)
         default:
             // the region the language is most used in when the voice does not say ("ru" → ru-RU, "pt" → pt-BR)
             let r = region ?? Locale.Language(identifier: code).maximalIdentifier
@@ -82,7 +91,9 @@ public enum SystemVoices {
         let ar = Locale.preferredLanguages.first?.hasPrefix("ar") ?? false
         let library = VoiceLibrary.shared
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-        let fasih = library.arabicVoices + library.allVoices.filter { !$0.isArabic }
+        // 2.2: a voice whose language pack is missing cannot speak, and RHVoice's voices of a language a Fasih language
+        // pack in use has the name of are left out (VoiceLibrary.isShadowed)
+        let fasih = (library.arabicVoices + library.allVoices.filter { !$0.isArabic }).filter(library.isAvailable)
         var out = fasih.map { v in
             let name = ar ? "\(v.nameArabic) (فصيح)" : "\(v.name) (Fasih)"
             let (primary, supported) = languages(code: v.language, region: library.region(of: v))
@@ -93,7 +104,7 @@ public enum SystemVoices {
             p.voiceSize = Int64(library.size(of: v))
             return p
         }
-        for c in library.installedCatalogVoices {
+        for c in library.availableCatalogVoices {
             guard let code = c.languageCode else { continue }
             let info = library.voiceInfo(of: c)
             let (primary, supported) = languages(code: code, region: VoiceLibrary.region(fromCountry: info["country"]))

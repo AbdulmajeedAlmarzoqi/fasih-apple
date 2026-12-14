@@ -28,6 +28,11 @@ final class UpdateChecker {
         checking = true
         defer { checking = false }
         await model.voiceStore.loadFasihCatalog()
+        // 2.2: the language packs (German, Norwegian, Turkish) are brought up to date at once, in the background
+        if model.voiceStore.catalogError == nil {
+            let store = model.voiceStore
+            Task { await store.updateLanguagePacks() }
+        }
         packUpdates = model.voiceStore.updatesAvailable
         model.settings.lastUpdateCheck = Date()
         if !packUpdates.isEmpty {

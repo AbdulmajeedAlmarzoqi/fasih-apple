@@ -24,6 +24,10 @@ public enum CompactStats {
         case .english: v = ["p", "t", "k", "f", "s", "sh", "th", "hh", "ch"]
         case .french: v = ["p", "t", "k", "f", "s", "sh"]
         case .arabic, .arabicEnglish: v = ["s", "S", "sh", "f", "th", "x", "H", "h", "t", "T", "k", "q", "Q", "p", "ch"]
+        // 2.2: German, Norwegian and Turkish phones are written in capitals
+        case .german: v = ["P", "T", "K", "F", "S", "SH", "C", "X", "H", "Q", "PF", "TS", "TSH"]
+        case .norwegian: v = ["P", "T", "K", "F", "S", "SJ", "RS", "KJ", "H", "RT"]
+        case .turkish: v = ["P", "T", "K", "KY", "F", "S", "SH", "H", "TSH"]
         }
         if language == .arabicEnglish { v.formUnion(["p", "t", "k", "f", "s", "sh", "th", "hh", "ch"].map { "e" + $0 }) }
         return v.subtracting(voicedOK)

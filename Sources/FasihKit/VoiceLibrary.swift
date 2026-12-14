@@ -340,21 +340,69 @@ public final class VoiceLibrary: @unchecked Sendable {
 
     /// The languages Fasih bundles, as the add-on's build_release.sh lays them out (Fasih 2.1): British English
     /// for British voices, and the bilingual Arabic + English language of bilingual voices.
-    public static let languages = ["Arabic", "English", "French", "EnglishGB", "ArabicEnglish"]
+    public static let bundledLanguages = ["Arabic", "English", "French", "EnglishGB", "ArabicEnglish"]
+
+    /// The languages Fasih has: the bundled ones, then those of the installed language packs (Fasih 2.2: German,
+    /// Norwegian, Turkish).
+    public static var languages: [String] { bundledLanguages + LanguagePacks.installedLanguages }
+
+    /// Every language a Fasih voice may be in: the bundled ones, and those Fasih downloads as language packs (a voice of
+    /// such a language is installed with its pack).
+    public static let voiceLanguages = bundledLanguages + LanguagePacks.names
+
+    /// The language packs the engine is given: those of the installed voices' languages, when they are installed. A
+    /// pack no voice uses is left out: it would take memory for nothing, and its language could take the place of one
+    /// of RHVoice's (`isShadowed`).
+    public var languagePacksInUse: [String] {
+        let used = Set(installedPacks.compactMap { LanguagePacks.language(of: $0) })
+        return LanguagePacks.names.filter { used.contains($0) && LanguagePacks.isInstalled($0) }
+    }
+
+    /// Whether a catalogue voice is left out of the engine because one of Fasih's language packs in use has the name
+    /// of its language. RHVoice's own catalogue has a Turkish (1.8: Ahmet, Emel...), and so does Fasih 2.2, with other
+    /// phones: the engine keeps one language per name (the one of the highest version, RHVoice's), so the two cannot
+    /// be read at once, and the voices of one would speak with the other's phones. While a Fasih voice of that language
+    /// is installed, Fasih's language is the one given, and RHVoice's voices of that name are left out, as Fasih's own
+    /// English, Arabic and French take the place of RHVoice's; once no Fasih voice needs it, they speak again.
+    public func isShadowed(_ voice: CatalogVoiceInfo) -> Bool {
+        Self.isShadowed(voice, by: Set(languagePacksInUse.map { $0.lowercased() }))
+    }
+
+    static func isShadowed(_ voice: CatalogVoiceInfo, by languages: Set<String>) -> Bool {
+        languages.contains(voice.languageName.lowercased()) || languages.contains(voice.languageID.lowercased())
+    }
+
+    /// The catalogue voices the engine is given (`isShadowed`).
+    public var availableCatalogVoices: [CatalogVoiceInfo] {
+        let shadowed = Set(languagePacksInUse.map { $0.lowercased() })
+        return installedCatalogVoices.filter { !Self.isShadowed($0, by: shadowed) }
+    }
+
+    /// Whether the engine can speak a Fasih voice: a voice of a language Fasih reads with a language pack needs the
+    /// pack (installed with it; a voice whose pack could not be installed is not offered to the system).
+    public func isAvailable(_ voice: FasihVoice) -> Bool {
+        guard let language = LanguagePacks.language(for: voice.language) else { return true }
+        return LanguagePacks.isInstalled(language)
+    }
 
     /// The folders given to RHVoice: languages, then voices.
     public func resourcePaths(quality: VoiceQuality, write: Bool = true) -> [String] {
         var out: [String] = []
-        for lang in Self.languages {
+        for lang in Self.bundledLanguages {
             out.append(paths.data.appendingPathComponent("languages/" + lang).path)
         }
+        // Fasih 2.2's language packs, for the voices of their languages
+        let packs = languagePacksInUse
+        out += packs.compactMap { LanguagePacks.dataFolder(for: $0)?.path }
+        let shadowed = Set(packs.map { $0.lowercased() })
+        let languageCount = out.count
         for v in allVoices {
             if let f = engineFolder(for: v, quality: quality, write: write) { out.append(f.path) }
         }
         // RHVoice catalogue voices each come with their language; a language is given once
         // (the newest copy), and English keeps Fasih's own (with its larger lexicon)
         var languages: [String: (version: [Int], path: String)] = [:]
-        for c in installedCatalogVoices {
+        for c in installedCatalogVoices where !Self.isShadowed(c, by: shadowed) {
             let d = paths.catalogVoices.appendingPathComponent("\(c.languageID)-\(c.voiceID)")
             out.append(d.appendingPathComponent("data").path)
             guard !["english", "arabic", "french"].contains(c.languageID.lowercased()) else { continue }
@@ -362,7 +410,7 @@ public final class VoiceLibrary: @unchecked Sendable {
             if let have = languages[c.languageID], !have.version.lexicographicallyPrecedes(v) { continue }
             languages[c.languageID] = (v, d.appendingPathComponent("langdata").path)
         }
-        out.insert(contentsOf: languages.values.map(\.path).sorted(), at: Self.languages.count)
+        out.insert(contentsOf: languages.values.map(\.path).sorted(), at: languageCount)
         return out
     }
 
@@ -374,6 +422,8 @@ public final class VoiceLibrary: @unchecked Sendable {
             "\(p.id)@\(p.version)" + (p.isPremium ? ":" + unitMapStamp(of: p) : "")
         }.joined(separator: ",")
         let cat = installedCatalogVoices.map { "\($0.languageID)-\($0.voiceID)@\($0.version)" }.joined(separator: ",")
-        return quality.stamp + "|" + packs + "|" + cat
+        // 2.2: a language pack installed, updated or deleted
+        let languages = LanguagePacks.installed.map { "\($0.id)@\($0.version)" }.joined(separator: ",")
+        return quality.stamp + "|" + packs + "|" + cat + "|" + languages
     }
 }

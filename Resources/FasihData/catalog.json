@@ -741,6 +741,57 @@
     "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: تسجيلات زيد التي شاركتها PlanetBlindTech مع فصيح، قرابة 12.5 ساعة.",
     "language": "ar",
     "sample": false
+   },
+   {
+    "author": "Riad Assoum",
+    "dataMd5": "VvCZjjFRDSGlY41N9KmmYQ==",
+    "dataSha256": "4c76ad17ae4d8765aee9b92e24dd56b677e3b9908b86b9b3bd4608b5da398699",
+    "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-language-German.zip",
+    "description": "Reading rules for German voices: a pronunciation lexicon of about 660,000 words, compound splitting, letter-to-sound rules for other words, and numbers, dates and times in words. German pronunciations from ipa-dict (MIT) and WikiPron (CC BY-SA 4.0, from Wiktionary).",
+    "gender": "",
+    "id": "german",
+    "kind": "language",
+    "language": "German",
+    "name": "German",
+    "name_ar": "الألمانية",
+    "name_native": "Deutsch",
+    "quality": "compact",
+    "size": 2154155,
+    "version": "1.0"
+   },
+   {
+    "author": "Riad Assoum",
+    "dataMd5": "v32/rkPjCbs6j20GyhaD5g==",
+    "dataSha256": "64408ce2617b420f9f271abcb73e5e94a3ef8c9138c104398ed9d31483e558d1",
+    "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-language-Norwegian.zip",
+    "description": "Reading rules for Norwegian (Bokmål) voices: the National Library's pronunciation lexicon with its tonal accents, compound splitting, letter-to-sound rules, and numbers, dates and times in words. Norwegian pronunciations from NB Uttale, the National Library of Norway's pronunciation lexicon (CC0).",
+    "gender": "",
+    "id": "norwegian",
+    "kind": "language",
+    "language": "Norwegian",
+    "name": "Norwegian",
+    "name_ar": "النرويجية",
+    "name_native": "Norsk",
+    "quality": "compact",
+    "size": 2578804,
+    "version": "1.0"
+   },
+   {
+    "author": "Riad Assoum",
+    "dataMd5": "nvojb5Yxf6AzOGfdijFxnQ==",
+    "dataSha256": "0e3cad45cce843419801528865b5d5e3a97f3430c7f1c6d15a195cf87c4732c7",
+    "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-language-Turkish.zip",
+    "description": "Reading rules for Turkish voices: Turkish spelling read by rule (soft g and long vowels included), word stress with its exceptions, and numbers, dates and suffixes after numbers in words. Turkish rules written for Fasih from the standard descriptions of Turkish phonology.",
+    "gender": "",
+    "id": "turkish",
+    "kind": "language",
+    "language": "Turkish",
+    "name": "Turkish",
+    "name_ar": "التركية",
+    "name_native": "Türkçe",
+    "quality": "compact",
+    "size": 12690,
+    "version": "1.0"
    }
   ]
  }

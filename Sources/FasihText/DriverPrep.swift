@@ -75,6 +75,20 @@ public extension Segmentation {
         EnPrep.prepare(text, dayFirst: dayFirst, homographs: homographs)
     }
 
+    /// `_other_prep` (2.2): German, Norwegian and Turkish voices get numbers, dates, times and abbreviations in words
+    /// (de_prep, nb_prep, tr_prep); `language` is the voice's ("de", "nb_NO", "tr_TR"), Norwegian's no and nn read as
+    /// nb. Text for a voice of any other language is left as it is.
+    static func other(_ language: String, _ text: String) -> String {
+        var code = language.pyLower.py(nil, 2)
+        if code == "no" || code == "nn" { code = "nb" }
+        switch code {
+        case "de": return DePrep.prepare(text)
+        case "nb": return NbPrep.prepare(text)
+        case "tr": return TrPrep.prepare(text)
+        default: return text
+        }
+    }
+
     // MARK: - capitals for a bilingual voice (2.2)
 
     /// `_SHORT_EN`: English's short words, read as words in capitals too (not IT, US).
