@@ -10,6 +10,7 @@ let package = Package(
         .library(name: "FasihText", targets: ["FasihText"]),
         .library(name: "FasihEngine", targets: ["FasihEngine"]),
         .library(name: "FasihKit", targets: ["FasihKit"]),
+        .library(name: "FasihConvert", targets: ["FasihConvert"]),
     ],
     targets: [
         // Python `re` / `str` semantics for the ported code (PyRegex, PyString).
@@ -66,6 +67,15 @@ let package = Package(
         // Two reviewed warnings silenced: labs() of a 32-bit sample and a frame's slot count, both in range.
         .target(name: "CShine", path: "Sources/CShine", exclude: ["README.md", "COPYING", "vendor.sh"], sources: ["src"],
                 cSettings: [.unsafeFlags(["-Wno-shorten-64-to-32"])]),
+
+        // Convert to Audio (Fasih 2.2): books, documents and text made into MP3, M4A, Opus or WAV files, several
+        // engines at once. Only the app links it, not the speech extension.
+        // CFasihAudio: the Opus encoder's set-up (opus_encoder_ctl is variadic, which Swift cannot call).
+        .target(name: "CFasihAudio", dependencies: ["COpus"], path: "Sources/CFasihAudio"),
+        .target(name: "FasihConvert", dependencies: ["FasihKit", "FasihEngine", "FasihText", "CShine", "CFasihAudio"],
+                path: "Sources/FasihConvert"),
+        .testTarget(name: "FasihConvertTests", dependencies: ["FasihConvert", "FasihKit", "FasihEngine", "COpus"],
+                    path: "Tests/FasihConvertTests", exclude: ["Fixtures"]),
 
         .testTarget(name: "FasihEngineTests", dependencies: ["FasihEngine", "FasihText", "FasihKit"], path: "Tests/FasihEngineTests"),
         .testTarget(name: "FasihTextTests", dependencies: ["FasihText", "FasihTextSupport", "FasihPBT"], path: "Tests/FasihTextTests"),
