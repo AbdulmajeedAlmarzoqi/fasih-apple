@@ -41,7 +41,10 @@ public enum SystemVoices {
             // "neural.mixer128.0" -> "neural:mixer128:0", when it is installed (and can speak here)
             let rest = id.dropFirst(neuralPrefix.count)
             guard let dot = rest.lastIndex(of: "."), let speaker = Int(rest[rest.index(after: dot)...]) else { return nil }
-            return NeuralHost.shared.voice(NeuralVoiceInfo.id(model: String(rest[..<dot]), speaker: speaker))?.id
+            let voice = NeuralVoiceInfo.id(model: String(rest[..<dot]), speaker: speaker)
+            let host = NeuralHost.shared
+            if host.voice(voice) == nil { host.refresh() }   // installed a moment ago
+            return host.voice(voice)?.id
         }
         if id.hasPrefix(catalogPrefix) {
             let key = id.dropFirst(catalogPrefix.count)
@@ -140,6 +143,8 @@ public enum SystemVoices {
     /// voices (their model is LJ Speech's). On iPhone and iPad, those that can be the system voice there.
     static func neuralVoices(arabicNames: Bool, version: String) -> [AVSpeechSynthesisProviderVoice] {
         let host = NeuralHost.shared
+        // the system asks again right after the app installs or deletes one: the voices as they are now
+        host.refresh()
         let vocoder = host.store.vocoder(preferring: SettingsStore.shared.current.neuralVocoder)
         let vocoderSize = vocoder.map { host.store.diskSize(of: $0) } ?? 0
         return host.voices.filter { NeuralHost.isSystemVoice($0.model) }.map { v in
