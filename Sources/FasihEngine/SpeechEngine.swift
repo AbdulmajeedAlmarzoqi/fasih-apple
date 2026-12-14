@@ -213,14 +213,22 @@ public final class SpeechEngine: @unchecked Sendable {
     }
 
     /// `_voice_for_language`: an installed non-Arabic voice of this language, else nil;
-    /// `preferring` first when it is one (the voice an utterance is spoken by).
+    /// `preferring` first when it is one (the voice an utterance is spoken by), then the secondary voice. 2.2: a
+    /// region is matched first (en-GB finds a British voice before an American one), then the language alone.
     func voiceForLanguage(_ lang: String?, options: SpeakOptions, preferring: String? = nil) -> String? {
+        let full = (lang ?? "").lowercased().replacingOccurrences(of: "-", with: "_")
         let code = Self.languageCode(lang)
         if code.isEmpty || code == "ar" { return nil }
-        if let p = preferring, (languages[p] ?? "").lowercased().prefix(2) == code.prefix(2) { return p }
+        var others: [String] = []
         let sec = secondaryVoice(options)
-        if !sec.isEmpty, (languages[sec] ?? "").lowercased().prefix(2) == code.prefix(2) { return sec }
-        return voices.first { !$0.isArabic && $0.language.lowercased().prefix(2) == code.prefix(2) }?.name
+        for v in [preferring, sec].compactMap({ $0 }) + voices.filter({ !$0.isArabic }).map(\.name)
+        where !v.isEmpty && !others.contains(v) && !isArabicVoice(v) {
+            others.append(v)
+        }
+        if full.contains("_"), let p = others.first(where: { (languages[$0] ?? "").lowercased() == full }) {
+            return p
+        }
+        return others.first { (languages[$0] ?? "").lowercased().prefix(2) == code.prefix(2) }
     }
 
     /// "en" for "en-US", "en_GB" or "EN"; "" for nil.
@@ -314,9 +322,12 @@ public final class SpeechEngine: @unchecked Sendable {
         // the script decides, and the language of a long Latin run is recognized. An utterance
         // for a voice of another language is in that language throughout.
         var foreign = !primaryIsArabic
+        /// The voice an explicit language picked, if any (2.2: it wins over a bilingual voice's own English).
+        var explicit: String?
         /// The voice for Latin text from a language the system marked (xml:lang).
         func setLanguage(_ l: String?) {
-            if let v = voiceForLanguage(l, options: options, preferring: primaryIsArabic ? nil : primary) {
+            explicit = voiceForLanguage(l, options: options, preferring: primaryIsArabic ? nil : primary)
+            if let v = explicit {
                 latin = v
                 foreign = true
             } else {
@@ -433,7 +444,11 @@ public final class SpeechEngine: @unchecked Sendable {
         func emitLatin(_ chunk: String, spelling: Bool) {
             // the language of an unmarked run, when it is long enough to tell
             let v = foreign || bilingual ? latin : (recognizedVoice(chunk, options: options) ?? latin)
-            let fr = !v.isEmpty && !bilingual && isFrench(v)
+            // 2.2: an explicit language tag wins over the bilingual voice's own English (a French passage tagged fr reaches
+            // Elise); untagged Latin stays with the bilingual voice
+            let tagged = explicit != nil && v == explicit
+            let bi = bilingual && !tagged
+            let fr = !v.isEmpty && !bi && isFrench(v)
             if spelling {
                 // 2.1: the French language has no letter names (it said « caractère soixante-cinq »):
                 // the letter is named here and read as a word
@@ -446,7 +461,7 @@ public final class SpeechEngine: @unchecked Sendable {
                         return
                     }
                 }
-                if bilingual && !chunk.pyStrip.isEmpty {
+                if bi && !chunk.pyStrip.isEmpty {
                     // 2.1: spelling a Latin letter with a bilingual voice sent the engine into seconds of work and
                     // said nothing: its language has no Latin letter names. Each letter is named in English and
                     // read as a word, then character mode resumes.
@@ -455,18 +470,20 @@ public final class SpeechEngine: @unchecked Sendable {
                     emit(arabicVoice, .characterMode(true))
                     return
                 }
-                emit(bilingual || v.isEmpty ? arabicVoice : v, .text(chunk))
-            } else if bilingual {
-                // its own English lexicon (no homograph keys); numbers spelled in English
-                emit(arabicVoice, .text(Segmentation.enBilingual(chunk)))
+                emit(bi || v.isEmpty ? arabicVoice : v, .text(chunk))
+            } else if bi {
+                // its own English lexicon (2.2: with the homograph keys); numbers spelled in English
+                emit(arabicVoice, .text(Segmentation.enBilingual(chunk, homographs: pipeline.englishHomographs)))
             } else if v.isEmpty {
                 emit(arabicVoice, .text(LatinTransliteration.toArabic(chunk)))
             } else if fr {
                 emit(v, .text(Segmentation.fr(chunk)))
             } else if (languages[v] ?? "").lowercased().hasPrefix("en") {
-                // homograph keys exist only in the American English lexicon (not British English's)
+                // homograph keys exist only in the American English lexicon (not British English's); 2.2: slash dates
+                // follow the voice's English (an American voice reads 04/12/2026 month first)
                 let lang = (languages[v] ?? "").lowercased()
-                emit(v, .text(Segmentation.en(chunk, homographs: lang.contains("gb") ? nil : pipeline.englishHomographs)))
+                emit(v, .text(Segmentation.en(chunk, homographs: lang.contains("gb") ? nil : pipeline.englishHomographs,
+                                              dayFirst: lang.contains("gb") || lang.hasPrefix("ar"))))
             } else {
                 emit(v, .text(chunk))
             }
@@ -495,7 +512,13 @@ public final class SpeechEngine: @unchecked Sendable {
             }
         }
 
-        for item in Self.speakablePieces(sequence.items) {
+        // 2.2: a list item's number joined to its English item (not «واحد. Open file»), unless Arabic is chosen first
+        let pieces = Segmentation.attachLoneNumbers(Self.speakablePieces(sequence.items),
+                                                    arabicFirst: options.pipeline.mixedPriority == .arabic,
+                                                    text: { if case .text(let t) = $0 { return t } else { return nil } },
+                                                    characterMode: { if case .characterMode(let on) = $0 { return on } else { return nil } },
+                                                    make: { .text($0) })
+        for item in pieces {
             if cancel.isCancelled { return }
             if case .text(let t) = item, !charMode, case .text(let last)? = curItems.last,
                let end = last.unicodeScalars.last, !end.pyIsSpace, let start = t.unicodeScalars.first, !start.pyIsSpace {
@@ -573,7 +596,8 @@ public final class SpeechEngine: @unchecked Sendable {
                 sayNames()
                 continue
             case .text(let text):
-                let new = pipeline.process(text, diacritize: true, options: pipelineOptions(), isCancelled: nil)
+                // 2.2: a stop reaches the diacritizer for short text too, not only for long text
+                let new = pipeline.process(text, diacritize: true, options: pipelineOptions(), isCancelled: { cancel.isCancelled })
                 if cancel.isCancelled { return }
                 emitRuns(Self.keepingEdges(of: text, new))
                 continue
@@ -778,19 +802,45 @@ public final class SpeechEngine: @unchecked Sendable {
         p.punctuation_mode = RHVoice_punctuation_default
         p.capitals_mode = RHVoice_capitals_default
         p.flags = params.dontClipRate ? Int32(RHVoice_synth_flag_dont_clip_rate.rawValue) : 0
-        let bytes = Array(ssml.utf8)
-        let ctx = MessageContext(player: player, message: bytes)
-        let user = Unmanaged.passUnretained(ctx).toOpaque()
-        let msg = bytes.withUnsafeBufferPointer { b in
-            b.baseAddress!.withMemoryRebound(to: CChar.self, capacity: b.count) {
-                RHVoice_new_message(engine, $0, UInt32(b.count), RHVoice_message_ssml, &p, user)
+        func newMessage(_ text: String) -> (RHVoice_message, MessageContext)? {
+            let bytes = Array(text.utf8)
+            let ctx = MessageContext(player: player, message: bytes)
+            let user = Unmanaged.passUnretained(ctx).toOpaque()
+            let msg = bytes.withUnsafeBufferPointer { b in
+                b.baseAddress!.withMemoryRebound(to: CChar.self, capacity: b.count) {
+                    RHVoice_new_message(engine, $0, UInt32(b.count), RHVoice_message_ssml, &p, user)
+                }
             }
+            return msg.map { ($0, ctx) }
         }
-        guard let msg else { return }
+        var message = newMessage(ssml)
+        if message == nil {
+            // 2.2: one retry with only letters, digits and plain punctuation; then a short low tone, and the message's
+            // marks are still reported, so the reading goes on and the listener knows something was skipped
+            let retry = Self.fallbackSSML(ssml)
+            if retry != ssml { message = newMessage(retry) }
+        }
+        guard let (msg, ctx) = message else {
+            player.refusalCue()
+            for case .mark(let name) in items { _ = player.reachMark(name) }
+            return
+        }
         player.newMessage(final: final)
         _ = RHVoice_speak(msg)
         RHVoice_delete_message(msg)
         withExtendedLifetime(ctx) {}
+    }
+
+    /// `_KEEP_IN_FALLBACK`: what stays in the text of a message tried again.
+    static let rxNotKeptInFallback = re("[^\\w\\s.,!?\u{060C}\u{061F}\u{0610}-\u{061A}\u{064B}-\u{065F}\u{0670}\u{06D6}-\u{06ED}]")
+    static let rxSSMLText = re(">([^<]*)<")
+
+    /// `_fallback_ssml` (2.2): what is tried once when the engine refuses a message: the same SSML with every character
+    /// other than letters, digits, harakat, spaces and plain sentence punctuation left out of the text (the marks and
+    /// settings stay). As in the add-on, this works on the SSML's text as written, entities included (&amp; is left
+    /// as " amp ").
+    static func fallbackSSML(_ ssml: String) -> String {
+        rxSSMLText.sub(ssml) { m in ">" + rxNotKeptInFallback.sub(" ", m.group(1)!) + "<" }
     }
 
     /// NVDA's `speechXml.SsmlConverter` for the items of one message: text, prosody as
@@ -980,6 +1030,23 @@ final class Player {
         let n = Int(Double(outputRate) * milliseconds / 1000)
         sink.write([Int16](repeating: 0, count: n))
         written += n
+    }
+
+    /// `_refusal_cue` (2.2): a short low tone (330 Hz, 40 ms, as NVDA's `tones.beep(330, 40)`) where a message the
+    /// engine refused was left out.
+    func refusalCue() {
+        guard !cancel.isCancelled else { return }
+        let n = outputRate * 40 / 1000
+        let fade = outputRate * 5 / 1000
+        var samples = [Int16](repeating: 0, count: n)
+        for i in 0..<n {
+            let env = Double(min(i, n - 1 - i, fade)) / Double(fade)
+            samples[i] = Int16((sin(2 * Double.pi * 330 * Double(i) / Double(outputRate)) * 6000 * min(env, 1)).rounded())
+        }
+        let out = applyingGain(samples)
+        sink.write(out)
+        written += out.count
+        wroteAudio = true
     }
 
     /// `on_done`: the rest of the message with what is kept of its final silence.

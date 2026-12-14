@@ -47,10 +47,16 @@ public enum ArabicTextNormalizer {
         public var math: Bool
         /// القرن XXI -> الحادي والعشرون
         public var roman: Bool
+        /// Fasih 2.2: number and counted noun agree: 2 رسالة -> رسالتان, 3 رسائل -> ثلاث رسائل,
+        /// منذ 2 ساعة -> منذ ساعتين
+        public var counted: Bool
+        /// Fasih 2.2: ﷺ (ص) (رض) (ع) -> صلى الله عليه وسلم, رضي الله عنه, عليه السلام
+        public var honorifics: Bool
 
         public init(numbers: Bool = true, ordinals: Bool = true, dates: Bool = true, hijri: Bool = false,
                     times: Bool = true, currency: Bool = true, percent: Bool = true, phone: Bool = true,
-                    symbols: Bool = true, abbrev: Bool = true, math: Bool = true, roman: Bool = true) {
+                    symbols: Bool = true, abbrev: Bool = true, math: Bool = true, roman: Bool = true,
+                    counted: Bool = true, honorifics: Bool = true) {
             self.numbers = numbers
             self.ordinals = ordinals
             self.dates = dates
@@ -63,6 +69,8 @@ public enum ArabicTextNormalizer {
             self.abbrev = abbrev
             self.math = math
             self.roman = roman
+            self.counted = counted
+            self.honorifics = honorifics
         }
 
         /// The defaults overridden by a Python-style `opts` mapping: keys that are not
@@ -83,6 +91,8 @@ public enum ArabicTextNormalizer {
                 case "abbrev": abbrev = v
                 case "math": math = v
                 case "roman": roman = v
+                case "counted": counted = v
+                case "honorifics": honorifics = v
                 default: break
                 }
             }
@@ -274,9 +284,11 @@ public enum ArabicTextNormalizer {
     static func normalizeText(_ text: String, _ o: Options) throws -> String {
         var t = toAsciiDigits(text)
         t = t.fastReplace("\u{066B}", ".").fastReplace("\u{066C}", ",")
-        // honorifics written as one sign or as a bracketed letter
-        for (a, b) in honorifics {
-            t = t.fastReplace(a, b)
+        // honorifics written as one sign or as a bracketed letter (2.2: a reading switch)
+        if o.honorifics {
+            for (a, b) in honorifics {
+                t = t.fastReplace(a, b)
+            }
         }
         // emoji presentation selectors and joiners carry no sound
         if containsAny(t, "\u{FE0E}", "\u{FE0F}", "\u{200D}") {
@@ -300,10 +312,11 @@ public enum ArabicTextNormalizer {
             t = rxDottedDate.sub(#"\1/\2/\3"#, t)
         }
         // codes and phone numbers are read digit by digit: رمز التحقق 482913, 71-234567, 03 123 456
-        if digits && codeLiterals.contains(where: { t.fastContains($0) }) {
+        // (2.2: only with the phone switch on)
+        if o.phone && digits && codeLiterals.contains(where: { t.fastContains($0) }) {
             t = rxCode.sub(t) { m in m.group(1)! + spellDigits(rxNonDigit.sub("", m.group(2)!)) }
         }
-        if digits && t.fastContains("-") {
+        if o.phone && digits && t.fastContains("-") {
             t = rxHyphenPhone.sub(t) { m in spellDigits(m.group(1)! + m.group(2)!) }
         }
         // degrees and fractions
@@ -320,8 +333,10 @@ public enum ArabicTextNormalizer {
             t = rxNegative.sub("سالب ", t)
         }
         if digits {
-            // ص 45 / ج 2 / ع 3 before a number
-            t = rxPageRef.sub(t) { m in pageWords[m.group(1)!]! + " " + cardinal(m.group(2)!) }
+            // ص 45 / ج 2 / ع 3 before a number (2.2: only with the abbreviations switch on)
+            if o.abbrev {
+                t = rxPageRef.sub(t) { m in pageWords[m.group(1)!]! + " " + cardinal(m.group(2)!) }
+            }
             // "و 11" -> "و11": the waw belongs to the number
             t = rxWawSpace.sub("و", t)
         }
@@ -416,6 +431,9 @@ public enum ArabicTextNormalizer {
             if y < 100 {  // 25/7/26 -> 2026 heuristic
                 y += y < 50 ? 2000 : 1900
             }
+            if d > daysInMonth(y, mo) {
+                return m.value  // 2.2: 31/02/2026 is not a date
+            }
             var out = "\(ordinalDef(d)) من \(months[mo]) \(cardinal(y, gen: true))"
             if o.hijri, let h = UmmAlQura.hijri(year: y, month: mo, day: d) {
                 out += " الموافق \(ordinalDefinite(h.day)) من \(hijriMonths[h.month]) \(cardinal(h.year)) هجري"
@@ -423,6 +441,12 @@ public enum ArabicTextNormalizer {
             return out
         }
         return t
+    }
+
+    /// `calendar.monthrange(y, mo)[1]`: the days of a month of the proleptic Gregorian calendar.
+    public static func daysInMonth(_ y: Int, _ mo: Int) -> Int {
+        let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)
+        return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1]
     }
 
     static let periodWords = #"(?:صباحا|صباحًا|صباحاً|مساء|مساءً|مساءا|ظهرا|ظهرًا|ليلا|ليلًا|فجرا|فجرًا|عصرا|عصرًا|ص|م)(?![\u0621-\u064A])"#
@@ -815,6 +839,14 @@ public enum ArabicTextNormalizer {
         return t
     }
 
+    /// `_MINOR` (2.2): the minor unit of a currency, so $12.50 is «اثنا عشر دولارًا وخمسون سنتًا»
+    /// rather than «...و خمسون».
+    static let minorUnits: [String: String] = [
+        "دولار": "سنت", "يورو": "سنت", "جنيه": "قرش", "جنيه مصري": "قرش", "ريال": "هللة", "درهم": "فلس",
+        "دينار كويتي": "فلس", "دينار بحريني": "فلس", "دينار أردني": "قرش", "دينار عراقي": "فلس",
+        "ريال قطري": "درهم", "ريال عماني": "بيسة", "ليرة لبنانية": "قرش", "ليرة سورية": "قرش",
+    ]
+
     /// `_amount_words(num, unit, gen)`
     static func amountWords(_ num: String, _ unit: String, gen: Bool = false) throws -> String {
         if num.fastContains(".") {
@@ -822,12 +854,17 @@ public enum ArabicTextNormalizer {
             let whole = parts[0]
             let frac = parts[1]
             let w = cardinal(whole, gen: gen)
-            // read fractional part as sub-unit count (piastres/fils/cents feel)
-            if !frac.isEmpty, try pyIntIsNonZero(frac) {
-                let padded = frac.pyLen < 2 ? frac + String(repeating: "0", count: 2 - frac.pyLen) : frac
-                return "\(w) \(unit) و\(cardinal(padded.py(nil, 2)))"
+            let nonZero = try !frac.isEmpty && pyIntIsNonZero(frac)
+            if !nonZero {
+                return "\(w) \(unit)"
             }
-            return "\(w) \(unit)"
+            if let minor = minorUnits[unit], frac.pyLen <= 2 {
+                // cents and the like: the fractional part counts the minor unit, which is named
+                let padded = frac.pyLen < 2 ? frac + String(repeating: "0", count: 2 - frac.pyLen) : frac
+                return "\(w) \(unit) و\(cardinal(padded)) \(minor)"
+            }
+            // 2.2: more digits than the minor unit has ($0.005), or no minor unit (yen): read as a decimal, never cut
+            return "\(cardinalDec(num)) \(unit)"
         }
         return "\(cardinal(num, gen: gen)) \(unit)"
     }
@@ -1042,7 +1079,8 @@ public enum ArabicTextNormalizer {
         }
         // 2.1: one and two come after their noun, two as the dual: 1 رسالة جديدة -> رسالة واحدة جديدة,
         // منذ 2 ساعة -> منذ ساعتين, 2 رسائل -> رسالتان (a plural is turned to its singular first)
-        if containsAny(t, "1", "2") {
+        // (2.2: with the counted switch off, the number is read as written: 2 رسالة -> اثنان رسالة)
+        if o.counted && containsAny(t, "1", "2") {
             // the text the matches are in, for what follows a match (`m.string[m.end():]`)
             let source = Array(t.unicodeScalars)
             t = subAfterWord(rxOneTwoTail, t) { before, m in
@@ -1050,7 +1088,7 @@ public enum ArabicTextNormalizer {
             }
         }
         // look at the word before (case) and the word after (gender)
-        t = subAfterWord(rxIntegerTail, t) { before, m in intRepl(before, m.group(1)!, m.group(2) ?? "") }
+        t = subAfterWord(rxIntegerTail, t) { before, m in intRepl(before, m.group(1)!, m.group(2) ?? "", counted: o.counted) }
         return t
     }
 
@@ -1160,8 +1198,8 @@ public enum ArabicTextNormalizer {
     }
 
     /// `_int_repl(m)` of `_x_numbers`: `before` is `m.group(1) or ""`, `s` group 2 (the number)
-    /// and `follow` `m.group(3) or ""`.
-    static func intRepl(_ before: String, _ s: String, _ follow: String) -> String {
+    /// and `follow` `m.group(3) or ""`. `counted`: `opts.get("counted", True)` (2.2).
+    static func intRepl(_ before: String, _ s: String, _ follow: String, counted: Bool = true) -> String {
         let after = ""
         // A number with a leading zero (06, 007) is a code, not a cardinal;
         // a long run (phone numbers, IDs) is read digit by digit.
@@ -1170,12 +1208,12 @@ public enum ArabicTextNormalizer {
         }
         // prev = re.findall("[\u0621-\u064A]+", before); gen = bool(prev) and prev[-1] in _GEN_BEFORE
         let prev = lastArabicRun(before)
-        let gen = prev.map { genBefore.contains($0) } ?? false
+        let gen = (prev.map { genBefore.contains($0) } ?? false) && counted
         // noun = re.match(r"\s*([\u0621-\u064A\u064B-\u0652]+)", follow)
         let noun = leadingVowelledWord(follow)
         let n = digitsInt(s)
         // one and two follow their noun (كتاب واحد), so the next word says nothing
-        let fem = noun != nil && pyMod(n, 100) != 1 && pyMod(n, 100) != 2 ? nounGender(noun!, n) : false
+        let fem = noun != nil && pyMod(n, 100) != 1 && pyMod(n, 100) != 2 && counted ? nounGender(noun!, n) : false
         return before + cardinal(s, fem: fem, gen: gen) + after
     }
 

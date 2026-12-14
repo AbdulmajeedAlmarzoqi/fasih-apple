@@ -1,0 +1,20 @@
+{"in": "LA", "out": "LA"}
+{"in": "la", "out": "la"}
+{"in": "à la livraison", "out": "à la livraison"}
+{"in": "ذهب la ثم عاد", "out": "ذهب la ثُمّ عاد"}
+{"in": "لا la لا", "out": "لا la لا"}
+{"in": "j'ai faim", "out": "j'ai faim"}
+{"in": "j’ai faim", "out": "j’ai faim"}
+{"in": "ai", "out": "ai"}
+{"in": "AI", "out": "A. I"}
+{"in": "the AI said", "out": "the A. I said"}
+{"in": "HA ha Ha", "out": "H A ha Ha"}
+{"in": "APK apk Apk", "out": "A. P K A. P K A. P K"}
+{"in": "boy and earth", "out": "boy and earth"}
+{"in": "it's", "out": "it's"}
+{"in": "USD 20", "out": "USD 20"}
+{"in": "SAR", "out": "SAR"}
+{"in": "DCIM", "out": "DCIM"}
+{"in": "manchester united", "out": "manchester united"}
+{"in": "café", "out": "café"}
+{"in": "naïve ai", "out": "naïve ai"}

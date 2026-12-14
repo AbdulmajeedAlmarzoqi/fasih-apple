@@ -70,25 +70,19 @@ public final class UserDictionary: Sendable {
     /// True when no entry can apply.
     public var isEmpty: Bool { rules.isEmpty }
 
-    /// `apply_user_dictionary(text)`
+    /// `apply_user_dictionary(text)`: the entries (longest first), each once, on the text as written (2.2: an entry
+    /// no longer rewrites what another produced).
     public func applyUserDictionary(_ text: String) -> String {
         if text.isEmpty || text.pyIsBlank || rules.isEmpty { return text }
-        var res = text
-        var present = scalarSet(res)
-        for rule in rules where rule.pattern.mayMatch(present) {
-            let r = rule.replacement
-            let (out, n): (String, Int)
-            if rule.pattern.hasPrefixGroup {
-                (out, n) = rule.pattern.regex.subn(res) { m in (m.group(named: "pre") ?? "") + r }
-            } else {
-                (out, n) = rule.pattern.regex.subn(res) { _ in r }
-            }
-            if n > 0 {
-                res = out
-                present.formUnion(rule.addedScalars)
-            }
-        }
-        return res
+        var frozen: [String] = []
+        return DictionaryManager.thaw(applyUserDictionary(text, frozen: &frozen), frozen)
+    }
+
+    /// `apply_user_dictionary(text, frozen)`: what the entries produce stays as placeholders in `frozen`, so the
+    /// default rules that follow do not rewrite it either; `DictionaryManager.thaw` restores it.
+    public func applyUserDictionary(_ text: String, frozen: inout [String]) -> String {
+        if text.isEmpty || text.pyIsBlank || rules.isEmpty { return text }
+        return applyFrozen(rules, text, frozen: &frozen, scope: false)
     }
 
     // MARK: - the file

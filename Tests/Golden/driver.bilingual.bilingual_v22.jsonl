@@ -1,0 +1,10 @@
+{"in": "NASA launched a rocket", "out": [[false, "Nasa launched a rocket"]]}
+{"in": "COVID cases are down", "out": [[false, "Covid cases are down"]]}
+{"in": "THE QUICK BROWN FOX JUMPS", "out": [[false, "The Quick Brown Fox Jumps"]]}
+{"in": "USB and PDF files", "out": [[false, "USB and P D F files"]]}
+{"in": "JAWS and UNESCO and HTML", "out": [[false, "Jaws and Unesco and H T M L"]]}
+{"in": "IN THE NEWS TODAY", "out": [[false, "In The News Today"]]}
+{"in": "I read it yesterday", "out": [[false, "I readpast it yesterday"]]}
+{"in": "Please close the door", "out": [[false, "Please closeverb the door"]]}
+{"in": "افتح موقع NASA الآن", "out": [[true, "افْتَحْ مَوْقِعَ "], [false, "Nasa "], [true, "ٱلْآن"]]}
+{"in": "قال I read it yesterday ثم خرج", "out": [[true, "قَالَ "], [false, "I readpast it yesterday "], [true, "ثُمَّ خَرَج"]]}

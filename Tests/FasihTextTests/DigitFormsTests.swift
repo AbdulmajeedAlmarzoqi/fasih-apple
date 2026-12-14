@@ -17,7 +17,9 @@ final class DigitFormsTests: XCTestCase {
     }
 
     func testFoldDigits() {
-        XCTAssertEqual(ArabicPipeline.foldDigits("الصفحة ０ و𝟏𝟎 و⓪ وx₂ وم²"), "الصفحة 0 و10 و0 وx2 وم2")
+        // (2.2: a superscript number right after a letter is a footnote mark, set apart)
+        XCTAssertEqual(ArabicPipeline.foldDigits("الصفحة ０ و𝟏𝟎 و⓪ وx₂ وم²"), "الصفحة 0 و10 و0 وx2 وم 2")
+        XCTAssertEqual(ArabicPipeline.foldDigits("الكتاب¹ والمرجع.²³"), "الكتاب 1 والمرجع. 23")
         XCTAssertEqual(ArabicPipeline.foldDigits("الفصل Ⅻ و⅕"), "الفصل XII و1/5")
         XCTAssertEqual(ArabicPipeline.foldDigits("½"), "نصف")
         XCTAssertEqual(ArabicPipeline.foldDigits("3½"), "3½", "left to the number reader")

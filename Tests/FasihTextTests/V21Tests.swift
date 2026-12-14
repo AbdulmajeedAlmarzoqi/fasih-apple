@@ -50,14 +50,16 @@ final class V21TashkeelTests: XCTestCase {
         return RawiDiacritizer(hybridOf: r, partner: b)
     }()
 
+    /// 2.2: fewer than 8 Arabic words go to Barq (`_short_text_backend`), unless the rule is off.
     func testDiacritizeStrictRawiBarq() throws {
-        let h = try XCTUnwrap(Self.hybrid)
-        try Golden.check("ar_tashkeel.diacritize_strict.rawi_barq") { Tashkeel.diacritizeStrict($0, backend: h) }
+        let h = try XCTUnwrap(Self.hybrid), barq = try XCTUnwrap(TashkeelTests.barq)
+        try Golden.check("ar_tashkeel.diacritize_strict.rawi_barq") { Tashkeel.diacritizeStrict($0, backend: h, shortTextBackend: { barq }) }
+        try Golden.check("ar_tashkeel.diacritize_strict.rawi_barq.no_short_barq") { Tashkeel.diacritizeStrict($0, backend: h) }
     }
 
     func testDiacritizeStrictRawiBarqV21() throws {
-        let h = try XCTUnwrap(Self.hybrid)
-        try Golden.check("ar_tashkeel.diacritize_strict.rawi_barq.v21") { Tashkeel.diacritizeStrict($0, backend: h) }
+        let h = try XCTUnwrap(Self.hybrid), barq = try XCTUnwrap(TashkeelTests.barq)
+        try Golden.check("ar_tashkeel.diacritize_strict.rawi_barq.v21") { Tashkeel.diacritizeStrict($0, backend: h, shortTextBackend: { barq }) }
     }
 
     /// Rawi's confidence: one value per character, and the same classes as without it.
@@ -132,9 +134,18 @@ final class V21DriverTests: XCTestCase {
         let h = PipelineTests.pipeline.englishHomographs
         try Golden.check("driver.en_homographs.english") { Segmentation.en($0, homographs: h) }
     }
-    func testDriverEnBilingualEnglish() throws { try Golden.check("driver.en_bilingual.english", Segmentation.enBilingual) }
+    /// (2.2: a bilingual voice's English has the homograph keys)
+    func testDriverEnBilingualEnglish() throws {
+        let h = PipelineTests.pipeline.englishHomographs
+        try Golden.check("driver.en_bilingual.english") { Segmentation.enBilingual($0, homographs: h) }
+    }
 
     // French
+    override class func setUp() {
+        super.setUp()
+        FrPrep.setResources(PipelineTests.resources.appendingPathComponent("Text"))   // fr_h_aspire.txt
+    }
+
     func testFrPrep() throws {
         try Golden.checkJSON("fr_prep.prepare.v21") { FrPrep.prepareChecked($0) ?? Golden.Raised() }
     }
@@ -147,7 +158,10 @@ final class V21DriverTests: XCTestCase {
     }
 
     // bilingual voices
-    func testEnBilingual() throws { try Golden.check("driver.en_bilingual.bilingual", Segmentation.enBilingual) }
+    func testEnBilingual() throws {
+        let h = PipelineTests.pipeline.englishHomographs
+        try Golden.check("driver.en_bilingual.bilingual") { Segmentation.enBilingual($0, homographs: h) }
+    }
     func testEnSpellVowelless() throws { try Golden.check("driver.en_spell_vowelless.bilingual", Segmentation.enSpellVowelless) }
     func testEnBilingualBreaks() throws {
         try Golden.check("driver.en_bilingual_breaks.bilingual") { Segmentation.enBilingualBreaks($0) }
@@ -166,7 +180,7 @@ final class V21DriverTests: XCTestCase {
         o.longRunBreaks = true
         try Golden.checkJSON("driver.bilingual.bilingual") { line in
             Segmentation.splitByScript(p.process(line, options: o)).map {
-                [$0.isArabic, $0.isArabic ? $0.text : Segmentation.enBilingual($0.text)] as [Any]
+                [$0.isArabic, $0.isArabic ? $0.text : Segmentation.enBilingual($0.text, homographs: p.englishHomographs)] as [Any]
             }
         }
     }

@@ -98,8 +98,12 @@ public enum ArPrep {
             if joined && !beforeWasl && bare.pyLen > 2 && !bare.pyEndsWith("\u{0629}") && rxKafTaVowel.search(w) == nil {
                 if rxTanDammKasr.search(w) != nil {
                     w = w.py(nil, -1)  // tanween damm/kasr
-                } else if rxTanFath.search(w) != nil && !bare.pyEndsWith("\u{0627}") && !bare.pyEndsWith("\u{0649}") {
-                    w = w.py(nil, -1)  // tanween fath without alif
+                } else if rxTanFath.search(w) != nil && !bare.pyEndsWith("\u{0627}") && !bare.pyEndsWith("\u{0649}")
+                            && !bare.pyEndsWith("\u{0627}\u{0621}") && !bare.pyEndsWith("\u{0623}") {
+                    // tanween fath without alif; 2.2: after alif and hamza (binaa'an) and on a hamza over alif
+                    // (khata'an, mabda'an) the spelling has no room for the alif, and the -an is read as on an
+                    // alif (shukran)
+                    w = w.py(nil, -1)
                 } else if rxFinalDammaKasra.search(w) != nil && rxShaddaDammaKasra.search(w) == nil {
                     w = w.py(nil, -1)  // final damma / kasra
                 }

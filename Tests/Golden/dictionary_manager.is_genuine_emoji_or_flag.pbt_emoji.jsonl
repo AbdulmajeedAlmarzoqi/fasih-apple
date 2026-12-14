@@ -117,7 +117,7 @@
 {"in": "🫠🫶", "out": true}
 {"in": "🀄", "out": true}
 {"in": "🅰️", "out": true}
-{"in": "#️⃣ 1️⃣", "out": false}
+{"in": "#️⃣ 1️⃣", "out": true}
 {"in": "$", "out": false}
 {"in": "↓", "out": false}
 {"in": "⇅", "out": false}

@@ -1,0 +1,34 @@
+[
+ {
+  "original": "foo",
+  "replacement": "bar"
+ },
+ {
+  "original": "bar",
+  "replacement": "baz"
+ },
+ {
+  "original": "قطة",
+  "replacement": "هِرَّة"
+ },
+ {
+  "original": "هرة",
+  "replacement": "قِطّ"
+ },
+ {
+  "original": "xyz",
+  "replacement": "la"
+ },
+ {
+  "original": "boy",
+  "replacement": "بُويْ"
+ },
+ {
+  "original": "جبران",
+  "replacement": "جُبْرَان خَلِيل"
+ },
+ {
+  "original": "خليل",
+  "replacement": "خَلِيلُ ٱللّٰه"
+ }
+]
