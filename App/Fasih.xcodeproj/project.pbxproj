@@ -74,8 +74,10 @@
 		A78D80478BC151FAC7DA6D89 /* VoiceDescriptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30EEC050C2C81D5A755E6DAA /* VoiceDescriptions.swift */; };
 		A8CB64CEF21223A5A398D066 /* VoiceStoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7743AEA9990BF2E6A114F983 /* VoiceStoreView.swift */; };
 		AC27869F6B66A8056D99EEB7 /* FasihData in Resources */ = {isa = PBXBuildFile; fileRef = 21D76A0F059B5EC85EEF8B9A /* FasihData */; };
+		AC8C57A69B73A7F46C8FCA80 /* VoiceNetworks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BCED2147A37076DB062A0BA /* VoiceNetworks.swift */; };
 		AF58C7F25D4B7BBC5D607A05 /* VoiceSyncModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 900B6149240D8C4DFE4CD80A /* VoiceSyncModel.swift */; };
 		B1801D9D2B1AAC7BA8014F09 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = D5178F28868753AC614B48E5 /* Models */; };
+		B1AE047F21965E4EE75EE491 /* VoiceNetworks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BCED2147A37076DB062A0BA /* VoiceNetworks.swift */; };
 		B25D7ADF99A222DF6C41C7F4 /* DiacritizeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DED6886479C9D766E733089 /* DiacritizeModel.swift */; };
 		B9F4F436865431B4F18458AD /* DictionaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D78ADFD3B05E0998ABC02B /* DictionaryTests.swift */; };
 		BA97E37D0D80D3AE45D4D061 /* DiacritizeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DED6886479C9D766E733089 /* DiacritizeModel.swift */; };
@@ -163,6 +165,7 @@
 		0D5D6849A24226C150CEF83C /* TrainerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainerView.swift; sourceTree = "<group>"; };
 		0E09580B4127EB0E39BC569B /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		10D78ADFD3B05E0998ABC02B /* DictionaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryTests.swift; sourceTree = "<group>"; };
+		1BCED2147A37076DB062A0BA /* VoiceNetworks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceNetworks.swift; sourceTree = "<group>"; };
 		1D4DAE2D716CA805D7B915FC /* ListenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListenView.swift; sourceTree = "<group>"; };
 		2099196E8574DABE67766B95 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		21D76A0F059B5EC85EEF8B9A /* FasihData */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FasihData; path = ../Resources/FasihData; sourceTree = SOURCE_ROOT; };
@@ -333,6 +336,7 @@
 				802AF672E47913ADA7B8224D /* UpdateChecker.swift */,
 				30EEC050C2C81D5A755E6DAA /* VoiceDescriptions.swift */,
 				939BCA673CAE6D4F11D2D79D /* VoiceLanguages.swift */,
+				1BCED2147A37076DB062A0BA /* VoiceNetworks.swift */,
 				7B65B81BBCF17EFEAB9E42E1 /* VoiceStore.swift */,
 				900B6149240D8C4DFE4CD80A /* VoiceSyncModel.swift */,
 			);
@@ -677,6 +681,7 @@
 				8679AC19A15E6585AC46F80B /* VoiceDescriptions.swift in Sources */,
 				7D0E44DC569388A3796E67F2 /* VoiceFilesUI.swift in Sources */,
 				683F2529FF700C400934FAE2 /* VoiceLanguages.swift in Sources */,
+				B1AE047F21965E4EE75EE491 /* VoiceNetworks.swift in Sources */,
 				8AA55E740B5624F738C8C2F0 /* VoiceStore.swift in Sources */,
 				101A5A450CAAD59A55F168B6 /* VoiceStoreView.swift in Sources */,
 				3A0C91DC9F5C0B8E28A32D24 /* VoiceSyncModel.swift in Sources */,
@@ -713,6 +718,7 @@
 				A78D80478BC151FAC7DA6D89 /* VoiceDescriptions.swift in Sources */,
 				4A55C7159EA944B3093C8CD1 /* VoiceFilesUI.swift in Sources */,
 				9C65CB4B167CA05517279F11 /* VoiceLanguages.swift in Sources */,
+				AC8C57A69B73A7F46C8FCA80 /* VoiceNetworks.swift in Sources */,
 				4E0D4E4C83B519AB8303E78F /* VoiceStore.swift in Sources */,
 				A8CB64CEF21223A5A398D066 /* VoiceStoreView.swift in Sources */,
 				AF58C7F25D4B7BBC5D607A05 /* VoiceSyncModel.swift in Sources */,

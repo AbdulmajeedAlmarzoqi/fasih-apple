@@ -13,6 +13,7 @@ struct FasihApp: App {
                 .environment(model.speaker)
                 .environment(model.voiceStore)
                 .environment(model.voiceSync)
+                .environment(model.voiceNetworks)
                 .task {
                     #if DEBUG
                     #if os(iOS)
@@ -42,6 +43,7 @@ struct FasihApp: App {
                 .environment(model.speaker)
                 .environment(model.voiceStore)
                 .environment(model.voiceSync)
+                .environment(model.voiceNetworks)
         }
 
         Window("Privacy Policy", id: GuideWindow.privacyID) {

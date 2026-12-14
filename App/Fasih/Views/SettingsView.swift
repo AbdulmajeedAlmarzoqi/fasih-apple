@@ -20,6 +20,7 @@ struct SettingsView: View {
             VoiceOverSettingsSection(settings: $model.settings)
             UpdateSettingsSection(settings: $model.settings)
             VoiceSyncSettingsSection()
+            VoiceNetworksSettingsSection()
             DiagnosticsSettingsSection(settings: $model.settings)
             Section {
                 NavigationLink("Use Fasih with VoiceOver") { SetupGuideView() }
@@ -291,6 +292,52 @@ struct VoiceSyncSettingsSection: View {
     }
 }
 
+/// Voice Networks (Fasih 2.2): each premium voice's switch for the network it learns from its own recordings.
+struct VoiceNetworksSettingsSection: View {
+    @Environment(VoiceNetworks.self) private var networks
+
+    var body: some View {
+        Section {
+            if networks.voices.isEmpty {
+                Text("No premium voices are installed.").foregroundStyle(.secondary)
+            }
+            ForEach(networks.voices) { pack in
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle(isOn: Binding(get: { networks.isEnabled(pack) }, set: { networks.setEnabled($0, for: pack) })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(pack.displayName)
+                            Text(status(pack)).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    if case .learning(let fraction) = networks.state(pack) {
+                        HStack {
+                            ProgressView(value: fraction)
+                                .accessibilityLabel(Text("Learning \(pack.displayName)"))
+                            Button("Cancel") { networks.cancel(pack) }
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text("Voice Networks").headerStyle()
+        } footer: {
+            Text("A premium voice learns once from its own recordings how its sounds follow one another, so its joins sound more natural. Learning takes a few minutes and uses 25–50 MB.")
+                .footnoteStyle()
+        }
+        .onAppear { networks.refresh() }
+    }
+
+    private func status(_ pack: VoicePack) -> String {
+        switch networks.state(pack) {
+        case .notLearned: String(localized: "Not Learned")
+        case .learning(let f): String(localized: "Learning… \(Int(f * 100))%")
+        case .learned: String(localized: "Learned")
+        case .notBetter: String(localized: "No Improvement")
+        case .failed: String(localized: "Couldn’t Learn")
+        }
+    }
+}
+
 /// Detailed diagnostics: how Fasih speaks, written to the device's log to find a problem
 /// (`Diagnostics`). Off by default; it turns itself off after a week.
 struct DiagnosticsSettingsSection: View {
@@ -375,6 +422,9 @@ struct MacSettingsView: View {
             }
             Tab("iCloud", systemImage: "icloud") {
                 pane("iCloud") { VoiceSyncSettingsSection() }
+            }
+            Tab("Voice Networks", systemImage: "point.3.connected.trianglepath.dotted") {
+                pane("Voice Networks") { VoiceNetworksSettingsSection() }
             }
             Tab("Diagnostics", systemImage: "stethoscope") {
                 pane("Diagnostics") { DiagnosticsSettingsSection(settings: $model.settings) }

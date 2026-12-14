@@ -29,6 +29,8 @@ final class AppModel {
     let updates = UpdateChecker()
     /// Voices kept in the user's iCloud for their other devices (off unless turned on).
     let voiceSync = VoiceSyncModel()
+    /// Premium voices' join networks (Fasih 2.2's Voice Networks).
+    let voiceNetworks = VoiceNetworks()
     #if os(macOS)
     /// The voice trainer: the trainings on this Mac and the one running, kept while other sections are shown.
     let trainer = TrainerModel()
@@ -105,6 +107,7 @@ final class AppModel {
         Task.detached(priority: .utility) { VoiceLibrary.shared.prepareUnitMaps() }
         refreshEngineVoices()
         voiceSync.attach(self)
+        voiceNetworks.attach(self)
     }
 
     func refreshEngineVoices() {
@@ -122,6 +125,7 @@ final class AppModel {
     /// Called after voices are installed or removed.
     func voicesChanged() {
         voiceSync.localChanged()
+        voiceNetworks.refresh()
         SettingsStore.shared.save(settings)
         refreshEngineVoices()
         SynthesisHost.shared.preload(voice: settings.voice)

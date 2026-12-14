@@ -627,6 +627,16 @@
         }
       }
     },
+    "A premium voice learns once from its own recordings how its sounds follow one another, so its joins sound more natural. Learning takes a few minutes and uses 25–50 MB.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتعلّم الصوت الممتاز مرة واحدة من تسجيلاته كيف تتتابع أصواته، فتصبح وصلاته أكثر طبيعية. يستغرق التعلّم بضع دقائق ويستخدم من 25 إلى 50 ميغابايت."
+          }
+        }
+      }
+    },
     "A voice named “%@” is already in training. Choose another name.": {
       "localizations": {
         "ar": {
@@ -1487,6 +1497,16 @@
         }
       }
     },
+    "Couldn’t Learn": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر التعلّم"
+          }
+        }
+      }
+    },
     "Couldn’t Read Dictionary": {
       "localizations": {
         "ar": {
@@ -1523,6 +1543,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعذّر إنشاء العينة. راجع السجل لمعرفة التفاصيل."
+          }
+        }
+      }
+    },
+    "Couldn’t learn the network for “%@”.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تعلّم الشبكة لـ“%@”."
           }
         }
       }
@@ -2943,6 +2973,46 @@
         }
       }
     },
+    "Learned": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعلّم"
+          }
+        }
+      }
+    },
+    "Learning %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعلّم %@"
+          }
+        }
+      }
+    },
+    "Learning “%@”…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تعلّم “%@”…"
+          }
+        }
+      }
+    },
+    "Learning… %lld%%": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التعلّم… %lld%%"
+          }
+        }
+      }
+    },
     "Less": {
       "localizations": {
         "ar": {
@@ -3233,6 +3303,16 @@
         }
       }
     },
+    "No Improvement": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تحسّن"
+          }
+        }
+      }
+    },
     "No Recordings": {
       "localizations": {
         "ar": {
@@ -3263,6 +3343,16 @@
         }
       }
     },
+    "No premium voices are installed.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد أصوات ممتازة مثبّتة."
+          }
+        }
+      }
+    },
     "No transcripts found. Add the transcript file, such as metadata.csv, or its folder.": {
       "localizations": {
         "ar": {
@@ -3289,6 +3379,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لم يُعثر على صوت في هذا الملف (لا يحتوي على voice.info)."
+          }
+        }
+      }
+    },
+    "Not Learned": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتعلّم"
           }
         }
       }
@@ -5961,6 +6061,16 @@
         }
       }
     },
+    "Voice Networks": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شبكات الأصوات"
+          }
+        }
+      }
+    },
     "Voice Pack: %@ (%@ MB)": {
       "localizations": {
         "en": {
@@ -6363,12 +6473,32 @@
         }
       }
     },
+    "“%@” doesn’t improve with a network.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يتحسّن “%@” بالشبكة."
+          }
+        }
+      }
+    },
     "“%@” is now available in Voices.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "أصبح “%@” متاحًا في الأصوات."
+          }
+        }
+      }
+    },
+    "“%@” is ready with its network.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصبح “%@” جاهزًا بشبكته."
           }
         }
       }

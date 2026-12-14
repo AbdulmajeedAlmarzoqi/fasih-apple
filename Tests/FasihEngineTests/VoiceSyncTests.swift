@@ -118,3 +118,51 @@ final class VoiceSyncTests: XCTestCase {
         XCTAssertTrue(removals.isEmpty)
     }
 }
+
+/// Join networks in iCloud: a network learned on one device reaches the others, and the switch follows the latest change.
+final class VoiceSyncNetworkTests: XCTestCase {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func testANetworkLearnedHereIsUploadedAndOneFromElsewhereDownloaded() {
+        let plan = VoiceSync.networkPlan(
+            local: [.init(key: "pack-khaled-premium", hasNetwork: true, enabled: true, changed: t0),
+                    .init(key: "pack-bassam-premium", hasNetwork: false, enabled: false, changed: nil)],
+            remoteFiles: ["pack-bassam-premium"], remoteSwitches: [:])
+        XCTAssertEqual(plan.uploadNetwork, ["pack-khaled-premium"])
+        XCTAssertEqual(plan.download, ["pack-bassam-premium"])
+        XCTAssertEqual(plan.uploadSwitch, ["pack-khaled-premium"], "a switch changed here and not in iCloud goes up")
+    }
+
+    func testTheSwitchFollowsTheLatestChange() {
+        let remote = ["pack-k": VoiceSync.NetworkInfo(enabled: false, changed: t0.addingTimeInterval(10))]
+        let older = VoiceSync.networkPlan(local: [.init(key: "pack-k", hasNetwork: true, enabled: true, changed: t0)],
+                                          remoteFiles: ["pack-k"], remoteSwitches: remote)
+        XCTAssertEqual(older.applySwitch, ["pack-k": false])
+        XCTAssertTrue(older.uploadSwitch.isEmpty && older.uploadNetwork.isEmpty)
+        let newer = VoiceSync.networkPlan(local: [.init(key: "pack-k", hasNetwork: true, enabled: true, changed: t0.addingTimeInterval(20))],
+                                          remoteFiles: ["pack-k"], remoteSwitches: remote)
+        XCTAssertEqual(newer.uploadSwitch, ["pack-k"])
+        XCTAssertTrue(newer.applySwitch.isEmpty)
+        let same = VoiceSync.networkPlan(local: [.init(key: "pack-k", hasNetwork: true, enabled: false, changed: nil)],
+                                         remoteFiles: ["pack-k"], remoteSwitches: remote)
+        XCTAssertTrue(same.isEmpty, "\(same)")
+    }
+
+    func testTheFolderKeepsNetworksAndRemovalTakesThemToo() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-sync-net-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = VoiceSync.Folder(root: root)
+        let file = root.appendingPathComponent("local.fasihnet")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data("net".utf8).write(to: file)
+        try folder.uploadNetwork("pack-k", from: file)
+        try folder.writeSwitch("pack-k", .init(enabled: true, changed: t0))
+        XCTAssertEqual(try folder.readSwitch(folder.networkSwitch("pack-k")), .init(enabled: true, changed: t0))
+        let copy = root.appendingPathComponent("copy.fasihnet")
+        try folder.copyNetwork("pack-k", to: copy)
+        XCTAssertEqual(try Data(contentsOf: copy), Data("net".utf8))
+        try folder.remove("pack-k", at: t0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.network("pack-k").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.networkSwitch("pack-k").path))
+    }
+}

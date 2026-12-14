@@ -123,6 +123,59 @@ public enum VoiceSync {
         return plan
     }
 
+    // MARK: - join networks
+
+    /// A premium voice's join network in iCloud (Fasih 2.2's Voice Networks): `Networks/KEY.fasihnet`, learned once on
+    /// one device and valid on every copy of the same voice, and `Networks/KEY.json`, whether the voice uses it and
+    /// when that was last chosen.
+    public struct NetworkInfo: Codable, Equatable, Sendable {
+        public var enabled: Bool
+        public var changed: Date
+        public init(enabled: Bool, changed: Date) { self.enabled = enabled; self.changed = changed }
+    }
+
+    /// A premium voice on this device: whether it has a network that fits it, whether its switch is on, and when the
+    /// switch was last changed here (nil: never).
+    public struct LocalNetwork: Equatable, Sendable {
+        public var key: String
+        public var hasNetwork: Bool
+        public var enabled: Bool
+        public var changed: Date?
+        public init(key: String, hasNetwork: Bool, enabled: Bool, changed: Date?) {
+            self.key = key; self.hasNetwork = hasNetwork; self.enabled = enabled; self.changed = changed
+        }
+    }
+
+    public struct NetworkPlan: Equatable, Sendable {
+        /// Networks learned here that iCloud does not have.
+        public var uploadNetwork: [String] = []
+        /// Switches changed here more recently than iCloud's.
+        public var uploadSwitch: [String] = []
+        /// Networks iCloud has that this device's copy of the voice lacks.
+        public var download: [String] = []
+        /// Switches changed on another device more recently: the voice here follows.
+        public var applySwitch: [String: Bool] = [:]
+        public init() {}
+        public var isEmpty: Bool { self == NetworkPlan() }
+    }
+
+    /// The plan for the premium voices on this device, from what iCloud holds for each (its network file, its switch).
+    public static func networkPlan(local: [LocalNetwork], remoteFiles: Set<String>, remoteSwitches: [String: NetworkInfo]) -> NetworkPlan {
+        var plan = NetworkPlan()
+        for l in local.sorted(by: { $0.key < $1.key }) where isSafe(l.key) {
+            if l.hasNetwork && !remoteFiles.contains(l.key) { plan.uploadNetwork.append(l.key) }
+            if !l.hasNetwork && remoteFiles.contains(l.key) { plan.download.append(l.key) }
+            let mine = l.changed ?? .distantPast
+            if let r = remoteSwitches[l.key] {
+                if mine > r.changed { plan.uploadSwitch.append(l.key) }
+                else if r.changed > mine && r.enabled != l.enabled { plan.applySwitch[l.key] = r.enabled }
+            } else if l.changed != nil {
+                plan.uploadSwitch.append(l.key)
+            }
+        }
+        return plan
+    }
+
     /// The folders in iCloud (or, for tests, anywhere), read and written as iCloud documents are: through a file
     /// coordinator, so a file is never read half written.
     public struct Folder: Sendable {
@@ -130,13 +183,16 @@ public enum VoiceSync {
         public init(root: URL) { self.root = root }
 
         public var voices: URL { root.appendingPathComponent("Voices", isDirectory: true) }
+        public var networks: URL { root.appendingPathComponent("Networks", isDirectory: true) }
+        public func network(_ key: String) -> URL { networks.appendingPathComponent(key + ".fasihnet") }
+        public func networkSwitch(_ key: String) -> URL { networks.appendingPathComponent(key + ".json") }
         public var removed: URL { root.appendingPathComponent("Removed", isDirectory: true) }
         public func entry(_ key: String) -> URL { voices.appendingPathComponent(key + ".json") }
         public func pack(_ key: String) -> URL { voices.appendingPathComponent(key + ".zip") }
         public func removal(_ key: String) -> URL { removed.appendingPathComponent(key + ".json") }
 
         public func prepare() throws {
-            for d in [voices, removed] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+            for d in [voices, removed, networks] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
         }
 
         static let encoder: JSONEncoder = {
@@ -174,6 +230,37 @@ public enum VoiceSync {
             try coordinatedWrite(removal(key)) { try data.write(to: $0, options: .atomic) }
             try? delete(entry(key))
             try? delete(pack(key))
+            try? delete(network(key))
+            try? delete(networkSwitch(key))
+        }
+
+        /// A join network learned on this device, copied to iCloud.
+        public func uploadNetwork(_ key: String, from file: URL) throws {
+            precondition(VoiceSync.isSafe(key))
+            try prepare()
+            try coordinatedWrite(network(key)) { u in
+                _ = try? FileManager.default.removeItem(at: u)
+                try FileManager.default.copyItem(at: file, to: u)
+            }
+        }
+
+        public func writeSwitch(_ key: String, _ info: NetworkInfo) throws {
+            precondition(VoiceSync.isSafe(key))
+            try prepare()
+            let data = try Self.encoder.encode(info)
+            try coordinatedWrite(networkSwitch(key)) { try data.write(to: $0, options: .atomic) }
+        }
+
+        public func readSwitch(_ url: URL) throws -> NetworkInfo { try Self.decoder.decode(NetworkInfo.self, from: coordinatedRead(url)) }
+
+        /// A join network from iCloud, copied out to be checked and put beside its voice.
+        public func copyNetwork(_ key: String, to url: URL) throws {
+            var failure: Error?
+            var coordError: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: network(key), options: [], error: &coordError) { u in
+                do { try FileManager.default.copyItem(at: u, to: url) } catch { failure = error }
+            }
+            if let e = coordError ?? failure { throw e }
         }
 
         public func clearRemoval(_ key: String) throws { try delete(removal(key)) }

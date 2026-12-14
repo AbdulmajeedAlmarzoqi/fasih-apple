@@ -219,6 +219,7 @@ final class VoiceSyncModel {
         let plan = VoiceSync.plan(local: read.local, remote: read.entries, removals: read.removals, excluded: excluded)
         let packs = Dictionary(listed.filter { $0.url.pathExtension == "zip" }.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         await apply(plan, pending: pending, packs: packs)
+        await reconcileNetworks(listed, folder: folder)
 
         // what iCloud holds now
         let removedAt = Dictionary(read.removals.map { ($0.key, $0.removed) }, uniquingKeysWith: { max($0, $1) })
@@ -325,6 +326,65 @@ final class VoiceSyncModel {
                 state = .failed(error.localizedDescription)
             }
         }
+    }
+
+    /// Voice Networks: a network learned on one device goes to iCloud, the voice on another device takes it (once it is
+    /// checked against that copy of the voice), and each voice's switch follows the latest change, wherever it was made.
+    private func reconcileNetworks(_ listed: [Listed], folder: VoiceSync.Folder) async {
+        guard let model else { return }
+        let premium = model.voiceStore.installed.values.filter(\.isPremium).map(\.id)
+        guard !premium.isEmpty else { return }
+        let changed = VoiceNetworks.changedDates()
+        let files = listed.filter { $0.folder == "Networks" && $0.url.pathExtension == "fasihnet" }
+        let switches = listed.filter { $0.folder == "Networks" && $0.url.pathExtension == "json" }
+        let fileByKey = Dictionary(files.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let read = await Task.detached(priority: .utility) { () -> (local: [VoiceSync.LocalNetwork], remote: [String: VoiceSync.NetworkInfo]) in
+            var remote: [String: VoiceSync.NetworkInfo] = [:]
+            for s in switches {
+                guard s.current else { try? FileManager.default.startDownloadingUbiquitousItem(at: s.url); continue }
+                if let info = try? folder.readSwitch(s.url) { remote[s.key] = info }
+            }
+            let local = premium.map { id -> VoiceSync.LocalNetwork in
+                let d = VoiceNetworks.data(id), key = VoiceSync.key(pack: id)
+                return VoiceSync.LocalNetwork(key: key, hasNetwork: JoinNetwork.isValid(in: d), enabled: JoinNetwork.isEnabled(in: d),
+                                              changed: changed[key])
+            }
+            return (local, remote)
+        }.value
+        let plan = VoiceSync.networkPlan(local: read.local, remoteFiles: Set(fileByKey.keys), remoteSwitches: read.remote)
+        guard !plan.isEmpty else { return }
+        for (key, on) in plan.applySwitch {
+            if let info = read.remote[key] { model.voiceNetworks.applySwitch(on, key: key, changed: info.changed) }
+        }
+        let localByKey = Dictionary(read.local.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        do {
+            try await Task.detached(priority: .utility) {
+                func id(_ key: String) -> String { String(key.dropFirst("pack-".count)) }
+                for key in plan.uploadNetwork {
+                    try folder.uploadNetwork(key, from: VoiceNetworks.data(id(key)).appendingPathComponent(JoinNetwork.fileName))
+                }
+                for key in plan.uploadSwitch {
+                    guard let l = localByKey[key] else { continue }
+                    try folder.writeSwitch(key, VoiceSync.NetworkInfo(enabled: l.enabled, changed: l.changed ?? Date()))
+                }
+                for key in plan.download {
+                    guard let f = fileByKey[key] else { continue }
+                    guard f.current else { try? FileManager.default.startDownloadingUbiquitousItem(at: f.url); continue }
+                    let data = VoiceNetworks.data(id(key))
+                    let incoming = data.appendingPathComponent(JoinNetwork.fileName + ".icloud")
+                    try? FileManager.default.removeItem(at: incoming)
+                    try folder.copyNetwork(key, to: incoming)
+                    let dest = data.appendingPathComponent(JoinNetwork.fileName)
+                    _ = try? FileManager.default.removeItem(at: dest)
+                    try FileManager.default.moveItem(at: incoming, to: dest)
+                    // a network learned for another version of the voice is not this copy's: removed again
+                    if !JoinNetwork.isValid(in: data) { try? FileManager.default.removeItem(at: dest) }
+                }
+            }.value
+        } catch {
+            state = .failed(error.localizedDescription)
+        }
+        model.voiceNetworks.refresh()
     }
 
     /// The voices installed here (not the bundled ones), and when.
