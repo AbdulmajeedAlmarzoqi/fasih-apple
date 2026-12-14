@@ -12,7 +12,7 @@ public struct ZipArchive {
         public let size: Int
         let localHeaderOffset: Int
         /// The CRC-32 the archive records for the entry's bytes: an entry whose bytes do not match is damaged.
-        let crc: UInt32
+        public let crc: UInt32
         public var isDirectory: Bool { path.hasSuffix("/") }
     }
 
@@ -195,6 +195,15 @@ public struct ZipArchive {
             parts.append(String(part))
         }
         return parts
+    }
+
+    /// The CRC-32 of a file, read in pieces: whether a file unpacked earlier is still the entry's bytes.
+    public static func crc(ofFile url: URL) throws -> UInt32 {
+        let h = try FileHandle(forReadingFrom: url)
+        defer { try? h.close() }
+        var crc = CRC32()
+        while let chunk = try h.read(upToCount: 4 << 20), !chunk.isEmpty { crc.update(chunk) }
+        return crc.value
     }
 
     /// Unpacks everything into `folder` (entries whose paths would leave it are refused).

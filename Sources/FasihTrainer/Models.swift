@@ -296,7 +296,8 @@ public enum Models {
         // stored as cost × 20 in the unit's spare byte (np.round: half to even, in float32)
         var units = try Data(contentsOf: voice.appendingPathComponent("units.bin"))
         for k in 0..<nu {
-            let q = min(max((score[k] * 20).rounded(.toNearestOrEven), 0), 255)
+            // 2.2 (d54c8ee): the score stops at 254 and never takes 255, the value prune_voice.py gives a removed unit
+            let q = min(max((score[k] * 20).rounded(.toNearestOrEven), 0), 254)
             units[units.startIndex + U.recordStart + k * U.recordSize + 3] = UInt8(q)
         }
         try units.write(to: voice.appendingPathComponent("units.bin"), options: .atomic)

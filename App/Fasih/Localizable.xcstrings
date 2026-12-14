@@ -2113,6 +2113,16 @@
         }
       }
     },
+    "Duration: Unknown": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المدة: غير معروفة"
+          }
+        }
+      }
+    },
     "Each voice is made from public recordings or synthetic speech and has its own license, given in its description and in Fasih’s documentation. Nabil and Bassam are for noncommercial use only. Evan’s voice data belongs to IBM (Embedded ViaVoice, as in OpenEVV) and is for personal, noncommercial use only; see the NOTICE in its voice pack.": {
       "localizations": {
         "ar": {
@@ -2763,6 +2773,16 @@
         }
       }
     },
+    "Invalid Pitch Range": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نطاق طبقة غير صالح"
+          }
+        }
+      }
+    },
     "It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.": {
       "localizations": {
         "ar": {
@@ -2779,6 +2799,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ستُحذف ملفات تدريبه وحزمة الصوت والعينة."
+          }
+        }
+      }
+    },
+    "Its voice pack is kept. See the log for details.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حُفظت حزمة الصوت. راجع السجل لمعرفة التفاصيل."
           }
         }
       }
@@ -3945,6 +3975,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "التسجيلات: %1$lld (%2$@ ساعة)، المستبعَد: %3$lld"
+          }
+        }
+      }
+    },
+    "Recordings: %lld (duration unknown)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التسجيلات: %lld (المدة غير معروفة)"
           }
         }
       }
@@ -5151,6 +5191,16 @@
         }
       }
     },
+    "The lowest pitch must be lower than the highest.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يجب أن تكون أدنى طبقة أقل من أعلى طبقة."
+          }
+        }
+      }
+    },
     "The name is used for the voice’s files. Diacritize the Arabic name so the sample pronounces it correctly.": {
       "localizations": {
         "ar": {
@@ -5247,6 +5297,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يقرأ الصوت هذه الجملة ليعرّف بنفسه."
+          }
+        }
+      }
+    },
+    "The voice was built, but it makes no sound.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بُني الصوت، لكنه لا يُصدر أي صوت."
           }
         }
       }

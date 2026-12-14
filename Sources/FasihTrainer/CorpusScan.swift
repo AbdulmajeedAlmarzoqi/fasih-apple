@@ -1,4 +1,5 @@
 import AVFoundation
+import CryptoKit
 import FasihKit
 import FasihTextSupport
 import Foundation
@@ -121,17 +122,30 @@ public struct CorpusScan: Sendable {
         }
         let unsafeChars = PyRegex(#"[^\w.-]+"#)
         for z in zips {
-            let dest = extractTo.appendingPathComponent(unsafeChars.sub("_", z.deletingPathExtension().lastPathComponent), isDirectory: true)
+            // 2.2 (T-03): each zip gets a folder of its own, named after its full path, size and date, and a file is
+            // reused only when its size and CRC match (two dataset.zip files with transcripts of the same length gave
+            // the first one's)
+            let values = try? z.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            let mtime = Int((values?.contentModificationDate ?? .distantPast).timeIntervalSince1970)
+            let identity = "\(z.standardizedFileURL.path)|\(values?.fileSize ?? 0)|\(mtime)"
+            let ident = Insecure.SHA1.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined().prefix(10)
+            let dest = extractTo.appendingPathComponent(unsafeChars.sub("_", z.deletingPathExtension().lastPathComponent) + "_" + ident,
+                                                        isDirectory: true)
             let archive = try ZipArchive(url: z)
             let entries = archive.entries.filter {
                 !$0.isDirectory && !$0.path.contains("__MACOSX") && hasSuffix($0.path, audioExtensions + textExtensions)
+            }
+            // 2.2: extraction is bounded
+            let total = entries.reduce(0) { $0 + $1.size }
+            if entries.count > 500_000 || total > 200 << 30 {
+                throw ScanError.tooLarge(z.lastPathComponent, entries.count, total >> 30)
             }
             for (i, e) in entries.enumerated() {
                 if cancelled?() == true { throw CancellationError() }
                 guard let parts = ZipArchive.safeComponents(of: e.path), !parts.isEmpty else { continue }   // a name that would leave the folder
                 let out = parts.reduce(dest) { $0.appendingPathComponent($1) }
                 let size = (try? out.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
-                if size != e.size {
+                if size != e.size || (try? ZipArchive.crc(ofFile: out)) != e.crc {
                     try TrainingRoot.makeDirectory(out.deletingLastPathComponent())
                     let part = out.appendingPathExtension("part")
                     try archive.extract(e, to: part)
@@ -143,6 +157,14 @@ public struct CorpusScan: Sendable {
             }
         }
         return (audio, texts)
+    }
+
+    public enum ScanError: LocalizedError {
+        case tooLarge(String, Int, Int)
+        public var errorDescription: String? {
+            if case .tooLarge(let name, let files, let gb) = self { return "\(name) is too large to unpack (\(files) files, \(gb) GB)" }
+            return nil
+        }
     }
 
     // ------------------------------------------------------------ transcripts

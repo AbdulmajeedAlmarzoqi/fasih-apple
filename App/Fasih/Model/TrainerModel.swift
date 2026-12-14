@@ -17,6 +17,8 @@ final class TrainerModel {
     var page: Page = .start
     /// An alert: what happened, and a short explanation.
     var notice: Notice?
+    /// The scan started last: the result of an earlier one, for other recordings, is dropped (2.2, T-03).
+    private var scanGeneration = 0
 
     struct Notice: Equatable {
         var title: String
@@ -83,6 +85,8 @@ final class TrainerModel {
         draft.scanning = true
         draft.scanError = nil
         draft.scanStage = String(localized: "Checking Recordings…")
+        scanGeneration += 1
+        let generation = scanGeneration
         Task {
             let result = await Task.detached(priority: .userInitiated) { () -> Result<CorpusScan, Error> in
                 Result {
@@ -97,6 +101,7 @@ final class TrainerModel {
                     })
                 }
             }.value
+            guard generation == scanGeneration else { return }
             draft.scanning = false
             switch result {
             case .success(let s): draft.scan = s
@@ -123,8 +128,9 @@ final class TrainerModel {
             let source = sc.transcript.map { "\(hows[sc.method] ?? ""): \($0.lastPathComponent)" } ?? (hows[sc.method] ?? "")
             lines.append(String(localized: "With Transcripts: \(sc.items.count) (\(source))"))
             let hours = String(format: "%.1f", sc.seconds / 3600)
-            lines.append(sc.estimated || sc.unknownLength > 0
-                         ? String(localized: "Duration: About \(hours) hours")
+            // 2.2 (T-10): a length that could not be measured is unknown, not 0.0 hours
+            lines.append(sc.seconds <= 0 ? String(localized: "Duration: Unknown")
+                         : sc.estimated || sc.unknownLength > 0 ? String(localized: "Duration: About \(hours) hours")
                          : String(localized: "Duration: \(hours) hours"))
             let need = draft.quality == .compact ? 2 : 5
             if sc.seconds / 3600 < Double(need) && sc.unknownLength == 0 {
@@ -219,7 +225,8 @@ final class TrainerModel {
             String(localized: "Language: \(Self.name(d.language))"),
             String(localized: "Quality: \(Self.name(d.quality))"),
             String(localized: "Speaker: \(d.gender == .male ? String(localized: "Male") : String(localized: "Female"))"),
-            String(localized: "Recordings: \(d.scan?.items.count ?? 0) (\(String(format: "%.1f", hours)) hours)"),
+            hours > 0 ? String(localized: "Recordings: \(d.scan?.items.count ?? 0) (\(String(format: "%.1f", hours)) hours)")
+                      : String(localized: "Recordings: \(d.scan?.items.count ?? 0) (duration unknown)"),
         ]
         if needsDiacritizing && d.diacritize { lines.append(String(localized: "Diacritization: Rawi + Barq")) }
         lines.append(String(localized: "Sample: \(d.sample.trimmingCharacters(in: .whitespacesAndNewlines))"))
@@ -241,6 +248,12 @@ final class TrainerModel {
     func start() {
         let d = draft
         guard let scan = d.scan else { return }
+        // 2.2 (T-10): an inverted pitch range is refused at Start too
+        guard d.f0Min < d.f0Max else {
+            notice = Notice(title: String(localized: "Invalid Pitch Range"),
+                            message: String(localized: "The lowest pitch must be lower than the highest."))
+            return
+        }
         UserDefaults.standard.set(d.author, forKey: "trainerAuthor")
         UserDefaults.standard.set(d.awake, forKey: "trainerAwake")
         var s = TrainingJob.Settings()
@@ -390,6 +403,10 @@ final class TrainerModel {
             lines.append(used(s))
             return lines
         case .failed:
+            if s.error == TrainingRun.SampleError.noSound.errorDescription {
+                return [String(localized: "The voice was built, but it makes no sound."),
+                        String(localized: "Its voice pack is kept. See the log for details.")]
+            }
             return [String(localized: "Training failed. \(s.error)"),
                     String(localized: "Resume to try again. See the log for details.")]
         case .stopped, .interrupted:

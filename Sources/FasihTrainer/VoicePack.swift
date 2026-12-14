@@ -6,8 +6,9 @@ import zlib
 /// vq_units): the zip Fasih installs on every platform, and Fasih for NVDA too.
 public enum VoicePack {
     /// The premium voice files a pack carries (data/…), as the original's PREMIUM_FILES.
+    /// pack_members.PREMIUM_FILES (2.2 adds avoid.txt, the author's excluded stretches, which the engine reads).
     static let premiumFiles = ["voice.info", "voice.params", "units.bin", "audio.opa", "mel.bin", "marks.bin", "models.bin",
-                               "phonesim.txt", "layout.txt", "phones.txt", "context.txt", "weights.txt", "eq.txt"]
+                               "phonesim.txt", "layout.txt", "phones.txt", "context.txt", "weights.txt", "eq.txt", "avoid.txt"]
 
     public enum Failure: LocalizedError {
         case format(String), tooLarge

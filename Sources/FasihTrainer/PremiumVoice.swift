@@ -20,7 +20,8 @@ public enum PremiumVoice {
     public static let weights = "join_f0 12\nmax_cands 150\nling 0.5\ndur 0.6\nf0 0.6\nspec 0.4\njoin 1.5\njoin_base_edge 3\nvocoder 0\n"
 
     /// fasih-us-encode VOICE 48 celt 0: Opus's CELT mode at 48 kb/s (it keeps the 4–8 kHz band of س ش ص whole).
-    public static func encode(_ voice: URL, kbps: Int = 48, keepMilliseconds: Int = 125) throws {
+    /// 2.2: 165 ms is kept around every unit (125 left the start of the decoder's pre-roll silent).
+    public static func encode(_ voice: URL, kbps: Int = 48, keepMilliseconds: Int = 165) throws {
         var error = [CChar](repeating: 0, count: 512)
         if ctr_opus_encode_voice(voice.path, Int32(kbps), 1, 0, Int32(keepMilliseconds), &error, UInt(error.count)) != 0 {
             throw Failure.engine(String(cString: error))
@@ -131,7 +132,12 @@ public enum PremiumVoice {
         for (i, id) in ids.enumerated() {
             let t = (text[id] ?? "").pyStrip()
             utts.append(Int64(i))
-            files.append(root.full.appendingPathComponent(id + ".lab").path)
+            let lab = root.full.appendingPathComponent(id + ".lab")
+            // 2.2: a missing label is an error, not a sentence quietly left out
+            guard FileManager.default.fileExists(atPath: lab.path) else {
+                throw Failure.engine("no label for \(id): the alignment is incomplete")
+            }
+            files.append(lab.path)
             types.append(CChar(UInt8(ascii: t.hasSuffix("?") || t.hasSuffix("؟") ? "q" : t.hasSuffix("!") ? "e" : "s")))
         }
         let units = voice.appendingPathComponent("units.bin")
@@ -146,6 +152,8 @@ public enum PremiumVoice {
             fasih_units_usage(voice.path, Int32(ids.count), utts, fp.baseAddress, types, &uses, UInt(h.units), &error, UInt(error.count))
         }
         if status != 0 { throw Failure.engine(String(cString: error)) }
+        // 2.2: an empty usage report would remove every unit
+        guard uses.contains(where: { $0 > 0 }) else { throw Failure.engine("the usage report is empty: nothing would be kept") }
         // prune_voice.py: the units used, and their neighbours in the same recording
         let rec = 16 + h.contextBytes + 2 * (h.joinDim + 1), start = 28 + 4 * h.joinDim + 20 * h.recordings + (h.units + 7) / 8
         let utt = (0..<h.units).map { u32(d, start + $0 * rec + 4) }
@@ -157,7 +165,7 @@ public enum PremiumVoice {
         }
         for i in 0..<h.units where !keep[i] { d[d.startIndex + start + i * rec + 3] = 255 }
         try d.write(to: units, options: .atomic)
-        try pruneAudio(voice, keepMilliseconds: 125)
+        try pruneAudio(voice, keepMilliseconds: 165)
         return (keep.filter { $0 }.count, h.units)
     }
 

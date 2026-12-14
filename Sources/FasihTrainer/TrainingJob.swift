@@ -115,7 +115,13 @@ public final class TrainingJob: @unchecked Sendable, Identifiable {
             .split(separator: "-").joined(separator: "-")
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd-HHmmss"
-        let id = "\(slug)-\(settings.quality.rawValue)-\(f.string(from: Date()))"
+        // 2.2 (T-09): unique even for two starts in the same second
+        var id = "\(slug)-\(settings.quality.rawValue)-\(f.string(from: Date()))"
+        var n = 2
+        while FileManager.default.fileExists(atPath: jobsFolder.appendingPathComponent(id).path) {
+            id = "\(slug)-\(settings.quality.rawValue)-\(f.string(from: Date()))-\(n)"
+            n += 1
+        }
         let folder = jobsFolder.appendingPathComponent(id, isDirectory: true)
         try TrainingRoot.makeDirectory(folder)
         let job = TrainingJob(id: id, folder: folder, settings: settings)
@@ -328,7 +334,10 @@ public final class TrainingRun: @unchecked Sendable {
             let pack = try writePack(voice)
             update { s in s.pack = pack.lastPathComponent; s.packSize = ((try? pack.resourceValues(forKeys: [.fileSizeKey]))?.fileSize) ?? 0 }
             job.log("voice pack: \(pack.lastPathComponent)")
-            do { try makeSample(voice) } catch {
+            do { try makeSample(voice) } catch SampleError.noSound {
+                // 2.2 (T-05): a voice that says nothing is not a finished voice; its pack is kept, to look into
+                throw SampleError.noSound
+            } catch {
                 job.log("the sample could not be made: \(error.localizedDescription)")
                 update { $0.sampleFailed = true }
             }
@@ -396,8 +405,19 @@ public final class TrainingRun: @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }
         guard let spoken = Level.speak([text], voice: dir, name: s.name, language: s.language,
                                        config: job.work.appendingPathComponent("samplecfg")),
-              let samples = spoken.first ?? nil, !samples.isEmpty else { throw CompactCalibration.Failure.engine }
+              let samples = spoken.first ?? nil else { throw CompactCalibration.Failure.engine }
+        // 2.2 (T-05): less than a quarter of a second, or nothing louder than a whisper, is no sound
+        let peak = samples.reduce(0) { max($0, abs(Int($1))) }
+        guard samples.count >= 24000 / 4, peak >= 300 else {
+            job.log("NO SOUND: the voice said nothing for the sample text")
+            throw SampleError.noSound
+        }
         try WAV.write(samples, rate: 24000, to: job.sampleURL)
+    }
+
+    public enum SampleError: LocalizedError, Equatable {
+        case noSound
+        public var errorDescription: String? { "the voice was built, but it makes no sound (see log.txt)" }
     }
 }
 

@@ -104,8 +104,22 @@ public enum Labels {
             .sorted { $0.byteLess($1) }
         let text = Dictionary(try CorpusLine.read(root.textTSV).map { ($0.id, $0.text) }, uniquingKeysWith: { a, _ in a })
         let sentences = names.map { TrainingText.alignedSentence(text[String($0.dropLast(4))] ?? "", language) }
-        try TrainingText.ssml(sentences, language).write(to: root.monoSSML, atomically: true, encoding: .utf8)
+        // 2.2 (T-01): mono.ssml marks the alignment as done (the next run skips it), so it is written under another name
+        // and renamed only once the labeller has made every label
+        let part = root.monoSSML.appendingPathExtension("part")
+        try TrainingText.ssml(sentences, language).write(to: part, atomically: true, encoding: .utf8)
         try TrainingRoot.makeDirectory(root.full)
-        _ = try run(root, language, ssml: root.monoSSML, out: root.full, mono: root.mono)
+        _ = try run(root, language, ssml: part, out: root.full, mono: root.mono)
+        let made = (try FileManager.default.contentsOfDirectory(atPath: root.full.path)).filter { $0.hasSuffix(".lab") }.count
+        guard made >= names.count else {
+            throw LabelError.incomplete("the labeller failed (\(made) of \(names.count) labels)")
+        }
+        _ = try? FileManager.default.removeItem(at: root.monoSSML)
+        try FileManager.default.moveItem(at: part, to: root.monoSSML)
+    }
+
+    public enum LabelError: LocalizedError {
+        case incomplete(String)
+        public var errorDescription: String? { if case .incomplete(let m) = self { return m }; return nil }
     }
 }
