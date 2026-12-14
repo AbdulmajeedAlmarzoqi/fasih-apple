@@ -485,7 +485,8 @@ public final class SpeechEngine: @unchecked Sendable {
                 emit(v, .text(Segmentation.en(chunk, homographs: lang.contains("gb") ? nil : pipeline.englishHomographs,
                                               dayFirst: lang.contains("gb") || lang.hasPrefix("ar"))))
             } else {
-                emit(v, .text(chunk))
+                // 2.2: German, Norwegian and Turkish voices read numbers, dates and abbreviations in words (_other_prep)
+                emit(v, .text(Segmentation.other(languages[v] ?? "", chunk)))
             }
         }
         func emitRuns(_ text: String) {

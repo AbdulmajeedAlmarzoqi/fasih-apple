@@ -256,3 +256,29 @@ run pipeline_v22_rawi_barq.no_short_barq $REF process --diacritizer rawi_barq < 
 run ar_tashkeel.diacritize_strict.no_short_barq $REF call arabic.ar_tashkeel.diacritize_strict < "$ALL"
 run ar_tashkeel.diacritize_strict.rawi_barq.no_short_barq $REF call arabic.ar_tashkeel.diacritize_strict --diacritizer rawi_barq < "$ALL"
 unset FASIH_SHORT_TEXT_BARQ
+
+# --- Fasih 2.2's German, Norwegian and Turkish front ends (scripts/{de,nb,tr}_prep.py): self-contained modules, run
+# from the upstream checkout with the system's Python. As the driver calls them (_other_prep: the text unchanged where
+# the module raises), and as the trainer's make_ssml.py prepares a recording's text (a sentence end inside it a comma).
+UPSTREAM=${FASIH_UPSTREAM:-$ROOT/../upstream/Fasih}
+OTHER_PREP='
+import importlib, json, re, sys
+sys.path.insert(0, sys.argv[1])
+mod = importlib.import_module(sys.argv[2])
+for raw in sys.stdin.read().split("\n"):
+    if raw == "":
+        continue
+    line = raw.replace("\\n", "\n")
+    text = re.sub(r"[.!?]+(?=.*\w)", ",", line.strip()) if sys.argv[3] == "training" else line
+    try:
+        out = mod.prepare(text)
+    except Exception:
+        out = text
+    sys.stdout.write(json.dumps({"in": line, "out": out}, ensure_ascii=False) + "\n")
+'
+for pair in de:german nb:norwegian tr:turkish; do
+  code=${pair%%:*}; corpus=${pair#*:}
+  for mode in driver training; do
+    run "${code}_prep.prepare.$mode" python3 -I -c "$OTHER_PREP" "$UPSTREAM/scripts" "${code}_prep" "$mode" < "$C/${corpus}_v22.txt"
+  done
+done
