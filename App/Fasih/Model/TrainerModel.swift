@@ -15,7 +15,13 @@ final class TrainerModel {
     var draft = Draft()
     /// The page shown: the start, a step of a new voice, or a training.
     var page: Page = .start
-    var message: String?
+    /// An alert: what happened, and a short explanation.
+    var notice: Notice?
+
+    struct Notice: Equatable {
+        var title: String
+        var message = ""
+    }
 
     enum Page: Equatable { case start, step(Int), job(String) }
 
@@ -76,25 +82,25 @@ final class TrainerModel {
         guard !paths.isEmpty else { draft.scan = nil; return }
         draft.scanning = true
         draft.scanError = nil
-        draft.scanStage = String(localized: "Looking at the recordings…")
+        draft.scanStage = String(localized: "Checking Recordings…")
         Task {
             let result = await Task.detached(priority: .userInitiated) { () -> Result<CorpusScan, Error> in
                 Result {
                     try CorpusScan.scan(paths, extractTo: TrainingJob.unpackFolder, progress: { stage, a, b in
                         let text: String
                         switch stage {
-                        case "unzip": text = String(localized: "Unpacking the zip file")
-                        case "read": text = String(localized: "Reading the text files")
-                        default: text = String(localized: "Measuring the recordings")
+                        case "unzip": text = String(localized: "Unpacking")
+                        case "read": text = String(localized: "Reading Transcripts")
+                        default: text = String(localized: "Measuring Recordings")
                         }
-                        Task { @MainActor in self.draft.scanStage = "\(text): \(a) / \(b)" }
+                        Task { @MainActor in self.draft.scanStage = "\(text) \(a)/\(b)" }
                     })
                 }
             }.value
             draft.scanning = false
             switch result {
             case .success(let s): draft.scan = s
-            case .failure(let e): draft.scanError = String(localized: "The recordings could not be read: \(e.localizedDescription)")
+            case .failure(let e): draft.scanError = String(localized: "Couldn’t read the recordings. \(e.localizedDescription)")
             }
             AccessibilityNotification.Announcement(scanSummary.first ?? "").post()
         }
@@ -109,39 +115,39 @@ final class TrainerModel {
     var scanSummary: [String] {
         if let e = draft.scanError { return [e] }
         guard let sc = draft.scan else { return [] }
-        var lines = [String(localized: "Recordings found: \(sc.audio)")]
-        let hows: [CorpusScan.Method: String] = [.table: String(localized: "a table of names and texts"), .json: String(localized: "a JSON file"),
-                                                 .sidecar: String(localized: "a text file next to each recording"),
-                                                 .lines: String(localized: "a list of sentences in the order of the numbered recordings")]
+        var lines = [String(localized: "Recordings: \(sc.audio)")]
+        let hows: [CorpusScan.Method: String] = [.table: String(localized: "table"), .json: String(localized: "JSON file"),
+                                                 .sidecar: String(localized: "text file per recording"),
+                                                 .lines: String(localized: "sentence list")]
         if !sc.items.isEmpty {
-            let file = sc.transcript.map { " (\($0.lastPathComponent))" } ?? ""
-            lines.append(String(localized: "Recordings with their text: \(sc.items.count), found through \(hows[sc.method] ?? "")\(file)"))
+            let source = sc.transcript.map { "\(hows[sc.method] ?? ""): \($0.lastPathComponent)" } ?? (hows[sc.method] ?? "")
+            lines.append(String(localized: "With Transcripts: \(sc.items.count) (\(source))"))
             let hours = String(format: "%.1f", sc.seconds / 3600)
             lines.append(sc.estimated || sc.unknownLength > 0
-                         ? String(localized: "Length: about \(hours) hours (measured exactly during the training)")
-                         : String(localized: "Length: \(hours) hours"))
+                         ? String(localized: "Duration: About \(hours) hours")
+                         : String(localized: "Duration: \(hours) hours"))
             let need = draft.quality == .compact ? 2 : 5
             if sc.seconds / 3600 < Double(need) && sc.unknownLength == 0 {
                 lines.append(draft.quality == .compact
-                             ? String(localized: "Warning: a compact voice needs at least 2 hours; with less, it can sound unclear.")
-                             : String(localized: "Warning: a premium voice needs at least 5 hours; with less, it can sound unclear."))
+                             ? String(localized: "Compact voices need at least 2 hours of recordings to sound clear.")
+                             : String(localized: "Premium voices need at least 5 hours of recordings to sound clear."))
             }
-            lines.append(String(localized: "First recording: \(sc.items[0].audio.lastPathComponent)\nIts text: \(String(sc.items[0].text.prefix(200)))"))
+            lines.append(String(localized: "First Recording: \(sc.items[0].audio.lastPathComponent) — \(String(sc.items[0].text.prefix(200)))"))
         } else {
-            lines.append(String(localized: "No texts were found for the recordings. Add the text file (for example metadata.csv) or the folder that holds it."))
+            lines.append(String(localized: "No transcripts found. Add the transcript file, such as metadata.csv, or its folder."))
         }
         if let f = sc.unmatchedAudio.first {
-            lines.append(String(localized: "Recordings without a text (left out): \(sc.unmatchedAudio.count), for example \(f.lastPathComponent)"))
+            lines.append(String(localized: "Skipped, No Transcript: \(sc.unmatchedAudio.count), such as \(f.lastPathComponent)"))
         }
-        if sc.unmatchedText > 0 { lines.append(String(localized: "Lines of text without a recording (left out): \(sc.unmatchedText)")) }
+        if sc.unmatchedText > 0 { lines.append(String(localized: "Skipped, No Recording: \(sc.unmatchedText) lines")) }
         if sc.arabic && [.english, .french].contains(draft.language) {
-            lines.append(String(localized: "Warning: the texts are in Arabic but the language chosen is \(Self.name(draft.language))."))
+            lines.append(String(localized: "The transcripts are in Arabic, but \(Self.name(draft.language)) is selected."))
         }
         if let d = sc.diacritized, [.arabic, .arabicEnglish].contains(draft.language) {
-            lines.append(String(localized: "Diacritized Arabic words: \(Int((100 * d).rounded()))%"))
+            lines.append(String(localized: "Diacritized Words: \(Int((100 * d).rounded()))%"))
         }
         if sc.latin && draft.language == .arabic {
-            lines.append(String(localized: "Some texts contain Latin letters: for Arabic voices that also read English, choose the bilingual language."))
+            lines.append(String(localized: "Some transcripts contain Latin letters. For a voice that also reads English, choose Arabic and English."))
         }
         return lines
     }
@@ -151,11 +157,11 @@ final class TrainerModel {
         case .arabic: String(localized: "Arabic")
         case .english: String(localized: "English")
         case .french: String(localized: "French")
-        case .arabicEnglish: String(localized: "Arabic and English (one bilingual voice)")
+        case .arabicEnglish: String(localized: "Arabic and English")
         }
     }
 
-    static func name(_ q: Trainer.Quality) -> String { q == .premium ? String(localized: "premium") : String(localized: "compact") }
+    static func name(_ q: Trainer.Quality) -> String { q == .premium ? String(localized: "Premium") : String(localized: "Compact") }
 
     /// The sample sentence follows the names until it is changed.
     func namesChanged() {
@@ -171,29 +177,32 @@ final class TrainerModel {
     }
 
     /// Why the step cannot be left yet, or nil (the original's checks on Next).
-    func problem(leaving step: Int) -> String? {
+    func problem(leaving step: Int) -> Notice? {
         switch step {
         case 3:
-            if draft.scanning { return String(localized: "Wait until the recordings have been checked.") }
+            if draft.scanning { return Notice(title: String(localized: "Checking Recordings"), message: String(localized: "Wait until the check finishes.")) }
             if draft.scan?.items.isEmpty ?? true {
-                return String(localized: "Choose the recordings first: a folder, a zip file, or the audio files with their text file.")
+                return Notice(title: String(localized: "No Recordings"), message: String(localized: "Choose a folder, a zip file, or audio files with a transcript."))
             }
         case 4:
             let name = draft.name.trimmingCharacters(in: .whitespaces)
             if name.range(of: #"^[A-Za-z][A-Za-z0-9 _-]{1,30}$"#, options: .regularExpression) == nil {
-                return String(localized: "Write the voice's name in Latin letters (2 to 31 letters, digits, spaces or hyphens), for example Bassam.")
+                return Notice(title: String(localized: "Invalid Name"),
+                              message: String(localized: "Use 2 to 31 Latin letters, digits, spaces, or hyphens."))
             }
             if jobs.contains(where: { $0.settings.name.lowercased() == name.lowercased() && $0.settings.quality == draft.quality && status($0.id).state != .done }) {
-                return String(localized: "A voice named \(name) is already being trained. Continue it from the first step, or choose another name.")
+                return Notice(title: String(localized: "Name in Use"),
+                              message: String(localized: "A voice named “\(name)” is already in training. Choose another name."))
             }
             if draft.official {
                 var missing: [String] = []
-                if draft.source.trimmingCharacters(in: .whitespaces).isEmpty { missing.append(String(localized: "where the recordings come from")) }
-                if draft.author.trimmingCharacters(in: .whitespaces).isEmpty { missing.append(String(localized: "your name")) }
-                if draft.descriptionEn.trimmingCharacters(in: .whitespaces).isEmpty { missing.append(String(localized: "the English description")) }
-                if draft.license.trimmingCharacters(in: .whitespaces).isEmpty { missing.append(String(localized: "the licence")) }
+                if draft.author.trimmingCharacters(in: .whitespaces).isEmpty { missing.append(String(localized: "Creator")) }
+                if draft.descriptionEn.trimmingCharacters(in: .whitespaces).isEmpty { missing.append(String(localized: "English Description")) }
+                if draft.source.trimmingCharacters(in: .whitespaces).isEmpty { missing.append(String(localized: "Recording Source")) }
+                if draft.license.trimmingCharacters(in: .whitespaces).isEmpty { missing.append(String(localized: "License")) }
                 if !missing.isEmpty {
-                    return String(localized: "To submit the voice as an official Fasih voice, also fill in: \(missing.joined(separator: ", ")).")
+                    return Notice(title: String(localized: "Missing Details"),
+                                  message: String(localized: "To submit this voice, enter: \(missing.formatted(.list(type: .and)))."))
                 }
             }
         default: break
@@ -204,29 +213,28 @@ final class TrainerModel {
     /// The summary of step 5.
     var summary: [String] {
         let d = draft, hours = (d.scan?.seconds ?? 0) / 3600
+        let name = d.name.trimmingCharacters(in: .whitespaces)
         var lines = [
-            String(localized: "Voice: \(d.name.trimmingCharacters(in: .whitespaces))\(d.nameAr.isEmpty ? "" : " (\(d.nameAr))")"),
+            String(localized: "Name: \(d.nameAr.isEmpty ? name : "\(name) (\(d.nameAr))")"),
             String(localized: "Language: \(Self.name(d.language))"),
             String(localized: "Quality: \(Self.name(d.quality))"),
-            String(localized: "Speaker: \(d.gender == .male ? String(localized: "male") : String(localized: "female"))"),
-            String(localized: "Recordings: \(d.scan?.items.count ?? 0), \(String(format: "%.1f", hours)) hours"),
+            String(localized: "Speaker: \(d.gender == .male ? String(localized: "Male") : String(localized: "Female"))"),
+            String(localized: "Recordings: \(d.scan?.items.count ?? 0) (\(String(format: "%.1f", hours)) hours)"),
         ]
-        if needsDiacritizing && d.diacritize { lines.append(String(localized: "Texts without harakat are diacritized first (Rawi + Barq).")) }
-        lines.append(String(localized: "Sample sentence: \(d.sample.trimmingCharacters(in: .whitespacesAndNewlines))"))
-        if d.official {
-            lines.append(String(localized: "To be submitted as an official voice. Made by \(d.author); source: \(d.source); licence: \(d.license)."))
-        }
+        if needsDiacritizing && d.diacritize { lines.append(String(localized: "Diacritization: Rawi + Barq")) }
+        lines.append(String(localized: "Sample: \(d.sample.trimmingCharacters(in: .whitespacesAndNewlines))"))
+        if d.official { lines.append(String(localized: "Submission: Official Voice")) }
         let est = TrainingJob.estimate(hours: hours, quality: d.quality)
-        lines.append(String(localized: "Rough estimate of the training time on this Mac (\(ProcessInfo.processInfo.activeProcessorCount) processor cores): \(Self.duration(est)). The real time is shown as the training goes."))
+        lines.append(String(localized: "Estimated Time: About \(Self.duration(est))"))
         return lines
     }
 
     /// _fmt_duration
     static func duration(_ seconds: Double) -> String {
         let s = Int(seconds), h = s / 3600, m = (s % 3600) / 60
-        if h > 0 { return String(localized: "\(h) h \(String(format: "%02d", m)) min") }
+        if h > 0 { return String(localized: "\(h) hr \(m) min") }
         if m > 0 { return String(localized: "\(m) min") }
-        return String(localized: "less than a minute")
+        return String(localized: "1 min")
     }
 
     /// onStart: the texts prepared (and diacritized where asked), the job written, the training started.
@@ -251,7 +259,7 @@ final class TrainerModel {
         s.diacritize = needsDiacritizing && d.diacritize
         s.fasihVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let sources = d.sources
-        draft.preparing = String(localized: "Preparing the texts…")
+        draft.preparing = String(localized: "Preparing Transcripts…")
         Task {
             let result = await Task.detached(priority: .userInitiated) { () -> Result<TrainingJob, Error> in
                 Result {
@@ -267,7 +275,7 @@ final class TrainerModel {
                 run(job)
                 AccessibilityNotification.Announcement(String(localized: "Training started")).post()
             case .failure(let e):
-                message = String(localized: "The training could not be started.") + "\n" + e.localizedDescription
+                notice = Notice(title: String(localized: "Couldn’t Start Training"), message: e.localizedDescription)
             }
         }
     }
@@ -277,7 +285,8 @@ final class TrainerModel {
     func run(_ job: TrainingJob) {
         guard runs[job.id] == nil else { return }
         if !runs.isEmpty {
-            message = String(localized: "Another voice is being trained. Wait until it has finished, or stop it, and continue this one then.")
+            notice = Notice(title: String(localized: "Another Voice Is Training"),
+                            message: String(localized: "Wait for it to finish, or stop it, then resume this voice."))
             return
         }
         let r = TrainingRun(job)
@@ -313,8 +322,8 @@ final class TrainerModel {
         let s = job.status
         let text: String
         switch s.state {
-        case .done: text = String(localized: "The voice \(job.settings.voiceName) is ready.")
-        case .failed: text = String(localized: "The training of \(job.settings.voiceName) failed.")
+        case .done: text = String(localized: "“\(job.settings.voiceName)” is ready.")
+        case .failed: text = String(localized: "Training failed for “\(job.settings.voiceName)”.")
         default: return
         }
         AccessibilityNotification.Announcement(text).post()
@@ -331,37 +340,36 @@ final class TrainerModel {
 
     static func stageName(_ key: String) -> String {
         switch key {
-        case "prepare": String(localized: "preparing the recordings")
-        case "labels": String(localized: "reading the texts (labels)")
-        case "features": String(localized: "measuring pitch and spectrum")
-        case "alignment": String(localized: "aligning the texts with the recordings")
-        case "train1": String(localized: "training the models, first round")
-        case "train2": String(localized: "training the models, second round")
-        case "refine": String(localized: "refining duration and pitch")
-        case "write": String(localized: "writing the voice and its quality settings")
-        case "pack": String(localized: "packing the voice and recording its sample")
-        case "units": String(localized: "building the unit database")
-        case "marks": String(localized: "pitch marks")
-        case "models": String(localized: "duration, pitch and spectrum models")
-        case "audio": String(localized: "compressing the audio (Opus)")
-        case "prune": String(localized: "removing the units the voice never uses")
-        default: String(localized: "starting")
+        case "prepare": String(localized: "Preparing Recordings")
+        case "labels": String(localized: "Reading Transcripts")
+        case "features": String(localized: "Analyzing Pitch and Spectrum")
+        case "alignment": String(localized: "Aligning Transcripts")
+        case "train1": String(localized: "Training Models, Pass 1")
+        case "train2": String(localized: "Training Models, Pass 2")
+        case "refine": String(localized: "Refining Duration and Pitch")
+        case "write": String(localized: "Writing Voice")
+        case "pack": String(localized: "Packaging Voice")
+        case "units": String(localized: "Building Unit Database")
+        case "marks": String(localized: "Finding Pitch Marks")
+        case "models": String(localized: "Training Models")
+        case "audio": String(localized: "Compressing Audio")
+        case "prune": String(localized: "Removing Unused Units")
+        default: String(localized: "Starting")
         }
     }
 
-    /// A training's line in the list: "name (language, quality): state".
+    /// A training's line in the list: "Name — Language, Quality — State".
     func line(_ j: TrainingJob) -> String {
         let s = status(j.id)
-        var state: String
+        let state: String
         switch s.state {
-        case .new: state = String(localized: "not started")
-        case .running: state = String(localized: "training") + " \(Int(100 * s.progress))%"
-        case .stopped: state = String(localized: "stopped")
-        case .interrupted: state = String(localized: "interrupted")
-        case .failed: state = String(localized: "failed")
-        case .done: state = String(localized: "ready")
+        case .new: state = String(localized: "Not Started")
+        case .running: state = String(localized: "Training, \(Int(100 * s.progress))%")
+        case .stopped, .interrupted: state = String(localized: "Stopped")
+        case .failed: state = String(localized: "Failed")
+        case .done: state = String(localized: "Ready")
         }
-        return "\(j.settings.name) (\(Self.name(j.settings.language)), \(Self.name(j.settings.quality))): \(state)"
+        return "\(j.settings.name) — \(Self.name(j.settings.language)), \(Self.name(j.settings.quality)) — \(state)"
     }
 
     /// The training's status text (the original's status box).
@@ -370,29 +378,30 @@ final class TrainerModel {
         switch s.state {
         case .running, .new:
             var lines = [String(localized: "Stage \(max(1, s.stageNumber)) of \(max(1, s.stageCount)): \(Self.stageName(s.stage))\(s.detail.isEmpty ? "" : " (\(s.detail))")"),
-                         String(localized: "Done: \(Int(100 * s.progress))%"),
-                         String(localized: "Time so far: \(Self.duration(s.elapsed))")]
-            if let eta = s.eta { lines.append(String(localized: "Time left: about \(Self.duration(eta))")) }
-            else { lines.append(String(localized: "Time left: being estimated…")) }
+                         String(localized: "\(Int(100 * s.progress))% complete"),
+                         String(localized: "Elapsed: \(Self.duration(s.elapsed))")]
+            if let eta = s.eta { lines.append(String(localized: "About \(Self.duration(eta)) remaining")) }
+            else { lines.append(String(localized: "Estimating time remaining…")) }
             if runs[j.id]?.stopping == true { lines.append(String(localized: "Stopping…")) }
             return lines
         case .done:
-            var lines = [String(localized: "The voice is ready: \(s.pack) (\(String(format: "%.1f", Double(s.packSize) / 1e6)) MB)."),
-                         String(localized: "Install it to use it in Fasih, keep the file, or submit it as an official voice.")]
-            if s.sampleFailed { lines.append(String(localized: "The sample could not be recorded; the log says why.")) }
+            var lines = [String(localized: "Voice Pack: \(s.pack) (\(String(format: "%.1f", Double(s.packSize) / 1e6)) MB)")]
+            if s.sampleFailed { lines.append(String(localized: "Couldn’t create the sample. See the log for details.")) }
             lines.append(used(s))
             return lines
         case .failed:
-            return [String(localized: "The training failed: \(s.error)"),
-                    String(localized: "Continue tries again from where it stopped. Show the log for the details.")]
+            return [String(localized: "Training failed. \(s.error)"),
+                    String(localized: "Resume to try again. See the log for details.")]
         case .stopped, .interrupted:
-            return [String(localized: "The training is stopped at stage \(max(1, s.stageNumber)) of \(max(1, s.stageCount)) (\(Int(100 * s.progress))% done). Continue goes on from there.")]
+            return [String(localized: "Stopped at stage \(max(1, s.stageNumber)) of \(max(1, s.stageCount)), \(Int(100 * s.progress))% complete.")]
         }
     }
 
     private func used(_ s: TrainingJob.Status) -> String {
-        let skipped = s.skipped > 0 ? String(localized: "; left out: \(s.skipped) (see the log)") : ""
-        return String(localized: "Recordings used: \(s.recordings), \(String(format: "%.2f", s.hours)) hours\(skipped)")
+        let hours = String(format: "%.2f", s.hours)
+        return s.skipped > 0
+            ? String(localized: "Recordings: \(s.recordings) (\(hours) hours), \(s.skipped) skipped")
+            : String(localized: "Recordings: \(s.recordings) (\(hours) hours)")
     }
 }
 #endif

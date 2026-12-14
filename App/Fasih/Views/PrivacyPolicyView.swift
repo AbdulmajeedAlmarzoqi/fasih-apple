@@ -17,7 +17,7 @@ struct PrivacyPolicyView: View {
                 Text("On Your Device").headerStyle()
             }
             Section {
-                Bulleted("If you turn on Sync Voices with iCloud in Settings (it is off unless you do), the voices you add are kept in your own iCloud account, in a private folder that only Fasih on your devices uses, so that your other devices can install them. Voices you trained or added from a file are stored there; voices from the Voice Store and RHVoice are recorded by name only. Nothing else is stored there, and Fasih’s developer has no access to it.")
+                Bulleted("If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Sync is off by default, and Fasih’s developer can’t access this data.")
             } header: {
                 Text("iCloud").headerStyle()
             }

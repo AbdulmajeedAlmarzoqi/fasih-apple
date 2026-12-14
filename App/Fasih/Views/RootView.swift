@@ -13,7 +13,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .listen: "Listen"
         case .voices: "Voices"
         case .voiceStore: "Voice Store"
-        case .trainer: "Train a Voice"
+        case .trainer: "Voice Training"
         case .diacritize: "Diacritize"
         case .dictionary: "Dictionary"
         case .settings: "Settings"

@@ -95,7 +95,7 @@ struct FasihCommands: Commands {
             Divider()
             Button("Install a Voice from a File…") { model.menuCommand = .installVoiceFile }
             #if os(macOS)
-            Button("Train a Voice…") { model.menuCommand = .trainVoice }
+            Button("Train New Voice…") { model.menuCommand = .trainVoice }
             #endif
         }
         CommandGroup(replacing: .help) {

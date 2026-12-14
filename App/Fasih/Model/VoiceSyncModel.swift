@@ -250,7 +250,7 @@ final class VoiceSyncModel {
             }
             model.settings = s
             if !names.isEmpty {
-                AccessibilityNotification.Announcement(String(localized: "Deleted on all your devices: \(Format.spoken(names))")).post()
+                AccessibilityNotification.Announcement(String(localized: "Deleted from all devices: \(Format.spoken(names))")).post()
             }
         }
 

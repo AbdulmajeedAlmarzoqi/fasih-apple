@@ -288,13 +288,15 @@ private struct RemoveVoicesDialog: ViewModifier {
                                    titleVisibility: .visible, presenting: voices) { list in
             if list.contains(where: sync.isSynced) {
                 // with iCloud: on this device only, or on all the user's devices
-                Button("Delete from This Device", role: .destructive) { delete(list, everywhere: false) }
+                Button("Remove from This Device", role: .destructive) { delete(list, everywhere: false) }
                 Button("Delete from All Devices", role: .destructive) { delete(list, everywhere: true) }
             } else {
                 Button("Delete \(list.count) Voices", role: .destructive) { delete(list, everywhere: false) }
             }
         } message: { list in
-            Text(Format.spoken(list.map(\.name)) + "\n" + String(localized: "You can download them again at any time."))
+            Text(Format.spoken(list.map(\.name)) + "\n" + (list.contains(where: sync.isSynced)
+                ? String(localized: "These voices are in iCloud. Remove them from this device only, or delete them from all your devices.")
+                : String(localized: "You can download them again at any time.")))
         }
     }
 
@@ -319,14 +321,14 @@ private struct RemoveVoiceDialog: ViewModifier {
                                    titleVisibility: .visible, presenting: voice) { voice in
             if sync.isSynced(voice) {
                 // with iCloud: on this device only, or on all the user's devices
-                Button("Delete from This Device", role: .destructive) { delete(voice, everywhere: false) }
+                Button("Remove from This Device", role: .destructive) { delete(voice, everywhere: false) }
                 Button("Delete from All Devices", role: .destructive) { delete(voice, everywhere: true) }
             } else {
                 Button("Delete Voice", role: .destructive) { delete(voice, everywhere: false) }
             }
         } message: { voice in
             if sync.isSynced(voice) {
-                Text("Deleted from this device only, it stays in iCloud and on your other devices. Deleted from all devices, it is deleted from iCloud too.")
+                Text("This voice is in iCloud. Remove it from this device only, or delete it from all your devices.")
             } else {
                 switch voice {
                 case .pack: Text("You can download it again at any time from the Voice Store.")

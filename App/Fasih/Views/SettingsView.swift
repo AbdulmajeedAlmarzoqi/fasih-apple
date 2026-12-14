@@ -250,15 +250,15 @@ struct VoiceSyncSettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle("Sync Voices with iCloud", isOn: Binding(get: { sync.enabled }, set: { sync.setEnabled($0) }))
+            Toggle("Sync Voices", isOn: Binding(get: { sync.enabled }, set: { sync.setEnabled($0) }))
             if sync.enabled {
                 LabeledContent("Status") { Text(status) }
-                LabeledContent("iCloud Storage Used") { Text(Format.bytes(sync.usage)) }
+                LabeledContent("Storage Used") { Text(Format.bytes(sync.usage)) }
             }
         } header: {
             Text("iCloud").headerStyle()
         } footer: {
-            Text("Voices you add on one device are installed on your other devices when Fasih opens there. Voices you trained or added from a file are kept in your iCloud; voices from the Voice Store and RHVoice are downloaded again from where they are published. Deleting a voice asks whether to delete it from this device only or from all your devices.")
+            Text("Voices you add are installed on your other devices when Fasih opens. Voices you train or add from a file are stored in iCloud; others download from their source.")
                 .footnoteStyle()
         }
     }
@@ -266,10 +266,10 @@ struct VoiceSyncSettingsSection: View {
     private var status: String {
         switch sync.state {
         case .off: String(localized: "Off")
-        case .noAccount: String(localized: "Sign in to iCloud, with iCloud Drive on, to sync voices.")
+        case .noAccount: String(localized: "Not Signed In to iCloud")
         case .syncing: String(localized: "Syncing…")
-        case .upToDate(let date): String(localized: "Up to date (\(date.formatted(date: .omitted, time: .shortened)))")
-        case .failed(let message): String(localized: "Couldn’t sync: \(message)")
+        case .upToDate: String(localized: "Up to Date")
+        case .failed: String(localized: "Couldn’t Sync")
         }
     }
 }
