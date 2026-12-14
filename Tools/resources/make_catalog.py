@@ -33,8 +33,8 @@ for v in packs["voices"]:
     # Fasih 2.2's language packs (German, Norwegian, Turkish) keep the language they hold, and are not voices
     if v.get("kind") == "language":
         continue
-    # English voices (Evan, and Fasih 2.1's British Arthur); every other one is Arabic, bilingual voices included
-    v["language"] = "en" if v["id"] in ("evan", "arthur", "arthur-premium") else "ar"
+    # the language as Fasih publishes it ("English", "French", "ArabicEnglish", or none for an Arabic voice), read by the
+    # app as it reads the published list (VoicePack.assumedLanguage), so a voice is in the same language offline
     v["sample"] = v["name"] in samples
 json.dump({"bundled": bundled, "packs": packs}, open(os.path.join(out, "catalog.json"), "w", encoding="utf-8"),
           ensure_ascii=False, indent=1)

@@ -26,6 +26,22 @@ final class CatalogTests: XCTestCase {
     }
 
     /// The live list as Fasih 2.2 publishes it: voices, and language packs with an empty gender and their own kind.
+    /// The bundled list (offline) keeps each voice's published language: English and French voices are not Arabic.
+    func testTheBundledListKeepsEachVoicesLanguage() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Resources/FasihData/catalog.json")
+        struct Catalog: Decodable { var packs: VoiceLibrary.PackList }
+        let packs = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: url)).packs.voices
+        let language = Dictionary(uniqueKeysWithValues: packs.map { ($0.id, $0.assumedLanguage) })
+        XCTAssertEqual(language["amy"], "en")
+        XCTAssertEqual(language["amy-premium"], "en")
+        XCTAssertEqual(language["arthur"], "en")
+        XCTAssertEqual(language["gilles-premium"], "fr")
+        XCTAssertEqual(language["riad-premium"], "ar")
+        XCTAssertEqual(language["khaled"], "ar")
+        XCTAssertEqual(Set(packs.filter(\.isLanguagePack).map(\.id)), ["german", "norwegian", "turkish"])
+    }
+
     func testTheVoiceListDecodesWithLanguagePacksApart() throws {
         let json = """
         {"version": 1, "voices": [
