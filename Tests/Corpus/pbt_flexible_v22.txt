@@ -1,0 +1,11 @@
+AI	1
+AI
+ai	1
+HA	1
+la	1
+it's	1
+USD	1
+C++	1
+mp3	1
+Ab	1
+café	1

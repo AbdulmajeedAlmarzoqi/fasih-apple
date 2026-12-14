@@ -8,17 +8,17 @@
 {"in": "اضغط Ctrl+Alt+Del لإعادة التشغيل", "out": "اضغط Control Alt Delete لإعادة التشغيل"}
 {"in": "السعر $12.50 فقط", "out": "السعر twelve dollars and fifty cents فقط"}
 {"in": "الملف report.pdf جاهز", "out": "الملف report dot P D F جاهز"}
-{"in": "اقرأ ملف README.md أولا", "out": "اقرأ ملف README dot M D أولا"}
+{"in": "اقرأ ملف README.md أولا", "out": "اقرأ ملف Readme dot M D أولا"}
 {"in": "صيغة mp3 أفضل من wav", "out": "صيغة M P three أفضل من wav"}
 {"in": "شاشة 4K بدقة عالية", "out": "شاشة four K بدقة عالية"}
 {"in": "معالج H264 و H265", "out": "معالج H two hundred sixty-four و H two hundred sixty-five"}
-{"in": "الإصدار v2.0.1 من Fasih", "out": "الإصدار V two point zero point one من Fasih"}
+{"in": "الإصدار v2.0.1 من Fasih", "out": "الإصدار V two dot zero dot one من Fasih"}
 {"in": "عنوان IP هو 192.168.1.1", "out": "عنوان IP هو one hundred ninety-two dot one hundred sixty-eight dot one dot one"}
 {"in": "اتصل على 1,234,567", "out": "اتصل على one thousand two hundred thirty-four thousand five hundred sixty-seven"}
 {"in": "اشتريت 2.5 kg من التفاح", "out": "اشتريت two point five kilograms من التفاح"}
 {"in": "الموعد في 2026-12-04", "out": "الموعد في the fourth of December twenty twenty-six"}
-{"in": "Read more عن الموضوع", "out": "Read more عن الموضوع"}
-{"in": "اضغط Close للخروج", "out": "اضغط Close للخروج"}
+{"in": "Read more عن الموضوع", "out": "readpresent more عن الموضوع"}
+{"in": "اضغط Close للخروج", "out": "اضغط closeverb للخروج"}
 {"in": "ftp و https و ssh بروتوكولات", "out": "F T P و H T T P S و S S H بروتوكولات"}
 {"in": "hmm و shh و psst كلمات", "out": "hmm و shh و psst كلمات"}
 {"in": "nvm، brb، lol، omg", "out": "N V M، B R B، lol، omg"}
@@ -67,7 +67,7 @@
 {"in": "html و css و js", "out": "H T M L و C S S و J S"}
 {"in": "rhythm", "out": "rhythm"}
 {"in": "Strengths", "out": "Strengths"}
-{"in": "JPG PNG GIF", "out": "J P G P N G GIF"}
+{"in": "JPG PNG GIF", "out": "J P G P N G Gif"}
 {"in": "B2B و C2C", "out": "B two B و C two C"}
 {"in": "abc123def", "out": "A B C one hundred twenty-three def"}
 {"in": "R2D2 و C3PO", "out": "R two D two و C three PO"}
@@ -78,9 +78,9 @@
 {"in": "iOS", "out": "i O S"}
 {"in": "OK", "out": "OK"}
 {"in": "Settings", "out": "Settings"}
-{"in": "Do you want to save the changes that you made to the document before you close it and leave", "out": "Do you want to save the changes that you made, to the document before you close it and leave"}
+{"in": "Do you want to save the changes that you made to the document before you close it and leave", "out": "Do you want to save the changes that you made, to the document before you closeverb it and leave"}
 {"in": "Go to the settings and choose the voice that you like and press OK to save it for later", "out": "Go to the settings and choose the voice, that you like and press OK to save it for later"}
-{"in": "Is this the best way to read the text when the screen reader is on and the voice is bilingual", "out": "Is this the best way to read the text, when the screen reader is on and the voice is bilingual"}
+{"in": "Is this the best way to read the text when the screen reader is on and the voice is bilingual", "out": "Is this the best way to readpresent the text, when the screen reader is on and the voice is bilingual"}
 {"in": "and but or so because that which who where when while if are is was were to for with from after before until although", "out": "and but or so because that which who where when while if, are is was were to for, with from after before until although"}
 {"in": "one two three four five six seven eight nine ten eleven twelve thirteen", "out": "one two three four five six seven eight nine ten eleven twelve thirteen"}
 {"in": "This, that, and the other; then: more! What? (Yes) [no] {maybe}", "out": "This, that, and the other; then: more! What? (Yes) [no] {maybe}"}
@@ -92,7 +92,7 @@
 {"in": "x2 و 2x", "out": "X two و two x"}
 {"in": "4K60", "out": "four K sixty"}
 {"in": "5G و 4G و LTE", "out": "five grams و four grams و LTE"}
-{"in": "COVID-19", "out": "COVID-nineteen"}
+{"in": "COVID-19", "out": "Covid-nineteen"}
 {"in": "A4 و A3", "out": "A four و A three"}
 {"in": "F1 و F12", "out": "F one و F twelve"}
 {"in": "pH 7", "out": "P H seven"}

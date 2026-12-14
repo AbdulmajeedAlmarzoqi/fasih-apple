@@ -1,0 +1,3 @@
+{"in": "<speak version=\"1.0\">مرحبا ✓ بك &amp; أهلا</speak>", "out": "<speak version=\"1.0\">مرحبا   بك  amp  أهلا</speak>"}
+{"in": "<speak><prosody rate=\"150%\">a → b … c ★ d</prosody><mark name=\"m1\"/>ok</speak>", "out": "<speak><prosody rate=\"150%\">a   b   c   d</prosody><mark name=\"m1\"/>ok</speak>"}
+{"in": "<speak>قال: «نعم»، ثم؟ ذهب!</speak>", "out": "<speak>قال   نعم ، ثم؟ ذهب!</speak>"}

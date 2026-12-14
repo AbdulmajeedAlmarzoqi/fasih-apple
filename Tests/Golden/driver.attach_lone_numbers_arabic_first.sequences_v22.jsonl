@@ -1,0 +1,10 @@
+{"in": "list\t1. \tOpen the file menu.\t Next.", "out": ["list", "1. ", "Open the file menu.", " Next."]}
+{"in": "1. \tافتح الملف", "out": ["1. ", "افتح الملف"]}
+{"in": "1. \tOpen", "out": ["1. ", "Open"]}
+{"in": "<char on>\t1\ta", "out": ["<char on>", "1", "a"]}
+{"in": "2) \tSave as", "out": ["2) ", "Save as"]}
+{"in": "3\tSettings", "out": ["3", "Settings"]}
+{"in": "١. \tOpen", "out": ["١. ", "Open"]}
+{"in": "12. \t Close", "out": ["12. ", " Close"]}
+{"in": "1. \t<char on>\tOpen", "out": ["1. ", "<char on>", "Open"]}
+{"in": "1. \t2. \tOpen", "out": ["1. ", "2. ", "Open"]}
