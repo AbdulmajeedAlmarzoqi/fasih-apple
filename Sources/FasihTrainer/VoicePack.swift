@@ -198,6 +198,30 @@ public enum VoicePack {
         }
     }
 
+    /// job.py pack for a compact voice: Fasih-voice-NAME.zip with data/voice.info, data/voice.params,
+    /// data/24000/bpf.txt, variants/ (the base model, the variants' patches, gain and the postfilter), README.md and
+    /// fasih-voice.json.
+    @discardableResult
+    public static func writeCompact(voice: URL, manifest: Manifest, readme: String, to folder: URL) throws -> URL {
+        let zip = folder.appendingPathComponent("Fasih-voice-\(manifest.name.replacingOccurrences(of: " ", with: "-")).zip")
+        let tmp = zip.appendingPathExtension("tmp")
+        let w = try ZipWriter(tmp)
+        for f in ["voice.info", "voice.params"] { try w.add("data/" + f, Data(contentsOf: voice.appendingPathComponent(f))) }
+        try w.add("data/24000/bpf.txt", Data(contentsOf: voice.appendingPathComponent("24000/bpf.txt")))
+        let variants = voice.appendingPathComponent("variants")
+        for f in try FileManager.default.contentsOfDirectory(atPath: variants.path).sorted() {
+            try w.add("variants/" + f, Data(contentsOf: variants.appendingPathComponent(f), options: .mappedIfSafe))
+        }
+        try w.add("README.md", Data(readme.utf8))
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
+        try w.add("fasih-voice.json", try enc.encode(manifest))
+        try w.close()
+        _ = try? FileManager.default.removeItem(at: zip)
+        try FileManager.default.moveItem(at: tmp, to: zip)
+        return zip
+    }
+
     /// job.py pack for a premium voice: Fasih-voice-NAME-Premium.zip with data/ (units.bin as units.bin.q, audio.opa
     /// stored, the rest deflated), README.md and fasih-voice.json.
     @discardableResult

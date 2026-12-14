@@ -121,6 +121,9 @@ targets:
     templates: [App]
     templateAttributes: { synth: FasihSynthMac }
     platform: macOS
+    dependencies:
+      - package: FasihKit
+        product: FasihTrainer
     entitlements:
       path: Fasih/FasihMac.entitlements
       properties:

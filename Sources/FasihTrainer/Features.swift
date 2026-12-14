@@ -84,7 +84,8 @@ extension Features {
     /// done when its bap file (feat2: vuv file) is there, written last as in the original, so a stopped run goes on.
     /// progress(done, total) is called as recordings finish.
     public static func run(_ root: TrainingRoot, f0Floor: Double, f0Ceil: Double, aperiodicity: Bool, spectrum40: Bool,
-                           progress: @escaping @Sendable (Int, Int) -> Void = { _, _ in }) throws {
+                           progress: @escaping @Sendable (Int, Int) -> Void = { _, _ in },
+                           cancelled: @escaping @Sendable () -> Bool = { false }) throws {
         let ids = try root.readIDs()
         for d in ["mgc", "lf0", "bap"] { try TrainingRoot.makeDirectory(root.feat.appendingPathComponent(d)) }
         if spectrum40 { for d in ["mgc", "vuv"] { try TrainingRoot.makeDirectory(root.feat2.appendingPathComponent(d)) } }
@@ -92,6 +93,7 @@ extension Features {
         let todo = ids.filter { !fm.fileExists(atPath: bapURL(root, $0).path) || (spectrum40 && !fm.fileExists(atPath: vuvURL(root, $0).path)) }
         let failure = Locked<Error?>(nil), done = Locked(ids.count - todo.count)
         DispatchQueue.concurrentPerform(iterations: todo.count) { k in
+            if cancelled() { return }
             let id = todo[k]
             do {
                 let x = try WAV.read(root.wav(id)).samples
@@ -116,6 +118,7 @@ extension Features {
             }
         }
         if let e = failure.value { throw e }
+        if cancelled() { throw CancellationError() }
     }
 }
 

@@ -28,7 +28,7 @@ public enum Trainer {
         try Labels.make(root, language, log: log)
         if cancelled() { throw CancellationError() }
         try Features.run(root, f0Floor: pitch.0, f0Ceil: pitch.1, aperiodicity: quality == .compact, spectrum40: quality == .compact,
-                         progress: { progress("features", $0, $1) })
+                         progress: { progress("features", $0, $1) }, cancelled: cancelled)
         if cancelled() { throw CancellationError() }
         if !TrainingRoot.ok(root.monoSSML) {
             progress("alignment", 0, 1)
