@@ -1,3 +1,4 @@
+import FasihKit
 import Foundation
 #if os(iOS)
 import BackgroundTasks
@@ -91,7 +92,10 @@ final class ConversionActivity {
                 self.attach(task)
             }
         }
-        guard registered else { return false }
+        guard registered else {
+            Diagnostics.error("convert: the continued processing task could not be registered")
+            return false
+        }
         let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: String(localized: "Converting “\(title)”"),
                                                        subtitle: status)
         request.strategy = .fail
@@ -99,12 +103,15 @@ final class ConversionActivity {
             try BGTaskScheduler.shared.submit(request)
             return true
         } catch {
+            // not now (too many such tasks running, or not permitted): the conversion goes on in the foreground
+            Diagnostics.always("convert: continued processing task not submitted (\(error.localizedDescription))")
             return false
         }
     }
 
     @available(iOS 26, *)
     private func attach(_ task: BGContinuedProcessingTask) {
+        Diagnostics.log("convert: continued processing task running")
         continued = task
         task.expirationHandler = { [weak self] in
             Task { @MainActor in

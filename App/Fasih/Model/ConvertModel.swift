@@ -212,8 +212,9 @@ final class ConvertModel {
                 job.attach(conversion)
                 let writer = try AudioFileWriters.make(file, url: url, sampleRate: factory.sampleRate)
                 do {
+                    // progress and the end reach the main thread in the order they come (a queue, not tasks)
                     let summary = try conversion.run(into: writer) { p in
-                        Task { @MainActor in ConvertModel.shared.update(p, job: job) }
+                        DispatchQueue.main.async { MainActor.assumeIsolated { ConvertModel.shared.update(p, job: job) } }
                     }
                     try writer.finish()
                     result = .success(summary)
@@ -225,7 +226,11 @@ final class ConvertModel {
                 try? FileManager.default.removeItem(at: folder)
                 result = .failure(job.isCancelled ? ConversionError.cancelled : error)
             }
-            Task { @MainActor in ConvertModel.shared.finish(result, url: url, title: title, format: file.format, job: job) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    ConvertModel.shared.finish(result, url: url, title: title, format: file.format, job: job)
+                }
+            }
         }
         thread.qualityOfService = .userInitiated
         thread.name = "Fasih conversion"
