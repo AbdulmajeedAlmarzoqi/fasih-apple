@@ -31,6 +31,22 @@
         }
       }
     },
+    "%@ complete, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ complete, %2$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتمل %1$@، %2$@"
+          }
+        }
+      }
+    },
     "%@ couldn’t be downloaded. %@": {
       "localizations": {
         "ar": {
@@ -395,6 +411,16 @@
         }
       }
     },
+    "%lld kbps": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld كيلوبت/ث"
+          }
+        }
+      }
+    },
     "%lld min": {
       "localizations": {
         "ar": {
@@ -653,6 +679,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يوجد صوت مثبَّت بهذا الاسم، وسيحلّ الجديد محلّه."
+          }
+        }
+      }
+    },
+    "About %@ per hour of speech.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نحو %@ لكل ساعة من الكلام."
           }
         }
       }
@@ -997,6 +1033,16 @@
         }
       }
     },
+    "Audio File": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملف الصوتي"
+          }
+        }
+      }
+    },
     "Automatic": {
       "localizations": {
         "ar": {
@@ -1237,6 +1283,16 @@
         }
       }
     },
+    "Choose Another File…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار ملف آخر…"
+          }
+        }
+      }
+    },
     "Choose Apple menu, then System Settings. Click Accessibility in the sidebar, click VoiceOver, then click Open VoiceOver Utility.": {
       "localizations": {
         "ar": {
@@ -1263,6 +1319,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "اختيار ملفات…"
+          }
+        }
+      }
+    },
+    "Choose File…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار ملف…"
           }
         }
       }
@@ -1467,6 +1533,96 @@
         }
       }
     },
+    "Conversion canceled.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُلغي التحويل."
+          }
+        }
+      }
+    },
+    "Conversion complete. %@ of audio.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتمل التحويل. مدة الصوت %@."
+          }
+        }
+      }
+    },
+    "Convert": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحويل"
+          }
+        }
+      }
+    },
+    "Convert to Audio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التحويل إلى صوت"
+          }
+        }
+      }
+    },
+    "Convert to Audio…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التحويل إلى صوت…"
+          }
+        }
+      }
+    },
+    "Converting continues if you close this window.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستمر التحويل إذا أغلقت هذه النافذة."
+          }
+        }
+      }
+    },
+    "Converting continues if you leave this screen.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستمر التحويل إذا غادرت هذه الشاشة."
+          }
+        }
+      }
+    },
+    "Converting “%@”": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تحويل “%@”"
+          }
+        }
+      }
+    },
+    "Converting…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحويل…"
+          }
+        }
+      }
+    },
     "Copied": {
       "localizations": {
         "ar": {
@@ -1483,6 +1639,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "نسخ"
+          }
+        }
+      }
+    },
+    "Couldn’t Convert Text": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تحويل النص"
           }
         }
       }
@@ -1507,12 +1673,32 @@
         }
       }
     },
+    "Couldn’t Open “%@”": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر فتح “%@”"
+          }
+        }
+      }
+    },
     "Couldn’t Read Dictionary": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تعذّرت قراءة القاموس"
+          }
+        }
+      }
+    },
+    "Couldn’t Save “%@”": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر حفظ “%@”"
           }
         }
       }
@@ -2143,6 +2329,16 @@
         }
       }
     },
+    "Duration": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المدة"
+          }
+        }
+      }
+    },
     "Duration: %@ hours": {
       "localizations": {
         "ar": {
@@ -2373,6 +2569,16 @@
         }
       }
     },
+    "Fasih Audio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صوت فصيح"
+          }
+        }
+      }
+    },
     "Fasih Is Ready for VoiceOver": {
       "localizations": {
         "ar": {
@@ -2399,6 +2605,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يمكن لفصيح القراءة بـ%@ في هذا التطبيق. ويمكنك تغيير ذلك في الأصوات."
+          }
+        }
+      }
+    },
+    "Fasih can’t read this kind of file.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يستطيع فصيح قراءة هذا النوع من الملفات."
           }
         }
       }
@@ -2503,6 +2719,16 @@
         }
       }
     },
+    "File": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف"
+          }
+        }
+      }
+    },
     "Filter": {
       "localizations": {
         "ar": {
@@ -2545,6 +2771,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "أول تسجيل: %1$@ — %2$@"
+          }
+        }
+      }
+    },
+    "Format": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التنسيق"
           }
         }
       }
@@ -3113,6 +3349,36 @@
         }
       }
     },
+    "M4A (AAC)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "M4A (AAC)"
+          }
+        }
+      }
+    },
+    "M4A sounds better than MP3 at the same size and plays on Apple devices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جودة M4A أعلى من MP3 بالحجم نفسه، ويعمل على أجهزة Apple."
+          }
+        }
+      }
+    },
+    "MP3 plays on almost any device.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعمل MP3 على أي جهاز تقريبًا."
+          }
+        }
+      }
+    },
     "Made by: %@": {
       "localizations": {
         "ar": {
@@ -3599,6 +3865,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح…"
+          }
+        }
+      }
+    },
+    "Opus makes the smallest files, but some players can’t play it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ينتج Opus أصغر الملفات، لكن بعض المشغلات لا تدعمه."
           }
         }
       }
@@ -4117,6 +4393,16 @@
         }
       }
     },
+    "Reading “%@”…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ قراءة “%@”…"
+          }
+        }
+      }
+    },
     "Ready": {
       "localizations": {
         "ar": {
@@ -4537,6 +4823,16 @@
         }
       }
     },
+    "Saved": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم الحفظ"
+          }
+        }
+      }
+    },
     "Save…": {
       "localizations": {
         "ar": {
@@ -4687,6 +4983,16 @@
         }
       }
     },
+    "Share…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة…"
+          }
+        }
+      }
+    },
     "Sharpening": {
       "localizations": {
         "ar": {
@@ -4799,6 +5105,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "مرتبة حسب الحجم"
+          }
+        }
+      }
+    },
+    "Source": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المصدر"
           }
         }
       }
@@ -4935,6 +5251,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "البدء"
+          }
+        }
+      }
+    },
+    "Starting…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ البدء…"
           }
         }
       }
@@ -5251,12 +5577,42 @@
         }
       }
     },
+    "Text, Word, OpenDocument, RTF, EPUB, FictionBook, HTML, Markdown and PDF files.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملفات النص وWord وOpenDocument وRTF وEPUB وFictionBook وHTML وMarkdown وPDF."
+          }
+        }
+      }
+    },
     "The File Couldn’t Be Opened": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تعذّر فتح الملف"
+          }
+        }
+      }
+    },
+    "The MP3 encoder of Convert to Audio, by Gabriel Bouvigne, Pete Everett, Romain Beauxis and contributors. LGPL.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مرمِّز MP3 في التحويل إلى صوت، من تطوير Gabriel Bouvigne وPete Everett وRomain Beauxis ومساهمين آخرين. LGPL."
+          }
+        }
+      }
+    },
+    "The PDF is protected with a password.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف PDF محمي بكلمة سر."
           }
         }
       }
@@ -5307,6 +5663,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ترميز الصوت الذي تُحفظ به تسجيلات الأصوات الممتازة، من مؤسسة Xiph.Org والمساهمين. الترخيص: BSD."
+          }
+        }
+      }
+    },
+    "The audio couldn’t be encoded. Choose another format and try again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر ترميز الصوت. اختر تنسيقًا آخر وأعد المحاولة."
           }
         }
       }
@@ -5391,6 +5757,26 @@
         }
       }
     },
+    "The file has no text to read. A scanned document contains only images.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يحتوي الملف على نص للقراءة. المستند الممسوح ضوئيًا يحتوي على صور فقط."
+          }
+        }
+      }
+    },
+    "The file is damaged or isn’t in the format its name suggests.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملف تالف أو ليس بالتنسيق الذي يدل عليه اسمه."
+          }
+        }
+      }
+    },
     "The file is damaged. Try downloading it again.": {
       "localizations": {
         "ar": {
@@ -5471,6 +5857,16 @@
         }
       }
     },
+    "The text has nothing that can be read aloud.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يحتوي النص على ما يمكن قراءته بصوت عالٍ."
+          }
+        }
+      }
+    },
     "The transcripts are in Arabic, but %@ is selected.": {
       "localizations": {
         "ar": {
@@ -5487,6 +5883,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "فهرس الأصوات من إعداد Alexander Linkov، ومنه تأتي أصوات اللغات الأخرى."
+          }
+        }
+      }
+    },
+    "The voice couldn’t be loaded. Try again, or choose another voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تحميل الصوت. أعد المحاولة أو اختر صوتًا آخر."
           }
         }
       }
@@ -5517,6 +5923,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يقرأ الصوت هذه الجملة ليعرّف بنفسه."
+          }
+        }
+      }
+    },
+    "The voice stopped responding. Try again, or choose another voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توقف الصوت عن الاستجابة. أعد المحاولة أو اختر صوتًا آخر."
           }
         }
       }
@@ -5561,6 +5977,16 @@
         }
       }
     },
+    "There isn’t enough storage space.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد مساحة تخزين كافية."
+          }
+        }
+      }
+    },
     "There isn’t enough storage.": {
       "localizations": {
         "ar": {
@@ -5577,6 +6003,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا تتضمن هذه الطلبات أي معلومات شخصية. وقد تحتفظ الخوادم التي تستضيف هذه الملفات بسجلات اتصال معتادة، مثل عناوين IP، وفق سياسات الخصوصية الخاصة بها."
+          }
+        }
+      }
+    },
+    "These settings apply only to converted audio.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنطبق هذه الإعدادات على الصوت المحوَّل فقط."
           }
         }
       }
@@ -6227,6 +6663,16 @@
         }
       }
     },
+    "WAV isn’t compressed.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WAV غير مضغوط."
+          }
+        }
+      }
+    },
     "Wait for it to finish, or stop it, then resume this voice.": {
       "localizations": {
         "ar": {
@@ -6333,6 +6779,16 @@
         }
       }
     },
+    "Words": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكلمات"
+          }
+        }
+      }
+    },
     "Words in your pronunciation dictionary are pronounced your way wherever Fasih speaks.": {
       "localizations": {
         "ar": {
@@ -6423,12 +6879,32 @@
         }
       }
     },
+    "about %@ remaining": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متبقٍّ نحو %@"
+          }
+        }
+      }
+    },
     "iCloud": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "iCloud"
+          }
+        }
+      }
+    },
+    "less than a minute remaining": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متبقٍّ أقل من دقيقة"
           }
         }
       }
@@ -6489,6 +6965,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "أصبح “%@” متاحًا في الأصوات."
+          }
+        }
+      }
+    },
+    "“%@” is ready to convert.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” جاهز للتحويل."
           }
         }
       }
