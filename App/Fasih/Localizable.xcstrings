@@ -21,6 +21,16 @@
         }
       }
     },
+    "%@ Language Required": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اللغة %@ مطلوبة"
+          }
+        }
+      }
+    },
     "%@ complete": {
       "localizations": {
         "ar": {
@@ -2289,6 +2299,16 @@
         }
       }
     },
+    "Download the %@ language to train a voice in it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نزِّل اللغة %@ لتدريب صوت بها."
+          }
+        }
+      }
+    },
     "Download voices in Arabic and other languages.": {
       "localizations": {
         "ar": {
@@ -2699,6 +2719,16 @@
         }
       }
     },
+    "Fasih’s language packs, made by Riad Assoum for Fasih with PlanetBlindTech. German pronunciations from ipa-dict (MIT) and WikiPron (CC BY-SA 4.0, from Wiktionary). Norwegian pronunciations from NB Uttale, the National Library of Norway’s pronunciation lexicon (Språkbanken, CC0). Turkish rules written for Fasih by Riad Assoum, from the standard descriptions of Turkish phonology.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حِزم اللغات في فصيح، أعدّها رياض أَسُّوم (Riad Assoum) لفصيح مع كوكب المكفوفين التقني. نطق الألمانية من ipa-dict ‏(MIT) وWikiPron ‏(CC BY-SA 4.0، من ويكاموس). نطق النرويجية من NB Uttale، معجم النطق لدى المكتبة الوطنية النرويجية (Språkbanken، CC0). قواعد التركية كتبها رياض أَسُّوم لفصيح استنادًا إلى الأوصاف المعيارية لأصوات اللغة التركية."
+          }
+        }
+      }
+    },
     "Fasih’s voices also work on the Lock Screen, even before you unlock your %@ for the first time after it restarts.": {
       "localizations": {
         "ar": {
@@ -2811,6 +2841,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الجنس"
+          }
+        }
+      }
+    },
+    "German, Norwegian, and Turkish": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الألمانية والنرويجية والتركية"
           }
         }
       }
@@ -5587,6 +5627,16 @@
         }
       }
     },
+    "The %@ language isn’t available. Check your internet connection and try again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اللغة %@ غير متاحة. تحقّق من اتصالك بالإنترنت ثم أعد المحاولة."
+          }
+        }
+      }
+    },
     "The File Couldn’t Be Opened": {
       "localizations": {
         "ar": {
@@ -6283,6 +6333,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "شغِّل اكتشاف اللغات."
+          }
+        }
+      }
+    },
+    "Unavailable while a Fasih %@ voice is installed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير متاح ما دام صوت %@ من فصيح مثبّتًا"
           }
         }
       }
