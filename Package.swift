@@ -71,7 +71,14 @@ let package = Package(
                 cSettings: [.define("ACCELERATE_NEW_LAPACK"), .unsafeFlags(["-O3"])],
                 linkerSettings: [.linkedFramework("Accelerate")]),
         // eSpeak NG (GPL-3.0), English only: the English neural voices' phonemes (IPA).
-        .target(name: "CESpeakNG", path: "Sources/CESpeakNG"),
+        // eSpeak NG 1.52.0's text-to-phonemes code, unchanged, compiled through units/ (vendor.sh; README.md): no audio,
+        // no MBROLA, no async thread. port/config.h is its configuration; -fwrapv as eSpeak NG's own build has it.
+        .target(name: "CESpeakNG", path: "Sources/CESpeakNG",
+                exclude: ["README.md", "COPYING", "vendor.sh", "espeak-ng"],
+                sources: ["units", "fasih_espeak.c"],
+                cSettings: [.headerSearchPath("port"), .headerSearchPath("espeak-ng/src/include"),
+                            .headerSearchPath("espeak-ng/src/include/compat"),
+                            .headerSearchPath("espeak-ng/src/ucd-tools/src/include"), .unsafeFlags(["-fwrapv"])]),
         .target(name: "FasihESpeak", dependencies: ["CESpeakNG"], path: "Sources/FasihESpeak"),
         // The Arabic front end of the neural voices: Fasih's fixes (neural.py), Buckwalter, Nawar Halabi's
         // phonetiser (CC BY-NC 4.0) as nipponjo's tts_arabic adapts it, and the models' symbol ids.
