@@ -702,12 +702,13 @@ int fn_voice_warm(fn_voice *v) {
     return 0;
 }
 
-static int stopped(fn_voice *v, const volatile int32_t *cancel) {
-    return v->stop_req || (cancel && __atomic_load_n((const int32_t *)cancel, __ATOMIC_RELAXED));
+static int stopped(fn_voice *v, fn_stop_fn stop) {
+    if (!v->stop_req && stop && stop(v->ctx)) v->stop_req = 1;
+    return v->stop_req;
 }
 
-int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t n, const fn_params *p, fn_audio_fn audio, void *ctx,
-                   const volatile int32_t *cancel, fn_stats *stats) {
+int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t n, const fn_params *p, fn_audio_fn audio, fn_stop_fn stop,
+                   void *ctx, fn_stats *stats) {
     double t0 = now_s();
     v->err[0] = 0;
     if (stats) memset(stats, 0, sizeof *stats);
@@ -719,6 +720,11 @@ int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t n, const fn_params *
     v->t_start = t0;
     v->first = -1;
     v->sent = 0;
+    if (stopped(v, stop)) {
+        v->audio = NULL;
+        v->ctx = NULL;
+        return 1;
+    }
     nn_tensor melt;
     if (run_am(v, ids, n, p, &melt) != 0) return -1;
     double t_am = now_s() - t0;
@@ -753,7 +759,7 @@ int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t n, const fn_params *
     v->started = 0;
     v->held_n = 0;
     while (ok && a < T) {
-        if (stopped(v, cancel)) {
+        if (stopped(v, stop)) {
             stop_seen = 1;
             break;
         }
@@ -804,6 +810,13 @@ int fn_prepare_model(const char *src, const char *dst, const uint8_t *sha256, ch
     return nn_prepare(src, dst, sha256, err, errlen);
 }
 
+int fn_model_check(const char *path, char *err, size_t errlen) {
+    nn_model *m = nn_load(path, err, errlen);
+    if (!m) return 0;
+    nn_free(m);
+    return 1;
+}
+
 int fn_prepared_info(const char *path, uint8_t sha256[32], uint64_t *source_size) {
     FILE *f = fopen(path, "rb");
     if (!f) return 0;
@@ -814,4 +827,51 @@ int fn_prepared_info(const char *path, uint8_t sha256[32], uint64_t *source_size
     if (sha256) memcpy(sha256, h.source_sha256, 32);
     if (source_size) *source_size = h.source_size;
     return 1;
+}
+
+// MARK: - any model (tests)
+
+fn_model *fn_model_open(const char *path, char *err, size_t errlen) { return nn_load(path, err, errlen); }
+void fn_model_close(fn_model *m) { nn_free(m); }
+int32_t fn_model_inputs(const fn_model *m) { return m->ninputs; }
+int32_t fn_model_outputs(const fn_model *m) { return m->main.noutputs; }
+const char *fn_model_input_name(const fn_model *m, int32_t i) { return m->names[m->inputs[i]]; }
+const char *fn_model_output_name(const fn_model *m, int32_t i) { return m->names[m->main.outputs[i]]; }
+const char *fn_model_error(const fn_model *m) { return m->err; }
+
+int fn_model_run(fn_model *m, const fn_tensor *inputs, fn_tensor *outputs) {
+    nn_tensor *in = calloc((size_t)m->ninputs + 1, sizeof *in);
+    nn_tensor *out = calloc((size_t)m->main.noutputs + 1, sizeof *out);
+    if (!in || !out) {
+        free(in);
+        free(out);
+        snprintf(m->err, sizeof m->err, "out of memory");
+        return -1;
+    }
+    for (int k = 0; k < m->ninputs; k++) {
+        in[k].dtype = inputs[k].type;
+        in[k].rank = inputs[k].rank;
+        in[k].count = 1;
+        for (int i = 0; i < inputs[k].rank && i < NN_MAXRANK; i++) {
+            in[k].dims[i] = inputs[k].dims[i];
+            in[k].count *= inputs[k].dims[i];
+        }
+        in[k].data = inputs[k].data;
+        in[k].set = 1;
+    }
+    int rc = nn_run(m, in, out);
+    for (int k = 0; k < m->main.noutputs; k++) {
+        if (rc == 0) {
+            size_t bytes = (size_t)out[k].count * nn_dtype_size(out[k].dtype);
+            outputs[k].type = out[k].dtype;
+            outputs[k].rank = out[k].rank;
+            for (int i = 0; i < out[k].rank; i++) outputs[k].dims[i] = out[k].dims[i];
+            outputs[k].data = malloc(bytes ? bytes : 1);
+            if (outputs[k].data) memcpy(outputs[k].data, out[k].data, bytes);
+        }
+        nn_release(&out[k]);
+    }
+    free(in);
+    free(out);
+    return rc;
 }

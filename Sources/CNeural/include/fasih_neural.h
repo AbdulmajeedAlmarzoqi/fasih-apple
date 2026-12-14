@@ -41,6 +41,8 @@ typedef struct {
 
 /// Sound for the caller: 16-bit mono samples. Return nonzero to stop (the request then ends at the next block).
 typedef int (*fn_audio_fn)(void *ctx, const int16_t *samples, int32_t count);
+/// Asked before every block (and before the acoustic model runs): nonzero stops the request, as upstream's 'C'.
+typedef int (*fn_stop_fn)(void *ctx);
 
 typedef struct {
     double acoustic_seconds;      // the acoustic model's run
@@ -64,10 +66,11 @@ const char *fn_voice_error(const fn_voice *v);
 /// Runs both models once on a short input, so the first sentence does not pay for reading their weights from flash.
 int fn_voice_warm(fn_voice *v);
 
-/// Speaks token ids: 0 when done, 1 when stopped (cancel set, or the callback asked), -1 on failure. cancel may be
-/// NULL; it is read at every block (a few hundredths of a second of sound at first, then about 3 seconds).
-int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t count, const fn_params *params, fn_audio_fn audio, void *ctx,
-                   const volatile int32_t *cancel, fn_stats *stats);
+/// Speaks token ids: 0 when done, 1 when stopped (stop or audio asked for it), -1 on failure (fn_voice_error). stop
+/// may be NULL; it is asked at every block: a few hundredths of a second of sound at first, then about 3 seconds
+/// (256 frames), which the vocoder makes in a few hundredths of a second.
+int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t count, const fn_params *params, fn_audio_fn audio,
+                   fn_stop_fn stop, void *ctx, fn_stats *stats);
 
 /// The acoustic model alone: mel [80, frames] (malloc'd; free it with fn_free). For tests and comparisons.
 int fn_voice_mel(fn_voice *v, const int64_t *ids, int32_t count, const fn_params *params, float **mel, int64_t *frames);
@@ -78,8 +81,29 @@ void fn_free(void *p);
 /// Writes the prepared copy of an .onnx model (atomically: dst.part, then renamed). sha256 (32 bytes, may be NULL)
 /// is the source file's, kept in the header. 0 on success.
 int fn_prepare_model(const char *src, const char *dst, const uint8_t *sha256, char *err, size_t errlen);
+/// Whether a model (.onnx or prepared) loads: every operator, attribute and type in it is one this runner supports.
+/// 1 if so; else 0, with the reason in err.
+int fn_model_check(const char *path, char *err, size_t errlen);
 /// Whether a file is a prepared model; its source's SHA-256 and size when it is.
 int fn_prepared_info(const char *path, uint8_t sha256[32], uint64_t *source_size);
+
+/// Any model the runner supports, for tests: its inputs by position, its outputs malloc'd (free with fn_free).
+typedef struct nn_model fn_model;
+typedef struct {
+    int32_t type;          // ONNX element type: 1 float, 6 int32, 7 int64, 9 bool
+    int32_t rank;
+    int64_t dims[8];
+    void *data;
+} fn_tensor;
+fn_model *fn_model_open(const char *path, char *err, size_t errlen);
+void fn_model_close(fn_model *m);
+int32_t fn_model_inputs(const fn_model *m);
+int32_t fn_model_outputs(const fn_model *m);
+const char *fn_model_input_name(const fn_model *m, int32_t i);
+const char *fn_model_output_name(const fn_model *m, int32_t i);
+/// 0 on success; outputs[k].data is malloc'd. On failure, the reason is fn_model_error's.
+int fn_model_run(fn_model *m, const fn_tensor *inputs, fn_tensor *outputs);
+const char *fn_model_error(const fn_model *m);
 
 /// A streaming windowed-sinc resampler (Kaiser window, about 80 dB): float in, float out.
 typedef struct fn_resampler fn_resampler;

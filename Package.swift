@@ -111,10 +111,11 @@ let package = Package(
         // The Arabic front end of the neural voices: Fasih's fixes (neural.py), Buckwalter, Nawar Halabi's
         // phonetiser (CC BY-NC 4.0) as nipponjo's tts_arabic adapts it, and the models' symbol ids.
         .target(name: "FasihNeuralText", dependencies: ["FasihTextSupport"], path: "Sources/FasihNeuralText"),
-        .target(name: "FasihNeural", dependencies: ["CNeural", "FasihNeuralText", "FasihESpeak"], path: "Sources/FasihNeural"),
+        .target(name: "FasihNeural", dependencies: ["CNeural", "FasihNeuralText", "FasihESpeak", "FasihTextSupport"],
+                path: "Sources/FasihNeural", exclude: ["README.md"]),
 
         .testTarget(name: "FasihNeuralTests", dependencies: ["FasihNeural", "FasihNeuralText", "FasihESpeak", "CNeural"],
-                    path: "Tests/FasihNeuralTests"),
+                    path: "Tests/FasihNeuralTests", exclude: ["Fixtures"]),
         .testTarget(name: "FasihNeuralTextTests", dependencies: ["FasihNeuralText", "FasihTextSupport"],
                     path: "Tests/FasihNeuralTextTests", exclude: ["Fixtures"]),
         .testTarget(name: "FasihESpeakTests", dependencies: ["FasihESpeak"], path: "Tests/FasihESpeakTests"),
