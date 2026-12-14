@@ -1,4 +1,6 @@
+import FasihClarity
 import Foundation
+import os
 import FasihTextSupport
 
 /// Port of Fasih's `scripts/fr_prep.py`: the French front end for the French voice (Elise).
@@ -285,10 +287,15 @@ public enum FrPrep {
         func date(_ dd: String, _ mm: String, _ y: String, whole: String) -> String {
             let d = pyInt(dd), mo = pyInt(mm)
             if !(1...12).contains(mo) || !(1...31).contains(d) { return whole }
+            if d > ArabicTextNormalizer.daysInMonth(pyInt(y), mo) { return whole }  // 2.2: 31/02/2026 n'est pas une date
             return (d == 1 ? "1er" : String(d)) + " " + months[mo - 1] + " " + y
         }
         text = rxSlashDate.sub(text) { m in date(m.group(1)!, m.group(2)!, m.group(3)!, whole: m.value) }
-        text = rxIsoDate.sub(text) { m in date(m.group(3)!, m.group(2)!, m.group(1)!, whole: m.value) }
+        // ISO dates: the same reading, with the fields given in day, month, year order (2.2: through a match of
+        // "d/m/y", so a date that does not exist comes back as that, 2026-02-31 as 31/02/2026)
+        text = rxIsoDate.sub(text) { m in
+            date(m.group(3)!, m.group(2)!, m.group(1)!, whole: m.group(3)! + "/" + m.group(2)! + "/" + m.group(1)!)
+        }
         // sigles : PDF, SNCF, USB épelés avec les noms des lettres
         text = rxAcronym.sub(text) { m in
             wordAcronyms.contains(m.value) || m.value == "XXI" ? m.value : spell(m.value)
@@ -304,11 +311,13 @@ public enum FrPrep {
     // decide, and the word is replaced by a key of the French lexicon with the right reading (tools/lexicons/fr_extra.tsv
     // and build_fr_lexicon.py): présidentvb (the verb, ent silent), portionsvb (t, not s), sixc (si), touspron (tous with
     // its s), plusfin (plus with its s), estpoint (the east).
+    // 2.2: only words the lexicon has a verb key for (convergentvb, mentionsvb, intentionsvb, exceptionsvb, éditionsvb do
+    // not exist: "nous mentions" was read with an invented "v b")
     static let entVerbs = Set(("président content différent excellent précédent violent parent couvent résident ferment influent excédent "
-        + "émergent affluent divergent convergent adhérent référent confluent négligent expédient somnolent").pySplit)
-    static let tionsVerbs = Set(("relations actions formations stations options notions directions éditions infections promotions portions "
+        + "émergent affluent divergent adhérent référent confluent négligent expédient somnolent").pySplit)
+    static let tionsVerbs = Set(("relations actions formations stations options notions directions infections promotions portions "
         + "exécutions auditions inventions injections affections objections contractions rations interceptions potions sécrétions exemptions "
-        + "assertions adoptions acceptions prospections translations détections désertions mentions intentions exceptions").pySplit)
+        + "assertions adoptions acceptions prospections translations détections désertions").pySplit)
     static let subjPlural: Set<String> = ["ils", "elles", "qui", "ne", "n'", "se", "s'", "y"]
     static let objPronouns: Set<String> = ["le", "la", "les", "l'", "leur", "lui", "me", "m'", "te", "t'", "nous", "vous", "en"]
     static let determiners = Set(("le la les l' un une des du de d' ce cet cette ces mon ton son ma ta sa mes tes ses notre votre nos vos leur leurs "
@@ -383,10 +392,42 @@ public enum FrPrep {
         return toks
     }
 
+    // MARK: - aspirated h (2.2)
+
+    /// The folder of fr_h_aspire.txt, and its words once read (`_H_ASPIRE`).
+    static let aspiratedH = OSAllocatedUnfairLock<(folder: URL?, words: Set<String>?)>(initialState: (nil, nil))
+
+    /// Where `_h_aspire` reads fr_h_aspire.txt (the add-on reads it beside fr_prep.py): the folder of the text
+    /// resources. The pipeline sets it when it is made; without it the list is empty, as when the file cannot be read.
+    public static func setResources(_ folder: URL) {
+        aspiratedH.withLock { s in
+            if s.folder != folder { s = (folder, nil) }
+        }
+    }
+
+    /// `_h_aspire()`: every word with an aspirated h in the lexicon (les haras, les héros, les hiboux), not only a
+    /// short list; read once.
+    static func hAspire() -> Set<String> {
+        aspiratedH.withLock { s in
+            if let w = s.words { return w }
+            var words = Set<String>()
+            if let url = s.folder?.appendingPathComponent("fr_h_aspire.txt"), let data = try? Data(contentsOf: url) {
+                // {l.strip() for l in f if l.strip() and not l.startswith("#")}, in text mode (universal newlines)
+                let text = String(decoding: data, as: UTF8.self).pyReplace("\r\n", "\n").pyReplace("\r", "\n")
+                for line in text.pySplit("\n") {
+                    let w = line.pyStrip
+                    if !w.isEmpty && !line.pyStartsWith("#") { words.insert(w) }
+                }
+            }
+            s.words = words
+            return words
+        }
+    }
+
     /// `_no_liaison`: aspirated h and other words refusing liaison, plural and feminine forms too.
     static func noLiaison(_ word: String) -> Bool {
         let w = word.pySplit("'")[0]
-        if noLiaisonNext.contains(w) { return true }
+        if noLiaisonNext.contains(w) || hAspire().contains(w) { return true }
         for cut in ["s", "x", "es", "e"] where w.pyEndsWith(cut) && noLiaisonNext.contains(w.py(nil, -cut.pyLen)) {
             return true
         }
@@ -408,7 +449,8 @@ public enum FrPrep {
 
     /// `prepare`: nil where the Python raises (`_symbols`' KeyError).
     static func prepareChecked(_ input: String) -> String? {
-        var text = input.pyReplace("\u{2019}", "'").pyReplace("\u{02BC}", "'")
+        // 2.2: é sent as e + ◌́ too
+        var text = input.nfc.pyReplace("\u{2019}", "'").pyReplace("\u{02BC}", "'")
         for (rx, rep) in abbr { text = rx.sub(rep, text) }
         // numbers with a thousands space or dot (1 000, 1.000) are joined, then read in words
         text = rxThousands.sub("", text)
@@ -428,7 +470,8 @@ public enum FrPrep {
             if hyphen {
                 // inversion: dit-il, vont-ils, a-t-elle (already written), allons-y, prends-en
                 if pronouns.contains(low) && !["je", "nous", "vous"].contains(low) {
-                    c = "td".pyContains(wLast) ? "t" : ("sxz".pyContains(wLast) ? "z" : nil)
+                    // 2.2: a-t-elle: the t is already written, it is not doubled (a-t-‿telle)
+                    c = w == "t" ? nil : ("td".pyContains(wLast) ? "t" : ("sxz".pyContains(wLast) ? "z" : nil))
                 } else if w == "vingt" && low == "et" {
                     c = "t"
                 } else if ["et", "un", "huit", "onze"].contains(where: { low.pyStartsWith($0) })

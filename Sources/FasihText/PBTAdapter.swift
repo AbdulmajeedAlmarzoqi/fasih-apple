@@ -35,6 +35,15 @@ final class PBTAdapter: @unchecked Sendable {
     }
 
     func applyDefaultRules(_ text: String) -> String { manager.applyDefaultRules(text) }
+
+    /// The user's entries, then the default rules, each on the text as written (2.2, `process`): what an entry
+    /// produced is rewritten neither by another entry nor by a default rule.
+    func applyDictionaries(_ text: String) -> String {
+        lock.lock(); let u = user; lock.unlock()
+        var frozen: [String] = []
+        let out = u.applyUserDictionary(text, frozen: &frozen)
+        return DictionaryManager.thaw(manager.applyDefaultRules(out, frozen: &frozen), frozen)
+    }
     func replaceEmojis(_ text: String) -> String { manager.replaceEmojis(text) }
     func getSingleCharName(_ text: String) -> String { PBTTextNorm.getSingleCharName(text, dictionaries: manager) }
     func normalizePresentationForms(_ text: String) -> String { PBTTextNorm.normalizePresentationForms(text) }
