@@ -32,6 +32,7 @@ every version on the [releases page](https://github.com/AbdulmajeedAlmarzoqi/fas
 | Rate, Rate boost, Pitch, Volume | Settings > Speech in this app (VoiceOver brings its own) |
 | Tools > Fasih > Pronunciation dictionary (Add, Edit, Remove, Listen; matches with و ف ب ل ك attached) | Dictionary tab, same `user-dic.json` format, import from and export to NVDA |
 | Tools > Fasih > Diacritize text (paste, open .txt / .docx, Rawi or Barq, keep harakat, progress, Stop, copy, save) | Diacritize tab, plus Share and Listen |
+| Tools > Fasih > Convert text to audio (2.2: text or a book or document; voice, voice for other languages, rate, pitch, volume, rate boost; MP3, Opus or WAV; several voices at once; progress and time left) | Listen > Convert to Audio on iPhone and iPad, File > Convert to Audio… on Mac; M4A (AAC) too, and PDF read by the system; the conversion goes on in the background |
 | Check for updates (daily, betas) | Settings > Updates: voice packs, and the app when its release repository is configured |
 | Text pipeline: ClaritySynth numbers/dates, PBT dictionaries, wasl, waqf, light case, script splitting, sentence-per-utterance, look-ahead limiter, silence gate | Ported line for line; checked against the original Python on golden files |
 
@@ -51,6 +52,9 @@ Sources/
                     (silence gate, high-pass, +6 dB, look-ahead limiter), voice quality files
   FasihKit          shared by the app and the extension: settings and dictionary in the App
                     Group, the voice library, the engine host, system voices, ZIP reader
+  FasihConvert      Convert to Audio (the app only): document readers, pieces, engines speaking
+                    side by side, WAV, MP3, M4A and Ogg Opus files written as they come
+  CShine, CFasihAudio  shine 4.0.0 (the MP3 encoder); the Opus encoder's set-up
 App/
   Fasih             the SwiftUI app (iPhone, iPad, Mac)
   Synth             the AVSpeechSynthesisProviderAudioUnit extension (the system voice)
@@ -87,6 +91,7 @@ swift test                          # everything (FasihKit package)
 swift test --filter PipelineTests   # the text pipeline against the original Python
 swift test -c release --filter EngineTests   # end to end, with timings; WAVs in .build-wav/
 swift test -c release --filter StressTests   # long texts and numbers, fast navigation, under load
+FASIH_CONVERT_BENCHMARK=1 swift test -c release --filter ConversionBenchmark   # speech per second, memory
 ```
 
 On a device, Settings > Diagnostics > Detailed Diagnostics makes the app and its speech extension
@@ -102,6 +107,7 @@ The golden files in `Tests/Golden` come from Fasih's original Python, run outsid
 ## Licences
 
 Fasih is GPL-3.0, and so is this port. RHVoice is LGPL/GPL (with its own App Store
-permission), Barq and PlanetBlindTech's components GPL-3.0, Rawi Apache-2.0, WORLD BSD.
+permission), Barq and PlanetBlindTech's components GPL-3.0, Rawi Apache-2.0, WORLD BSD,
+shine (the MP3 encoder of Convert to Audio, `Sources/CShine`) LGPL-2.0-or-later.
 Each voice has its own licence (see Fasih's README): Nabil is for non-commercial use only,
 and Evan's voice data is IBM's, for personal, non-commercial use only.
