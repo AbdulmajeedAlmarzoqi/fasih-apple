@@ -80,6 +80,7 @@ namespace RHVoice
     void world_init();
     void world_frame(const frame_t& f, double lf0);
     void world_drain();
+    void world_write_block();
     void world_flush();
     void world_clear();
     bool world{false};

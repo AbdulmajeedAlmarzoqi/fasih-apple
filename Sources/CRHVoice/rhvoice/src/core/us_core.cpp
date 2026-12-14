@@ -14,6 +14,8 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <random>
+#include <thread>
 #include "miniz/miniz.h"
 #ifdef FASIH_US_OPUS
 #include <opus.h>
@@ -66,13 +68,22 @@ namespace fasih_us
     }
 #endif
 
+    // 2.2: UTF-16 paths on Windows with every compiler (the add-on's own build is zig/libc++, where the narrow path
+    // failed for a user name in Arabic), and one test for existence that agrees with opening
+    std::ifstream open_try(const std::string& p,std::ios::openmode m=std::ios::in)
+    {
+#ifdef _WIN32
+      return std::ifstream(widen(p).c_str(),m);
+#else
+      return std::ifstream(p,m);
+#endif
+    }
+
+    bool file_exists(const std::string& p){ return bool(open_try(p,std::ios::binary)); }
+
     std::ifstream open_in(const std::string& p,std::ios::openmode m=std::ios::in)
     {
-#if defined(_WIN32) && defined(_MSC_VER)
-      std::ifstream f(widen(p),m);
-#else
-      std::ifstream f(p,m);
-#endif
+      std::ifstream f=open_try(p,m);
       if(!f) throw std::runtime_error("fasih_us: cannot open "+p);
       return f;
     }
@@ -99,8 +110,68 @@ namespace fasih_us
   }
   float half_to_float(uint16_t h){ return halves().t[h]; }
 
+  bool contiguous(const view<unit>& U,int64_t a,int64_t b)
+  {
+    return a>=0&&b==a+1&&size_t(b)<U.size()&&U[a].utt==U[b].utt&&U[a].end==U[b].start;
+  }
+
+  void mapped_file::open(const std::string& path)
+  {
+    release();
+#ifdef _WIN32
+    HANDLE f=CreateFileW(widen(path).c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_RANDOM_ACCESS,nullptr);
+    if(f==INVALID_HANDLE_VALUE) throw std::runtime_error("fasih_us: cannot open "+path);
+    fh=f;
+    LARGE_INTEGER sz; if(!GetFileSizeEx(f,&sz)) throw std::runtime_error("fasih_us: cannot size "+path);
+    if(sz.QuadPart==0) return;
+    HANDLE m=CreateFileMappingW(f,nullptr,PAGE_READONLY,0,0,nullptr);
+    if(!m) throw std::runtime_error("fasih_us: cannot map "+path);
+    mh=m;
+    p=(const unsigned char*)MapViewOfFile(m,FILE_MAP_READ,0,0,0);
+    if(!p) throw std::runtime_error("fasih_us: cannot map "+path);
+    size=size_t(sz.QuadPart);
+#else
+    int fd=::open(path.c_str(),O_RDONLY);
+    if(fd<0) throw std::runtime_error("fasih_us: cannot open "+path);
+    struct stat st;
+    if(fstat(fd,&st)!=0){ ::close(fd); throw std::runtime_error("fasih_us: cannot size "+path); }
+    if(st.st_size==0){ ::close(fd); return; }
+    void* q=mmap(nullptr,st.st_size,PROT_READ,MAP_SHARED,fd,0);
+    ::close(fd);
+    if(q==MAP_FAILED) throw std::runtime_error("fasih_us: cannot map "+path);
+    p=(const unsigned char*)q; size=size_t(st.st_size);
+#endif
+  }
+
+  void mapped_file::release()
+  {
+#ifdef _WIN32
+    if(p) UnmapViewOfFile(p);
+    if(mh) CloseHandle((HANDLE)mh);
+    if(fh) CloseHandle((HANDLE)fh);
+#else
+    if(p&&size) munmap((void*)p,size);
+#endif
+    p=nullptr; size=0; fh=mh=nullptr;
+  }
+
+  namespace
+  {
+    // the join network's stamp of a unit table (jnet::stamp, which now returns voice::join_stamp): the same hash,
+    // computed once with the table, or read from units.map, so checking join.fasihnet does not read a mapped table
+    uint64_t table_stamp(const view<unit>& U,uint64_t nutt,int sr)
+    {
+      uint64_t h=1469598103934665603ULL;
+      auto mix=[&](uint64_t x){ h^=x; h*=1099511628211ULL; };
+      mix(U.size()); mix(nutt); mix(uint64_t(sr));
+      for(size_t i=0;i<U.size();i+=97){ mix(U[i].start); mix(U[i].end); mix(U[i].phone); }
+      return h;
+    }
+  }
+
   voice::voice(const std::string& dir,bool use_map)
   {
+    folder=dir;
     for(int i=0;i<NC_MAX;++i) w.ctx[i]=0;
     load_layout(join_path(dir,"layout.txt"));
     {
@@ -109,21 +180,22 @@ namespace fasih_us
     }
     load_context(join_path(dir,"context.txt"));
     // units.map, when current, holds what the rest of this constructor builds from units.bin, marks.bin and avoid.txt
+    // (made from them by a voice that checked them: their sizes and times are in its stamp)
     const bool mapped_table=use_map&&load_map(dir);
     if(!mapped_table) load_units(join_path(dir,"units.bin"));
-    bool mel=bool(std::ifstream(join_path(dir,"mel.bin"),std::ios::binary));
+    bool mel=file_exists(join_path(dir,"mel.bin"));
 #ifdef FASIH_US_OPUS
-    {
-      std::ifstream t(join_path(dir,"audio.opa"),std::ios::binary);
-      opus=bool(t);
-    }
+    opus=file_exists(join_path(dir,"audio.opa"));
 #endif
     if(mel) load_mel(join_path(dir,"mel.bin"));
     // a spectrum voice needs no audio; one with both keeps the audio for speaking without the vocoder
-    if(opus||!mel||bool(std::ifstream(join_path(dir,"audio.pcm"),std::ios::binary)))
-      { try { load_audio(join_path(dir,opus?"audio.opa":"audio.pcm")); } catch(...) { if(!mel) throw; } }
+    if(opus||!mel||file_exists(join_path(dir,"audio.pcm")))
+      { try { load_audio(join_path(dir,opus?"audio.opa":"audio.pcm")); } catch(...) { if(!mel) throw; audio_file.release(); pcm=nullptr; opa=nullptr; opus=false; } }
+    // 2.2: the units must lie inside the recordings, and (uncompressed audio) the recordings inside the file: the
+    // corpus's own lengths no longer widen what may be read
     for(auto& x: utts) n_samples=std::max<uint64_t>(n_samples,x.first+x.second);
-    try{ load_weights(join_path(dir,"weights.txt")); } catch(...) {}
+    if(pcm&&n_samples>map_size/2) throw std::runtime_error("fasih_us: audio.pcm is shorter than units.bin says");
+    if(file_exists(join_path(dir,"weights.txt"))) load_weights(join_path(dir,"weights.txt"));
     if(!mapped_table)
       try{ load_marks(join_path(dir,"marks.bin")); } catch(...) {mark_off_m.clear(); mark_data_m.clear(); mark_off={}; mark_data={};}
     try{ load_models(join_path(dir,"models.bin")); } catch(...) {trees.clear(); questions.clear();}
@@ -138,23 +210,28 @@ namespace fasih_us
         {
           std::istringstream is(l); uint32_t ut; double a0,a1;
           if(l.empty()||l[0]=='#'||!(is>>ut>>a0>>a1)||ut>=utts.size()) continue;
+          // 2.2: an interval must be finite, in order and inside its recording
+          if(!std::isfinite(a0)||!std::isfinite(a1)||a0<0||a1<=a0||a0*sr>double(utts[ut].second)) continue;
+          a1=std::min(a1,double(utts[ut].second)/sr);
           const uint64_t b=utts[ut].first+uint64_t(a0*sr), e=utts[ut].first+uint64_t(a1*sr);
           for(auto& x: u_mem) if(x.utt==ut&&x.end>b&&x.start<e) x.quality=255;
         }
     }
-    if(!mapped_table) build_index();
+    if(mapped_table) return;     // the index, mean_lf0 and the join stamp come from units.map
+    build_index();
+    {
+      // 2.2: the speaker's average log F0, the centre the join network's pitch inputs work around
+      double sum=0; size_t cnt=0;
+      for(const auto& x: u){ if(x.lf0l>0){sum+=x.lf0l;++cnt;} if(x.lf0r>0){sum+=x.lf0r;++cnt;} }
+      mean_lf0=cnt?float(sum/cnt):std::log(120.0f);
+    }
+    jn_stamp=table_stamp(u,utts.size(),sr);
   }
 
   voice::~voice()
   {
-#ifdef _WIN32
-    if(pcm && map_handle){ UnmapViewOfFile(pcm); CloseHandle((HANDLE)map_handle); CloseHandle((HANDLE)file_handle);}
-#else
-    // an Opus voice keeps its mapping in opa (pcm is null): it was never unmapped
-    const void* audio=pcm?(const void*)pcm:(const void*)opa;
-    if(audio && map_size){ munmap((void*)audio,map_size); }
-    if(umap && umap_size){ munmap((void*)umap,umap_size); }
-#endif
+    // the mappings release themselves (mapped_file); the audio mapping was not released for an Opus voice, nor the
+    // spectrum file ever
   }
 
   void voice::load_layout(const std::string& path)
@@ -227,12 +304,18 @@ namespace fasih_us
 
   void voice::load_weights(const std::string& path)
   {
+    // 2.2: each line on its own: a value that is not a finite number, or a cost below zero, is skipped (a warning on
+    // stderr) instead of stopping the file half way with the rest at their defaults; unknown or retired keys are fine.
+    // level_db may be negative. f0 and target are read but the search scores no pitch target (retired, see README).
     auto f=open_in(path); std::string l;
     while(std::getline(f,l))
       {
         auto p=split_spaces(l);
         if(p.size()<2||p[0][0]=='#') continue;
-        double v=std::stod(p[1]);
+        double v;
+        try { size_t used=0; v=std::stod(p[1],&used); if(used!=p[1].size()) throw std::invalid_argument(p[1]); }
+        catch(...) { std::fprintf(stderr,"fasih_us: weights.txt: %s is not a number\n",p[0].c_str()); continue; }
+        if(!std::isfinite(v)||(v<0&&p[0]!="level_db")) { std::fprintf(stderr,"fasih_us: weights.txt: %s out of range\n",p[0].c_str()); continue; }
         bool done=false;
         for(int k=0;k<nc;++k) if(ctxdefs[k].name==p[0]){w.ctx[k]=v;done=true;}
         if(done) continue;
@@ -277,12 +360,20 @@ namespace fasih_us
     else throw std::runtime_error("fasih_us: bad units.bin");
     uint32_t hdr[5]; f.read((char*)hdr,sizeof(hdr));
     uint32_t nu=hdr[0], nutt=hdr[1]; jd=hdr[2]; uint32_t nc_file=hdr[3]; sr=hdr[4];
-    if(jd>JD_MAX||int(nc_file)!=nc) throw std::runtime_error("fasih_us: units.bin does not match context.txt");
+    if(!f||jd<1||jd>JD_MAX||int(nc_file)!=nc) throw std::runtime_error("fasih_us: units.bin does not match context.txt");
+    // 2.2: a header that cannot be right is refused before anything is allocated from it
+    if(sr<8000||sr>96000) throw std::runtime_error("fasih_us: units.bin: bad sample rate");
+    {
+      std::streampos here=f.tellg(); f.seekg(0,std::ios::end); const uint64_t fsize=uint64_t(f.tellg()); f.seekg(here);
+      const uint64_t per_unit=(uver==3)?uint64_t(16+nc+2*(jd+1)):uint64_t(16+nc+4*(jd+1));
+      if(nu==0||uint64_t(nutt)*20>fsize||uint64_t(nu)*per_unit>fsize) throw std::runtime_error("fasih_us: units.bin is truncated");
+    }
     std::vector<float> sd(jd); f.read((char*)sd.data(),4*jd);
     utts.resize(nutt); utt_pace.resize(nutt); utt_lf0.resize(nutt);
     for(uint32_t i=0;i<nutt;++i)
       {
         uint64_t b; uint32_t n; float pace,lf; f.read((char*)&b,8); f.read((char*)&n,4); f.read((char*)&pace,4); f.read((char*)&lf,4);
+        if(!f||!std::isfinite(pace)||!std::isfinite(lf)||b>(uint64_t(1)<<40)) throw std::runtime_error("fasih_us: units.bin: bad recording table");
         utts[i]={b,n}; utt_pace[i]=std::log(std::max(pace,1.0f)); utt_lf0[i]=lf;
       }
     auto h2f=[](uint16_t h)->float{
@@ -306,6 +397,7 @@ namespace fasih_us
             unit& x=u_mem[i]; f.read(rec.data(),fixed);
             uint16_t p; uint8_t h,pad; uint32_t ut,a,b;
             std::memcpy(&p,&rec[0],2); h=rec[2]; pad=rec[3]; std::memcpy(&ut,&rec[4],4); std::memcpy(&a,&rec[8],4); std::memcpy(&b,&rec[12],4);
+            if(ut>=nutt||a>b||b>utts[ut].second||h>1) throw std::runtime_error("fasih_us: units.bin: a unit outside its recording");
             x.phone=p; x.half=h; x.utt=ut; x.quality=pad; x.start=utts[ut].first+a; x.end=utts[ut].first+b;
             x.logdur=float(std::log(double(std::max<uint32_t>(b>a?b-a:1,1))));
             std::memset(x.ctx,0,sizeof(x.ctx)); std::memcpy(x.ctx,&rec[16],nc);
@@ -326,6 +418,7 @@ namespace fasih_us
       {
         uint16_t p; uint8_t h,pad; uint32_t ut,a,b;
         f.read((char*)&p,2); f.read((char*)&h,1); f.read((char*)&pad,1); f.read((char*)&ut,4); f.read((char*)&a,4); f.read((char*)&b,4);
+        if(!f||ut>=nutt||a>b||b>utts[ut].second||h>1) throw std::runtime_error("fasih_us: units.bin: a unit outside its recording");
         x.phone=p; x.half=h; x.utt=ut; x.quality=pad;
         x.logdur=float(std::log(double(std::max<uint32_t>(b>a?b-a:1,1)))); x.start=utts[ut].first+a; x.end=utts[ut].first+b;
         std::memset(x.ctx,0,sizeof(x.ctx));
@@ -339,39 +432,32 @@ namespace fasih_us
 
   void voice::load_audio(const std::string& path)
   {
-#ifdef _WIN32
-    HANDLE fh=CreateFileW(widen(path).c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_RANDOM_ACCESS,nullptr);
-    if(fh==INVALID_HANDLE_VALUE) throw std::runtime_error("fasih_us: cannot open audio");
-    LARGE_INTEGER sz; GetFileSizeEx(fh,&sz);
-    HANDLE mh=CreateFileMappingW(fh,nullptr,PAGE_READONLY,0,0,nullptr);
-    if(!mh){CloseHandle(fh); throw std::runtime_error("fasih_us: cannot map audio");}
-    pcm=(const int16_t*)MapViewOfFile(mh,FILE_MAP_READ,0,0,0);
-    if(!pcm){CloseHandle(mh);CloseHandle(fh); throw std::runtime_error("fasih_us: cannot map audio");}
-    file_handle=fh; map_handle=mh; map_size=size_t(sz.QuadPart);
-#else
-    int fd=::open(path.c_str(),O_RDONLY);
-    if(fd<0) throw std::runtime_error("fasih_us: cannot open audio");
-    struct stat st; fstat(fd,&st);
-    void* p=mmap(nullptr,st.st_size,PROT_READ,MAP_SHARED,fd,0);
-    ::close(fd);
-    if(p==MAP_FAILED) throw std::runtime_error("fasih_us: cannot map audio");
-    pcm=(const int16_t*)p; map_size=st.st_size;
-#endif
+    audio_file.open(path);
+    pcm=(const int16_t*)audio_file.p; map_size=audio_file.size;
+    if(!pcm) throw std::runtime_error("fasih_us: empty audio");
     if(!opus){ n_samples=map_size/2; return; }
     opa=(const unsigned char*)pcm; pcm=nullptr;
     if(map_size>=24&&std::memcmp(opa,"FSOP0002",8)==0) opa_version=2;
     else if(map_size<24||std::memcmp(opa,"FSOP0001",8)!=0) throw std::runtime_error("fasih_us: bad audio.opa");
     uint32_t h[4]; std::memcpy(h,opa+8,16);
     if(h[0]!=utts.size()||int(h[1])!=sr) throw std::runtime_error("fasih_us: audio.opa does not match units.bin");
+    if(h[2]==0||h[2]>uint32_t(sr/10)||h[3]>uint32_t(sr)||24+16*uint64_t(h[0])>map_size) throw std::runtime_error("fasih_us: bad audio.opa header");
     opa_frame=h[2]; opa_la=h[3];
     opa_utts.resize(h[0]);
-    for(uint32_t i=0;i<h[0];++i){ std::memcpy(&opa_utts[i].off,opa+24+16*i,8); std::memcpy(&opa_utts[i].frames,opa+32+16*i,4); std::memcpy(&opa_utts[i].samples,opa+36+16*i,4);}
+    for(uint32_t i=0;i<h[0];++i)
+      {
+        std::memcpy(&opa_utts[i].off,opa+24+16*size_t(i),8); std::memcpy(&opa_utts[i].frames,opa+32+16*size_t(i),4); std::memcpy(&opa_utts[i].samples,opa+36+16*size_t(i),4);
+        // 2.2: every recording's packet table inside the file
+        const uint64_t table=(opa_version==2?2:4)*(uint64_t(opa_utts[i].frames)+(opa_version==2?0:1));
+        if(opa_utts[i].off>map_size||table>map_size-opa_utts[i].off) throw std::runtime_error("fasih_us: audio.opa is truncated");
+      }
     for(auto& x: utts) n_samples=std::max<uint64_t>(n_samples,x.first+x.second);
     if(opa_version==2)
       {
-        // packet offsets from the 16-bit sizes, once (units.map holds them: then only where each recording starts)
+        // packet offsets from the 16-bit sizes, once (units.map holds them: then only where each recording starts;
+        // the map was made from this audio.opa, its size and time in the map's stamp, by a voice that checked it)
         size_t total=0; for(auto& x: opa_utts) total+=x.frames+1;
-        if(umap)
+        if(mapped())
           {
             size_t k=0; for(auto& x: opa_utts){ x.first_off=k; k+=x.frames+1; }
             if(k!=opa_offs.size()) throw std::runtime_error("fasih_us: units.map does not match audio.opa");
@@ -384,6 +470,7 @@ namespace fasih_us
                 x.first_off=k; const uint16_t* sz=(const uint16_t*)(opa+x.off); uint32_t o=0;
                 for(uint32_t i=0;i<x.frames;++i){ opa_offs_m[k++]=o; uint16_t z; std::memcpy(&z,sz+i,2); o+=z; }
                 opa_offs_m[k++]=o;
+                if(x.off+2*uint64_t(x.frames)+o>map_size) throw std::runtime_error("fasih_us: audio.opa is truncated");
               }
             opa_offs=view<uint32_t>(opa_offs_m);
           }
@@ -432,30 +519,22 @@ namespace fasih_us
 
   void voice::load_mel(const std::string& path)
   {
-#ifdef _WIN32
-    HANDLE fh=CreateFileW(widen(path).c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_RANDOM_ACCESS,nullptr);
-    if(fh==INVALID_HANDLE_VALUE) throw std::runtime_error("fasih_us: cannot open mel.bin");
-    LARGE_INTEGER sz; GetFileSizeEx(fh,&sz);
-    HANDLE mh=CreateFileMappingW(fh,nullptr,PAGE_READONLY,0,0,nullptr);
-    mel_map=mh?(const unsigned char*)MapViewOfFile(mh,FILE_MAP_READ,0,0,0):nullptr;
-    if(!mel_map){ if(mh) CloseHandle(mh); CloseHandle(fh); throw std::runtime_error("fasih_us: cannot map mel.bin"); }
-    mel_fh=fh; mel_mh=mh; mel_size=size_t(sz.QuadPart);
-#else
-    int fd=::open(path.c_str(),O_RDONLY);
-    if(fd<0) throw std::runtime_error("fasih_us: cannot open mel.bin");
-    struct stat st; fstat(fd,&st);
-    void* p=mmap(nullptr,st.st_size,PROT_READ,MAP_SHARED,fd,0); ::close(fd);
-    if(p==MAP_FAILED) throw std::runtime_error("fasih_us: cannot map mel.bin");
-    mel_map=(const unsigned char*)p; mel_size=st.st_size;
-#endif
+    mel_file.open(path);
+    mel_map=mel_file.p; mel_size=mel_file.size;
+    if(!mel_map) throw std::runtime_error("fasih_us: empty mel.bin");
     if(mel_size<28||std::memcmp(mel_map,"FSMEL001",8)!=0) throw std::runtime_error("fasih_us: bad mel.bin");
     uint32_t n,K,hop; float q;
     std::memcpy(&n,mel_map+8,4); std::memcpy(&K,mel_map+12,4); std::memcpy(&q,mel_map+16,4); std::memcpy(&hop,mel_map+20,4);
-    if(n!=utts.size()||hop!=256||K>100) throw std::runtime_error("fasih_us: mel.bin does not match units.bin");
+    if(n!=utts.size()||hop!=256||K==0||K>100||!std::isfinite(q)) throw std::runtime_error("fasih_us: mel.bin does not match units.bin");
+    if(424+16*uint64_t(n)>mel_size) throw std::runtime_error("fasih_us: mel.bin is truncated");
     mel_K=K; mel_q=q;
     mel_sil.resize(100); std::memcpy(mel_sil.data(),mel_map+24,400);
     mel_recs.resize(n);
-    for(uint32_t i=0;i<n;++i){ const unsigned char* r=mel_map+424+16*size_t(i); std::memcpy(&mel_recs[i].off,r,8); std::memcpy(&mel_recs[i].T,r+8,4); std::memcpy(&mel_recs[i].csize,r+12,4); }
+    for(uint32_t i=0;i<n;++i)
+      {
+        const unsigned char* r=mel_map+424+16*size_t(i); std::memcpy(&mel_recs[i].off,r,8); std::memcpy(&mel_recs[i].T,r+8,4); std::memcpy(&mel_recs[i].csize,r+12,4);
+        if(mel_recs[i].off>mel_size||mel_recs[i].csize>mel_size-mel_recs[i].off||mel_recs[i].T>(1u<<22)) throw std::runtime_error("fasih_us: mel.bin is truncated");
+      }
     // orthonormal inverse DCT (DCT-III) of the first K coefficients onto 100 bands
     mel_idct.resize(size_t(K)*100);
     for(uint32_t k=0;k<K;++k)
@@ -540,6 +619,7 @@ namespace fasih_us
     char magic[8]; f.read(magic,8);
     if(std::memcmp(magic,"FSUM0001",8)!=0) throw std::runtime_error("bad models");
     uint32_t nq; f.read((char*)&nq,4);
+    if(!f||nq>(1u<<20)) throw std::runtime_error("bad models");
     questions.resize(nq);
     for(auto& q: questions)
       {
@@ -556,11 +636,21 @@ namespace fasih_us
     for(auto& t: trees)
       {
         uint32_t n; f.read((char*)&n,4); f.read((char*)&t.dim,4);
+        if(!f||n==0||n>(1u<<24)||t.dim==0||t.dim>64) throw std::runtime_error("bad models");
         t.sd.resize(t.dim); f.read((char*)t.sd.data(),4*t.dim);
         t.feat.resize(n); t.thr.resize(n); t.left.resize(n); t.right.resize(n); t.val.resize(size_t(n)*t.dim);
         f.read((char*)t.feat.data(),4*n); f.read((char*)t.thr.data(),4*n);
         f.read((char*)t.left.data(),4*n); f.read((char*)t.right.data(),4*n);
         f.read((char*)t.val.data(),4*size_t(n)*t.dim);
+        if(!f) throw std::runtime_error("truncated models");
+        // 2.2: a tree must be a tree: children after their parent and inside it, questions that exist, finite values
+        for(uint32_t k=0;k<n;++k)
+          {
+            if(t.left[k]>=0&&(uint32_t(t.left[k])<=k||uint32_t(t.left[k])>=n||t.right[k]<0||uint32_t(t.right[k])<=k||uint32_t(t.right[k])>=n||uint32_t(t.feat[k])>=nq))
+              throw std::runtime_error("bad models");
+          }
+        for(float x: t.val) if(!std::isfinite(x)) throw std::runtime_error("bad models");
+        for(float x: t.sd) if(!std::isfinite(x)||x<=0) throw std::runtime_error("bad models");
       }
     if(!f) throw std::runtime_error("truncated models");
   }
@@ -698,6 +788,23 @@ namespace fasih_us
     return it==phone_ids.end()?-1:it->second;
   }
 
+  int voice::substitute_phone(int phone,int half) const
+  {
+    if(phone<0||phone>=int(phones.size())||k_prev<0||sim.empty()||!sim_n[k_prev]) return -1;
+    const auto& vals=ctxdefs[k_prev].vals;
+    auto it=vals.find(phones[phone]);
+    if(it==vals.end()) return -1;
+    const int N=sim_n[k_prev]; float best=0.999f; int arg=-1;      // only phones phonesim.txt calls similar
+    for(auto& kv: vals)
+      {
+        int p=phone_id(kv.first);
+        if(p<0||p==phone||kv.second>=N||it->second>=N) continue;
+        float c=sim[k_prev][size_t(it->second)*N+kv.second];
+        if(c<best&&!candidates(p,half,-2).empty()){ best=c; arg=p; }
+      }
+    return arg;
+  }
+
   view<uint32_t> voice::candidates(int phone,int half,int neighbour) const
   {
     auto exact=index.find(key3(phone,half,neighbour));
@@ -713,7 +820,9 @@ namespace fasih_us
   // and can take back under pressure, shared by every process that maps it.
   namespace
   {
-    constexpr uint32_t MAP_REVISION=1;
+    // revision 2 (Fasih 2.2's engine): the units checked as 2.2 checks them, and the speaker's mean log F0 and the
+    // join network's stamp of the table in the header (both read the whole table when computed)
+    constexpr uint32_t MAP_REVISION=2;
     enum map_section {S_UNITS,S_UTT_BEGIN,S_UTT_LEN,S_UTT_PACE,S_UTT_LF0,
                       S_KEYS,S_START,S_COUNT,S_IDS,S_CTX,S_WKEYS,S_WSTART,S_WCOUNT,S_WIDS,S_WCTX,
                       S_MARK_DATA,S_MARK_OFF,S_OPA_OFFS,S_STAMP,S_COUNT_SECTIONS};
@@ -723,6 +832,8 @@ namespace fasih_us
       uint32_t revision, unit_size, jd_max, nc_max, nc, jd, sr, nutt;
       uint64_t nu;
       float creak_lf0; uint32_t has_marks;
+      float mean_lf0; uint32_t reserved;
+      uint64_t join_stamp;
       uint64_t section[S_COUNT_SECTIONS][2];   // offset, count
     };
   }
@@ -761,6 +872,7 @@ namespace fasih_us
     h.revision=MAP_REVISION; h.unit_size=sizeof(unit); h.jd_max=JD_MAX; h.nc_max=NC_MAX;
     h.nc=uint32_t(nc); h.jd=uint32_t(jd); h.sr=uint32_t(sr); h.nutt=uint32_t(utts.size());
     h.nu=u.size(); h.creak_lf0=creak_lf0; h.has_marks=mark_off.empty()?0:1;
+    h.mean_lf0=mean_lf0; h.join_stamp=jn_stamp;
     f.write((const char*)&h,sizeof(h));
     uint64_t pos=sizeof(h);
     auto put=[&](map_section k,const void* p,size_t count,size_t size)
@@ -797,19 +909,14 @@ namespace fasih_us
 #ifdef _WIN32
     (void)dir; return false;
 #else
-    const std::string path=join_path(dir,"units.map");
-    int fd=::open(path.c_str(),O_RDONLY);
-    if(fd<0) return false;
-    struct stat st; fstat(fd,&st);
-    const size_t size=size_t(st.st_size);
-    void* p=size>=sizeof(map_header)?mmap(nullptr,size,PROT_READ,MAP_SHARED,fd,0):MAP_FAILED;
-    ::close(fd);
-    if(p==MAP_FAILED) return false;
-    const unsigned char* m=(const unsigned char*)p;
+    try { map_file.open(join_path(dir,"units.map")); } catch(...) { return false; }
+    const size_t size=map_file.size;
+    if(!map_file.p||size<sizeof(map_header)){ map_file.release(); return false; }
+    const unsigned char* m=map_file.p;
     map_header h; std::memcpy(&h,m,sizeof(h));
-    auto reject=[&](){ munmap(p,size); return false; };
+    auto reject=[&](){ map_file.release(); return false; };
     if(std::memcmp(h.magic,"FSUM0001",8)!=0||h.revision!=MAP_REVISION||h.unit_size!=sizeof(unit)||h.jd_max!=JD_MAX
-       ||h.nc_max!=NC_MAX||int(h.nc)!=nc||h.jd>JD_MAX) return reject();
+       ||h.nc_max!=NC_MAX||int(h.nc)!=nc||h.jd<1||h.jd>JD_MAX) return reject();
     const size_t sizes[S_COUNT_SECTIONS]={sizeof(unit),8,4,4,4, 8,4,4,4,1, 8,4,4,4,1, 4,8,4,1};
     const size_t aligns[S_COUNT_SECTIONS]={alignof(unit),8,4,4,4, 8,4,4,4,1, 8,4,4,4,1, 4,8,4,1};
     for(int k=0;k<S_COUNT_SECTIONS;++k)
@@ -840,8 +947,7 @@ namespace fasih_us
           else if(cnt(S_OPA_OFFS)) return reject();
         }
     }
-    umap=m; umap_size=size;
-    jd=int(h.jd); sr=int(h.sr); creak_lf0=h.creak_lf0;
+    jd=int(h.jd); sr=int(h.sr); creak_lf0=h.creak_lf0; mean_lf0=h.mean_lf0; jn_stamp=h.join_stamp;
     u=view<unit>((const unit*)sec(S_UNITS),cnt(S_UNITS));
     utts.resize(h.nutt); utt_pace.resize(h.nutt); utt_lf0.resize(h.nutt);
     for(uint32_t i=0;i<h.nutt;++i)
@@ -976,27 +1082,7 @@ namespace fasih_us
       return d;
     }
 
-    double join_cost(const voice& v,uint32_t a,uint32_t b)
-    {
-      if(b==a+1) return 0;
-      const auto& U=v.units();
-      const unit& x=U[a]; const unit& y=U[b];
-      const weights& w=v.get_weights();
-      double d=0;
-      { double e=(half_to_float(x.jr[0])-half_to_float(y.jl[0]))*w.join_energy; d+=e*e; }
-      for(int i=1;i<v.jdim();++i){ double e=half_to_float(x.jr[i])-half_to_float(y.jl[i]); d+=e*e;}
-      double c=w.join_spec*std::sqrt(d/v.jdim());
-      bool va=x.lf0r>0, vb=y.lf0l>0;
-      if(va&&vb) c+=w.join_f0*std::fabs(x.lf0r-y.lf0l)*10.0;
-      else if(va!=vb) c+=w.join_vuv;
-      c+=(y.half==1)?w.join_base_mid:w.join_base_edge;
-      if(x.utt!=y.utt)
-        {
-          c+=w.join_pace*std::fabs(v.utt_pace[x.utt]-v.utt_pace[y.utt]);
-          if(v.utt_lf0[x.utt]>0&&v.utt_lf0[y.utt]>0) c+=w.join_register*std::fabs(v.utt_lf0[x.utt]-v.utt_lf0[y.utt]);
-        }
-      return c;
-    }
+    // 2.2: join_cost() is gone: nothing called it (the search computes its joins inline, below)
   }
 
   namespace
@@ -1072,7 +1158,7 @@ namespace fasih_us
         if(i==0&&prev_unit>=0)
           {
             uint32_t q=uint32_t(prev_unit)+1;
-            if(q<U.size()&&U[q].utt==U[prev_unit].utt&&U[q].phone==uint32_t(t.phone)&&U[q].half==t.half&&U[q].quality!=255)
+            if(contiguous(U,prev_unit,q)&&U[q].phone==uint32_t(t.phone)&&U[q].half==t.half&&U[q].quality!=255)
               scored.push_back({target_cost(v,t,U[q]),q});
           }
         // continuations of the previous step's candidates keep natural runs available
@@ -1080,15 +1166,30 @@ namespace fasih_us
           for(uint32_t p: cand[i-1])
             {
               uint32_t q=p+1;
-              if(q<U.size()&&U[q].utt==U[p].utt&&U[q].phone==uint32_t(t.phone)&&U[q].half==t.half&&U[q].quality!=255)
+              if(contiguous(U,p,q)&&U[q].phone==uint32_t(t.phone)&&U[q].half==t.half&&U[q].quality!=255)
                 scored.push_back({target_cost(v,t,U[q]),q});
             }
         std::sort(scored.begin(),scored.end(),[](auto& a,auto& b){return a.second<b.second;});
         scored.erase(std::unique(scored.begin(),scored.end(),[](auto& a,auto& b){return a.second==b.second;}),scored.end());
         if(scored.empty())
           {
-            // nothing at all for this phone: fall back to any unit of the same half
-            for(uint32_t id=0;id<U.size()&&scored.size()<1;++id) if(U[id].half==t.half&&U[id].quality!=255) scored.push_back({100.0,id});
+            // 2.2: the voice has no recording of this phone. The most similar phone it has is read instead (its context
+            // still counts), and counted; only when it has nothing close is any unit of the same half used, as before
+            int sp=v.substitute_phone(t.phone,t.half);
+            if(sp>=0)
+              {
+                target ts=t; ts.phone=sp;
+                for(uint32_t id: v.candidates(sp,t.half,t.neighbour))
+                  if(U[id].quality!=255&&(exclude_utt<0||int64_t(U[id].utt)!=exclude_utt)) scored.push_back({target_cost(v,ts,U[id],true)+20.0,id});
+                if(scored.size()>size_t(w.max_cands)){ std::partial_sort(scored.begin(),scored.begin()+w.max_cands,scored.end()); scored.resize(w.max_cands); }
+                std::sort(scored.begin(),scored.end(),[](auto& a,auto& b){return a.second<b.second;});
+                if(!scored.empty()) ++res.substituted;
+              }
+            if(scored.empty())
+              {
+                ++res.unsupported;
+                for(uint32_t id=0;id<U.size()&&scored.size()<1;++id) if(U[id].half==t.half&&U[id].quality!=255) scored.push_back({100.0,id});
+              }
           }
         for(auto& s: scored){cand[i].push_back(s.second); cost[i].push_back(s.first*w.target);}
         back[i].assign(cand[i].size(),-1);
@@ -1098,7 +1199,15 @@ namespace fasih_us
     // visited cheapest first, and since a join never costs less than nothing, the scan stops as soon as
     // a path is already dearer than the best one found: same result as the full search, much faster.
     const int jd=v.jdim();
-    struct step_feats {std::vector<float> l,r; std::vector<float> lf0l,lf0r,pace,reg; std::vector<uint32_t> utt; std::vector<uint8_t> half,stop,creakl,creakr;};
+    // 2.2: when the voice's join network is ready, it adds to each join's cost how unlike this speaker the sound
+    // after the join goes, from codes of each candidate as the unit before a join (er) and after it (el)
+    // (FASIH_JOIN_NET=0 leaves it out)
+    static const char* jenv=std::getenv("FASIH_JOIN_NET");
+    const join_net* jn=(jenv&&std::string(jenv)=="0")?nullptr:v.join_model();
+    const int NE=join_net::NZ;
+    static const double jweight=std::getenv("FASIH_JOIN_NET_WEIGHT")?std::atof(std::getenv("FASIH_JOIN_NET_WEIGHT")):1.0;
+    const double jscale=jn?jn->scale*jweight:1.0;
+    struct step_feats {std::vector<float> l,r,el,er; std::vector<float> lf0l,lf0r,pace,reg; std::vector<uint32_t> utt; std::vector<uint8_t> half,stop,creakl,creakr;};
     std::vector<step_feats> F(n);
     auto unpack=[&](size_t i){
       step_feats& S=F[i]; size_t c=cand[i].size();
@@ -1113,6 +1222,18 @@ namespace fasih_us
           S.creakl[k]=(x.lf0l>0&&x.lf0l<v.creak_lf0)?1:0; S.creakr[k]=(x.lf0r>0&&x.lf0r<v.creak_lf0)?1:0;
           S.pace[k]=v.utt_pace[x.utt]; S.reg[k]=v.utt_lf0[x.utt];
         }
+      if(jn)
+        {
+          // the start code of each candidate, and what each candidate predicts for the next step's sound
+          S.el.resize(c*NE); S.er.resize(c*NE);
+          int nph=-1, nh=0;
+          if(i+1<n&&T[i+1].phone>=0){ nph=T[i+1].phone; nh=T[i+1].half; }
+          for(size_t k=0;k<c;++k)
+            {
+              jn->start_code(uint32_t(cand[i][k]),&S.el[k*NE]);
+              if(nph>=0) jn->predict(uint32_t(cand[i][k]),nph,nh,&S.er[k*NE]);
+            }
+        }
     };
     for(size_t i=0;i<n;++i) if(T[i].phone>=0) unpack(i);
     const float inv_jd=1.0f/jd;
@@ -1124,12 +1245,18 @@ namespace fasih_us
         for(size_t b=0;b<cand[0].size();++b)
           {
             double j=0;
-            if(cand[0][b]!=uint32_t(prev_unit)+1)
+            if(!contiguous(U,prev_unit,cand[0][b]))
               {
                 float d=0;
                 for(int k=0;k<jd;++k){ float xr=half_to_float(x.jr[k])*(k==0?float(w.join_energy):1.0f); float e=xr-Q.l[b*jd+k]; d+=e*e; }
                 j=w.join_spec*std::sqrt(d*inv_jd);
                 if(x.lf0r>0&&Q.lf0l[b]>0) j+=w.join_f0*std::fabs(x.lf0r-Q.lf0l[b])*10.0; else if((x.lf0r>0)!=(Q.lf0l[b]>0)) j+=w.join_vuv;
+                if(jn)
+                  {
+                    float ea[join_net::NZ]; jn->predict(uint32_t(prev_unit),T[0].phone,T[0].half,ea);
+                    float dn=0; for(int k=0;k<NE;++k){ float e=ea[k]-Q.el[b*NE+k]; dn+=e*e; }
+                    j+=jscale*dn;
+                  }
                 j+=(Q.half[b]==1)?(Q.stop[b]?w.join_base_stop:w.join_base_mid):(Q.stop[b]?w.join_base_mid:w.join_base_edge);
                 j*=w.join;
               }
@@ -1159,13 +1286,21 @@ namespace fasih_us
                     double ca=cost[prev][a];
                     if(ca>=best) break;
                     double j;
-                    if(cand[i][b]==cand[prev][a]+1) j=0;
+                    if(contiguous(U,cand[prev][a],cand[i][b])) j=0;
                     else
                       {
-                        const float* xr=&P.r[a*jd];
-                        float d=0; for(int k=0;k<jd;++k){ float e=xr[k]-yl[k]; d+=e*e; }
-                        j=w.join_spec*std::sqrt(d*inv_jd);
                         bool va=P.lf0r[a]>0, vb=Q.lf0l[b]>0;
+                        {
+                          const float* xr=&P.r[a*jd];
+                          float d=0; for(int k=0;k<jd;++k){ float e=xr[k]-yl[k]; d+=e*e; }
+                          j=w.join_spec*std::sqrt(d*inv_jd);
+                        }
+                        if(jn)
+                          {
+                            const float* ea=&P.er[a*NE]; const float* eb=&Q.el[b*NE];
+                            float dn=0; for(int k=0;k<NE;++k){ float e=ea[k]-eb[k]; dn+=e*e; }
+                            j+=jscale*dn;
+                          }
                         if(va&&vb)
                           {
                             j+=w.join_f0*std::fabs(P.lf0r[a]-Q.lf0l[b])*10.0;
@@ -1230,6 +1365,7 @@ namespace fasih_us
       double pause;
       double f0a,f0b;        // Hz at the edges (0 = unvoiced)
       double ga{1},gb{1};    // pitch scale wanted at the start / end
+      std::vector<std::pair<size_t,uint32_t>> us;   // 2.2: the selected units it holds (index in the selection, id)
       std::vector<float> buf;
       float at(uint64_t p) const
       {
@@ -1272,15 +1408,25 @@ namespace fasih_us
           while(k+1<mk.size()&&std::fabs(mk[k+1]-t)<=std::fabs(mk[k]-t)) ++k;
           bool voiced=vo[k];
           int P=voiced?period(k):UV;
+          // 2.2: a voiced grain spans exactly from the previous pitch mark to the next one (each side its own half
+          // window), so two grains never mix parts of periods of different lengths, which was heard as a slight noise
+          int Pl=P, Pr=P;
+          if(voiced)
+            {
+              if(k>0&&vo[k-1]){ int64_t d=mk[k]-mk[k-1]; if(d>=sr/500&&d<=sr/50) Pl=int(d); }
+              if(k+1<mk.size()&&vo[k+1]){ int64_t d=mk[k+1]-mk[k]; if(d>=sr/500&&d<=sr/50) Pr=int(d); }
+            }
           int64_t src=voiced?mk[k]:int64_t(t);
           int64_t dst=int64_t(std::lround(t));
-          for(int j=-P;j<P;++j)
+          for(int j=-Pl;j<Pr;++j)
             {
               int64_t si=src+j, di=dst+j;
               if(si<0||si>=L||di<z0||di>=z1) continue;
-              float w=float(0.5+0.5*std::cos(3.14159265358979323846*j/P));
+              const int H=j<0?Pl:Pr;
+              float w=float(0.5+0.5*std::cos(3.14159265358979323846*j/H));
               o[di-z0]+=w*s.buf[si]; ws[di-z0]+=w;
             }
+          if(voiced) P=Pr;
           double g=voiced?sc(dst):1.0;
           if(g<0.5) g=0.5; if(g>2.0) g=2.0;
           t+=P/g;
@@ -1299,7 +1445,6 @@ namespace fasih_us
     }
   }
 
-  std::vector<size_t>* debug_joins=nullptr;
 
   namespace
   {
@@ -1408,7 +1553,9 @@ namespace fasih_us
       }
   }
 
-  void concatenate(const voice& v,const select_result& sel,std::vector<float>& out,double pause_scale,std::vector<size_t>* joins)
+  thread_local std::vector<size_t>* natural_boundaries=nullptr;
+
+  void concatenate(const voice& v,const select_result& sel,std::vector<float>& out,double pause_scale,std::vector<size_t>* joins,seam sm,const prosody* pr)
   {
     const auto& U=v.units();
     const int sr=v.sample_rate();
@@ -1423,15 +1570,15 @@ namespace fasih_us
     std::vector<piece> segs;
     std::vector<size_t> mid_joins;
     std::vector<uint32_t> first_u,last_u;
-    double pending_pause=0; bool pause_flag=true;
+    double pending_pause=0; bool pause_flag=!sm.open_start;
     for(size_t i=0;i<sel.units.size();++i)
       {
         int64_t id=sel.units[i];
         if(id<0){pending_pause+=sel.pause_ms[i]; pause_flag=true; continue;}
         const unit& x=U[id];
-        if(!segs.empty()&&!pause_flag&&i>0&&sel.units[i-1]==id-1)
-          {segs.back().b=x.end; segs.back().f0b=x.lf0r>0?std::exp(x.lf0r):0; last_u.back()=id; continue;}
-        piece p; p.a=x.start; p.b=x.end; p.utt=x.utt; p.after_pause=pause_flag; p.pause=pending_pause;
+        if(!segs.empty()&&!pause_flag&&i>0&&contiguous(U,sel.units[i-1],id))
+          {segs.back().b=x.end; segs.back().f0b=x.lf0r>0?std::exp(x.lf0r):0; last_u.back()=id; segs.back().us.emplace_back(i,uint32_t(id)); continue;}
+        piece p; p.a=x.start; p.b=x.end; p.utt=x.utt; p.after_pause=pause_flag; p.pause=pending_pause; p.us.emplace_back(i,uint32_t(id));
         p.f0a=x.lf0l>0?std::exp(x.lf0l):0; p.f0b=x.lf0r>0?std::exp(x.lf0r):0; p.A=0;
         segs.push_back(p); first_u.push_back(id); last_u.push_back(id);
         pending_pause=0; pause_flag=false;
@@ -1441,8 +1588,14 @@ namespace fasih_us
     // which joins are inside a phone (next piece starts with a right half)
     std::vector<char> mid(n,0), joined(n,0);
     for(size_t i=1;i<n;++i){ joined[i]=!segs[i].after_pause; mid[i]=joined[i]&&U[first_u[i]].half==1; }
-    // pitch meeting points
-    for(size_t i=1;i<n;++i)
+    // 2.2: a piece that carries straight on from the previous streamed piece starts as written (no onset fade), and one
+    // the next piece carries on from ends as written (no release, no fade), so a cut the listener did not pause at is
+    // not heard
+    const bool cont_start=sm.open_start&&n>0&&!segs[0].after_pause;
+    const bool cont_end=sm.open_end&&n>0&&tail_pause<=0;
+    // pitch meeting points (2.2: unless a pitch plan says it handled the joins)
+    const bool planned=pr&&pr->learned&&pr->d.size()==2*sel.units.size();
+    for(size_t i=1;i<n&&!planned;++i)
       {
         if(!joined[i]) continue;
         piece& p=segs[i-1]; piece& q=segs[i];
@@ -1463,6 +1616,63 @@ namespace fasih_us
         if(!v.has_marks()) continue;
         int64_t la=int64_t(s.a-s.A), lb=int64_t(s.b-s.A), nb=int64_t(s.buf.size());
         int64_t r=std::min<int64_t>(R,(lb-la)/2);
+        // 2.2: the planned pitch. A pitch setting other than the voice's own moves the whole piece (with the join bends
+        // in the same pass); otherwise the recording is left exactly as it is except the few milliseconds of each join
+        // bend (below) and the end of a phrase, where the intonation bends it
+        int64_t span_a=-1, span_b=-1;
+        struct span{double a,b,dl,dr;};
+        std::vector<span> sp;
+        double base=0;
+        if(pr&&pr->d.size()==2*sel.units.size())
+          {
+            base=std::log(pr->scale);
+            for(const auto& e: s.us)
+              {
+                const unit& x=U[e.second];
+                span z{double(int64_t(x.start)-int64_t(s.A)),double(int64_t(x.end)-int64_t(s.A)),pr->d[2*e.first],pr->d[2*e.first+1]};
+                if(std::fabs(z.dl)>0.003||std::fabs(z.dr)>0.003)
+                  {
+                    if(span_a<0) span_a=int64_t(z.a);
+                    span_b=int64_t(z.b);
+                  }
+                sp.push_back(z);
+              }
+            if(sp.empty()) span_a=-1;
+          }
+        size_t j=0;
+        auto contour=[&](int64_t i)->double{
+          double c;
+          if(i<=sp.front().a) c=sp.front().dl;
+          else if(i>=sp.back().b) c=sp.back().dr;
+          else
+            {
+              while(j+1<sp.size()&&i>=sp[j].b) ++j;
+              while(j>0&&i<sp[j].a) --j;
+              const span& z=sp[j];
+              c=z.b>z.a?z.dl+(z.dr-z.dl)*(double(i)-z.a)/(z.b-z.a):z.dl;
+            }
+          return std::exp(base+c);
+        };
+        if(!sp.empty()&&std::fabs(base)>0.003)
+          {
+            const bool bends=r>=sr/200;
+            psola(v,s,0,nb,[&](int64_t i)->double{
+              double g=contour(i);
+              if(bends&&s.ga!=1.0){ if(i<=la) g*=s.ga; else if(i<la+r) g*=std::pow(s.ga,double(la+r-i)/r); }
+              if(bends&&s.gb!=1.0){ if(i>=lb) g*=s.gb; else if(i>lb-r) g*=std::pow(s.gb,double(i-(lb-r))/r); }
+              return g;
+            });
+            continue;
+          }
+        if(span_a>=0)
+          {
+            // the end of the phrase only, from 10 ms before the first bent unit
+            const int64_t pad=sr/100;
+            j=0;
+            const int64_t za=std::max<int64_t>(0,span_a-pad), zb=std::min<int64_t>(nb,span_b+pad);
+            psola(v,s,za,zb,contour);
+            if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"intonation: %.0f ms redrawn of a %.0f ms piece\n",1000.0*(zb-za)/sr,1000.0*nb/sr);
+          }
         if(r<sr/200) continue;
         if(s.ga!=1.0)
           { double g=s.ga; psola(v,s,0,std::min(nb,la+r+sr/200),[&](int64_t i){ if(i<=la) return g; if(i>=la+r) return 1.0; return std::pow(g,double(la+r-i)/r);}); }
@@ -1516,7 +1726,9 @@ namespace fasih_us
         bool jn=(i+1<n)&&joined[i+1];
         int64_t begin=joined[i]?int64_t(s.a)+k[i]+h[i]:int64_t(s.a);
         int64_t end=jn?int64_t(s.b)-h[i+1]:int64_t(s.b);
-        if(!joined[i])
+        if(i==0&&cont_start)
+          for(int64_t p=begin;p<end;++p) out.push_back(s.at(uint64_t(p)));
+        else if(!joined[i])
           {
             // phrase start: pause, then the recording's own onset when it had a pause there
             int64_t ext=0;
@@ -1534,19 +1746,32 @@ namespace fasih_us
           }
         else
           for(int64_t p=begin;p<end;++p) out.push_back(s.at(uint64_t(p)));
+        if(natural_boundaries)
+          {
+            // 2.2 (measuring): where this piece's own unit boundaries land in the output
+            const size_t o0=out.size()-size_t(end-begin);
+            for(const auto& e: s.us)
+              {
+                int64_t ub=int64_t(U[e.second].end);
+                if(ub>begin&&ub<end) natural_boundaries->push_back(o0+size_t(ub-begin));
+              }
+          }
         if(jn)
           {
             const piece& q=segs[i+1];
             int hh=h[i+1];
             int64_t r0=int64_t(s.b)-hh, q0=int64_t(q.a)+k[i+1]-hh;
-            if(debug_joins) debug_joins->push_back(out.size()+hh);
             if(joins) joins->push_back(out.size()+hh);
-            if(hh>=H_MID) mid_joins.push_back(out.size()+hh);   // a join inside a phone
+            if(mid[i+1]) mid_joins.push_back(out.size()+hh);   // a join inside a phone (2.2: as classified, not guessed from the fade length)
             for(int j=0;j<2*hh;++j)
               {
                 double w=0.5-0.5*std::cos(PI*(j+0.5)/(2*hh));
                 out.push_back(float(s.at(uint64_t(r0+j))*(1-w)+q.at(uint64_t(q0+j))*w));
               }
+          }
+        else if(i+1==n&&cont_end)
+          {
+            // the next streamed piece carries straight on from here: nothing to fade
           }
         else
           {
@@ -1562,7 +1787,7 @@ namespace fasih_us
             if(f<1) f=1;
             int64_t a=int64_t(s.b)-(ext?0:f);
             if(ext==0)
-              { // no release available: fade the last 2.5 ms already written
+              { // no release available: fade the last (up to 10 ms) already written
                 size_t m=std::min<size_t>(out.size(),size_t(f));
                 for(size_t j=0;j<m;++j){ double g=0.5+0.5*std::cos(PI*double(j+1)/m); out[out.size()-m+j]*=float(g);} }
             else
@@ -1600,7 +1825,7 @@ namespace fasih_us
       {
         int64_t id=sel.units[i];
         if(id<0){ pending+=sel.pause_ms[i]; pflag=true; continue; }
-        if(!runs.empty()&&!pflag&&i>0&&sel.units[i-1]==id-1){ runs.back().last=id; continue; }
+        if(!runs.empty()&&!pflag&&i>0&&contiguous(U,sel.units[i-1],id)){ runs.back().last=id; continue; }
         runs.push_back({id,id,pflag,pending}); pending=0; pflag=false;
       }
     const std::vector<float>& sil=v.mel_silence();
@@ -1648,5 +1873,468 @@ namespace fasih_us
       }
     select_result s=select_units(v,T);
     concatenate(v,s,out,pause_scale);
+  }
+
+  // ---------------------------------------------------------------- 2.2: join network
+  namespace jnet
+  {
+    using mlp=join_net::mlp;
+
+    void init(mlp& m,int ni,int nh,int no,std::mt19937& rng)
+    {
+      m.ni=ni; m.nh=nh; m.no=no;
+      std::normal_distribution<float> g(0.0f,1.0f);
+      m.w1.resize(size_t(nh)*ni); m.b1.assign(nh,0); m.w2.resize(size_t(no)*nh); m.b2.assign(no,0);
+      for(auto& a: m.w1) a=g(rng)*std::sqrt(1.0f/ni);
+      for(auto& a: m.w2) a=g(rng)*std::sqrt(1.0f/nh);
+    }
+
+    // forward; h receives the hidden layer (tanh)
+    void fwd(const mlp& m,const float* x,float* h,float* y)
+    {
+      for(int i=0;i<m.nh;++i){ const float* w=&m.w1[size_t(i)*m.ni]; float a=m.b1[i]; for(int j=0;j<m.ni;++j) a+=w[j]*x[j]; h[i]=std::tanh(a); }
+      for(int o=0;o<m.no;++o){ const float* w=&m.w2[size_t(o)*m.nh]; float a=m.b2[o]; for(int i=0;i<m.nh;++i) a+=w[i]*h[i]; y[o]=a; }
+    }
+
+    struct grad { std::vector<float> w1,b1,w2,b2; void zero(const mlp& m){ w1.assign(m.w1.size(),0); b1.assign(m.b1.size(),0); w2.assign(m.w2.size(),0); b2.assign(m.b2.size(),0);} };
+
+    // backward: adds to g; writes the input gradient to gx when given
+    void bwd(const mlp& m,const float* x,const float* h,const float* gy,grad& g,float* gx)
+    {
+      float gh[256];
+      for(int i=0;i<m.nh;++i) gh[i]=0;
+      for(int o=0;o<m.no;++o){ float* gw=&g.w2[size_t(o)*m.nh]; const float* w=&m.w2[size_t(o)*m.nh]; for(int i=0;i<m.nh;++i){ gw[i]+=gy[o]*h[i]; gh[i]+=gy[o]*w[i]; } g.b2[o]+=gy[o]; }
+      for(int i=0;i<m.nh;++i) gh[i]*=1-h[i]*h[i];
+      if(gx) for(int j=0;j<m.ni;++j) gx[j]=0;
+      for(int i=0;i<m.nh;++i)
+        {
+          if(gh[i]==0) continue;
+          float* gw=&g.w1[size_t(i)*m.ni]; const float* w=&m.w1[size_t(i)*m.ni];
+          for(int j=0;j<m.ni;++j){ gw[j]+=gh[i]*x[j]; if(gx) gx[j]+=gh[i]*w[j]; }
+          g.b1[i]+=gh[i];
+        }
+    }
+
+    struct adam
+    {
+      std::vector<float> m,v; int t{0};
+      void step(std::vector<float>& w,std::vector<float>& g,float lr,float scale)
+      {
+        if(m.empty()){ m.assign(w.size(),0); v.assign(w.size(),0); }
+        const float b1=0.9f,b2=0.999f;
+        const float c1=1-std::pow(b1,float(t)), c2=1-std::pow(b2,float(t));
+        for(size_t i=0;i<w.size();++i)
+          {
+            float gi=g[i]*scale;
+            m[i]=b1*m[i]+(1-b1)*gi; v[i]=b2*v[i]+(1-b2)*gi*gi;
+            w[i]-=lr*(m[i]/c1)/(std::sqrt(v[i]/c2)+1e-8f);
+          }
+      }
+    };
+    struct opt { adam w1,b1,w2,b2; void step(mlp& m,grad& g,float lr,float scale,int t){ w1.t=b1.t=w2.t=b2.t=t; w1.step(m.w1,g.w1,lr,scale); b1.step(m.b1,g.b1,lr,scale); w2.step(m.w2,g.w2,lr,scale); b2.step(m.b2,g.b2,lr,scale);} };
+
+    // log-mel analysis of one 512-sample window (Hann), NM bands between 60 Hz and 8 kHz
+    struct melbank
+    {
+      int sr, N{512};
+      std::vector<std::vector<std::pair<int,float>>> bands;
+      std::vector<float> win;
+      std::vector<std::complex<float>> tw;
+      explicit melbank(int sr_):sr(sr_)
+      {
+        win.resize(N); for(int i=0;i<N;++i) win[i]=float(0.5-0.5*std::cos(2*3.14159265358979323846*i/(N-1)));
+        auto mel=[](double f){return 2595*std::log10(1+f/700);}; auto hz=[](double m){return 700*(std::pow(10,m/2595)-1);};
+        const int K=join_net::NM; double lo=mel(60), hi=mel(std::min(8000.0,sr/2.0));
+        std::vector<double> c(K+2); for(int k=0;k<K+2;++k) c[k]=hz(lo+(hi-lo)*k/(K+1));
+        bands.resize(K);
+        for(int k=0;k<K;++k)
+          for(int b=1;b<N/2;++b)
+            {
+              double f=double(b)*sr/N, w=0;
+              if(f>c[k]&&f<=c[k+1]) w=(f-c[k])/(c[k+1]-c[k]); else if(f>c[k+1]&&f<c[k+2]) w=(c[k+2]-f)/(c[k+2]-c[k+1]);
+              if(w>0) bands[k].emplace_back(b,float(w));
+            }
+        tw.resize(N/2); for(int i=0;i<N/2;++i) tw[i]=std::polar(1.0f,float(-2*3.14159265358979323846*i/N));
+      }
+      void fft(std::vector<std::complex<float>>& a) const
+      {
+        const int n=N;
+        for(int i=1,j=0;i<n;++i){ int bit=n>>1; for(;j&bit;bit>>=1) j^=bit; j^=bit; if(i<j) std::swap(a[i],a[j]); }
+        for(int len=2;len<=n;len<<=1)
+          for(int i=0;i<n;i+=len)
+            for(int j=0;j<len/2;++j){ auto u=a[i+j], v=a[i+j+len/2]*tw[size_t(j)*(n/len)]; a[i+j]=u+v; a[i+j+len/2]=u-v; }
+      }
+      // x: N samples centred on the point
+      void frame(const float* x,float* out) const
+      {
+        std::vector<std::complex<float>> a(N);
+        for(int i=0;i<N;++i) a[i]=std::complex<float>(x[i]*win[i],0.0f);
+        fft(a);
+        for(size_t k=0;k<bands.size();++k){ float e=1e-7f; for(const auto& bw: bands[k]) e+=bw.second*std::norm(a[bw.first]); out[k]=std::log(e); }
+      }
+    };
+
+    const uint32_t MAGIC=0x314E4A46;   // "FJN1"
+    const uint32_t VERSION=1;
+
+    // computed with the unit table (table_stamp), or kept in units.map: the same hash, without reading a mapped table
+    uint64_t stamp(const voice& v){ return v.join_stamp(); }
+  }
+
+  void join_net::start_code(uint32_t b,float* z) const
+  {
+    if(zs_h){ const uint16_t* q=zs_h+size_t(b)*NZ; for(int k=0;k<NZ;++k) z[k]=half_to_float(q[k]); }
+    else std::copy(&zs[size_t(b)*NZ],&zs[size_t(b)*NZ]+NZ,z);
+  }
+
+  void join_net::predict(uint32_t a,int phone,int half,float* z) const
+  {
+    float x[NZ+NP+1], h[NH];
+    if(ze_h){ const uint16_t* q=ze_h+size_t(a)*NZ; for(int k=0;k<NZ;++k) x[k]=half_to_float(q[k]); }
+    else std::copy(&ze[size_t(a)*NZ],&ze[size_t(a)*NZ]+NZ,x);
+    const float* pv=(phone>=0&&phone<nphones)?&phone_vec[size_t(phone)*NP]:nullptr;
+    for(int k=0;k<NP;++k) x[NZ+k]=pv?pv[k]:0.0f;
+    x[NZ+NP]=half?1.0f:-1.0f;
+    jnet::fwd(pred,x,h,z);
+  }
+
+  bool join_net::load(const voice& v,const std::string& file)
+  {
+    // fasih-apple: mapped read-only. The predictor and the phone vectors (a few kilobytes) are copied as upstream reads
+    // them; the units' codes stay in the file, read where they are used. The same checks, the same values.
+    const char* floats=std::getenv("FASIH_JOIN_NET_FLOATS");
+    if(!(floats&&std::string(floats)=="1"))
+      {
+        ok.store(false); ze_h=zs_h=nullptr; file_map.release();
+        try { file_map.open(file); } catch(...) { return false; }
+        const unsigned char* m=file_map.p; const size_t size=file_map.size;
+        auto reject=[&](){ file_map.release(); return false; };
+        if(!m||size<48) return reject();
+        uint32_t hd[4]; uint64_t st=0; double sc=0, a0=0, a1=0;
+        std::memcpy(hd,m,16); std::memcpy(&st,m+16,8); std::memcpy(&sc,m+24,8); std::memcpy(&a0,m+32,8); std::memcpy(&a1,m+40,8);
+        if(hd[0]!=jnet::MAGIC||hd[1]!=jnet::VERSION||hd[2]!=v.units().size()||st!=jnet::stamp(v)) return reject();
+        const uint64_t n=hd[2], np=hd[3];
+        const uint64_t floats_n=uint64_t(NH)*(NZ+NP+1)+NH+uint64_t(NZ)*NH+NZ+np*NP;
+        if(np>(1u<<20)||48+4*floats_n+2*2*n*NZ>size) return reject();     // upstream: the reads would come short
+        nphones=int(np);
+        size_t pos=48;
+        auto rd=[&](std::vector<float>& x,size_t cnt){ x.resize(cnt); std::memcpy(x.data(),m+pos,cnt*sizeof(float)); pos+=cnt*sizeof(float); };
+        pred.ni=NZ+NP+1; pred.nh=NH; pred.no=NZ;
+        rd(pred.w1,size_t(NH)*pred.ni); rd(pred.b1,NH); rd(pred.w2,size_t(NZ)*NH); rd(pred.b2,NZ);
+        rd(phone_vec,size_t(nphones)*NP);
+        for(float x: pred.w1) if(!std::isfinite(x)) return reject();
+        ze.clear(); zs.clear(); ze.shrink_to_fit(); zs.shrink_to_fit();
+        ze_h=(const uint16_t*)(m+pos); zs_h=ze_h+size_t(n)*NZ;
+        scale=sc; acc_raw=a0; acc_net=a1;
+        ok.store(true);
+        return true;
+      }
+    ze_h=zs_h=nullptr; file_map.release();
+    std::ifstream f=open_try(file,std::ios::binary);
+    if(!f) return false;
+    uint32_t hd[4]; uint64_t st=0; double sc=0, a0=0, a1=0;
+    f.read((char*)hd,sizeof hd); f.read((char*)&st,8); f.read((char*)&sc,8); f.read((char*)&a0,8); f.read((char*)&a1,8);
+    if(!f||hd[0]!=jnet::MAGIC||hd[1]!=jnet::VERSION||hd[2]!=v.units().size()||st!=jnet::stamp(v)) return false;
+    nphones=int(hd[3]);
+    auto rd=[&](std::vector<float>& x,size_t n){ x.resize(n); f.read((char*)x.data(),std::streamsize(n*sizeof(float))); };
+    pred.ni=NZ+NP+1; pred.nh=NH; pred.no=NZ;
+    rd(pred.w1,size_t(NH)*pred.ni); rd(pred.b1,NH); rd(pred.w2,size_t(NZ)*NH); rd(pred.b2,NZ);
+    rd(phone_vec,size_t(nphones)*NP);
+    std::vector<uint16_t> q(v.units().size()*NZ);
+    ze.resize(q.size()); zs.resize(q.size());
+    f.read((char*)q.data(),std::streamsize(q.size()*2)); for(size_t i=0;i<q.size();++i) ze[i]=half_to_float(q[i]);
+    f.read((char*)q.data(),std::streamsize(q.size()*2)); for(size_t i=0;i<q.size();++i) zs[i]=half_to_float(q[i]);
+    if(!f) return false;
+    for(float x: pred.w1) if(!std::isfinite(x)) return false;
+    scale=sc; acc_raw=a0; acc_net=a1;
+    ok.store(true);
+    return true;
+  }
+
+  namespace
+  {
+    uint16_t float_to_half(float f)
+    {
+      uint32_t x; std::memcpy(&x,&f,4);
+      uint32_t sign=(x>>16)&0x8000; int32_t e=int32_t((x>>23)&0xff)-127+15; uint32_t m=x&0x7fffff;
+      if(e<=0) return uint16_t(sign);
+      if(e>=31) return uint16_t(sign|0x7c00);
+      return uint16_t(sign|(uint32_t(e)<<10)|(m>>13));
+    }
+  }
+
+  void join_net::build(const voice& v,const std::string& file,const std::function<bool(double)>& progress)
+  {
+    auto said=[&](double f)->bool{ return !progress||progress(f); };
+    const auto& U=v.units();
+    const size_t n=U.size();
+    const int sr=v.sample_rate();
+    if(n<2000) return;
+    const bool prof=std::getenv("FASIH_PROFILE")!=nullptr;
+    auto t0=std::chrono::steady_clock::now();
+    // 1. measure each unit: log-mel 12 ms in from its start (S), at its middle (M), 12 ms before its end (E)
+    jnet::melbank mb(sr);
+    const int N=mb.N, off=sr*12/1000;
+    std::vector<int8_t> F(n*3*NM);           // quantised log-mel, 0.25 nepers a step around a running centre
+    std::vector<float> fr(NM);
+    size_t measured=0;
+    {
+      std::vector<float> buf;
+      for(uint32_t ut=0;ut<v.utt_count();++ut)
+        {
+          if(ut%20==0&&!said(0.6*ut/v.utt_count())) return;     // measuring: the first 60%
+          const uint64_t a=v.utt_start(ut), b=v.utt_end(ut);
+          buf.assign(size_t(b-a)+N,0.0f);
+          v.read(ut,a,b,buf.data()+N/2);
+          // the units of this utterance
+          auto lo=std::lower_bound(U.begin(),U.end(),a,[](const unit& q,uint64_t x){return q.start<x;});
+          for(auto it=lo;it!=U.end()&&it->start<b;++it)
+            {
+              const unit& q=*it; size_t id=size_t(it-U.begin()); ++measured;
+              int64_t len=int64_t(q.end-q.start), o=std::min<int64_t>(off,len/3);
+              int64_t pts[3]={int64_t(q.start)+o,int64_t(q.start)+len/2,int64_t(q.end)-o};
+              for(int k=0;k<3;++k)
+                {
+                  int64_t c=pts[k]-int64_t(a);       // centre, local; buf is offset by N/2
+                  if(c<0) c=0; if(c>int64_t(b-a)) c=int64_t(b-a);
+                  mb.frame(&buf[size_t(c)],fr.data());
+                  for(int m=0;m<NM;++m) F[(id*3+k)*NM+m]=int8_t(std::max(-127.0f,std::min(127.0f,std::round((fr[m]+9.0f)*4.0f))));
+                }
+            }
+        }
+    }
+    if(prof) std::fprintf(stderr,"join net: %zu of %zu units measured in %.0f s\n",measured,n,std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count());
+    if(measured!=n) return;     // units not in recording order: leave the voice as it is
+    // inputs of the two encoders, normalised: end side (M, E, pitch at the end), start side (S, M, pitch at the start)
+    const int NI=2*NM+2;
+    std::vector<float> mean(NI,0), sd(NI,0);
+    auto raw=[&](size_t id,int side,float* x){
+      const int8_t* f=&F[id*3*NM];
+      const int8_t* p=side?f+NM:f;              // end side: M then E; start side: S then M
+      const int8_t* q=side?f+2*NM:f+NM;
+      for(int m=0;m<NM;++m){ x[m]=p[m]*0.25f; x[NM+m]=q[m]*0.25f; }
+      float lf=side?U[id].lf0r:U[id].lf0l;
+      x[2*NM]=lf>0?(lf-v.mean_lf0)*4.0f:0.0f; x[2*NM+1]=lf>0?1.0f:-1.0f;
+    };
+    {
+      float x[2*NM+2]; size_t c=0;
+      for(size_t i=0;i<n;i+=5) for(int side=0;side<2;++side){ raw(i,side,x); for(int j=0;j<NI;++j){ mean[j]+=x[j]; sd[j]+=x[j]*x[j]; } ++c; }
+      for(int j=0;j<NI;++j){ mean[j]/=c; sd[j]=std::sqrt(std::max(1e-4f,sd[j]/c-mean[j]*mean[j])); }
+    }
+    auto input=[&](size_t id,int side,float* x){ raw(id,side,x); for(int j=0;j<NI;++j) x[j]=(x[j]-mean[j])/sd[j]; };
+    // 2. training material: units that follow each other in one recording, and for each, 7 units of the same sound
+    // as the real successor from other recordings
+    nphones=0; for(const auto& q: U) nphones=std::max(nphones,int(q.phone)+1);
+    std::unordered_map<uint32_t,std::vector<uint32_t>> same;
+    for(uint32_t i=0;i<n;++i) same[uint32_t(U[i].phone)*2+U[i].half].push_back(i);
+    std::vector<uint32_t> pairs;
+    for(uint32_t i=0;i+1<n;++i) if(contiguous(U,i,i+1)&&same[uint32_t(U[i+1].phone)*2+U[i+1].half].size()>8) pairs.push_back(i);
+    if(pairs.size()<2000) return;
+    std::mt19937 rng(20261211);
+    std::shuffle(pairs.begin(),pairs.end(),rng);
+    const int K=7;
+    auto others=[&](uint32_t b,uint32_t* o){
+      const auto& L=same[uint32_t(U[b].phone)*2+U[b].half];
+      for(int k=0;k<K;++k){ uint32_t c=b; for(int t=0;t<16&&(c==b||U[c].utt==U[b].utt);++t) c=L[std::uniform_int_distribution<size_t>(0,L.size()-1)(rng)]; o[k]=c; }
+    };
+    const size_t n_test=std::min<size_t>(4000,pairs.size()/10);
+    mlp enc[2]; jnet::init(enc[0],NI,NH,NZ,rng); jnet::init(enc[1],NI,NH,NZ,rng);
+    jnet::init(pred,NZ+NP+1,NH,NZ,rng);
+    phone_vec.resize(size_t(nphones)*NP); { std::normal_distribution<float> g(0.0f,0.3f); for(auto& a: phone_vec) a=g(rng); }
+    jnet::grad ge[2], gp; ge[0].zero(enc[0]); ge[1].zero(enc[1]); gp.zero(pred);
+    std::vector<float> gpv(phone_vec.size(),0);
+    jnet::opt oe[2], op; jnet::adam opv;
+    const size_t steps_total=std::min<size_t>(300000,(pairs.size()-n_test)*3);
+    const int B=32;
+    float lr=0.002f;
+    int t=0;
+    for(size_t step=0;step<steps_total;++step)
+      {
+        if(step%4000==0&&!said(0.6+0.37*double(step)/steps_total)) return;   // learning: up to 97%
+        uint32_t a=pairs[n_test+step%(pairs.size()-n_test)], b=a+1;
+        uint32_t neg[K]; others(b,neg);
+        float xa[NI], ha[NH], za[NZ];
+        input(a,1,xa); jnet::fwd(enc[1],xa,ha,za);
+        float xp[NZ+NP+1], hp[NH], p[NZ];
+        std::copy(za,za+NZ,xp); const float* pv=&phone_vec[size_t(U[b].phone)*NP]; for(int k=0;k<NP;++k) xp[NZ+k]=pv[k]; xp[NZ+NP]=U[b].half?1.0f:-1.0f;
+        jnet::fwd(pred,xp,hp,p);
+        float xb[K+1][NI], hb[K+1][NH], zb[K+1][NZ], d[K+1];
+        uint32_t ids[K+1]; ids[0]=b; for(int k=0;k<K;++k) ids[k+1]=neg[k];
+        float mx=-1e30f;
+        for(int c=0;c<=K;++c){ input(ids[c],0,xb[c]); jnet::fwd(enc[0],xb[c],hb[c],zb[c]); float s=0; for(int o=0;o<NZ;++o){ float e=p[o]-zb[c][o]; s+=e*e; } d[c]=-s; mx=std::max(mx,d[c]); }
+        // softmax over the 8 candidates (score = minus the squared distance); loss = -log p(real successor)
+        float sum=0, pr[K+1]; for(int c=0;c<=K;++c){ pr[c]=std::exp(d[c]-mx); sum+=pr[c]; }
+        for(int c=0;c<=K;++c) pr[c]/=sum;
+        float gpo[NZ]={0};
+        for(int c=0;c<=K;++c)
+          {
+            float gd=pr[c]-(c==0?1.0f:0.0f);          // dLoss/dscore
+            float gz[NZ];
+            for(int o=0;o<NZ;++o){ float e=p[o]-zb[c][o]; gpo[o]+=gd*(-2*e); gz[o]=gd*(2*e); }
+            jnet::bwd(enc[0],xb[c],hb[c],gz,ge[0],nullptr);
+          }
+        float gxp[NZ+NP+1];
+        jnet::bwd(pred,xp,hp,gpo,gp,gxp);
+        for(int k=0;k<NP;++k) gpv[size_t(U[b].phone)*NP+k]+=gxp[NZ+k];
+        jnet::bwd(enc[1],xa,ha,gxp,ge[1],nullptr);
+        if((step+1)%B==0)
+          {
+            ++t;
+            if(step>steps_total*2/3) lr=0.0007f;
+            const float sc=1.0f/B;
+            oe[0].step(enc[0],ge[0],lr,sc,t); oe[1].step(enc[1],ge[1],lr,sc,t); op.step(pred,gp,lr,sc,t);
+            opv.t=t; opv.step(phone_vec,gpv,lr,sc);
+            ge[0].zero(enc[0]); ge[1].zero(enc[1]); gp.zero(pred); std::fill(gpv.begin(),gpv.end(),0.0f);
+          }
+      }
+    // 3. every unit's two codes
+    ze_h=zs_h=nullptr; file_map.release();
+    ze.resize(n*NZ); zs.resize(n*NZ);
+    { float x[NI], h[NH]; for(size_t i=0;i<n;++i){ input(i,1,x); jnet::fwd(enc[1],x,h,&ze[i*NZ]); input(i,0,x); jnet::fwd(enc[0],x,h,&zs[i*NZ]); } }
+    // 4. held-out: the real successor ranked first among 8, by the net and by the plain mel distance (E of a to S of b)
+    const weights& w=v.get_weights();
+    const int jd=v.jdim();
+    auto base_cost=[&](uint32_t a,uint32_t b)->double{
+      float d=0; for(int k=0;k<jd;++k){ float e=(half_to_float(U[a].jr[k])-half_to_float(U[b].jl[k]))*(k==0?float(w.join_energy):1.0f); d+=e*e; }
+      double j=w.join_spec*std::sqrt(d/jd);
+      if(U[a].lf0r>0&&U[b].lf0l>0) j+=w.join_f0*std::fabs(U[a].lf0r-U[b].lf0l)*10.0;
+      return j;
+    };
+    size_t okn=0, okr=0; double sb=0, sn=0; size_t cnt=0;
+    for(size_t i=0;i<n_test;++i)
+      {
+        uint32_t a=pairs[i], b=a+1, neg[K]; others(b,neg);
+        float p[NZ]; predict(a,U[b].phone,U[b].half,p);
+        auto dn=[&](uint32_t c){ double s=0; for(int o=0;o<NZ;++o){ double e=p[o]-zs[size_t(c)*NZ+o]; s+=e*e; } return s; };
+        auto dr=[&](uint32_t c){ double s=0; for(int m=0;m<NM;++m){ double e=0.25*(F[(size_t(a)*3+2)*NM+m]-F[(size_t(c)*3+0)*NM+m]); s+=e*e; } return s; };
+        double tn=dn(b), tr=dr(b); bool bn=true, br=true;
+        for(int k=0;k<K;++k){ double x=dn(neg[k]); if(x<=tn) bn=false; sn+=x; sb+=base_cost(a,neg[k]); ++cnt; if(dr(neg[k])<=tr) br=false; }
+        okn+=bn; okr+=br;
+      }
+    acc_net=n_test?double(okn)/n_test:0; acc_raw=n_test?double(okr)/n_test:0;
+    scale=sn>0?0.5*sb/sn:1.0;
+    const bool good=acc_net>acc_raw&&std::isfinite(scale);
+    if(prof) std::fprintf(stderr,"join net: held-out, the real next unit ranked first among 8 of the same sound: %.1f%% by plain mel distance, %.1f%% by the network%s (%.0f s in all)\n",100*acc_raw,100*acc_net,good?"":" (not used)",std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count());
+    if(!good) return;
+    if(!said(0.98)) return;
+    // 5. keep it next to the voice (written to a temporary name, then renamed, so a half-written file is never read)
+    try
+      {
+        const std::string tmp=file+".part";
+        {
+#ifdef _WIN32
+          std::ofstream o(widen(tmp).c_str(),std::ios::binary);
+#else
+          std::ofstream o(tmp,std::ios::binary);
+#endif
+          uint32_t hd[4]={jnet::MAGIC,jnet::VERSION,uint32_t(n),uint32_t(nphones)}; uint64_t st=jnet::stamp(v);
+          o.write((const char*)hd,sizeof hd); o.write((const char*)&st,8); o.write((const char*)&scale,8); o.write((const char*)&acc_raw,8); o.write((const char*)&acc_net,8);
+          auto wr=[&](const std::vector<float>& x){ o.write((const char*)x.data(),std::streamsize(x.size()*sizeof(float))); };
+          wr(pred.w1); wr(pred.b1); wr(pred.w2); wr(pred.b2); wr(phone_vec);
+          std::vector<uint16_t> q(n*NZ);
+          for(size_t i=0;i<q.size();++i) q[i]=float_to_half(ze[i]);
+          o.write((const char*)q.data(),std::streamsize(q.size()*2));
+          for(size_t i=0;i<q.size();++i) q[i]=float_to_half(zs[i]);
+          o.write((const char*)q.data(),std::streamsize(q.size()*2));
+          if(!o) throw std::runtime_error("write");
+        }
+#ifdef _WIN32
+        MoveFileExW(widen(tmp).c_str(),widen(file).c_str(),MOVEFILE_REPLACE_EXISTING);
+#else
+        std::rename(tmp.c_str(),file.c_str());
+#endif
+      }
+    catch(...) {}
+    said(1.0);
+    ok.store(true);
+  }
+
+  bool voice::update_net_switch() const
+  {
+    const long long now=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if(now-net_checked.load()<2000) return false;
+    net_checked.store(now);
+    const bool on=file_exists(join_path(folder,"join.on"));
+    net_on.store(on);
+    if(on&&!net_started.exchange(true)) return true;
+    // fasih-apple: a network the app learned after the switch was read is loaded at the next check (only loading is
+    // tried, so trying again costs a look at the file's size and time)
+    if(on&&!net.ready())
+      {
+        long long seen=-1;
+#ifndef _WIN32
+        struct stat st;
+        if(::stat(join_path(folder,"join.fasihnet").c_str(),&st)==0) seen=(long long)(st.st_size)*1000003LL+(long long)(st.st_mtime);
+#endif
+        if(seen>=0&&net_file_seen.exchange(seen)!=seen) return true;
+      }
+    return false;
+  }
+
+  void voice::train_join_net(bool may_build) const
+  {
+    std::lock_guard<std::mutex> lock(net_mutex);
+    if(net.ready()) return;
+    const std::string file=join_path(folder,"join.fasihnet");
+    try
+      {
+#ifndef _WIN32
+        {
+          struct stat st;
+          if(::stat(file.c_str(),&st)==0) net_file_seen.store((long long)(st.st_size)*1000003LL+(long long)(st.st_mtime));
+        }
+#endif
+        if(net.load(*this,file)) { if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"join net: loaded (%.1f%% vs %.1f%%)\n",100*net.acc_net,100*net.acc_raw); return; }
+        // fasih-apple: never learned here (may_build is not used): the app learns it (port/FasihLearn.h)
+        (void)may_build;
+      }
+    catch(...) {}
+  }
+
+  void plan_pitch(const voice& v,const select_result& sel,int64_t prev_unit,char phrase_end,double scale,prosody& pr)
+  {
+    const auto& U=v.units();
+    const size_t n=sel.units.size();
+    pr.scale=scale; pr.d.assign(2*n,0.0f); pr.learned=false;
+    if(!v.has_marks()) return;
+    // the end of the phrase: a question rises to about 4 semitones over the phrase's level on its last two
+    // vowels, a statement ends at least a semitone under it, a pause inside the sentence rises a little. Only what
+    // the chosen units do not already do is added, so a recorded rise is not doubled.
+    static const char* ienv=std::getenv("FASIH_INTONATION");
+    if(ienv&&std::string(ienv)=="0") return;
+    if(phrase_end!='q'&&phrase_end!='s'&&phrase_end!='c') return;
+    std::vector<size_t> vow;
+    double sum=0; int cnt=0;
+    for(size_t k=0;k<n;++k)
+      {
+        int64_t id=sel.units[k];
+        if(id<0) continue;
+        const unit& q=U[id];
+        if(q.lf0l>0){ sum+=q.lf0l+pr.d[2*k]; ++cnt; }
+        if(q.lf0r>0){ sum+=q.lf0r+pr.d[2*k+1]; ++cnt; }
+        if(size_t(q.phone)<v.is_vowel.size()&&v.is_vowel[q.phone]&&q.lf0r>0) vow.push_back(k);
+      }
+    if(vow.empty()||cnt<4) return;
+    const double level=sum/cnt;
+    const size_t last=vow.back();
+    // the last two vowels' units (a vowel is two half-phone units): from the start of the earlier one
+    size_t from=vow.size()>=4?vow[vow.size()-4]:vow.front();
+    const double want=phrase_end=='q'?0.24:(phrase_end=='c'?0.06:-0.07);
+    const double has=U[sel.units[last]].lf0r+pr.d[2*last+1]-level;
+    double add=phrase_end=='s'?std::min(0.0,want-has):std::max(0.0,want-has);
+    if(std::fabs(add)<0.01) return;
+    // a ramp over the vowels from 0 at `from`'s start to `add` at the end of the last vowel; held after it
+    std::vector<size_t> ks;
+    for(size_t k=from;k<n;++k) if(sel.units[k]>=0) ks.push_back(k);
+    double total=0; for(size_t k: ks){ const unit& q=U[sel.units[k]]; total+=double(q.end-q.start); if(k==last) break; }
+    if(total<=0) return;
+    double pos=0;
+    for(size_t k: ks)
+      {
+        const unit& q=U[sel.units[k]];
+        double a=std::min(1.0,pos/total), b=std::min(1.0,(pos+double(q.end-q.start))/total);
+        pr.d[2*k]+=float(add*a); pr.d[2*k+1]+=float(add*b);
+        pos+=double(q.end-q.start);
+      }
   }
 }

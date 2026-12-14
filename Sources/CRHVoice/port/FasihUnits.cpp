@@ -1,4 +1,5 @@
 /* A premium voice's unit table, mapped instead of built in memory (this project's own code; see README.md). */
+#include "../units/third_party_warnings.h"   // the vendored engine headers' reviewed warnings
 #include "FasihUnits.h"
 #include "core/us_core.hpp"
 #include <cstdio>

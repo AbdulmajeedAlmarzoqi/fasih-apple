@@ -1913,6 +1913,23 @@ if(!pg2p_fst->translate(in_syms.begin(), in_syms.end(), std::back_inserter(out_s
     if(word_rel.begin()==word_rel.end())
       throw language_error("G2p failed: no word could be pronounced");
     post_g2p(u);
+    // Fasih: post_g2p can rewrite a word into a form the syllable rules refuse; such a word is left out here too, so
+    // the words around it are still spoken (the sentence used to fail in syllabify with "Item not found")
+    for(relation::iterator word_iter=trans_rel.begin();word_iter!=trans_rel.end();)
+      {
+        std::vector<std::string> syl_test;
+        item::iterator b=word_iter->begin(), e=word_iter->end();
+        if(word_iter->has_children()&&syl_fst.translate(b,e,std::back_inserter(syl_test)))
+          { ++word_iter; continue; }
+        item& bad=*word_iter;
+        ++word_iter;
+        static const char* rels2[]={"Transcription","Phrase","Token","TokStructure","Word"};
+        for(const char* r: rels2)
+          if(bad.in(r))
+            bad.as(r).remove();
+      }
+    if(trans_rel.begin()==trans_rel.end())
+      throw language_error("G2p failed: no word could be pronounced");
     for(relation::iterator word_iter=trans_rel.begin();word_iter!=trans_rel.end();++word_iter)
       {
         item& word=*word_iter;

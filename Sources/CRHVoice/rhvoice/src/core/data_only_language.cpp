@@ -23,6 +23,10 @@
 #include "core/item.hpp"
 #include "core/io.hpp"
 #include "core/data_only_language.hpp"
+#include <sstream>
+#include <fstream>
+#include "core/io.hpp"
+#include <cstring>
 
 namespace RHVoice
 {
@@ -113,6 +117,31 @@ namespace RHVoice
       }
     try
       {
+        // Fasih: compound.txt turns on cutting an unknown word into words of the lexicon
+        std::ifstream cf;
+        io::open_ifstream(cf,path::join(info_.get_data_path(),"compound.txt"));
+        std::string line;
+        while(std::getline(cf,line))
+          {
+            std::istringstream ls(line);
+            std::string kind, letters, ph;
+            ls>>kind;
+            if(kind=="min") ls>>compound_min;
+            else if(kind=="link"||kind=="prefix"||kind=="suffix")
+              {
+                ls>>letters;
+                std::vector<std::string> l, p;
+                str::utf8explode(letters,std::back_inserter(l));
+                while(ls>>ph) p.push_back(ph);
+                (kind=="link"?compound_links:kind=="prefix"?compound_prefixes:compound_suffixes).emplace_back(l,p);
+              }
+          }
+      }
+    catch(const io::open_error& e)
+      {
+      }
+    try
+      {
         sl_lex_fst.reset(new fst(path::join(info_.get_data_path(),"sl_lex.fst")));
       }
     catch(const io::open_error& e)
@@ -131,22 +160,62 @@ namespace RHVoice
       }
   }
 
+  namespace
+  {
+    // Fasih: letters are read as Unicode code points: Latin with its accents (café, naïve) is Latin, any other letter is
+    // not; typographic apostrophes are apostrophes
+    bool fasih_latin_letter(utf8::uint32_t c)
+    {
+      return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>=0xC0&&c<=0x24F&&c!=0xD7&&c!=0xF7);
+    }
+
+    bool fasih_apostrophe(utf8::uint32_t c)
+    {
+      return c=='\''||c==0x2019||c==0x2018||c==0x02BC;
+    }
+
+    // the English dictionary has plain letters: an accented letter is looked up as its base letter (é as e)
+    utf8::uint32_t fasih_fold(utf8::uint32_t c)
+    {
+      static const char* base="aaaaaa/ceeeeiiii/nooooo//uuuuy/y"; // U+00E0..U+00FF
+      if(c>='A'&&c<='Z') return c-'A'+'a';
+      if(c>=0xC0&&c<=0xDE&&c!=0xD7) c+=0x20;
+      if(c>=0xE0&&c<=0xFF&&c!=0xF7) { char b=base[c-0xE0]; return b=='/'?c:utf8::uint32_t(b); }
+      if(c>=0x100&&c<=0x17F)
+        {
+          static const char* ext="aaaaaaccccccccdd//eeeeeeeeeegggggggghh//iiiiiiiii///jjkk/llllll////nnnnnn///oooooo//rrrrrrsssssssstttt//uuuuuuuuuuuuwwyyyzzzzzz/";
+          size_t k=c-0x100; if(k<std::strlen(ext)&&ext[k]!='/') return utf8::uint32_t(ext[k]);
+        }
+      return c;
+    }
+
+    std::vector<utf8::uint32_t> fasih_codepoints(const std::string& s)
+    {
+      std::vector<utf8::uint32_t> out;
+      try { utf8::utf8to32(s.begin(),s.end(),std::back_inserter(out)); }
+      catch(const std::exception&) { out.clear(); }
+      return out;
+    }
+  }
+
   bool data_only_language::is_latin_word(const std::string& name) const
   {
     bool latin=false;
-    for(unsigned char c: name)
+    for(utf8::uint32_t c: fasih_codepoints(name))
       {
-        if(c>=0x80) return false;
-        if((c>='a'&&c<='z')||(c>='A'&&c<='Z')) latin=true;
+        if(fasih_latin_letter(c)) latin=true;
+        else if(c>=0x80&&!fasih_apostrophe(c)) return false;
       }
     return latin;
   }
 
   std::vector<std::string> data_only_language::get_english_transcription(const item& word,const std::string& name) const
   {
+    // Fasih: the apostrophe stays in the query (the dictionary knows don't, it's), typographic apostrophes are ASCII,
+    // accents are folded to their base letter
     std::vector<utf8::uint32_t> chars;
-    for(unsigned char c: name)
-      if(c!='\'' ) chars.push_back((c>='A'&&c<='Z')?utf8::uint32_t(c-'A'+'a'):utf8::uint32_t(c));
+    for(utf8::uint32_t c: fasih_codepoints(name))
+      chars.push_back(fasih_apostrophe(c)?utf8::uint32_t('\''):fasih_fold(c));
     std::vector<std::string> ph;
     if(word.has_feature("lseq") && en_lseq_fst)
       en_lseq_fst->translate(chars.begin(),chars.end(),std::back_inserter(ph));
@@ -170,12 +239,73 @@ namespace RHVoice
     return c_g2p_fst->translate(split_result.begin(), split_result.end(), std::back_inserter(output));
   }
 
+  // Fasih: a word missing from the lexicon read from its pieces: prefixes (compound.txt "prefix", German ge-, ver-...),
+  // words of the lexicon (compound_min letters or more, the longest first, maybe joined by a "link" such as German -s-),
+  // and at the very end an ending ("suffix": -en, -ter, -ste...). Needs a word of the lexicon and at least one other
+  // piece; backs off to shorter words when the rest cannot be read. Only a word's first stress mark makes its stress.
+  bool data_only_language::split_compound(const std::vector<std::string>& input, std::size_t pos, std::vector<std::string>& output, int parts, int affixes) const
+  {
+    const std::size_t n=input.size();
+    auto starts=[&](const std::vector<std::string>& l, std::size_t at){ return at+l.size()<=n&&std::equal(l.begin(),l.end(),input.begin()+at); };
+    if(pos==n)
+      return parts>=1&&parts+affixes>=2;
+    if(parts+affixes>=7)
+      return false;
+    if(parts==0)
+      for(const auto& pf: compound_prefixes)
+        if(starts(pf.first,pos)&&pos+pf.first.size()<n)
+          {
+            const std::size_t keep=output.size();
+            output.insert(output.end(),pf.second.begin(),pf.second.end());
+            if(split_compound(input,pos+pf.first.size(),output,parts,affixes+1))
+              return true;
+            output.resize(keep);
+          }
+    if(parts>=1)
+      for(const auto& sf: compound_suffixes)
+        if(pos+sf.first.size()==n&&starts(sf.first,pos))
+          {
+            output.insert(output.end(),sf.second.begin(),sf.second.end());
+            return true;
+          }
+    if(n-pos<compound_min)
+      return false;
+    for(std::size_t end=n;end>=pos+compound_min;--end)
+      {
+        std::vector<std::string> ph;
+        if(!lex_fst->translate(input.begin()+pos,input.begin()+end,std::back_inserter(ph)))
+          continue;
+        const std::size_t keep=output.size();
+        output.insert(output.end(),ph.begin(),ph.end());
+        if(split_compound(input,end,output,parts+1,affixes))
+          return true;
+        for(const auto& lk: compound_links)
+          {
+            if(end+lk.first.size()<n&&starts(lk.first,end))
+              {
+                const std::size_t k2=output.size();
+                output.insert(output.end(),lk.second.begin(),lk.second.end());
+                if(split_compound(input,end+lk.first.size(),output,parts+1,affixes))
+                  return true;
+                output.resize(k2);
+              }
+          }
+        output.resize(keep);
+      }
+    return false;
+  }
+
   std::vector<std::string> data_only_language::get_word_transcription(const item& word) const
   {
     std::vector<std::string> transcription;
     std::string name=word.get("name").as<std::string>();
     if(en_lex_fst && is_latin_word(name))
-      return get_english_transcription(word,name);
+      {
+        std::vector<std::string> en=get_english_transcription(word,name);
+        if(!en.empty())
+          return en;
+        // Fasih: nothing from the English dictionary: the language's own rules are tried, rather than no word at all
+      }
         if(word.has_feature("lseq"))
       {
         lseq_fst.translate(str::utf8_string_begin(name),str::utf8_string_end(name),std::back_inserter(transcription));
@@ -202,6 +332,10 @@ namespace RHVoice
 	  if(try_compound(g2p_input, tmp)) {
 	    return tmp;
 	  }
+	  tmp.clear();
+	  if(compound_min>0&&g2p_input.size()>compound_min&&split_compound(g2p_input,0,tmp,0,0))
+	    return tmp;
+	  tmp.clear();
 }
 	if(sl_lex_fst!=nullptr && sl_lex_fst->translate(g2p_input.begin(), g2p_input.end(), std::back_inserter(tmp)))
 	  return tmp;
