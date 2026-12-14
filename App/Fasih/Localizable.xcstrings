@@ -777,6 +777,16 @@
         }
       }
     },
+    "An update is available for %@. It’s in Voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتوفر تحديث لـ%@ في الأصوات."
+          }
+        }
+      }
+    },
     "Analyzing Pitch and Spectrum": {
       "localizations": {
         "ar": {
@@ -2183,6 +2193,16 @@
         }
       }
     },
+    "English: the CMU Pronouncing Dictionary (Carnegie Mellon University, BSD), American pronunciations from Wiktionary through WikiPron (CUNY-CL; Wiktionary text CC BY-SA), and eSpeak NG (GPL-3.0 or later). French: ipa-dict (open-dict-data, MIT), corrected and extended from Wiktionary and eSpeak NG.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإنجليزية: معجم CMU للنطق (جامعة كارنيغي ميلون، BSD)، والنطق الأمريكي من ويكاموس عبر WikiPron ‏(CUNY-CL؛ نصوص ويكاموس بترخيص CC BY-SA)، وeSpeak NG ‏(GPL-3.0 أو أحدث). الفرنسية: ipa-dict ‏(open-dict-data، MIT)، مصحَّحًا وموسَّعًا من ويكاموس وeSpeak NG."
+          }
+        }
+      }
+    },
     "Enter the voice’s name and details. They appear in Voices when the voice is installed.": {
       "localizations": {
         "ar": {
@@ -2289,6 +2309,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "أصوات فصيح"
+          }
+        }
+      }
+    },
+    "Fasih can read with %@ in this app. You can change this in Voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكن لفصيح القراءة بـ%@ في هذا التطبيق. ويمكنك تغيير ذلك في الأصوات."
           }
         }
       }
@@ -3143,6 +3173,16 @@
         }
       }
     },
+    "No internet connection.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد اتصال بالإنترنت."
+          }
+        }
+      }
+    },
     "No transcripts found. Add the transcript file, such as metadata.csv, or its folder.": {
       "localizations": {
         "ar": {
@@ -3169,6 +3209,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لم يُعثر على صوت في هذا الملف (لا يحتوي على voice.info)."
+          }
+        }
+      }
+    },
+    "Not Now": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ليس الآن"
           }
         }
       }
@@ -3683,6 +3733,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "قاموس النطق"
+          }
+        }
+      }
+    },
+    "Pronunciation Lexicons": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معاجم النطق"
           }
         }
       }
@@ -5021,6 +5081,16 @@
         }
       }
     },
+    "The download didn’t finish. Try again later.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يكتمل التنزيل. حاول مرة أخرى لاحقًا."
+          }
+        }
+      }
+    },
     "The download was canceled.": {
       "localizations": {
         "ar": {
@@ -5041,12 +5111,32 @@
         }
       }
     },
+    "The file contains items that aren’t part of a voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحتوي الملف على عناصر ليست جزءًا من صوت."
+          }
+        }
+      }
+    },
     "The file does not contain any dictionary entries.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "لا يحتوي الملف على أي مدخلات للقاموس."
+          }
+        }
+      }
+    },
+    "The file is damaged. Try downloading it again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملف تالف. حاول تنزيله مرة أخرى."
           }
         }
       }
@@ -5087,6 +5177,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يقرأ الصوت الثانوي النصوص المكتوبة بلغات أخرى. ويختار الخيار «تلقائي» صوتًا بلغة %@، أو الإنجليزية."
+          }
+        }
+      }
+    },
+    "The server didn’t respond. Try again later.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يستجب الخادم. حاول مرة أخرى لاحقًا."
           }
         }
       }
@@ -5177,6 +5277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا تتوفر مساحة تخزين كافية لـ %1$@، إذ يحتاج إلى نحو %2$@."
+          }
+        }
+      }
+    },
+    "There isn’t enough storage.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد مساحة تخزين كافية."
           }
         }
       }
@@ -5511,6 +5621,16 @@
         }
       }
     },
+    "Updates are available for %lld voices. They’re in Voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تتوفر تحديثات لـ%lld أصوات في الأصوات."
+          }
+        }
+      }
+    },
     "Updating…": {
       "localizations": {
         "ar": {
@@ -5561,12 +5681,32 @@
         }
       }
     },
+    "Use Voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام الصوت"
+          }
+        }
+      }
+    },
     "Use in This App": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "استخدام في هذا التطبيق"
+          }
+        }
+      }
+    },
+    "Use “%@”?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام “%@”؟"
           }
         }
       }

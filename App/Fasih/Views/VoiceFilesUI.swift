@@ -123,7 +123,7 @@ private struct InstallVoiceFile: ViewModifier {
             } catch let problem as VoicePackFile.Problem {
                 error = problem.message
             } catch {
-                self.error = error.localizedDescription
+                self.error = VoiceStore.reason(error)
             }
         }
     }
@@ -135,7 +135,7 @@ private struct InstallVoiceFile: ViewModifier {
             do {
                 try await store.install(file: c, quality: model.settings.engineQuality)
             } catch {
-                self.error = error.localizedDescription
+                self.error = VoiceStore.reason(error)
             }
         }
     }
@@ -175,7 +175,7 @@ private struct SaveVoices: ViewModifier {
                     files = try await store.prepareSave(packs)
                     choosing = true
                 } catch {
-                    if case Downloader.DownloadError.cancelled = error {} else { self.error = error.localizedDescription }
+                    if case Downloader.DownloadError.cancelled = error {} else { self.error = VoiceStore.reason(error) }
                 }
                 request = nil
             }

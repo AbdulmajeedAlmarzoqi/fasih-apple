@@ -16,7 +16,15 @@ import UIKit
 /// that is still running when the app leaves the screen gets the time the system allows, then
 /// pauses and continues when the app comes back.
 final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    struct Item { let key: String; let url: URL; let md5Base64: String?; let expectedSize: Int? }
+    /// A file to download, and what it must hash to: its SHA-256 (hexadecimal) when the list gives one (Fasih 2.2),
+    /// else its MD5 (base64).
+    struct Item {
+        let key: String
+        let url: URL
+        let md5Base64: String?
+        let expectedSize: Int?
+        var sha256Hex: String? = nil
+    }
 
     struct Progress: Equatable, Sendable {
         var received: Int64 = 0
@@ -103,8 +111,12 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
                 let tmp = try await transfer(item)
                 try? FileManager.default.removeItem(at: dest)
                 try FileManager.default.moveItem(at: tmp, to: dest)
-                guard let md5 = item.md5Base64, let want = Data(base64Encoded: md5) else { break }
-                if try Self.md5(of: dest) == want { break }
+                if let sha = item.sha256Hex?.lowercased(), sha.count == 64 {
+                    if try Self.sha256Hex(of: dest) == sha { break }
+                } else {
+                    guard let md5 = item.md5Base64, let want = Data(base64Encoded: md5) else { break }
+                    if try Self.md5(of: dest) == want { break }
+                }
                 // a file damaged on the way: downloaded once more, from the start
                 guard !checked else { throw DownloadError.damaged }
                 checked = true
@@ -277,6 +289,14 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
             defer { pausing = false; pausedResumeData = nil }
             return pausedResumeData ?? fallback
         }
+    }
+
+    static func sha256Hex(of url: URL) throws -> String {
+        let h = try FileHandle(forReadingFrom: url)
+        defer { try? h.close() }
+        var sha = SHA256()
+        while let chunk = try h.read(upToCount: 1 << 20), !chunk.isEmpty { sha.update(data: chunk) }
+        return sha.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     static func md5(of url: URL) throws -> Data {

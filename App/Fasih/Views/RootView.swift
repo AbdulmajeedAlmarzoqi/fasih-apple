@@ -67,10 +67,25 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var updates = model.updates
+        @Bindable var store = model.voiceStore
         content
             .saveVoices($saveRequest)
             .sheet(isPresented: $updates.showResult) {
                 UpdateSheet()
+            }
+            // a voice just downloaded from the store: offered for the app to speak with (Fasih 2.2)
+            .alert(store.offeredVoice.map { Text("Use “\($0.displayName)”?") } ?? Text(verbatim: ""),
+                   isPresented: Binding(get: { store.offeredVoice.map { $0.name != model.settings.voice } ?? false },
+                                        set: { if !$0 { store.offeredVoice = nil } }),
+                   presenting: store.offeredVoice) { voice in
+                Button("Use Voice") {
+                    model.settings.voice = voice.name
+                    store.offeredVoice = nil
+                }
+                .keyboardShortcut(.defaultAction)
+                Button("Not Now", role: .cancel) { store.offeredVoice = nil }
+            } message: { voice in
+                Text("Fasih can read with \(voice.displayName) in this app. You can change this in Voices.")
             }
             // the engines follow the voices installed or deleted, wherever that happened
             .onChange(of: model.voiceStore.revision) { model.voicesChanged() }

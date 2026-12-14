@@ -47,10 +47,20 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
     public var quality: String?
     /// A sample of the voice on the internet (https), for voices the app has no recorded sample of.
     public var sampleUrl: String?
+    /// What the entry is (Fasih 2.2): absent or "voice" for a voice, "language" for a language pack (German,
+    /// Norwegian, Turkish: the reading rules of a language, installed with its voices).
+    public var kind: String?
+    /// The pack's SHA-256, in hexadecimal (Fasih 2.2's voice list; checked instead of the MD5 when present).
+    public var dataSha256: String?
+    /// Who made the voice (Fasih 2.2's voice list).
+    public var author: String?
+    /// The language's own name for a language pack ("Deutsch", "Norsk", "Türkçe").
+    public var name_native: String?
 
     public init(id: String, name: String, name_ar: String, gender: String, description: String, version: String,
                 dataUrl: String, dataMd5: String, size: Int, language: String? = nil, sample: Bool? = nil,
-                description_ar: String? = nil, quality: String? = nil, sampleUrl: String? = nil) {
+                description_ar: String? = nil, quality: String? = nil, sampleUrl: String? = nil, kind: String? = nil,
+                dataSha256: String? = nil, author: String? = nil, name_native: String? = nil) {
         self.id = id
         self.name = name
         self.name_ar = name_ar
@@ -65,7 +75,16 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
         self.description_ar = description_ar
         self.quality = quality
         self.sampleUrl = sampleUrl
+        self.kind = kind
+        self.dataSha256 = dataSha256
+        self.author = author
+        self.name_native = name_native
     }
+
+    /// A language pack, not a voice.
+    public var isLanguagePack: Bool { kind == "language" }
+    /// A voice (an entry of an unknown kind, from a newer voice list, is neither).
+    public var isVoice: Bool { kind == nil || kind == "voice" }
 
     /// The language of a pack the voice list does not say: Evan is English, the others Arabic.
     /// A pack's own `voice.info` says it for sure once it is downloaded
@@ -73,7 +92,15 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
     /// The published list does not say a voice's language: English for the English voices (Evan, and Fasih
     /// 2.1's British Arthur), Arabic for the others, bilingual Arabic + English voices included. Once a voice is
     /// installed, its voice.info decides (`languageCode(ofPackAt:)`).
-    public var assumedLanguage: String { language ?? (["evan", "arthur", "arthur-premium"].contains(id) ? "en" : "ar") }
+    ///
+    /// Fasih 2.2's voice list names languages as RHVoice does ("English", "EnglishGB", "ArabicEnglish", "German"), while
+    /// an installed pack's own entry holds a code ("ar", "en"): a name is turned into its code, so every voice lands in
+    /// its language's group.
+    public var assumedLanguage: String {
+        guard let language else { return ["evan", "arthur", "arthur-premium"].contains(id) ? "en" : "ar" }
+        let isCode = (2...3).contains(language.count) && language.allSatisfy { $0.isLowercase && $0.isASCII }
+        return isCode ? language : (VoiceLibrary.code(forLanguageName: language) ?? language)
+    }
 
     /// A voice of real recordings joined unit by unit, spoken by Fasih's unit-selection engine.
     public var isPremium: Bool { quality == "premium" }
@@ -166,8 +193,9 @@ public final class VoiceLibrary: @unchecked Sendable {
         // RHVoice's names that are not a language's plain English name
         // Fasih 2.1's languages: British English (Arthur) and the bilingual Arabic + English of bilingual voices
         // (Bassam), which are Arabic voices that also read English
+        // Fasih 2.2's Norwegian is Bokmål (nb), which the system lists its voices under, not the macro-language "no"
         let known = ["arabic": "ar", "english": "en", "french": "fr", "englishgb": "en", "arabicenglish": "ar",
-                     "brazilian-portuguese": "pt", "azerbaijan": "az", "setswana": "tn"]
+                     "brazilian-portuguese": "pt", "azerbaijan": "az", "setswana": "tn", "norwegian": "nb"]
         let lower = name.lowercased()
         if let code = known[lower] { return code }
         let english = Locale(identifier: "en")

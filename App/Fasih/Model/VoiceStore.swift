@@ -29,6 +29,9 @@ final class VoiceStore {
 
     // Fasih voice packs
     private(set) var packs: [VoicePack] = []
+    /// The language packs of Fasih's list (German, Norwegian, Turkish): installed with a voice in their language, never
+    /// listed as voices.
+    private(set) var languagePacks: [VoicePack] = []
     private(set) var installed: [String: VoicePack] = [:]
     /// Every Fasih voice the user has: the ones that came with the app, then the downloaded ones.
     private(set) var voices: [FasihVoice] = []
@@ -49,11 +52,21 @@ final class VoiceStore {
     private var queueRunning = false
     /// Voices being written or downloaded to be saved (Save).
     private(set) var saving = 0
+    /// An Arabic voice the user has just downloaded from the store, offered for Fasih to speak with in the app
+    /// (Fasih 2.2); not an update, nor a voice installed from another device.
+    var offeredVoice: FasihVoice?
 
     init() {
         Self.removeUnfinishedInstalls()
         refreshInstalled()
-        packs = VoiceLibrary.shared.bundledPackList.voices
+        setCatalog(VoiceLibrary.shared.bundledPackList.voices)
+    }
+
+    /// Fasih's voice list, split into its voices and its language packs; entries of a kind this version does not
+    /// know (a newer list) are left out.
+    private func setCatalog(_ entries: [VoicePack]) {
+        packs = entries.filter(\.isVoice)
+        languagePacks = entries.filter(\.isLanguagePack)
     }
 
     /// Removes the folders of installs that never finished (".<id>.new"), left by an
@@ -106,10 +119,10 @@ final class VoiceStore {
             let (data, resp) = try await URLSession.shared.data(from: Self.fasihCatalogURL)
             guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let list = try JSONDecoder().decode(VoiceLibrary.PackList.self, from: data)
-            packs = list.voices
+            setCatalog(list.voices)
             catalogError = nil
         } catch {
-            packs = VoiceLibrary.shared.bundledPackList.voices
+            setCatalog(VoiceLibrary.shared.bundledPackList.voices)
             catalogError = String(localized: "The list of voices couldn’t be updated. Check your internet connection. The voices known to this version of Fasih are shown.")
         }
         catalogLoaded = true
@@ -195,9 +208,10 @@ final class VoiceStore {
 
     // MARK: - Fasih packs
 
-    func install(_ pack: VoicePack, quality: VoiceQuality) {
+    func install(_ pack: VoicePack, quality: VoiceQuality, offerUse: Bool = false) {
         guard canStart(pack.id) else { return }
-        Task { await performInstall(pack, quality: quality) }
+        let new = installed[pack.id] == nil
+        Task { await performInstall(pack, quality: quality, offerUse: offerUse && new) }
     }
 
     /// Downloads voices one after the other, each waiting its turn (`.queued`): the add-on's Install
@@ -225,7 +239,7 @@ final class VoiceStore {
 
     private func canStart(_ id: String) -> Bool { phases[id] == nil || phases[id] == .idle || isFailed(id) }
 
-    private func performInstall(_ pack: VoicePack, quality: VoiceQuality) async {
+    private func performInstall(_ pack: VoicePack, quality: VoiceQuality, offerUse: Bool = false) async {
         guard let url = URL(string: pack.dataUrl) else { return }
         guard Self.hasRoom(for: pack) else {
             let message = String(localized: "There isn’t enough storage for \(pack.displayName). It needs about \(Format.bytes(Int64(pack.size) * 2)).")
@@ -238,7 +252,8 @@ final class VoiceStore {
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-\(pack.id)-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         let id = pack.id
-        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size)], folder: work) { p in
+        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size,
+                                         sha256Hex: pack.dataSha256)], folder: work) { p in
             Task { @MainActor in progress.value = p }
         }
         downloads[id] = d
@@ -255,15 +270,42 @@ final class VoiceStore {
             revision += 1
             AVSpeechSynthesisProviderVoice.updateSpeechVoices()
             announce(String(localized: "\(pack.displayName) is ready to use."))
+            if offerUse, let v = installed[id]?.voice, v.isArabic { offeredVoice = v }
         } catch {
             downloads[id] = nil
             if case Downloader.DownloadError.cancelled = error {
                 phases[id] = nil
             } else {
-                phases[id] = .failed(error.localizedDescription)
-                announce(String(localized: "\(pack.displayName) couldn’t be downloaded. \(error.localizedDescription)"))
+                phases[id] = .failed(Self.reason(error))
+                announce(String(localized: "\(pack.displayName) couldn’t be downloaded. \(Self.reason(error))"))
             }
         }
+    }
+
+    /// Why a download or an install failed, in one plain sentence (Fasih 2.2): no internet, no room, a damaged file,
+    /// files that are not a voice's, or a server that did not answer.
+    nonisolated static func reason(_ error: Error) -> String {
+        if let e = error as? Downloader.DownloadError { return e.errorDescription ?? error.localizedDescription }
+        if let e = error as? ZipArchive.ZipError {
+            if case .unsafePath = e { return String(localized: "The file contains items that aren’t part of a voice.") }
+            return String(localized: "The file is damaged. Try downloading it again.")
+        }
+        if let e = error as? URLError {
+            switch e.code {
+            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff:
+                return String(localized: "No internet connection.")
+            case .timedOut, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .badServerResponse:
+                return String(localized: "The server didn’t respond. Try again later.")
+            default:
+                return String(localized: "The download didn’t finish. Try again later.")
+            }
+        }
+        let ns = error as NSError
+        if (ns.domain == NSCocoaErrorDomain && ns.code == NSFileWriteOutOfSpaceError)
+            || (ns.domain == NSPOSIXErrorDomain && ns.code == Int(ENOSPC)) {
+            return String(localized: "There isn’t enough storage.")
+        }
+        return error.localizedDescription
     }
 
     private func isFailed(_ id: String) -> Bool { if case .failed = phases[id] { return true } else { return false } }
@@ -271,7 +313,10 @@ final class VoiceStore {
     /// Unpacks a pack next to the installed ones, writes its voice for the current quality
     /// settings (a premium voice: rebuilds its unit table), then puts it in place in one step.
     nonisolated static func installPack(_ pack: VoicePack, zip: URL, quality: VoiceQuality) throws {
-        try installUnpacked(pack, quality: quality) { try ZipArchive(url: zip).extract(to: $0) }
+        let archive = try ZipArchive(url: zip)
+        // a pack with files that are not a voice's is refused before anything is unpacked (Fasih 2.2)
+        try VoicePackMembers.check(archive.entries.map(\.path))
+        try installUnpacked(pack, quality: quality) { try archive.extract(to: $0) }
     }
 
     /// Installs a pack that `unpack` writes into a staging folder in a pack's layout (data/,
@@ -415,8 +460,8 @@ final class VoiceStore {
                 if case Downloader.DownloadError.cancelled = error {
                     phases[key] = nil
                 } else {
-                    phases[key] = .failed(error.localizedDescription)
-                    announce(String(localized: "\(voice.name) couldn’t be downloaded. \(error.localizedDescription)"))
+                    phases[key] = .failed(Self.reason(error))
+                    announce(String(localized: "\(voice.name) couldn’t be downloaded. \(Self.reason(error))"))
                 }
             }
         }
@@ -498,7 +543,8 @@ final class VoiceStore {
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-\(id)-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: work) }
-        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size)], folder: work) { p in
+        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size,
+                                         sha256Hex: pack.dataSha256)], folder: work) { p in
             Task { @MainActor in progress.value = p }
         }
         downloads[id] = d

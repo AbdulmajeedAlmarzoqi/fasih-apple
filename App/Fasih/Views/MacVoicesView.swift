@@ -423,7 +423,7 @@ struct VoiceActions {
 
     func download(_ v: MacVoice) {
         switch v {
-        case .pack(let p): store.install(p, quality: model.settings.engineQuality)
+        case .pack(let p): store.install(p, quality: model.settings.engineQuality, offerUse: true)
         case .catalog(let l, let c): store.install(c, of: l)
         default: break
         }

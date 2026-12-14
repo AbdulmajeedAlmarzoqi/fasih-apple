@@ -11,6 +11,8 @@ public struct ZipArchive {
         let compressedSize: Int
         public let size: Int
         let localHeaderOffset: Int
+        /// The CRC-32 the archive records for the entry's bytes: an entry whose bytes do not match is damaged.
+        let crc: UInt32
         public var isDirectory: Bool { path.hasSuffix("/") }
     }
 
@@ -74,6 +76,7 @@ public struct ZipArchive {
         for _ in 0..<count {
             guard p + 46 <= d.count, u32(d, p) == 0x02014b50 else { throw ZipError.damaged("central directory") }
             let method = u16(d, p + 10)
+            let crc = u32(d, p + 16)
             var csize = Int(u32(d, p + 20)), size = Int(u32(d, p + 24))
             let nlen = Int(u16(d, p + 28)), xlen = Int(u16(d, p + 30)), clen = Int(u16(d, p + 32))
             var local = Int(u32(d, p + 42))
@@ -96,7 +99,7 @@ public struct ZipArchive {
                     x += 4 + len
                 }
             }
-            out.append(Entry(path: name, method: method, compressedSize: csize, size: size, localHeaderOffset: local))
+            out.append(Entry(path: name, method: method, compressedSize: csize, size: size, localHeaderOffset: local, crc: crc))
             p += 46 + nlen + xlen + clen
         }
         return out
@@ -110,23 +113,30 @@ public struct ZipArchive {
         let start = p + 30 + Int(Self.u16(d, p + 26)) + Int(Self.u16(d, p + 28))
         guard start + entry.compressedSize <= d.count else { throw ZipError.damaged(entry.path) }
         let raw = d.subdata(in: (d.startIndex + start)..<(d.startIndex + start + entry.compressedSize))
+        let out: Data
         switch entry.method {
         case 0:
-            return raw
+            out = raw
         case 8:
-            if entry.size == 0 { return Data() }
-            var out = Data(count: entry.size)
-            let n = out.withUnsafeMutableBytes { dst in
+            if entry.size == 0 { out = Data(); break }
+            var buffer = Data(count: entry.size)
+            let n = buffer.withUnsafeMutableBytes { dst in
                 raw.withUnsafeBytes { src in
                     compression_decode_buffer(dst.bindMemory(to: UInt8.self).baseAddress!, entry.size,
                                               src.bindMemory(to: UInt8.self).baseAddress!, raw.count, nil, COMPRESSION_ZLIB)
                 }
             }
             guard n == entry.size else { throw ZipError.damaged(entry.path) }
-            return out
+            out = buffer
         default:
             throw ZipError.unsupported(entry.path)
         }
+        // a byte changed in a stored entry, or a deflated one that still decodes to the right length (Fasih 2.2 checks
+        // each member's CRC too)
+        var crc = CRC32()
+        crc.update(out)
+        guard crc.value == entry.crc else { throw ZipError.damaged(entry.path) }
+        return out
     }
 
     /// Writes one entry to a file. A stored entry is copied from the (memory-mapped) archive in
@@ -143,11 +153,17 @@ public struct ZipArchive {
         defer { try? handle.close() }
         let piece = 4 << 20
         var offset = start
+        var crc = CRC32()
         while offset < start + entry.compressedSize {
             let end = min(offset + piece, start + entry.compressedSize)
-            try autoreleasepool { try handle.write(contentsOf: d[(d.startIndex + offset)..<(d.startIndex + end)]) }
+            try autoreleasepool {
+                let chunk = d[(d.startIndex + offset)..<(d.startIndex + end)]
+                crc.update(chunk)
+                try handle.write(contentsOf: chunk)
+            }
             offset = end
         }
+        guard crc.value == entry.crc else { throw ZipError.damaged(entry.path) }
     }
 
     /// Writes one entry to a file (a stored entry in pieces, never whole in memory).

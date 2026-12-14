@@ -450,7 +450,7 @@ private struct TrainerJobPage: View {
             } catch let problem as VoicePackFile.Problem {
                 trainer.notice = .init(title: String(localized: "Couldn’t Install Voice"), message: problem.message)
             } catch {
-                trainer.notice = .init(title: String(localized: "Couldn’t Install Voice"), message: error.localizedDescription)
+                trainer.notice = .init(title: String(localized: "Couldn’t Install Voice"), message: VoiceStore.reason(error))
             }
         }
     }
