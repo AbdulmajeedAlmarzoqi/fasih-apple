@@ -62,6 +62,11 @@ let package = Package(
         // dictionary in the App Group, the voice library, the engine host, system voices.
         .target(name: "FasihKit", dependencies: ["FasihEngine", "FasihText"], path: "Sources/FasihKit"),
 
+        // shine 4.0.0 (LGPL-2.0-or-later), the MP3 encoder of Convert to Audio: see Sources/CShine/README.md.
+        // Two reviewed warnings silenced: labs() of a 32-bit sample and a frame's slot count, both in range.
+        .target(name: "CShine", path: "Sources/CShine", exclude: ["README.md", "COPYING", "vendor.sh"], sources: ["src"],
+                cSettings: [.unsafeFlags(["-Wno-shorten-64-to-32"])]),
+
         .testTarget(name: "FasihEngineTests", dependencies: ["FasihEngine", "FasihText", "FasihKit"], path: "Tests/FasihEngineTests"),
         .testTarget(name: "FasihTextTests", dependencies: ["FasihText", "FasihTextSupport", "FasihPBT"], path: "Tests/FasihTextTests"),
         .testTarget(name: "FasihPBTTests", dependencies: ["FasihPBT", "FasihTextSupport"], path: "Tests/FasihPBTTests"),
