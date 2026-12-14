@@ -26,20 +26,26 @@ public enum TextPieces {
             if para.isEmpty { continue }
             var cur: [Unicode.Scalar] = []
             for sentence in sentences(para) {
-                var s = sentence
-                while s.count > longest {
-                    // a sentence with no end in sight: cut at a comma, else a space
-                    var cut = max(rfind("،", in: s, before: longest), rfind(",", in: s, before: longest),
-                                  rfind("؛", in: s, before: longest))
-                    if cut < longest / 3 { cut = rfind(" ", in: s, before: longest) }
+                // the rest of the sentence is sentence[from...] (a book may hold one sentence of a megabyte:
+                // it is cut by moving `from`, never by copying what is left)
+                var from = 0
+                while sentence.count - from > longest {
+                    // a sentence with no end in sight: cut at a comma, else a space (positions from `from`)
+                    var cut = max(rfind("،", in: sentence, from: from, length: longest),
+                                  rfind(",", in: sentence, from: from, length: longest),
+                                  rfind("؛", in: sentence, from: from, length: longest))
+                    if cut < longest / 3 { cut = rfind(" ", in: sentence, from: from, length: longest) }
                     if cut <= 0 { cut = longest }
                     if !cur.isEmpty {
                         out.append(TextPiece(string(cur), endsParagraph: false))
                         cur = []
                     }
-                    out.append(TextPiece(string(strip(Array(s[0..<min(cut + 1, s.count)]))), endsParagraph: false))
-                    s = cut + 1 < s.count ? strip(Array(s[(cut + 1)...])) : []
+                    let end = min(from + cut + 1, sentence.count)
+                    out.append(TextPiece(string(strip(Array(sentence[from..<end]))), endsParagraph: false))
+                    from = end
+                    while from < sentence.count && isSpace(sentence[from]) { from += 1 }
                 }
+                let s = from == 0 ? sentence : strip(Array(sentence[from...]))
                 if !cur.isEmpty && cur.count + 1 + s.count > longest {
                     out.append(TextPiece(string(cur), endsParagraph: false))
                     cur = s
@@ -78,11 +84,12 @@ public enum TextPieces {
 
     static let sentenceEnds: Set<Unicode.Scalar> = [".", "!", "?", "؟", "。"]
 
-    /// `str.rfind(c, 0, end)`: the last index of `c` before `end`, or -1.
-    static func rfind(_ c: Unicode.Scalar, in s: [Unicode.Scalar], before end: Int) -> Int {
-        var i = min(end, s.count) - 1
-        while i >= 0 {
-            if s[i] == c { return i }
+    /// `s[from:].rfind(c, 0, length)`: the last position of `c` in the `length` characters from `from`, counted from
+    /// `from`, or -1.
+    static func rfind(_ c: Unicode.Scalar, in s: [Unicode.Scalar], from: Int, length: Int) -> Int {
+        var i = min(from + length, s.count) - 1
+        while i >= from {
+            if s[i] == c { return i - from }
             i -= 1
         }
         return -1

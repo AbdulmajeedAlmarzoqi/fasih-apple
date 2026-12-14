@@ -52,6 +52,17 @@ final class ConversionTests: XCTestCase {
         XCTAssertTrue(pieces.last?.endsParagraph == true)
     }
 
+    /// A book in one sentence (no full stop in a megabyte, as some texts are written): cut quickly, nothing lost.
+    func testAVeryLongSentence() {
+        let words = (0..<120_000).map { "كلمة\($0)" }
+        let start = Date()
+        let pieces = TextPieces.split(words.joined(separator: " "))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+        XCTAssertTrue(pieces.allSatisfy { $0.text.unicodeScalars.count <= TextPieces.longest })
+        XCTAssertEqual(pieces.flatMap { $0.text.split(separator: " ").map(String.init) }, words)
+        XCTAssertEqual(pieces.filter(\.endsParagraph).count, 1)
+    }
+
     // MARK: - a stand-in voice
 
     /// Speaks piece `i` (its text is "i") as `length(i)` samples of value i + 1, in chunks, after `delay(i)`.
