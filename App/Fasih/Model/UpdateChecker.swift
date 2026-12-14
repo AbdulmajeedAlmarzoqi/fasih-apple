@@ -2,6 +2,7 @@ import FasihEngine
 import FasihKit
 import Foundation
 import Observation
+import SwiftUI
 
 /// Checks for newer versions of the voice packs the user downloaded (voice data, which the app
 /// downloads and installs itself), once a day automatically unless turned off. The app itself
@@ -27,11 +28,24 @@ final class UpdateChecker {
         checking = true
         defer { checking = false }
         await model.voiceStore.loadFasihCatalog()
+        // 2.2: the language packs (German, Norwegian, Turkish) are brought up to date at once, in the background
+        if model.voiceStore.catalogError == nil {
+            let store = model.voiceStore
+            Task { await store.updateLanguagePacks() }
+        }
         packUpdates = model.voiceStore.updatesAvailable
         model.settings.lastUpdateCheck = Date()
         if !packUpdates.isEmpty {
-            message = nil
-            showResult = true
+            if manual {
+                message = nil
+                showResult = true
+            } else {
+                // found by the daily check: said once, without a window over what the user is doing (Fasih 2.2); the
+                // Voices tab shows how many, and each voice its update
+                AccessibilityNotification.Announcement(packUpdates.count == 1
+                    ? String(localized: "An update is available for \(packUpdates[0].displayName). It’s in Voices.")
+                    : String(localized: "Updates are available for \(packUpdates.count) voices. They’re in Voices.")).post()
+            }
         } else if manual {
             message = model.voiceStore.catalogError == nil
                 ? String(localized: "Your voices are up to date.")

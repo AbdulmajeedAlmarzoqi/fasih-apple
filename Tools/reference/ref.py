@@ -4,6 +4,7 @@ Used to make the golden files the Swift port is tested against.
 
   ref.py process [--diacritizer rawi|shams] [--opt key=value ...] [--char] < lines.txt
       one JSON object per input line: {"in": ..., "out": ...}; arabic_pipeline.process()
+      (--opt textnorm.<key>=false sets one of ar_textnorm's options, as the driver's reading switches do)
   ref.py call module.function < lines.txt
       calls one function of the pipeline on each line, e.g. arabic.ar_prep.mark_wasl,
       pbt.pbt_textnorm.normalize_presentation_forms, arabic.ar_textnorm.normalize
@@ -17,6 +18,13 @@ Used to make the golden files the Swift port is tested against.
       (_EN_LETTERS), _fr, French letter names in character mode (fr_prep.letter_name of a
       single character), and the text a bilingual voice is given for a line (the pipeline with
       long_run_breaks, then _split_by_script, with _en_bilingual on the Latin runs)
+  ref.py driver en_us|caps_words|attach_lone_numbers|attach_lone_numbers_arabic_first|fallback_ssml < lines.txt
+      Fasih 2.2's helpers: _en for an American English voice (day_first=False), _caps_words, _attach_lone_numbers
+      on a line's pieces separated by tabs (<char on> and <char off> stand for CharacterModeCommand), and
+      _fallback_ssml (the SSML tried again when the engine refuses a message)
+
+The short-text rule of 2.2 (fewer than 8 Arabic words diacritized by Barq when Rawi or Rawi + Barq is chosen) is
+on unless FASIH_SHORT_TEXT_BARQ=0 is in the environment, as in the add-on.
 
 Input lines may use \\n escapes for line breaks.
 """
@@ -68,6 +76,14 @@ def _driver_ns():
     # 2.1: the English letter names (above _AR_RANGES, among the engine's classes)
     e = src.index("_EN_LETTERS = ")
     exec(src[e:src.index("\n\n", e)], ns)
+    # 2.2: the SSML tried again when the engine refuses a message (above _EN_LETTERS)
+    e = src.index("_KEEP_IN_FALLBACK = ")
+    exec(src[e:src.index("def _refusal_cue", e)], ns)
+
+    class CharacterModeCommand:            # NVDA's speech command, as _attach_lone_numbers sees it
+        def __init__(self, state):
+            self.state = state
+    ns.setdefault("CharacterModeCommand", CharacterModeCommand)
     return ns
 
 
@@ -88,11 +104,15 @@ def main():
                 char = True
             elif a == "--opt":
                 k, _, v = args.pop(0).partition("=")
-                ap.options[k] = {"true": True, "false": False}.get(v.lower(), v)
+                v = {"true": True, "false": False}.get(v.lower(), v)
+                if k.startswith("textnorm."):
+                    ap.options.setdefault("textnorm", {})[k.split(".", 1)[1]] = v
+                else:
+                    ap.options[k] = v
         ap.options["diacritizer"] = diac
         ap.init_dictionaries(CONFIG)
         ap._boot()
-        ap.set_diacritizer(diac)
+        ap._set_diacritizer_now(diac)   # 2.2: set_diacritizer loads on a thread of its own
         for line in lines():
             emit({"in": line, "out": ap.process(line, diacritize=not char)})
     elif cmd == "call":
@@ -101,7 +121,7 @@ def main():
         ap.options["diacritizer"] = diac
         ap.init_dictionaries(CONFIG)
         ap._boot()
-        ap.set_diacritizer(diac)
+        ap._set_diacritizer_now(diac)   # 2.2: set_diacritizer loads on a thread of its own
         m = importlib.import_module("fasih_ref." + mod)
         f = getattr(m, fn)
         for line in lines():
@@ -119,7 +139,7 @@ def main():
             ap.options["long_run_breaks"] = True     # what the driver sets for a bilingual voice
             ap.init_dictionaries(CONFIG)
             ap._boot()
-            ap.set_diacritizer(diac)
+            ap._set_diacritizer_now(diac)   # 2.2: set_diacritizer loads on a thread of its own
         import re
         for line in lines():
             if what == "split":
@@ -156,6 +176,17 @@ def main():
             elif what == "bilingual":
                 new = ap.process(line)
                 out = [[bool(a), b if a else ns["_en_bilingual"](b)] for a, b in ns["_split_by_script"](new)]
+            elif what == "en_us":
+                out = ns["_en"](line, homographs=True, day_first=False)
+            elif what == "caps_words":
+                out = ns["_caps_words"](line)
+            elif what in ("attach_lone_numbers", "attach_lone_numbers_arabic_first"):
+                cmd = ns["CharacterModeCommand"]
+                seq = [cmd(True) if p == "<char on>" else cmd(False) if p == "<char off>" else p for p in line.split("\t")]
+                got = ns["_attach_lone_numbers"](seq, arabic_first=what.endswith("arabic_first"))
+                out = [("<char on>" if x.state else "<char off>") if isinstance(x, cmd) else x for x in got]
+            elif what == "fallback_ssml":
+                out = ns["_fallback_ssml"](line)
             else:
                 raise SystemExit("unknown driver helper " + what)
             emit({"in": line, "out": out})

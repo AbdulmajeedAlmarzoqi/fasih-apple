@@ -90,7 +90,8 @@ public enum VoicePackFile {
         let compact = names.contains(root + "variants/base.data") || inVoice.contains("24000/voice.data")
         guard premium || compact else { throw Problem.incomplete }
         let languageName = info["language"] ?? "Arabic"
-        guard VoiceLibrary.languages.contains(where: { $0.caseInsensitiveCompare(languageName) == .orderedSame }),
+        // 2.2: a voice of a language Fasih reads with a language pack (German, Norwegian, Turkish) is installed with it
+        guard VoiceLibrary.voiceLanguages.contains(where: { $0.caseInsensitiveCompare(languageName) == .orderedSame }),
               let code = VoiceLibrary.code(forLanguageName: languageName) else { throw Problem.unknownLanguage(languageName) }
         let name = info["name"] ?? text("name") ?? url.deletingPathExtension().lastPathComponent
         let size = zip.entries.filter { $0.path.hasPrefix(root) }.reduce(0) { $0 + $1.size }
@@ -164,8 +165,10 @@ public enum VoicePackFile {
                 guard fm.fileExists(atPath: f.path, isDirectory: &isDir), !isDir.boolValue else { continue }
                 let rel = top + "/" + sub
                 if hasVariants && rel == "data/24000/voice.data" { continue }
-                // the mapped unit table is this device's, made from the voice at install (UnitTable.writeMap)
+                // the mapped unit table is this device's, made from the voice at install (UnitTable.writeMap), and so
+                // are the voice's join network and its switch (JoinNetwork)
                 if rel == "data/units.map" || rel == "data/units.map.tmp" { continue }
+                if top == "data" && JoinNetwork.deviceFiles.contains(sub) { continue }
                 try zip.addFile(f, as: rel, compress: f.lastPathComponent != "audio.opa")
             }
         }

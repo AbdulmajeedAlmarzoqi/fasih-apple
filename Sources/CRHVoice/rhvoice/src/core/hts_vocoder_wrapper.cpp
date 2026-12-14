@@ -25,6 +25,15 @@
 #include <cstdlib>
 #include <cstdio>
 
+// fasih-apple: a callback of the calling thread that gets every generated spectrum frame (fasih_mgc_capture)
+static thread_local void (*fasih_apple_mgc_sink)(const float*,unsigned int,void*)=nullptr;
+static thread_local void* fasih_apple_mgc_sink_user=nullptr;
+extern "C" void fasih_mgc_capture(void (*sink)(const float* frame,unsigned int count,void* user),void* user)
+{
+  fasih_apple_mgc_sink=sink;
+  fasih_apple_mgc_sink_user=user;
+}
+
 namespace RHVoice
 {
   hts_vocoder_wrapper::hts_vocoder_wrapper()
@@ -92,11 +101,14 @@ namespace RHVoice
         for(std::size_t j=0; j<total; ++j)
           if(HTS_PStreamSet_get_msd_flag(pss, 1, j) == TRUE)
             { sum+=HTS_PStreamSet_get_parameter(pss, 1, ll, 0); ++ll; ++cnt; }
-        if(cnt>0)
-          pitch_editor->set_key(std::exp(sum/cnt));
+        // an utterance with no voiced frame gets the default key, never the previous utterance's
+        pitch_editor->set_key(cnt>0?std::exp(sum/cnt):200.0);
       }
     ms_filter();
     static FILE* dump=std::getenv("RHVOICE_DUMP_MGC")?std::fopen(std::getenv("RHVOICE_DUMP_MGC"), "ab"):nullptr;
+    // fasih-apple: the same frames to a callback of the calling thread (the voice trainer's spectral filter), as
+    // an app cannot point a whole process's synthesis at a file
+    void (*const sink)(const float*,unsigned int,void*)=fasih_apple_mgc_sink;
     for(auto j=i; j<m; ++j)
       {
         frame_t f;
@@ -110,6 +122,11 @@ namespace RHVoice
           {
             std::vector<float> fv(f.spec.begin(), f.spec.end());
             std::fwrite(fv.data(), sizeof(float), fv.size(), dump);
+          }
+        if(sink)
+          {
+            std::vector<float> fv(f.spec.begin(), f.spec.end());
+            sink(fv.data(), (unsigned int)fv.size(), fasih_apple_mgc_sink_user);
           }
         f.lf0=HTS_NODATA;
         if(HTS_PStreamSet_get_msd_flag(pss, 1, j) == TRUE)
@@ -147,13 +164,22 @@ namespace RHVoice
     if(!in)
       return;
     std::size_t d=0, k=0;
-    if(!(in>>d>>k>>ms_frame_rate) || d==0 || k<2)
-      return;
+    // Fasih: a table that cannot be right (sizes, a frame rate that is not a positive finite number, a gain that is
+    // not finite) is left out with a message, rather than applied in part
+    if(!(in>>d>>k>>ms_frame_rate) || d==0 || d>64 || k<2 || k>4096 || !std::isfinite(ms_frame_rate) || ms_frame_rate<=0)
+      {
+        std::fprintf(stderr, "RHVoice: %s ignored (bad header)\n", path.c_str());
+        ms_frame_rate=0;
+        return;
+      }
     std::vector<std::vector<double>> g(d, std::vector<double>(k, 1.0));
     for(auto& row: g)
       for(auto& v: row)
-        if(!(in>>v))
-          return;
+        if(!(in>>v) || !std::isfinite(v) || v<0 || v>100)
+          {
+            std::fprintf(stderr, "RHVoice: %s ignored (bad values)\n", path.c_str());
+            return;
+          }
     ms_step=(ms_frame_rate/2.0)/static_cast<double>(k-1);
     ms_gain.swap(g);
   }
@@ -433,33 +459,45 @@ namespace RHVoice
       }
     wf->spp[0]=wf->sp.data();
     wf->app[0]=wf->ap.data();
-    while(AddParameters(wf->f0, 1, wf->spp, wf->app, s)==0)
+    // Fasih: when the ring is full, every block WORLD makes to free room is written (the first one was lost), the
+    // frame is offered again, and it is kept (its buffers owned until WORLD releases them) only once accepted
+    bool accepted=false;
+    for(int tries=0; tries<64 && !engine->condition.stop; ++tries)
       {
-        if(Synthesis2(s)==0)
-          {
-            if(IsLocked(s)) RefreshSynthesizer(s);
-            break;
-          }
+        if(AddParameters(wf->f0, 1, wf->spp, wf->app, s)!=0)
+          { accepted=true; break; }
+        if(Synthesis2(s)!=0)
+          world_write_block();
+        else if(IsLocked(s))
+          RefreshSynthesizer(s);
         world_drain();
       }
+    if(!accepted)
+      return;
     wf->pointer=s->head_pointer;
     world_frames.push_back(std::move(wf));
     world_drain();
   }
 
-  void hts_vocoder_wrapper::world_drain()
+  void hts_vocoder_wrapper::world_write_block()
   {
     auto* s=static_cast<WorldSynthesizer*>(ws);
     const double vol=engine->condition.volume;
+    for(int i=0; i<s->buffer_size; ++i)
+      {
+        double x=s->buffer[i]*vol;
+        if(x>32767) x=32767;
+        if(x<-32768) x=-32768;
+        HTS_Audio_write(&engine->audio, static_cast<short>(x));
+      }
+  }
+
+  void hts_vocoder_wrapper::world_drain()
+  {
+    auto* s=static_cast<WorldSynthesizer*>(ws);
     while(Synthesis2(s)!=0)
       {
-        for(int i=0; i<s->buffer_size; ++i)
-          {
-            double x=s->buffer[i]*vol;
-            if(x>32767) x=32767;
-            if(x<-32768) x=-32768;
-            HTS_Audio_write(&engine->audio, static_cast<short>(x));
-          }
+        world_write_block();
         if(engine->condition.stop)
           return;
       }

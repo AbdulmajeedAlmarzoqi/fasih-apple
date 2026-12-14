@@ -1,0 +1,57 @@
+{"in": "21", "out": "ein und zwanzig"}
+{"in": "1.250", "out": "eins Komma zwei fünf null"}
+{"in": "1999", "out": "neunzehn hundert neun und neunzig"}
+{"in": "2026", "out": "zwei tausend sechs und zwanzig"}
+{"in": "am 3. Oktober", "out": "am drei, Oktober"}
+{"in": "der 1. Mai", "out": "der eins, Mai"}
+{"in": "zum 7. Mal", "out": "zum sieben, Mal"}
+{"in": "der 20. Juni", "out": "der zwanzig, Juni"}
+{"in": "um 14:30 Uhr", "out": "um vierzehn Uhr dreißig"}
+{"in": "3,50 €", "out": "drei Euro fünfzig"}
+{"in": "3,5", "out": "drei Komma fünf"}
+{"in": "5 %", "out": "fünf Prozent"}
+{"in": "z.B.", "out": "z,B."}
+{"in": "1 Million", "out": "eine Million"}
+{"in": "3000000", "out": "drei Millionen"}
+{"in": "Am 03.10.2026 ist Feiertag.", "out": "Am drei Komma eins null,zwei tausend sechs und zwanzig ist Feiertag."}
+{"in": "Der 3.10. war ein Montag.", "out": "Der drei Komma eins null, war ein Montag."}
+{"in": "Vom 1.1.2000 bis zum 31.12.2099 gilt die Regel.", "out": "Vom eins Komma eins,zwei tausend bis zum ein und dreißig Komma eins zwei,zwei tausend neun und neunzig gilt die Regel."}
+{"in": "Seit dem 8.5.1945 herrscht Frieden.", "out": "Seit dem acht Komma fünf,neunzehn hundert fünf und vierzig herrscht Frieden."}
+{"in": "Ab 7.7. gilt der Sommerfahrplan.", "out": "Ab sieben Komma sieben, gilt der Sommerfahrplan."}
+{"in": "Bis 32.13.2020 ist kein Datum.", "out": "Bis zwei und dreißig Komma eins drei,zwei tausend zwanzig ist kein Datum."}
+{"in": "Die 2. Auflage erschien 1987.", "out": "Die zwei, Auflage erschien neunzehn hundert sieben und achtzig."}
+{"in": "Im 19. Jahrhundert, im 21. Jahrhundert und im 100. Jahr.", "out": "Im neunzehn, Jahrhundert, im ein und zwanzig, Jahrhundert und im ein hundert, Jahr."}
+{"in": "Das 3. Kapitel und der 8. Teil, des 11. Bandes, beim 12. Versuch.", "out": "Das drei, Kapitel und der acht, Teil, des elf, Bandes, beim zwölf, Versuch."}
+{"in": "Er wurde 3. im Rennen.", "out": "Er wurde drei, im Rennen."}
+{"in": "Wir treffen uns um 9:05 Uhr oder um 23:59.", "out": "Wir treffen uns um neun Uhr fünf oder um drei und zwanzig Uhr neun und fünfzig."}
+{"in": "Um 14:00 Uhr beginnt es, um 25:00 nicht, um 12:75 auch nicht.", "out": "Um vierzehn Uhr  beginnt es, um fünf und zwanzig:null nicht, um zwölf:fünf und siebzig auch nicht."}
+{"in": "Um 7:00 und um 07:30 Uhr.", "out": "Um sieben Uhr  und um sieben Uhr dreißig."}
+{"in": "Das kostet 1.299,99 EUR oder 12,05€ oder 3 € oder 15 EUR.", "out": "Das kostet eins,zwei hundert neun und neunzig Euro neun und neunzig oder zwölf Euro fünf oder drei Euro oder fünfzehn Euro."}
+{"in": "Es kostet 100 $ und 2.500$ sowie 0,99 €.", "out": "Es kostet ein hundert Dollar und zwei,fünf hundert Dollar sowie null Euro neun und neunzig."}
+{"in": "Zinsen von 3,75 % und 100% Wahrheit.", "out": "Zinsen von drei Komma sieben fünf Prozent und ein hundert Prozent Wahrheit."}
+{"in": "Er hat 1 Milliarde gespendet und 1 Million verdient.", "out": "Er hat eine Milliarde gespendet und eine Million verdient."}
+{"in": "Die Stadt hat 1.234.567 Einwohner und 3,14159 als Zahl.", "out": "Die Stadt hat eins Komma zwei drei vier,fünf hundert sieben und sechzig Einwohner und drei Komma eins vier eins fünf neun als Zahl."}
+{"in": "Die Zahl 1234567890 und 987654321012 und 1234567890123.", "out": "Die Zahl eine Milliarde zwei hundert vier und dreißig Millionen fünf hundert sieben und sechzig tausend acht hundert neunzig und neun hundert sieben und achtzig Milliarden sechs hundert vier und fünfzig Millionen drei hundert ein und zwanzig tausend zwölf und 1234567890123."}
+{"in": "Im Jahr 1100, 1150, 1999 und 2000, 1099 und 2100.", "out": "Im Jahr elf hundert, elf hundert fünfzig, neunzehn hundert neun und neunzig und zwei tausend, ein tausend neun und neunzig und zwei tausend ein hundert."}
+{"in": "Er ist 1999, 1999.5 und 1999,5 Jahre alt.", "out": "Er ist neunzehn hundert neun und neunzig, ein tausend neun hundert neun und neunzig Komma fünf und ein tausend neun hundert neun und neunzig Komma fünf Jahre alt."}
+{"in": "Nr. 5 und Dr. Müller mit Prof. Schmidt, Hr. Meier und Fr. Schulz.", "out": "Nr, fünf und Dr, Müller mit Prof, Schmidt, Hr, Meier und Fr, Schulz."}
+{"in": "usw. bzw. ca. 10 km, d.h. evtl. ggf. inkl. u.a. z.T. vgl. S. 12 und S. 3.", "out": "usw, bzw, ca, zehn Kilometer, d,h, evtl, ggf, inkl, u,a, z,T, vgl, S, zwölf und S, drei."}
+{"in": "Die Str. ist mind. 5 m breit, max. 20 und min. 2, im 3. Jh. v.Chr. und 4. Jh. n. Chr.", "out": "Die Str, ist mind, fünf m breit, max, zwanzig und min, zwei, im drei, Jh, v,Chr, und vier, Jh, n, Chr."}
+{"in": "Die GmbH und die AG in der EU fahren 120 km/h mit 80 kg auf 3 cm und 5 mm in 40 m².", "out": "Die G m b H und die A G in der E U fahren ein hundert zwanzig Kilometer pro Stunde mit achtzig Kilogramm auf drei Zentimeter und fünf Millimeter in vierzig Quadratmeter."}
+{"in": "z. B. und d. h. und u. a.", "out": "z, B, und d, h, und u, a."}
+{"in": "Die Fläche ist 1.000.000.000 Quadratmeter groß, 2.000.000.000.000 sogar.", "out": "Die Fläche ist eins Komma null null null,null Komma null null null Quadratmeter groß, zwei Komma null null null,null Komma null null null,null sogar."}
+{"in": "Es sind 101, 111, 200, 999, 1001, 10000, 100000, 1000000, 1000001.", "out": "Es sind ein hundert eins, ein hundert elf, zwei hundert, neun hundert neun und neunzig, ein tausend eins, zehn tausend, ein hundert tausend, eine Million, eine Million eins."}
+{"in": "Er zählt 0, 1, 2, 10, 11, 12, 13, 16, 17, 19, 20, 30, 31, 41, 71, 99.", "out": "Er zählt null, eins, zwei, zehn, elf, zwölf, dreizehn, sechzehn, siebzehn, neunzehn, zwanzig, dreißig, ein und dreißig, ein und vierzig, ein und siebzig, neun und neunzig."}
+{"in": "Die Summe beträgt 123.456.789.012.345.678.901.234.567.890 €.", "out": "Die Summe beträgt ein hundert drei und zwanzig Komma vier fünf sechs,sieben hundert neun und achtzig Komma null eins zwei,drei hundert fünf und vierzig Komma sechs sieben acht,neun hundert eins Komma zwei drei vier,fünf hundert sieben und sechzig,acht hundert neunzig Euro."}
+{"in": "Die Summe beträgt 123456789012345678901234567890 Dollar und 99999999999999999999,99 EUR.", "out": "Die Summe beträgt 123456789012345678901234567890 Dollar und neun und neunzig Milliarden neun hundert neun und neunzig Millionen neun hundert neun und neunzig tausend neun hundert neun und neunzig Milliarden neun hundert neun und neunzig Millionen neun hundert neun und neunzig tausend neun hundert neun und neunzig Euro neun und neunzig."}
+{"in": "Ein Ordinal: der 0. Tag und der 19. Tag und der 99. Tag.", "out": "Ein Ordinal: der null, Tag und der neunzehn, Tag und der neun und neunzig, Tag."}
+{"in": "Schöne Grüße aus Köln, 18.08.2026.", "out": "Schöne Grüße aus Köln, achtzehn Komma null acht,zwei tausend sechs und zwanzig."}
+{"in": "Täglich um 06:15 Uhr. Wöchentlich am 2.12.", "out": "Täglich um sechs Uhr fünfzehn, Wöchentlich am zwei Komma eins zwei."}
+{"in": "Er las 1.5 Bücher und 1.50 Seiten.", "out": "Er las eins Komma fünf Bücher und eins Komma fünf null Seiten."}
+{"in": "Die Nummer ist ٣٤٥ und das Datum ١٢.٣.٢٠٢٦.", "out": "Die Nummer ist drei hundert fünf und vierzig und das Datum zwölf Komma drei,zwei tausend sechs und zwanzig."}
+{"in": "Ein Bild von 1999 und ein Film von 2024.", "out": "Ein Bild von neunzehn hundert neun und neunzig und ein Film von zwei tausend vier und zwanzig."}
+{"in": "Am 1. Januar 2026 um 0:00 Uhr.", "out": "Am eins, Januar zwei tausend sechs und zwanzig um null Uhr ."}
+{"in": "Das Konto hat −500 € und +20 %.", "out": "Das Konto hat −fünf hundert Euro und +zwanzig Prozent."}
+{"in": "Pi ist 3,14 und e ist 2,71828.", "out": "Pi ist drei Komma eins vier und e ist zwei Komma sieben eins acht zwei acht."}
+{"in": "Größe Märkte am 3. März", "out": "Größe Märkte am drei, März"}
+{"in": "1 000 Euro und 2 500 €", "out": "eins null Euro und zwei fünf hundert Euro"}

@@ -58,8 +58,17 @@ public enum Diagnostics {
     public static func settingsSummary(_ s: FasihSettings) -> String {
         "voice \(s.voice), secondary \(s.secondaryVoice ?? "automatic"), diacritizer \(s.diacritizer.rawValue), "
             + "mixed \(s.mixedPriority.rawValue), rate boost \(s.voiceOverRateBoost), pausal \(s.pausalEnding), "
-            + "full case \(s.fullCaseEndings), emojis \(s.readEmojis), trim \(s.trimLeadingSilence), "
+            + "full case \(s.fullCaseEndings), proofreading \(s.proofreading), emojis \(s.readEmojis), trim \(s.trimLeadingSilence), "
+            + "reading switches \(readingSwitches(s)), "
             + "quality \(s.engineQuality.stamp.split(whereSeparator: \.isNewline).joined(separator: " "))"
+    }
+
+    /// The Arabic reading switches, as one letter each (upper case: on): counted, dates, Hijri, times, currency,
+    /// abbreviations, honorifics, phone.
+    static func readingSwitches(_ s: FasihSettings) -> String {
+        zip("cdhtxaep", [s.countedNouns, s.datesInWords, s.hijriDates, s.timesInWords, s.currencyInWords,
+                         s.expandAbbreviations, s.expandHonorifics, s.codesDigitByDigit])
+            .map { $1 ? $0.uppercased() : String($0) }.joined()
     }
 
     /// Text for the log, cut to a length the log keeps whole.

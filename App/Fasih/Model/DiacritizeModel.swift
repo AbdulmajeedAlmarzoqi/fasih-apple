@@ -1,3 +1,4 @@
+import FasihConvert
 import FasihKit
 import FasihText
 import FasihTextSupport
@@ -90,13 +91,15 @@ final class DiacritizeModel {
         Task.detached(priority: .userInitiated) {
             let pipeline = SynthesisHost.shared.textPipeline()
             let backend = pipeline.backend(kind)
+            // 2.2: a piece of fewer than 8 Arabic words goes to Barq when Rawi or Rawi + Barq is chosen, as in speech
+            let short: (() -> DiacritizerBackend?)? = kind == .barq ? nil : { pipeline.backend(.barq) }
             var out: [String] = []
             var done = 0
             var last = Date.distantPast
             for piece in pieces {
                 if flag.isSet { break }
                 if piece.unicodeScalars.contains(where: { (0x0621...0x064A).contains($0.value) }) {
-                    let d = Tashkeel.diacritizeStrict(piece, backend: backend, isCancelled: { flag.isSet })
+                    let d = Tashkeel.diacritizeStrict(piece, backend: backend, shortTextBackend: short, isCancelled: { flag.isSet })
                     out.append(d.pyStrip.isEmpty ? piece : d)
                 } else {
                     out.append(piece)
@@ -135,44 +138,18 @@ final class DiacritizeModel {
 
     func stop() { cancelled.set() }
 
-    /// `_read_text_file`: a .txt (UTF-8, UTF-16 or Windows Arabic) or a .docx file.
+    /// `_read_text_file`: a .txt (UTF-8, UTF-16 or Windows Arabic), as written, or a .docx file, read as Convert to
+    /// Audio reads it (`DocumentText`: field codes and deleted text left out).
     static func readText(from url: URL) throws -> String {
         if url.pathExtension.lowercased() == "docx" {
-            guard let xmlData = try ZipArchive(url: url).contents(ofPath: "word/document.xml") else {
+            do {
+                return try DocumentText.read(url)
+            } catch DocumentText.ReadError.noText {
+                return ""
+            } catch is DocumentText.ReadError {
                 throw CocoaError(.fileReadCorruptFile)
             }
-            var xml = String(decoding: xmlData, as: UTF8.self)
-            xml = xml.replacingOccurrences(of: "</w:p>", with: "\n")
-            xml = xml.replacingOccurrences(of: "<w:tab/>", with: "\t")
-            xml = xml.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-            return unescapeXML(xml)
         }
-        let raw = try Data(contentsOf: url)
-        if raw.starts(with: [0xEF, 0xBB, 0xBF]) { return String(decoding: raw.dropFirst(3), as: UTF8.self) }
-        if let s = String(data: raw, encoding: .utf8) { return s }
-        if raw.starts(with: [0xFF, 0xFE]) || raw.starts(with: [0xFE, 0xFF]), let s = String(data: raw, encoding: .utf16) { return s }
-        let cp1256 = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.windowsArabic.rawValue)))
-        if let s = String(data: raw, encoding: cp1256) { return s }
-        return String(decoding: raw, as: UTF8.self)
-    }
-
-    static func unescapeXML(_ s: String) -> String {
-        var out = s.replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
-            .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&apos;", with: "'")
-        // numeric references
-        let rx = try! NSRegularExpression(pattern: "&#(x?)([0-9A-Fa-f]+);")
-        let ns = out as NSString
-        var result = ""
-        var last = 0
-        for m in rx.matches(in: out, range: NSRange(location: 0, length: ns.length)) {
-            result += ns.substring(with: NSRange(location: last, length: m.range.location - last))
-            let hex = ns.substring(with: m.range(at: 1)) == "x"
-            let num = ns.substring(with: m.range(at: 2))
-            if let v = UInt32(num, radix: hex ? 16 : 10), let sc = Unicode.Scalar(v) { result.unicodeScalars.append(sc) }
-            last = NSMaxRange(m.range)
-        }
-        result += ns.substring(from: last)
-        out = result.replacingOccurrences(of: "&amp;", with: "&")
-        return out
+        return DocumentText.decode(try Data(contentsOf: url))
     }
 }

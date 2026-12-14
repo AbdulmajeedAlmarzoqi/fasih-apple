@@ -1,0 +1,23 @@
+{"in": "It cost £0.00 in the end.", "out": "It cost 0 pounds in the end."}
+{"in": "A coin worth ¥0.50 was found.", "out": "A coin worth 0 point 5 yen was found."}
+{"in": "The price is 2,50 € per item.", "out": "The price is 2 euros and 50 cents per item."}
+{"in": "Pay 100 ¥ at the door.", "out": "Pay 100 yen at the door."}
+{"in": "That is ¥1,000 each.", "out": "That is 1000 yen each."}
+{"in": "It was $0.005 per share.", "out": "It was 0 dollars per share."}
+{"in": "The fee was $12.505 today.", "out": "The fee was 12 dollars and 50 cents today."}
+{"in": "I owe you $1.00 and £1.01.", "out": "I owe you 1 dollar and 1 pound and 1 penny."}
+{"in": "Update to v1.12.20 now.", "out": "Update to v1 dot 12 dot 20 now."}
+{"in": "Version 1.12.20 was released.", "out": "Version the first of December twenty twenty was released."}
+{"in": "Install v2.0.1 or v3.1.", "out": "Install v2 dot 0 dot 1 or v3.1."}
+{"in": "The IP is 192.168.1.10 here.", "out": "The IP is 192 dot 168 dot 1 dot 10 here."}
+{"in": "The meeting is on 31/02/2026.", "out": "The meeting is on 31/02/2026."}
+{"in": "Born on 29/02/2025 or 29/02/2024.", "out": "Born on 29/02/2025 or the twenty-ninth of February twenty twenty-four."}
+{"in": "Due 04/12/2026 at noon.", "out": "Due the fourth of December twenty twenty-six at noon."}
+{"in": "On 2026-02-31 nothing happened.", "out": "On 2026-02-31 nothing happened."}
+{"in": "NASA and COVID are words.", "out": "NASA and COVID are words."}
+{"in": "USB, PDF and NVDA are spelled.", "out": "USB, PDF and NVDA are spelled."}
+{"in": "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG", "out": "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG"}
+{"in": "I read it yesterday.", "out": "I readpast it yesterday."}
+{"in": "Please close the door.", "out": "Please closeverb the door."}
+{"in": "LA is a big city.", "out": "LA is a big city."}
+{"in": "Monday and Friday are busy.", "out": "Monday and Friday are busy."}

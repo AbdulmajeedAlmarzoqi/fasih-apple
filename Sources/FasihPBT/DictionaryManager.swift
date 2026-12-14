@@ -35,9 +35,6 @@ public final class DictionaryManager: Sendable {
     /// `_default_compiled_rules`, in the order they are applied (longest entry first).
     public let defaultRules: [CompiledRule]
 
-    /// A replacement Python cannot compile as a template makes `apply_default_rules` raise
-    /// for every text (the template is compiled before matching).
-    let defaultRulesRaise: Bool
     let emojiTrie: EmojiTrie
     /// The values of the char, diacritic and symbol names (`is_pre_diacritized_spelling`).
     let spellingValues: Set<PyKey>
@@ -74,7 +71,6 @@ public final class DictionaryManager: Sendable {
         abbreviations = d.abbreviations
         phraseRules = d.phraseRules
         defaultRules = d.rules
-        defaultRulesRaise = d.rules.contains { if case .failure = $0.template { return true }; return false }
 
         let e = DictionaryManager.loadEmojis(emojis)
         emojiMap = e.map
@@ -153,6 +149,9 @@ public final class DictionaryManager: Sendable {
                     var tts = fixSplit(cp, tts0)
                     guard let t = fasihEntry(cp, tts) else { continue }
                     tts = t
+                    // 2.2: a Latin word given in Arabic letters (la = لا, boy, earth, manchester) is left to the
+                    // English or French voice; in Arabic letters it broke French "la" and English text
+                    if isLatinWordReadInArabic(cp, tts) { continue }
                     d.phraseRules[cp] = tts
                     let cleanCp = String(scalars: cp.unicodeScalars.filter { !isFlexMark($0) }).pyStripped
                     if cleanCp.unicodeScalars.count > 1 && !cp.pyEquals(tts) {
@@ -201,12 +200,24 @@ public final class DictionaryManager: Sendable {
         var rules: [CompiledRule] = []
         rules.reserveCapacity(sorted.count)
         for (_, _, (cp, tts)) in sorted {
-            if let pat = FlexibleRegex.build(cp) {
-                rules.append(CompiledRule(original: cp, replacement: tts, pattern: pat, asTemplate: true))
+            if let pat = FlexibleRegex.build(cp, capsExact: true) {
+                rules.append(CompiledRule(original: cp, replacement: tts, pattern: pat, asTemplate: false))
             }
         }
         d.rules = rules
         return d
+    }
+
+    /// `len(cp) > 1 and re.fullmatch(r"[A-Za-z][A-Za-z .'-]*", cp) and re.search(r"[\u0600-\u06FF]", tts)`
+    /// (2.2): a word in Latin letters whose reading is in Arabic letters, which the loader leaves out.
+    static func isLatinWordReadInArabic(_ cp: String, _ tts: String) -> Bool {
+        let c = Array(cp.unicodeScalars)
+        guard c.count > 1 else { return false }
+        func letter(_ x: Unicode.Scalar) -> Bool { ("A"..."Z").contains(x) || ("a"..."z").contains(x) }
+        guard letter(c[0]), c.dropFirst().allSatisfy({ letter($0) || $0 == " " || $0 == "." || $0 == "'" || $0 == "-" }) else {
+            return false
+        }
+        return tts.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
     }
 
     /// `_fix_split`: PBT's engine needed some single words split with spaces ("الْسِّ عْر") to
@@ -325,6 +336,7 @@ public final class DictionaryManager: Sendable {
         for ch in cp.unicodeScalars {
             let code = ch.value
             if 0x1F1E6 <= code && code <= 0x1F1FF { return true }
+            if code == 0x20E3 { return true }  // 2.2: keycaps (1️⃣ #️⃣) are emojis too
             if code == 0x1F3F4 || code == 0x1F3F3 { return true }
             if (0x1F300 <= code && code <= 0x1FAFF) || (0x1F000 <= code && code <= 0x1F2FF)
                 || (0x2600 <= code && code <= 0x27BF)
@@ -352,22 +364,32 @@ public final class DictionaryManager: Sendable {
         return emojiTrie.replaceAll(text)
     }
 
-    /// `apply_default_rules(text)`. Where the Python raises (only with a replacement that is
-    /// not a valid template, never with the shipped data), the text comes back unchanged,
-    /// as the pipeline's `_step` does.
+    /// `apply_default_rules(text)`: each rule once, on the text as written (2.2).
     public func applyDefaultRules(_ text: String) -> String {
         if text.isEmpty || text.pyIsBlank { return text }
-        if defaultRulesRaise { return text }
-        var res = text
-        var present = scalarSet(res)
-        for rule in defaultRules where rule.pattern.mayMatch(present) {
-            let (out, n) = rule.pattern.regex.subn(res) { rule.template.expand($0) }
-            if n > 0 {
-                res = out
-                present.formUnion(rule.addedScalars)
-            }
+        var frozen: [String] = []
+        return Self.thaw(applyDefaultRules(text, frozen: &frozen), frozen)
+    }
+
+    /// `apply_default_rules(text, frozen)`: what the rules produce stays as placeholders in `frozen`, which `thaw`
+    /// restores. A Latin rule read in Arabic (la -> لَا) applies only next to Arabic (2.2: an English or French "la",
+    /// LA, à la livraison, was read as the Arabic negation).
+    public func applyDefaultRules(_ text: String, frozen: inout [String]) -> String {
+        if text.isEmpty || text.pyIsBlank { return text }
+        return applyFrozen(defaultRules, text, frozen: &frozen, scope: true)
+    }
+
+    /// `_FROZEN`: placeholders for text a rule already produced (restored before the text leaves the dictionaries).
+    static let frozenBase: UInt32 = 0xF000
+    static let thawRx = PyRegex("[\\uF000-\\uF8FF]")
+
+    /// `thaw(text, frozen)`.
+    public static func thaw(_ text: String, _ frozen: [String]) -> String {
+        if frozen.isEmpty { return text }
+        return thawRx.sub(text) { m in
+            let i = Int(m.value.unicodeScalars.first!.value - frozenBase)
+            return i < frozen.count ? frozen[i] : ""
         }
-        return res
     }
 
     /// Compiles every default rule now (they are otherwise compiled on first use), for a
@@ -444,12 +466,15 @@ struct EmojiTrie: Sendable {
                 }
                 result.append(contentsOf: repl.unicodeScalars)
                 lastIsSpace = repl.unicodeScalars.last == " "
-                // j is where the walk stopped, which may be past the match (Python's quirk)
-                if j < n && t[j] != " " {
+                // 2.2: a variation selector after the match is not read raw, and the space is checked after the match
+                // (it was checked where the walk stopped, which may be past it)
+                var end = i + matchLen
+                while end < n && t[end] == "\u{FE0F}" { end += 1 }
+                if end < n && t[end] != " " {
                     result.append(" ")
                     lastIsSpace = true
                 }
-                i += matchLen
+                i = end
             } else {
                 result.append(t[i])
                 lastIsSpace = t[i] == " "
@@ -458,4 +483,63 @@ struct EmojiTrie: Sendable {
         }
         return String(result)
     }
+}
+
+// MARK: - each rule once (2.2)
+
+/// `_AR_LETTER_RE`: `[\u0621-\u064A\u0671-\u06D3]`.
+@inline(__always)
+func isDictionaryArabicLetter(_ c: Unicode.Scalar) -> Bool {
+    (0x0621...0x064A).contains(c.value) || (0x0671...0x06D3).contains(c.value)
+}
+
+/// `_latin_to_arabic(rule)`: a rule written in Latin letters (`[A-Za-z\u00C0-\u024F]`, and no Arabic letter) whose
+/// reading has an Arabic letter.
+func isLatinToArabic(_ original: String, _ replacement: String) -> Bool {
+    let o = original.unicodeScalars
+    return o.contains { ("A"..."Z").contains($0) || ("a"..."z").contains($0) || (0xC0...0x24F).contains($0.value) }
+        && !o.contains(where: isDictionaryArabicLetter) && replacement.unicodeScalars.contains(where: isDictionaryArabicLetter)
+}
+
+/// `_arabic_around(text, start, end)`: the nearest letter before or after the match, past spaces, punctuation, marks,
+/// digits and underscores (`[\s\W\d_]`), is an Arabic letter.
+func isArabicAround(_ sc: [Unicode.Scalar], _ start: Int, _ end: Int) -> Bool {
+    func skipped(_ c: Unicode.Scalar) -> Bool { !c.pyIsAlnum || c.pyIsDecimal || c == "_" }
+    var i = start - 1
+    while i >= 0 && skipped(sc[i]) { i -= 1 }
+    if i >= 0 && isDictionaryArabicLetter(sc[i]) { return true }
+    var j = end
+    while j < sc.count && skipped(sc[j]) { j += 1 }
+    return j < sc.count && isDictionaryArabicLetter(sc[j])
+}
+
+/// `_apply(rules, text, frozen, scope)`: each rule once, on the text as written: what one rule produced is frozen (a
+/// placeholder, U+F000 + its index in `frozen`), so another rule never rewrites it (2.2: foo -> bar and bar -> baz
+/// said baz). With `scope` (the default rules), a Latin rule read in Arabic applies only next to Arabic; the user's own
+/// entries apply wherever they match, as the user wrote them.
+func applyFrozen(_ rules: [CompiledRule], _ text: String, frozen: inout [String], scope: Bool) -> String {
+    var res = text
+    var present = scalarSet(res)
+    for rule in rules where rule.pattern.mayMatch(present) {
+        let scoped = scope && rule.latinToArabic
+        let source = scoped ? Array(res.unicodeScalars) : []
+        var added: [UInt32] = []
+        var list = frozen
+        let (out, n) = rule.pattern.regex.subn(res) { m in
+            if scoped && !isArabicAround(source, m.start(), m.end()) {
+                return m.value
+            }
+            list.append(rule.replacement)
+            let mark = DictionaryManager.frozenBase + UInt32(list.count - 1)
+            added.append(mark)
+            let placeholder = Unicode.Scalar(mark).map { String($0) } ?? ""
+            return (rule.pattern.hasPrefixGroup ? (m.group(named: "pre") ?? "") : "") + placeholder
+        }
+        frozen = list
+        if n > 0 {
+            res = out
+            present.formUnion(added)
+        }
+    }
+    return res
 }

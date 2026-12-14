@@ -2,5 +2,9 @@ module CRHVoice {
     header "RHVoice_common.h"
     header "RHVoice.h"
     header "../port/FasihUnits.h"
+    header "../port/FasihLabels.h"
+    header "../port/FasihUsage.h"
+    header "../port/FasihCapture.h"
+    header "../port/FasihLearn.h"
     export *
 }

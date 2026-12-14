@@ -1,0 +1,11 @@
+{"in": "1️⃣", "out": true}
+{"in": "#️⃣", "out": true}
+{"in": "*️⃣", "out": true}
+{"in": "مرحبا1️⃣شكرا", "out": true}
+{"in": "5⃣", "out": true}
+{"in": "😀️", "out": true}
+{"in": "👍️ ok", "out": true}
+{"in": "❤️ قلب", "out": true}
+{"in": "⌚️x", "out": true}
+{"in": "😀😀", "out": true}
+{"in": "😀 😀", "out": true}

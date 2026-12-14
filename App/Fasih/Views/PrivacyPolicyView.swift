@@ -16,6 +16,11 @@ struct PrivacyPolicyView: View {
             } header: {
                 Text("On Your Device").headerStyle()
             }
+            Section {
+                Bulleted("If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Sync is off by default, and Fasih’s developer can’t access this data.")
+            } header: {
+                Text("iCloud").headerStyle()
+            }
         } secondary: {
             Section {
                 Bulleted("Fasih connects to the internet only to download the voices you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, and to play, when you ask, the sample published with a voice.")
@@ -32,7 +37,7 @@ struct PrivacyPolicyView: View {
             } header: {
                 Text("More").headerStyle()
             } footer: {
-                Text("Last updated: November 29, 2026")
+                Text("Last updated: December 14, 2026")
                     .footnoteStyle()
             }
         }

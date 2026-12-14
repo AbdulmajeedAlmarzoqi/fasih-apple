@@ -69,8 +69,90 @@ public extension Segmentation {
     static func fr(_ text: String) -> String { FrPrep.prepare(text) }
 
     /// `_en`: English for an English voice; `homographs` (the keys of the American English
-    /// lexicon) only for a language whose lexicon has them.
-    static func en(_ text: String, homographs: EnHomographs? = nil) -> String { EnPrep.prepare(text, homographs: homographs) }
+    /// lexicon) only for a language whose lexicon has them. `dayFirst` (2.2, O-04) follows the voice's own English:
+    /// British and Arabic-accented voices read 04/12/2026 as 4 December, an American voice as April 12.
+    static func en(_ text: String, homographs: EnHomographs? = nil, dayFirst: Bool = true) -> String {
+        EnPrep.prepare(text, dayFirst: dayFirst, homographs: homographs)
+    }
+
+    /// `_other_prep` (2.2): German, Norwegian and Turkish voices get numbers, dates, times and abbreviations in words
+    /// (de_prep, nb_prep, tr_prep); `language` is the voice's ("de", "nb_NO", "tr_TR"), Norwegian's no and nn read as
+    /// nb. Text for a voice of any other language is left as it is.
+    static func other(_ language: String, _ text: String) -> String {
+        var code = language.pyLower.py(nil, 2)
+        if code == "no" || code == "nn" { code = "nb" }
+        switch code {
+        case "de": return DePrep.prepare(text)
+        case "nb": return NbPrep.prepare(text)
+        case "tr": return TrPrep.prepare(text)
+        default: return text
+        }
+    }
+
+    // MARK: - capitals for a bilingual voice (2.2)
+
+    /// `_SHORT_EN`: English's short words, read as words in capitals too (not IT, US).
+    internal static let shortEnglish = Set("a an the in on at of to for by and or but if is are was be its as so no not do my we he me up".pySplit)
+    internal static let rxCaps = re(#"\b[A-Z]{2,}\b"#)
+    internal static let rxLatinWord = re(#"\b[A-Za-z]+\b"#)
+    internal static let rxCapsVowel = re("[AEIOUY]")
+    internal static let rxThreeConsonants = re("[^AEIOUY]{3}")
+
+    /// `_caps_as_word`: a capitalised word that reads as a word (a vowel, at least four letters, never three
+    /// consonants in a row: NASA, COVID, JAWS, UNESCO), or one of English's short words.
+    static func capsAsWord(_ w: String) -> Bool {
+        if shortEnglish.contains(w.pyLower) { return true }
+        return w.pyLen >= 4 && rxCapsVowel.search(w) != nil && rxThreeConsonants.search(w) == nil
+    }
+
+    /// `_caps_words`: a word in capitals is spelled by the bilingual language whatever it is (NASA, COVID, and even IN
+    /// and THE in a heading). The words that read as words, and every word of a heading in capitals, are passed as
+    /// words (Nasa); USB, PDF, NVDA, HTML, ISBN are still spelled.
+    static func capsWords(_ text: String) -> String {
+        let caps = rxCaps.findall(text)
+        let heading = caps.count >= 3 && Double(caps.count) >= 0.6 * Double(rxLatinWord.findall(text).count)
+        return rxCaps.sub(text) { m in
+            let w = m.value
+            return heading || capsAsWord(w) ? w.py(nil, 1).pyUpper + w.py(1).pyLower : w
+        }
+    }
+
+    // MARK: - list numbers (2.2)
+
+    /// `_is_lone_number`: digits and no letter.
+    static func isLoneNumber(_ text: String) -> Bool {
+        text.unicodeScalars.contains(where: \.pyIsDigit) && !text.unicodeScalars.contains(where: \.pyIsAlpha)
+    }
+
+    /// `_starts_latin`: the first letter is not Arabic.
+    static func startsLatin(_ text: String) -> Bool {
+        guard let first = text.unicodeScalars.first(where: \.pyIsAlpha) else { return false }
+        return !isArabic(first)
+    }
+
+    /// `_attach_lone_numbers` (2.2, issue #3): a list item's number comes as its own piece ('1. ', then 'Open file.');
+    /// a piece with no letters went to the Arabic voice, so English list items were read «واحد. Open file». A piece
+    /// that is only a number is joined to the piece right after it when that one starts with Latin text. Left alone in
+    /// character mode, when a command sits between them, when the next piece is Arabic, and when Arabic is chosen
+    /// first for mixed text. `text` gives a piece's text (nil: a command), `characterMode` the state a character mode
+    /// command sets (nil: another piece), `make` a text piece.
+    static func attachLoneNumbers<T>(_ seq: [T], arabicFirst: Bool, text: (T) -> String?, characterMode: (T) -> Bool?,
+                                     make: (String) -> T) -> [T] {
+        if arabicFirst { return seq }
+        var out: [T] = []
+        var charMode = false
+        for var item in seq {
+            if let on = characterMode(item) {
+                charMode = on
+            } else if let t = text(item), !charMode, let last = out.last, let prev = text(last), isLoneNumber(prev), startsLatin(t) {
+                out.removeLast()
+                let glue = (prev.unicodeScalars.last?.pyIsSpace ?? false) || (t.unicodeScalars.first?.pyIsSpace ?? false) ? "" : " "
+                item = make(prev + glue + t)
+            }
+            out.append(item)
+        }
+        return out
+    }
 
     /// `_EN_LETTERS`: English letter names, as words the bilingual voices' English dictionary knows.
     static let englishLetterNames: [Unicode.Scalar: String] = Dictionary(uniqueKeysWithValues: zip(
@@ -98,14 +180,18 @@ public extension Segmentation {
     /// `_en_bilingual`: English for a bilingual voice: as for the English voices, plus every
     /// number still written in digits spelled in English words, because the bilingual language
     /// reads digits in Arabic ("3 files" said ثلاثة files).
-    static func enBilingual(_ input: String) -> String {
+    /// `homographs`: the English homograph keys (2.2: the bilingual language's English dictionary is the same CMU one
+    /// as the English voices', with the keys: "I read it yesterday" / "close the door" are read right).
+    static func enBilingual(_ input: String, homographs: EnHomographs? = nil) -> String {
+        // 2.2: NASA, COVID and headings in capitals are read as words
+        var text = capsWords(input)
         // names written joined up are read as their words (PlanetBlindTech, WhatsApp, YouTube), and a small letter before
         // capitals is spelled (iOS = i O S): the bilingual language's English dictionary knows the words, not the brands
-        var text = rxSmallBeforeCapitals.sub(input) { m in
+        text = rxSmallBeforeCapitals.sub(text) { m in
             m.group(1)! + " " + m.group(2)!.unicodeScalars.map { String($0) }.joined(separator: " ")
         }
         text = rxJoinedWords.sub(" ", text)
-        var t = en(text)
+        var t = en(text, homographs: homographs)
         // up to three letters glued to digits are an abbreviation, spelled (mp3 = M P three, H264 = H two hundred...)
         t = rxLettersBeforeDigits.sub(t) { m in m.group(1)!.pyUpper.unicodeScalars.map { String($0) }.joined(separator: " ") + " " }
         // digits glued to letters too (4K): " four", spaced so the letters stay a word of their own

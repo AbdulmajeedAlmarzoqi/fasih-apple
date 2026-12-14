@@ -10,6 +10,8 @@ let package = Package(
         .library(name: "FasihText", targets: ["FasihText"]),
         .library(name: "FasihEngine", targets: ["FasihEngine"]),
         .library(name: "FasihKit", targets: ["FasihKit"]),
+        .library(name: "FasihTrainer", targets: ["FasihTrainer"]),
+        .library(name: "FasihConvert", targets: ["FasihConvert"]),
         // Fasih 2.2's optional neural voices (downloaded models): Sources/FasihNeural/README.md.
         .library(name: "FasihNeural", targets: ["FasihNeural"]),
     ],
@@ -64,6 +66,30 @@ let package = Package(
         // dictionary in the App Group, the voice library, the engine host, system voices.
         .target(name: "FasihKit", dependencies: ["FasihEngine", "FasihText"], path: "Sources/FasihKit"),
 
+        // The voice trainer's numerical work (the original trainer's numpy, numba and pyworld): WORLD's analysis
+        // files (WORLD's shared code comes from CRHVoice), features and alignment. See Sources/CTrainer/README.md.
+        .target(name: "CTrainer", dependencies: ["CRHVoice", "COpus"], path: "Sources/CTrainer",
+                exclude: ["README.md", "vendor.sh", "world/LICENSE-WORLD.txt", "licenses"],
+                sources: ["world", "src"],
+                cxxSettings: [.headerSearchPath("world"), .headerSearchPath("src"), .unsafeFlags(["-O3"])],
+                linkerSettings: [.linkedFramework("Accelerate")]),
+
+        // Voice training (the Mac app): corpus, stages and voice packs, as Fasih's trainer makes them.
+        .target(name: "FasihTrainer", dependencies: ["CTrainer", "CRHVoice", "FasihKit", "FasihText", "FasihTextSupport"], path: "Sources/FasihTrainer"),
+        // shine 4.0.0 (LGPL-2.0-or-later), the MP3 encoder of Convert to Audio: see Sources/CShine/README.md.
+        // Two reviewed warnings silenced: labs() of a 32-bit sample and a frame's slot count, both in range.
+        .target(name: "CShine", path: "Sources/CShine", exclude: ["README.md", "COPYING", "vendor.sh"], sources: ["src"],
+                cSettings: [.unsafeFlags(["-Wno-shorten-64-to-32"])]),
+
+        // Convert to Audio (Fasih 2.2): books, documents and text made into MP3, M4A, Opus or WAV files, several
+        // engines at once. Only the app links it, not the speech extension.
+        // CFasihAudio: the Opus encoder's set-up (opus_encoder_ctl is variadic, which Swift cannot call).
+        .target(name: "CFasihAudio", dependencies: ["COpus"], path: "Sources/CFasihAudio"),
+        .target(name: "FasihConvert", dependencies: ["FasihKit", "FasihEngine", "FasihText", "CShine", "CFasihAudio"],
+                path: "Sources/FasihConvert"),
+        .testTarget(name: "FasihConvertTests", dependencies: ["FasihConvert", "FasihKit", "FasihEngine", "COpus"],
+                    path: "Tests/FasihConvertTests", exclude: ["Fixtures"]),
+
         // Neural voices (Fasih 2.2): nipponjo's MixerTTS / FastPitch acoustic models and Vocos vocoders, downloaded
         // by the user. CNeural runs their ONNX graphs with Accelerate, the weights mapped from an aligned copy of
         // the model (clean memory), and holds the port of upstream's neural_host (block scheduling, WSOLA, limiter).
@@ -90,13 +116,15 @@ let package = Package(
         .testTarget(name: "FasihNeuralTests", dependencies: ["FasihNeural", "FasihNeuralText", "FasihESpeak", "CNeural"],
                     path: "Tests/FasihNeuralTests"),
         .testTarget(name: "FasihNeuralTextTests", dependencies: ["FasihNeuralText", "FasihTextSupport"],
-                    path: "Tests/FasihNeuralTextTests"),
+                    path: "Tests/FasihNeuralTextTests", exclude: ["Fixtures"]),
         .testTarget(name: "FasihESpeakTests", dependencies: ["FasihESpeak"], path: "Tests/FasihESpeakTests"),
+
         .testTarget(name: "FasihEngineTests", dependencies: ["FasihEngine", "FasihText", "FasihKit"], path: "Tests/FasihEngineTests"),
         .testTarget(name: "FasihTextTests", dependencies: ["FasihText", "FasihTextSupport", "FasihPBT"], path: "Tests/FasihTextTests"),
         .testTarget(name: "FasihPBTTests", dependencies: ["FasihPBT", "FasihTextSupport"], path: "Tests/FasihPBTTests"),
         .testTarget(name: "FasihClarityTests", dependencies: ["FasihClarity", "FasihTextSupport"], path: "Tests/FasihClarityTests"),
         .testTarget(name: "CRHVoiceTests", dependencies: ["CRHVoice"], path: "Tests/CRHVoiceTests"),
+        .testTarget(name: "FasihTrainerTests", dependencies: ["FasihTrainer", "CTrainer", "FasihKit"], path: "Tests/FasihTrainerTests"),
     ],
     swiftLanguageModes: [.v5],
     cLanguageStandard: .c11,

@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct FasihApp: App {
     @State private var model = AppModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -11,6 +12,8 @@ struct FasihApp: App {
                 .environment(model)
                 .environment(model.speaker)
                 .environment(model.voiceStore)
+                .environment(model.voiceSync)
+                .environment(model.voiceNetworks)
                 .task {
                     #if DEBUG
                     #if os(iOS)
@@ -25,6 +28,10 @@ struct FasihApp: App {
         #if os(macOS)
         .defaultSize(width: 1000, height: 700)
         #endif
+        // back in Fasih: what the other devices added or deleted meanwhile
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.voiceSync.refresh() }
+        }
         .commands {
             FasihCommands(model: model)
         }
@@ -35,6 +42,8 @@ struct FasihApp: App {
                 .environment(model)
                 .environment(model.speaker)
                 .environment(model.voiceStore)
+                .environment(model.voiceSync)
+                .environment(model.voiceNetworks)
         }
 
         Window("Privacy Policy", id: GuideWindow.privacyID) {
@@ -42,6 +51,18 @@ struct FasihApp: App {
                 .frame(minWidth: 460, minHeight: 420)
         }
         .defaultSize(width: 560, height: 620)
+
+        // Convert to Audio (File > Convert to Audio…, and Listen's toolbar)
+        Window("Convert to Audio", id: ConvertWindow.id) {
+            NavigationStack {
+                ConvertView()
+            }
+            .environment(model)
+            .environment(model.speaker)
+            .environment(model.voiceStore)
+            .frame(minWidth: 480, minHeight: 520)
+        }
+        .defaultSize(width: 560, height: 760)
 
         Window("Set Up Fasih", id: GuideWindow.id) {
             SetupGuideView()
@@ -81,12 +102,18 @@ struct FasihCommands: Commands {
         CommandGroup(after: .saveItem) {
             Button("Save…") { model.menuCommand = .saveResult }
                 .keyboardShortcut("s", modifiers: .command)
+            Divider()
+            Button("Convert to Audio…") { openWindow(id: ConvertWindow.id) }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .importExport) {
             Button("Import Dictionary…") { model.menuCommand = .importDictionary }
             Button("Export Dictionary…") { model.menuCommand = .exportDictionary }
             Divider()
             Button("Install a Voice from a File…") { model.menuCommand = .installVoiceFile }
+            #if os(macOS)
+            Button("Train New Voice…") { model.menuCommand = .trainVoice }
+            #endif
         }
         CommandGroup(replacing: .help) {
             Button("Use Fasih with VoiceOver") { openWindow(id: GuideWindow.id) }

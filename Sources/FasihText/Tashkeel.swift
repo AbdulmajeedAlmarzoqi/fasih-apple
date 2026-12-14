@@ -221,11 +221,42 @@ public enum Tashkeel {
 
     // MARK: - entry points
 
+    /// `SHORT_TEXT_WORDS` (2.2, O-09): Rawi reads a word from the sentence around it, and with too little sentence it
+    /// guesses. Measured upstream on 250 sentences of the Fasih corpus, a word alone is right 57.9% of the time with
+    /// Rawi and 93.0% with Barq (Rawi + Barq 91.9%), and from about 12 words Rawi is as good or better; so when Rawi
+    /// or Rawi + Barq is chosen, a text of fewer than 8 Arabic words goes to Barq.
+    public static let shortTextWords = 8
+
+    /// `len(_AR_WORD.findall(text))`: the runs of two Arabic letters or more (`[\u0621-\u064A]{2,}`; a mark ends a run).
+    static func arabicWordCount(_ text: String, atLeast limit: Int) -> Int {
+        var count = 0, run = 0
+        for c in text.unicodeScalars {
+            if isArabicLetter(c) {
+                run += 1
+                if run == 2 {
+                    count += 1
+                    if count >= limit { return count }
+                }
+            } else {
+                run = 0
+            }
+        }
+        return count
+    }
+
     /// `diacritize_strict`: pre-fixes, the chosen backend, then ClaritySynth's shared
     /// post-diacritization corrections. `backend == nil` is the add-on's "off".
+    /// `shortTextBackend` (2.2, `_short_text_backend`): given when Rawi or Rawi + Barq is chosen, Barq, used instead
+    /// for a text of fewer than `shortTextWords` Arabic words.
     public static func diacritizeStrict(_ text: String, backend: DiacritizerBackend?,
+                                        shortTextBackend: (() -> DiacritizerBackend?)? = nil,
                                         isCancelled: (() -> Bool)? = nil) -> String {
         let pre = G2P.applyPreDiacritizationFixes(text)
+        var backend = backend
+        if backend != nil, let short = shortTextBackend, arabicWordCount(pre, atLeast: shortTextWords) < shortTextWords,
+           let barq = short() {
+            backend = barq
+        }
         let out = diacritizeStrictRaw(pre, backend: backend, isCancelled: isCancelled)
         let fixed = G2P.applyPostDiacritizationFixes(out)
         return fixed.pyStrip.isEmpty ? out : fixed

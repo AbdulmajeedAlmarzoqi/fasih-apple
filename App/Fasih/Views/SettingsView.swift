@@ -15,10 +15,12 @@ struct SettingsView: View {
             VoiceSettingsSection(settings: $model.settings)
             SpeechSettingsSection(settings: $model.settings)
             QualitySettingsSection(settings: $model.settings)
+            VoiceNetworksSettingsSection()
         } secondary: {
             ReadingSettingsSection(settings: $model.settings)
             VoiceOverSettingsSection(settings: $model.settings)
             UpdateSettingsSection(settings: $model.settings)
+            VoiceSyncSettingsSection()
             DiagnosticsSettingsSection(settings: $model.settings)
             Section {
                 NavigationLink("Use Fasih with VoiceOver") { SetupGuideView() }
@@ -163,9 +165,10 @@ struct ReadingSettingsSection: View {
             Toggle("Read Emoji and Symbols", isOn: $settings.readEmojis)
             Toggle("Pausal Form at Sentence End", isOn: $settings.pausalEnding)
             Toggle("Full Case Endings", isOn: $settings.fullCaseEndings)
+            Toggle("Proofreading", isOn: $settings.proofreading)
             Toggle("Trim Leading Silence", isOn: $settings.trimLeadingSilence)
         } footer: {
-            Text("When Full Case Endings is on, every case ending is pronounced, as in classical Arabic.")
+            Text("When Full Case Endings is on, every case ending is pronounced, as in classical Arabic. Proofreading reads diacritics exactly as written.")
                 .footnoteStyle()
         }
         Section {
@@ -179,6 +182,22 @@ struct ReadingSettingsSection: View {
             #endif
         } footer: {
             Text(mixedDetail).footnoteStyle()
+        }
+        // Fasih 2.2's Arabic reading switches (the add-on's `_TEXTNORM_SETTINGS`)
+        Section {
+            Toggle("Match Numbers to Nouns", isOn: $settings.countedNouns)
+            Toggle("Read Dates as Words", isOn: $settings.datesInWords)
+            Toggle("Add Hijri Date", isOn: $settings.hijriDates)
+            Toggle("Read Times as Words", isOn: $settings.timesInWords)
+            Toggle("Read Prices with Currency", isOn: $settings.currencyInWords)
+            Toggle("Expand Abbreviations", isOn: $settings.expandAbbreviations)
+            Toggle("Expand Honorifics", isOn: $settings.expandHonorifics)
+            Toggle("Read Codes Digit by Digit", isOn: $settings.codesDigitByDigit)
+        } header: {
+            Text("Numbers and Abbreviations").headerStyle()
+        } footer: {
+            Text("Turn off an option to hear that kind of text as written. Add Hijri Date reads the Hijri date after each date.")
+                .footnoteStyle()
         }
     }
 
@@ -239,6 +258,82 @@ struct UpdateSettingsSection: View {
         } footer: {
             Text("Fasih checks once a day, when the app opens, for newer versions of the voices you downloaded.")
                 .footnoteStyle()
+        }
+    }
+}
+
+/// iCloud: the user's voices kept in their own iCloud and installed on their other devices (off unless turned on).
+struct VoiceSyncSettingsSection: View {
+    @Environment(VoiceSyncModel.self) private var sync
+
+    var body: some View {
+        Section {
+            Toggle("Sync Voices", isOn: Binding(get: { sync.enabled }, set: { sync.setEnabled($0) }))
+            if sync.enabled {
+                LabeledContent("Status") { Text(status) }
+                LabeledContent("Storage Used") { Text(Format.bytes(sync.usage)) }
+            }
+        } header: {
+            Text("iCloud").headerStyle()
+        } footer: {
+            Text("Voices you add are installed on your other devices when Fasih opens. Voices you train or add from a file are stored in iCloud; others download from their source.")
+                .footnoteStyle()
+        }
+    }
+
+    private var status: String {
+        switch sync.state {
+        case .off: String(localized: "Off")
+        case .noAccount: String(localized: "Not Signed In to iCloud")
+        case .syncing: String(localized: "Syncing…")
+        case .upToDate: String(localized: "Up to Date")
+        case .failed: String(localized: "Couldn’t Sync")
+        }
+    }
+}
+
+/// Voice Networks (Fasih 2.2): each premium voice's switch for the network it learns from its own recordings.
+struct VoiceNetworksSettingsSection: View {
+    @Environment(VoiceNetworks.self) private var networks
+
+    var body: some View {
+        Section {
+            if networks.voices.isEmpty {
+                Text("No premium voices are installed.").foregroundStyle(.secondary)
+            }
+            ForEach(networks.voices) { pack in
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle(isOn: Binding(get: { networks.isEnabled(pack) }, set: { networks.setEnabled($0, for: pack) })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(pack.displayName)
+                            Text(status(pack)).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    if case .learning(let fraction) = networks.state(pack) {
+                        HStack {
+                            ProgressView(value: fraction)
+                                .accessibilityLabel(Text("Learning \(pack.displayName)"))
+                            Button("Cancel") { networks.cancel(pack) }
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text("Voice Networks").headerStyle()
+        } footer: {
+            Text("A premium voice learns once from its own recordings how its sounds follow one another, so its joins sound more natural. Learning takes a few minutes and uses 25–50 MB.")
+                .footnoteStyle()
+        }
+        .onAppear { networks.refresh() }
+    }
+
+    private func status(_ pack: VoicePack) -> String {
+        switch networks.state(pack) {
+        case .notLearned: String(localized: "Not Learned")
+        case .learning(let f): String(localized: "Learning… \(Int(f * 100))%")
+        case .learned: String(localized: "Learned")
+        case .notBetter: String(localized: "No Improvement")
+        case .failed: String(localized: "Couldn’t Learn")
         }
     }
 }
@@ -317,13 +412,19 @@ struct MacSettingsView: View {
                 pane("Reading") { ReadingSettingsSection(settings: $model.settings) }
             }
             Tab("Voice Quality", systemImage: "slider.horizontal.3") {
-                pane("Voice Quality") { QualitySettingsSection(settings: $model.settings) }
+                pane("Voice Quality") {
+                    QualitySettingsSection(settings: $model.settings)
+                    VoiceNetworksSettingsSection()
+                }
             }
             Tab("VoiceOver", systemImage: "voiceover") {
                 pane("VoiceOver") { VoiceOverSettingsSection(settings: $model.settings) }
             }
             Tab("Voice Updates", systemImage: "arrow.triangle.2.circlepath") {
                 pane("Voice Updates") { UpdateSettingsSection(settings: $model.settings) }
+            }
+            Tab("iCloud", systemImage: "icloud") {
+                pane("iCloud") { VoiceSyncSettingsSection() }
             }
             Tab("Diagnostics", systemImage: "stethoscope") {
                 pane("Diagnostics") { DiagnosticsSettingsSection(settings: $model.settings) }

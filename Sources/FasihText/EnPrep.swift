@@ -1,3 +1,4 @@
+import FasihClarity
 import Foundation
 import FasihTextSupport
 
@@ -203,21 +204,49 @@ public enum EnPrep {
         "€": ("euro", "euros", "cent", "cents"), "¥": ("yen", "yen", "", ""),
     ]
 
-    /// `_money`.
-    static func money(_ sym: String, _ wholeIn: String, _ frac: String?) throws -> String {
-        let (one, many, sub1, subn) = currencies[sym]!
-        let whole = wholeIn.pyReplace(",", "")
-        // int(whole): only whether it is 0 or 1 matters (and Python refuses over 4,300 digits)
-        let digits = whole.unicodeScalars.map { Int($0.properties.numericValue ?? 0) }
+    static let rxDecimalComma = re(#"\d{1,3},\d{2}"#)
+
+    /// `str(int(s))` of a run of decimal digits (any script): ASCII digits, no leading zero. Throws where Python's
+    /// int() refuses (over 4,300 digits).
+    static func pyIntString(_ s: String) throws -> String {
+        let digits = s.unicodeScalars.map { Int($0.properties.numericValue ?? 0) }
         guard digits.count <= 4300 else { throw Raised() }
         let significant = digits.drop { $0 == 0 }
-        let w = significant.isEmpty ? 0 : (significant.count == 1 && significant.first == 1 ? 1 : 2)
+        return significant.isEmpty ? "0" : significant.map(String.init).joined()
+    }
+
+    /// `_money` (2.2: an amount is never deleted or scaled: £0.00 is zero pounds, ¥0.50 is zero point five yen, the
+    /// yen having no minor unit, and a comma before exactly two final digits, 2,50 €, is a decimal comma).
+    static func money(_ sym: String, _ wholeIn: String, _ fracIn: String?) throws -> String {
+        let (one, many, sub1, subn) = currencies[sym]!
+        var whole = wholeIn, frac = fracIn
+        if frac == nil && rxDecimalComma.fullmatch(whole) != nil {
+            let parts = whole.pySplit(",")
+            whole = parts[0]
+            frac = parts[1]
+        }
+        whole = whole.pyReplace(",", "")
+        let w = whole.isEmpty ? "0" : try pyIntString(whole)
+        let frac2: String? = frac.flatMap { $0.isEmpty ? nil : $0 }
+        let f: Int
+        if let frac2 {
+            let padded = frac2.pyLen < 2 ? frac2 + String(repeating: "0", count: 2 - frac2.pyLen) : frac2
+            f = Int(try pyIntString(padded.py(nil, 2)))!
+        } else {
+            f = 0
+        }
+        if sub1.isEmpty {   // no minor unit: the decimal is read as a decimal
+            var num = w
+            if let frac2, try pyIntString(frac2) != "0" {
+                var kept = Array(frac2.unicodeScalars)
+                while kept.last == "0" { kept.removeLast() }
+                num += " point " + kept.map { String($0) }.joined(separator: " ")
+            }
+            return "\(num) \(w == "1" && f == 0 ? one : many)"
+        }
         var out: [String] = []
-        let frac = frac.flatMap { $0.isEmpty ? nil : $0 }
-        if w != 0 || frac == nil { out.append("\(whole.isEmpty ? "0" : whole) \(w == 1 ? one : many)") }
-        if let frac, pyInt(frac) != 0, !sub1.isEmpty {
-            let padded = frac.pyLen < 2 ? frac + String(repeating: "0", count: 2 - frac.pyLen) : frac
-            let f = pyInt(padded.py(nil, 2))
+        if w != "0" || f == 0 { out.append("\(w) \(w == "1" ? one : many)") }
+        if f != 0 {
             out.append("\(f) \(f == 1 ? sub1 : subn)")
         }
         return out.joined(separator: " and ")
@@ -237,8 +266,8 @@ public enum EnPrep {
     static let rxFunctionKey = re(#"^F(\d{1,2})$"#)
     static let rxCtrl = re(#"\bCtrl\b"#)
     // money: $12.50, £5, €1,000, 12.50 €
-    static let rxMoneyBefore = re(#"([$£€¥])\s?(\d[\d,]*)(?:\.(\d{1,2}))?\b"#)
-    static let rxMoneyAfter = re(#"\b(\d[\d,]*)(?:\.(\d{1,2}))?\s?([€$£])"#)
+    static let rxMoneyBefore = re(#"([$£€¥])\s?(\d[\d,]*)(?:\.(\d+))?\b"#)
+    static let rxMoneyAfter = re(#"\b(\d[\d,]*)(?:\.(\d{1,2}))?\s?([€$£¥])"#)
     // dates: 2026-12-04, 04/12/2026, 12/04/2026 (American)
     static let rxIsoDate = re(#"\b(\d{4})-(\d{1,2})-(\d{1,2})\b"#)
     static let rxSlashDate = re(#"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})\b"#)
@@ -252,7 +281,8 @@ public enum EnPrep {
     static let rxRegnal = re(#"\b("# + regnal + #")\s+([IVXLC]{1,6})\b"#)
     // numbers: percentages, decimals, IP-style dotted numbers
     static let rxPercent = re(#"(\d)\s?%"#)
-    static let rxDotted = re(#"\b(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?\b"#)
+    /// (2.2: also right after a letter: v1.12.20 is a version, not 1.12 point 2 0)
+    static let rxDotted = re(#"(?<![\d.])(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?\b"#)
     static let rxDecimal = re(#"\b(\d+)\.(\d+)\b"#)
     // units after a number
     static let rxUnit: PyRegex = {
@@ -325,6 +355,7 @@ public enum EnPrep {
         // dates: 2026-12-04, 04/12/2026, 12/04/2026 (American)
         func date(_ d: Int, _ mo: Int, _ y: String) throws -> String? {
             if !((1...12).contains(mo) && (1...31).contains(d)) { return nil }
+            if d > ArabicTextNormalizer.daysInMonth(pyInt(y), mo) { return nil }  // 2.2: 31/02 and 29/02/2025 are not dates
             return try !dayFirst ? months[mo - 1] + " " + ordinal(d) + ", " + year(pyInt(y))
                                  : "the " + ordinal(d) + " of " + months[mo - 1] + " " + year(pyInt(y))
         }

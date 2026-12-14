@@ -21,12 +21,38 @@
         }
       }
     },
+    "%@ Language Required": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اللغة %@ مطلوبة"
+          }
+        }
+      }
+    },
     "%@ complete": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "اكتمل %@"
+          }
+        }
+      }
+    },
+    "%@ complete, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ complete, %2$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتمل %1$@، %2$@"
           }
         }
       }
@@ -379,6 +405,42 @@
         }
       }
     },
+    "%lld hr %lld min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld hr %2$lld min"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld س %2$lld د"
+          }
+        }
+      }
+    },
+    "%lld kbps": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld كيلوبت/ث"
+          }
+        }
+      }
+    },
+    "%lld min": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld د"
+          }
+        }
+      }
+    },
     "%lld voices were deleted.": {
       "localizations": {
         "ar": {
@@ -571,12 +633,82 @@
         }
       }
     },
+    "%lld%% complete": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتمل %lld%%"
+          }
+        }
+      }
+    },
+    "1 min": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دقيقة واحدة"
+          }
+        }
+      }
+    },
+    "A new GitHub issue opens with the voice’s details, and the voice pack and sample appear in Finder. Attach both files, confirm that you can share the recordings, then submit. The details are also copied to the clipboard.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُفتح بلاغ جديد على GitHub يتضمن تفاصيل الصوت، وتظهر حزمة الصوت والعينة في Finder. أرفق الملفين، وأكّد أن لديك حق مشاركة التسجيلات، ثم أرسل البلاغ. تُنسخ التفاصيل أيضًا إلى الحافظة."
+          }
+        }
+      }
+    },
+    "A premium voice learns once from its own recordings how its sounds follow one another, so its joins sound more natural. Learning takes a few minutes and uses 25–50 MB.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتعلّم الصوت الممتاز مرة واحدة من تسجيلاته كيف تتتابع أصواته، فتصبح وصلاته أكثر طبيعية. يستغرق التعلّم بضع دقائق ويستخدم من 25 إلى 50 ميغابايت."
+          }
+        }
+      }
+    },
+    "A voice named “%@” is already in training. Choose another name.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يجري تدريب صوت باسم “%@”. اختر اسمًا آخر."
+          }
+        }
+      }
+    },
     "A voice with this name is already installed. The new one replaces it.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "يوجد صوت مثبَّت بهذا الاسم، وسيحلّ الجديد محلّه."
+          }
+        }
+      }
+    },
+    "About %@ per hour of speech.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نحو %@ لكل ساعة من الكلام."
+          }
+        }
+      }
+    },
+    "About %@ remaining": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متبقٍّ نحو %@"
           }
         }
       }
@@ -621,6 +753,16 @@
         }
       }
     },
+    "Add Hijri Date": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة التاريخ الهجري"
+          }
+        }
+      }
+    },
     "Add a word or phrase as it is written, and how Fasih should say it.": {
       "localizations": {
         "ar": {
@@ -641,12 +783,52 @@
         }
       }
     },
+    "Adds missing diacritics with Rawi + Barq before training.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يضيف التشكيل الناقص باستخدام راوي + برق قبل التدريب."
+          }
+        }
+      }
+    },
+    "After training, submit the voice for review and inclusion in the Voice Store. Requires the creator, English description, recording source, and license.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بعد التدريب، قدّم الصوت للمراجعة لإدراجه في متجر الأصوات. يتطلب ذلك المنشئ والوصف بالإنجليزية ومصدر التسجيلات والترخيص."
+          }
+        }
+      }
+    },
+    "Aligning Transcripts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مواءمة النصوص"
+          }
+        }
+      }
+    },
     "All": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "الكل"
+          }
+        }
+      }
+    },
+    "All Voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل الأصوات"
           }
         }
       }
@@ -661,6 +843,36 @@
         }
       }
     },
+    "An update is available for %@. It’s in Voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتوفر تحديث لـ%@ في الأصوات."
+          }
+        }
+      }
+    },
+    "Analyzing Pitch and Spectrum": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحليل الطبقة والطيف"
+          }
+        }
+      }
+    },
+    "Another Voice Is Training": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يجري تدريب صوت آخر"
+          }
+        }
+      }
+    },
     "Another voice named %@ is already on this device. Delete it first, or rename this voice.": {
       "localizations": {
         "ar": {
@@ -671,12 +883,62 @@
         }
       }
     },
+    "Another voice named “%@” is installed. Delete it or rename this voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوجد صوت آخر مثبّت باسم “%@”. احذفه أو غيّر اسم هذا الصوت."
+          }
+        }
+      }
+    },
+    "Arabic": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العربية"
+          }
+        }
+      }
+    },
+    "Arabic Description": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوصف بالعربية"
+          }
+        }
+      }
+    },
+    "Arabic Name": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاسم بالعربية"
+          }
+        }
+      }
+    },
     "Arabic and English": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "العربية والإنجليزية"
+          }
+        }
+      }
+    },
+    "Arabic and English creates one voice that reads both languages, from recordings that mix them.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُنشئ خيار العربية والإنجليزية صوتًا واحدًا يقرأ اللغتين، من تسجيلات تمزج بينهما."
           }
         }
       }
@@ -781,12 +1043,32 @@
         }
       }
     },
+    "Audio File": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملف الصوتي"
+          }
+        }
+      }
+    },
     "Automatic": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تلقائي"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السابق"
           }
         }
       }
@@ -841,6 +1123,16 @@
         }
       }
     },
+    "Building Unit Database": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بناء قاعدة الوحدات"
+          }
+        }
+      }
+    },
     "By Olga Yakovleva and contributors, with the English voice Bdl (CMU ARCTIC). LGPL. The WORLD vocoder is by Masanori Morise. BSD.": {
       "localizations": {
         "ar": {
@@ -871,6 +1163,16 @@
         }
       }
     },
+    "CC0 (Public Domain)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC0 (ملكية عامة)"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "ar": {
@@ -897,6 +1199,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "إلغاء التحديث"
+          }
+        }
+      }
+    },
+    "Change only for an unusually low or high voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تغيّره إلا لصوت منخفض أو مرتفع على نحو غير معتاد."
           }
         }
       }
@@ -941,12 +1253,52 @@
         }
       }
     },
+    "Checking Recordings": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ فحص التسجيلات"
+          }
+        }
+      }
+    },
+    "Checking Recordings…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ فحص التسجيلات…"
+          }
+        }
+      }
+    },
     "Checking Voices…": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ التحقق من الأصوات…"
+          }
+        }
+      }
+    },
+    "Choose": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار"
+          }
+        }
+      }
+    },
+    "Choose Another File…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار ملف آخر…"
           }
         }
       }
@@ -971,12 +1323,82 @@
         }
       }
     },
+    "Choose Files…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار ملفات…"
+          }
+        }
+      }
+    },
+    "Choose File…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار ملف…"
+          }
+        }
+      }
+    },
+    "Choose Folder…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار مجلد…"
+          }
+        }
+      }
+    },
     "Choose a Fasih voice, such as Aseel (Fasih).": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "اختر أحد أصوات فصيح، مثل أصيل (فصيح)."
+          }
+        }
+      }
+    },
+    "Choose a folder with recordings and transcripts.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر مجلدًا يحتوي على التسجيلات ونصوصها."
+          }
+        }
+      }
+    },
+    "Choose a folder, a zip file, or audio files with a transcript.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر مجلدًا أو ملفًا مضغوطًا أو ملفات صوتية مع ملف نصوصها."
+          }
+        }
+      }
+    },
+    "Choose a zip file, or audio files and a transcript.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر ملفًا مضغوطًا، أو ملفات صوتية مع ملف نصوصها."
+          }
+        }
+      }
+    },
+    "Choose the language of the recordings, the voice quality, and the speaker’s gender.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر لغة التسجيلات وجودة الصوت وجنس المتحدث."
           }
         }
       }
@@ -1051,12 +1473,52 @@
         }
       }
     },
+    "Common Licenses": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تراخيص شائعة"
+          }
+        }
+      }
+    },
     "Compact": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "مدمج"
+          }
+        }
+      }
+    },
+    "Compact voices are small and need at least 2 hours of recordings. Premium voices sound closest to the speaker, need at least 5 hours, and take about 20 MB per hour.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأصوات المدمجة صغيرة الحجم وتحتاج إلى ساعتين من التسجيلات على الأقل. أما الأصوات الممتازة فهي الأقرب إلى صوت المتحدث، وتحتاج إلى 5 ساعات على الأقل، ويبلغ حجمها نحو 20 ميغابايت لكل ساعة."
+          }
+        }
+      }
+    },
+    "Compact voices need at least 2 hours of recordings to sound clear.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتاج الأصوات المدمجة إلى ساعتين من التسجيلات على الأقل لتكون واضحة."
+          }
+        }
+      }
+    },
+    "Compressing Audio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضغط الصوت"
           }
         }
       }
@@ -1081,6 +1543,96 @@
         }
       }
     },
+    "Conversion canceled.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُلغي التحويل."
+          }
+        }
+      }
+    },
+    "Conversion complete. %@ of audio.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتمل التحويل. مدة الصوت %@."
+          }
+        }
+      }
+    },
+    "Convert": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحويل"
+          }
+        }
+      }
+    },
+    "Convert to Audio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التحويل إلى صوت"
+          }
+        }
+      }
+    },
+    "Convert to Audio…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التحويل إلى صوت…"
+          }
+        }
+      }
+    },
+    "Converting continues if you close this window.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستمر التحويل إذا أغلقت هذه النافذة."
+          }
+        }
+      }
+    },
+    "Converting continues if you leave this screen.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستمر التحويل إذا غادرت هذه الشاشة."
+          }
+        }
+      }
+    },
+    "Converting “%@”": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تحويل “%@”"
+          }
+        }
+      }
+    },
+    "Converting…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحويل…"
+          }
+        }
+      }
+    },
     "Copied": {
       "localizations": {
         "ar": {
@@ -1097,6 +1649,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "نسخ"
+          }
+        }
+      }
+    },
+    "Couldn’t Convert Text": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تحويل النص"
+          }
+        }
+      }
+    },
+    "Couldn’t Install Voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تثبيت الصوت"
+          }
+        }
+      }
+    },
+    "Couldn’t Learn": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر التعلّم"
+          }
+        }
+      }
+    },
+    "Couldn’t Open “%@”": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر فتح “%@”"
+          }
+        }
+      }
+    },
+    "Couldn’t Read Dictionary": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت قراءة القاموس"
+          }
+        }
+      }
+    },
+    "Couldn’t Save “%@”": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر حفظ “%@”"
+          }
+        }
+      }
+    },
+    "Couldn’t Start Training": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر بدء التدريب"
+          }
+        }
+      }
+    },
+    "Couldn’t Sync": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت المزامنة"
+          }
+        }
+      }
+    },
+    "Couldn’t create the sample. See the log for details.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر إنشاء العينة. راجع السجل لمعرفة التفاصيل."
+          }
+        }
+      }
+    },
+    "Couldn’t learn the network for “%@”.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تعلّم الشبكة لـ“%@”."
+          }
+        }
+      }
+    },
+    "Couldn’t read the recordings. %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت قراءة التسجيلات. %@"
+          }
+        }
+      }
+    },
+    "Create a Fasih voice from recordings of a single speaker. Training runs on this Mac and takes from a few minutes to about an hour.\n\nRequires recordings with transcripts, at least 2 hours for a compact voice or 5 hours for a premium voice, and free space of about six times their size.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنشئ صوتًا لفصيح من تسجيلات متحدث واحد. يجري التدريب على هذا الماك ويستغرق من بضع دقائق إلى نحو ساعة.\n\nيتطلب تسجيلات مع نصوصها، ساعتين على الأقل للصوت المدمج أو 5 ساعات للصوت الممتاز، ومساحة فارغة تبلغ نحو ستة أضعاف حجمها."
+          }
+        }
+      }
+    },
+    "Creator": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المنشئ"
           }
         }
       }
@@ -1323,12 +2005,32 @@
         }
       }
     },
+    "Delete from All Devices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحذف من جميع الأجهزة"
+          }
+        }
+      }
+    },
     "Delete “%@”?": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "هل تريد حذف \"%@\"؟"
+          }
+        }
+      }
+    },
+    "Deleted from all devices: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حُذف من جميع الأجهزة: %@"
           }
         }
       }
@@ -1373,6 +2075,16 @@
         }
       }
     },
+    "Details": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التفاصيل"
+          }
+        }
+      }
+    },
     "Developer": {
       "localizations": {
         "ar": {
@@ -1393,6 +2105,16 @@
         }
       }
     },
+    "Diacritization: Rawi + Barq": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التشكيل: راوي + برق"
+          }
+        }
+      }
+    },
     "Diacritize": {
       "localizations": {
         "ar": {
@@ -1403,12 +2125,32 @@
         }
       }
     },
+    "Diacritize Transcripts (Recommended)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تشكيل النصوص (مستحسن)"
+          }
+        }
+      }
+    },
     "Diacritized Text": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "النص المشكول"
+          }
+        }
+      }
+    },
+    "Diacritized Words: %lld%%": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكلمات المشكولة: %lld%%"
           }
         }
       }
@@ -1557,6 +2299,16 @@
         }
       }
     },
+    "Download the %@ language to train a voice in it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نزِّل اللغة %@ لتدريب صوت بها."
+          }
+        }
+      }
+    },
     "Download voices in Arabic and other languages.": {
       "localizations": {
         "ar": {
@@ -1593,6 +2345,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "ينزّل الصوت."
+          }
+        }
+      }
+    },
+    "Duration": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المدة"
+          }
+        }
+      }
+    },
+    "Duration: %@ hours": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المدة: %@ ساعة"
+          }
+        }
+      }
+    },
+    "Duration: About %@ hours": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المدة: نحو %@ ساعة"
+          }
+        }
+      }
+    },
+    "Duration: Unknown": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المدة: غير معروفة"
           }
         }
       }
@@ -1647,6 +2439,56 @@
         }
       }
     },
+    "Elapsed: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المنقضي: %@"
+          }
+        }
+      }
+    },
+    "English": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإنجليزية"
+          }
+        }
+      }
+    },
+    "English Description": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوصف بالإنجليزية"
+          }
+        }
+      }
+    },
+    "English: the CMU Pronouncing Dictionary (Carnegie Mellon University, BSD), American pronunciations from Wiktionary through WikiPron (CUNY-CL; Wiktionary text CC BY-SA), and eSpeak NG (GPL-3.0 or later). French: ipa-dict (open-dict-data, MIT), corrected and extended from Wiktionary and eSpeak NG.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإنجليزية: معجم CMU للنطق (جامعة كارنيغي ميلون، BSD)، والنطق الأمريكي من ويكاموس عبر WikiPron ‏(CUNY-CL؛ نصوص ويكاموس بترخيص CC BY-SA)، وeSpeak NG ‏(GPL-3.0 أو أحدث). الفرنسية: ipa-dict ‏(open-dict-data، MIT)، مصحَّحًا وموسَّعًا من ويكاموس وeSpeak NG."
+          }
+        }
+      }
+    },
+    "Enter the voice’s name and details. They appear in Voices when the voice is installed.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أدخل اسم الصوت وتفاصيله. تظهر في الأصوات عند تثبيته."
+          }
+        }
+      }
+    },
     "Entries match the word with or without diacritics, and with و ف ب ل ك attached, but never inside a longer word.": {
       "localizations": {
         "ar": {
@@ -1667,12 +2509,52 @@
         }
       }
     },
+    "Estimated Time: About %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوقت المقدَّر: نحو %@"
+          }
+        }
+      }
+    },
+    "Estimating time remaining…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تقدير الوقت المتبقي…"
+          }
+        }
+      }
+    },
     "Every voice is on this device. A voice you delete comes back here.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "جميع الأصوات موجودة على هذا الجهاز، وأي صوت تحذفه يعود إلى هنا."
+          }
+        }
+      }
+    },
+    "Expand Abbreviations": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة الاختصارات كاملة"
+          }
+        }
+      }
+    },
+    "Expand Honorifics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة صيغ الصلاة والترضّي كاملة"
           }
         }
       }
@@ -1687,12 +2569,32 @@
         }
       }
     },
+    "Failed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فشل"
+          }
+        }
+      }
+    },
     "Fasih": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "فصيح"
+          }
+        }
+      }
+    },
+    "Fasih Audio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صوت فصيح"
           }
         }
       }
@@ -1713,6 +2615,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "أصوات فصيح"
+          }
+        }
+      }
+    },
+    "Fasih can read with %@ in this app. You can change this in Voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكن لفصيح القراءة بـ%@ في هذا التطبيق. ويمكنك تغيير ذلك في الأصوات."
+          }
+        }
+      }
+    },
+    "Fasih can’t read this kind of file.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يستطيع فصيح قراءة هذا النوع من الملفات."
           }
         }
       }
@@ -1797,6 +2719,16 @@
         }
       }
     },
+    "Fasih’s language packs, made by Riad Assoum for Fasih with PlanetBlindTech. German pronunciations from ipa-dict (MIT) and WikiPron (CC BY-SA 4.0, from Wiktionary). Norwegian pronunciations from NB Uttale, the National Library of Norway’s pronunciation lexicon (Språkbanken, CC0). Turkish rules written for Fasih by Riad Assoum, from the standard descriptions of Turkish phonology.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حِزم اللغات في فصيح، أعدّها رياض أَسُّوم (Riad Assoum) لفصيح مع كوكب المكفوفين التقني. نطق الألمانية من ipa-dict ‏(MIT) وWikiPron ‏(CC BY-SA 4.0، من ويكاموس). نطق النرويجية من NB Uttale، معجم النطق لدى المكتبة الوطنية النرويجية (Språkbanken، CC0). قواعد التركية كتبها رياض أَسُّوم لفصيح استنادًا إلى الأوصاف المعيارية لأصوات اللغة التركية."
+          }
+        }
+      }
+    },
     "Fasih’s voices also work on the Lock Screen, even before you unlock your %@ for the first time after it restarts.": {
       "localizations": {
         "ar": {
@@ -1817,6 +2749,16 @@
         }
       }
     },
+    "File": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف"
+          }
+        }
+      }
+    },
     "Filter": {
       "localizations": {
         "ar": {
@@ -1827,12 +2769,58 @@
         }
       }
     },
+    "Finding Pitch Marks": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديد علامات الطبقة"
+          }
+        }
+      }
+    },
     "Finished in %@.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "اكتمل خلال %@."
+          }
+        }
+      }
+    },
+    "First Recording: %@ — %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "First Recording: %1$@ — %2$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أول تسجيل: %1$@ — %2$@"
+          }
+        }
+      }
+    },
+    "Format": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التنسيق"
+          }
+        }
+      }
+    },
+    "French": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفرنسية"
           }
         }
       }
@@ -1857,6 +2845,16 @@
         }
       }
     },
+    "German, Norwegian, and Turkish": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الألمانية والنرويجية والتركية"
+          }
+        }
+      }
+    },
     "Good to Know": {
       "localizations": {
         "ar": {
@@ -1877,6 +2875,16 @@
         }
       }
     },
+    "Highest Pitch: %lld Hz": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أعلى طبقة: %lld هرتز"
+          }
+        }
+      }
+    },
     "If Fasih’s voices don’t appear, open Fasih, wait a moment, then check again. Restarting your %@ also refreshes the list of voices.": {
       "localizations": {
         "ar": {
@@ -1893,6 +2901,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "إذا لم تظهر في إعدادات التعليق الصوتي بعد لحظات، فافتح فصيح مرة أخرى أو أعِد تشغيل %@."
+          }
+        }
+      }
+    },
+    "If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Sync is off by default, and Fasih’s developer can’t access this data.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إذا فعّلت “مزامنة الأصوات” في الإعدادات، تُحفظ الأصوات التي تضيفها في حسابك على iCloud لتتمكن أجهزتك الأخرى من تثبيتها. تُحفظ الأصوات التي تدرّبها أو تضيفها من ملف كاملةً، وتُحفظ الأصوات الأخرى بأسمائها فقط. المزامنة متوقفة افتراضيًا، ولا يستطيع مطوّر فصيح الوصول إلى هذه البيانات."
           }
         }
       }
@@ -2011,6 +3029,16 @@
         }
       }
     },
+    "Install Voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تثبيت الصوت"
+          }
+        }
+      }
+    },
     "Install a Voice from a File": {
       "localizations": {
         "ar": {
@@ -2081,6 +3109,26 @@
         }
       }
     },
+    "Invalid Name": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسم غير صالح"
+          }
+        }
+      }
+    },
+    "Invalid Pitch Range": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نطاق طبقة غير صالح"
+          }
+        }
+      }
+    },
     "It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.": {
       "localizations": {
         "ar": {
@@ -2091,12 +3139,62 @@
         }
       }
     },
+    "Its training files, voice pack, and sample will be deleted.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستُحذف ملفات تدريبه وحزمة الصوت والعينة."
+          }
+        }
+      }
+    },
+    "Its voice pack is kept. See the log for details.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حُفظت حزمة الصوت. راجع السجل لمعرفة التفاصيل."
+          }
+        }
+      }
+    },
+    "JSON file": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف JSON"
+          }
+        }
+      }
+    },
     "Keep Existing Diacritics": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "الإبقاء على التشكيل الموجود"
+          }
+        }
+      }
+    },
+    "Keep Mac Awake": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إبقاء الماك نشطًا"
+          }
+        }
+      }
+    },
+    "Language": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اللغة"
           }
         }
       }
@@ -2121,12 +3219,22 @@
         }
       }
     },
-    "Last updated: November 29, 2026": {
+    "Last updated: December 14, 2026": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "آخر تحديث: ٢٩ نوفمبر ٢٠٢٦"
+            "value": "آخر تحديث: ١٤ ديسمبر ٢٠٢٦"
+          }
+        }
+      }
+    },
+    "Latin Letters": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بحروف لاتينية"
           }
         }
       }
@@ -2137,6 +3245,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "يُقرأ النص اللاتيني كما هو مكتوب بالصوت الثانوي."
+          }
+        }
+      }
+    },
+    "Learned": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعلّم"
+          }
+        }
+      }
+    },
+    "Learning %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعلّم %@"
+          }
+        }
+      }
+    },
+    "Learning “%@”…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تعلّم “%@”…"
+          }
+        }
+      }
+    },
+    "Learning… %lld%%": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التعلّم… %lld%%"
           }
         }
       }
@@ -2157,6 +3305,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الترخيص: %@"
+          }
+        }
+      }
+    },
+    "License": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الترخيص"
           }
         }
       }
@@ -2201,12 +3359,62 @@
         }
       }
     },
+    "Log": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السجل"
+          }
+        }
+      }
+    },
     "Low": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "منخفض"
+          }
+        }
+      }
+    },
+    "Lowest Pitch: %lld Hz": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أدنى طبقة: %lld هرتز"
+          }
+        }
+      }
+    },
+    "M4A (AAC)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "M4A (AAC)"
+          }
+        }
+      }
+    },
+    "M4A sounds better than MP3 at the same size and plays on Apple devices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جودة M4A أعلى من MP3 بالحجم نفسه، ويعمل على أجهزة Apple."
+          }
+        }
+      }
+    },
+    "MP3 plays on almost any device.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعمل MP3 على أي جهاز تقريبًا."
           }
         }
       }
@@ -2241,6 +3449,36 @@
         }
       }
     },
+    "Match Numbers to Nouns": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مطابقة العدد للمعدود"
+          }
+        }
+      }
+    },
+    "Measuring Recordings": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قياس التسجيلات"
+          }
+        }
+      }
+    },
+    "Missing Details": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تفاصيل ناقصة"
+          }
+        }
+      }
+    },
     "Mixed Arabic and Latin Text": {
       "localizations": {
         "ar": {
@@ -2271,12 +3509,42 @@
         }
       }
     },
+    "My Recordings (CC BY 4.0)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسجيلاتي (CC BY 4.0)"
+          }
+        }
+      }
+    },
     "Name": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "الاسم"
+          }
+        }
+      }
+    },
+    "Name in Use": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاسم مستخدم"
+          }
+        }
+      }
+    },
+    "Name: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاسم: %@"
           }
         }
       }
@@ -2321,6 +3589,16 @@
         }
       }
     },
+    "Next": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التالي"
+          }
+        }
+      }
+    },
     "No Entries": {
       "localizations": {
         "ar": {
@@ -2331,12 +3609,62 @@
         }
       }
     },
+    "No Improvement": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تحسّن"
+          }
+        }
+      }
+    },
+    "No Recordings": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد تسجيلات"
+          }
+        }
+      }
+    },
     "No Voices": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "لا توجد أصوات"
+          }
+        }
+      }
+    },
+    "No internet connection.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد اتصال بالإنترنت."
+          }
+        }
+      }
+    },
+    "No premium voices are installed.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد أصوات ممتازة مثبّتة."
+          }
+        }
+      }
+    },
+    "No transcripts found. Add the transcript file, such as metadata.csv, or its folder.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُعثر على نصوص. أضف ملف النصوص، مثل metadata.csv، أو المجلد الذي يحتويه."
           }
         }
       }
@@ -2357,6 +3685,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "لم يُعثر على صوت في هذا الملف (لا يحتوي على voice.info)."
+          }
+        }
+      }
+    },
+    "Not Learned": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتعلّم"
+          }
+        }
+      }
+    },
+    "Not Now": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ليس الآن"
+          }
+        }
+      }
+    },
+    "Not Signed In to iCloud": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم تسجيل الدخول إلى iCloud"
+          }
+        }
+      }
+    },
+    "Not Started": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يبدأ"
+          }
+        }
+      }
+    },
+    "Numbers and Abbreviations": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأعداد والاختصارات"
           }
         }
       }
@@ -2401,6 +3779,16 @@
         }
       }
     },
+    "Off": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوقفة"
+          }
+        }
+      }
+    },
     "On Your Device": {
       "localizations": {
         "ar": {
@@ -2421,12 +3809,32 @@
         }
       }
     },
+    "Open": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح"
+          }
+        }
+      }
+    },
     "Open Accessibility Settings": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "فتح إعدادات تسهيلات الاستخدام"
+          }
+        }
+      }
+    },
+    "Open GitHub": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح GitHub"
           }
         }
       }
@@ -2501,6 +3909,26 @@
         }
       }
     },
+    "Opus makes the smallest files, but some players can’t play it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ينتج Opus أصغر الملفات، لكن بعض المشغلات لا تدعمه."
+          }
+        }
+      }
+    },
+    "Packaging Voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حزم الصوت"
+          }
+        }
+      }
+    },
     "Paste": {
       "localizations": {
         "ar": {
@@ -2517,6 +3945,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الوقف في نهاية الجملة"
+          }
+        }
+      }
+    },
+    "Personal Use Only": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "للاستخدام الشخصي فقط"
           }
         }
       }
@@ -2631,6 +4069,16 @@
         }
       }
     },
+    "Premium voices need at least 5 hours of recordings to sound clear.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتاج الأصوات الممتازة إلى 5 ساعات من التسجيلات على الأقل لتكون واضحة."
+          }
+        }
+      }
+    },
     "Preparing %@…": {
       "localizations": {
         "ar": {
@@ -2705,6 +4153,26 @@
         }
       }
     },
+    "Preparing Recordings": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تجهيز التسجيلات"
+          }
+        }
+      }
+    },
+    "Preparing Transcripts…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تجهيز النصوص…"
+          }
+        }
+      }
+    },
     "Preparing Voices…": {
       "localizations": {
         "ar": {
@@ -2745,6 +4213,16 @@
         }
       }
     },
+    "Progress is saved. You can resume later.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُحفظ التقدم، ويمكنك الاستئناف لاحقًا."
+          }
+        }
+      }
+    },
     "Pronunciation": {
       "localizations": {
         "ar": {
@@ -2761,6 +4239,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "قاموس النطق"
+          }
+        }
+      }
+    },
+    "Pronunciation Lexicons": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معاجم النطق"
+          }
+        }
+      }
+    },
+    "Proofreading": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تدقيق التشكيل"
+          }
+        }
+      }
+    },
+    "Quality": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الجودة"
           }
         }
       }
@@ -2845,12 +4353,52 @@
         }
       }
     },
+    "Read Codes Digit by Digit": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة الرموز رقمًا رقمًا"
+          }
+        }
+      }
+    },
+    "Read Dates as Words": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة التواريخ بالكلمات"
+          }
+        }
+      }
+    },
     "Read Emoji and Symbols": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "قراءة الرموز التعبيرية والرموز"
+          }
+        }
+      }
+    },
+    "Read Prices with Currency": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة الأسعار مع العملة"
+          }
+        }
+      }
+    },
+    "Read Times as Words": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة الأوقات بالكلمات"
           }
         }
       }
@@ -2865,12 +4413,114 @@
         }
       }
     },
+    "Reading Transcripts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة النصوص"
+          }
+        }
+      }
+    },
     "Reading the File…": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ قراءة الملف…"
+          }
+        }
+      }
+    },
+    "Reading “%@”…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ قراءة “%@”…"
+          }
+        }
+      }
+    },
+    "Ready": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جاهز"
+          }
+        }
+      }
+    },
+    "Recording Source": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مصدر التسجيلات"
+          }
+        }
+      }
+    },
+    "Recordings": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التسجيلات"
+          }
+        }
+      }
+    },
+    "Recordings: %lld": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التسجيلات: %lld"
+          }
+        }
+      }
+    },
+    "Recordings: %lld (%@ hours)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Recordings: %1$lld (%2$@ hours)"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التسجيلات: %1$lld (%2$@ ساعة)"
+          }
+        }
+      }
+    },
+    "Recordings: %lld (%@ hours), %lld skipped": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Recordings: %1$lld (%2$@ hours), %3$lld skipped"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التسجيلات: %1$lld (%2$@ ساعة)، المستبعَد: %3$lld"
+          }
+        }
+      }
+    },
+    "Recordings: %lld (duration unknown)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التسجيلات: %lld (المدة غير معروفة)"
           }
         }
       }
@@ -2891,6 +4541,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "يقلّل صوت النَّفَس عند نطق ق وط وش، وقد يبدو الصوت مكتومًا قليلًا."
+          }
+        }
+      }
+    },
+    "Refining Duration and Pitch": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحسين المدة والطبقة"
+          }
+        }
+      }
+    },
+    "Remove from This Device": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة من هذا الجهاز"
+          }
+        }
+      }
+    },
+    "Removing Unused Units": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف الوحدات غير المستخدمة"
           }
         }
       }
@@ -2955,12 +4635,72 @@
         }
       }
     },
+    "Resume": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استئناف"
+          }
+        }
+      }
+    },
+    "Resume to try again. See the log for details.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استأنف للمحاولة مرة أخرى. راجع السجل لمعرفة التفاصيل."
+          }
+        }
+      }
+    },
+    "Review": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المراجعة"
+          }
+        }
+      }
+    },
+    "Review the details, then start training. You can stop at any time and resume later.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "راجع التفاصيل ثم ابدأ التدريب. يمكنك الإيقاف في أي وقت والاستئناف لاحقًا."
+          }
+        }
+      }
+    },
+    "Sample Sentence": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جملة العينة"
+          }
+        }
+      }
+    },
     "Sample Text": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "نصوص للتجربة"
+          }
+        }
+      }
+    },
+    "Sample: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العينة: %@"
           }
         }
       }
@@ -3123,12 +4863,32 @@
         }
       }
     },
+    "Saved": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم الحفظ"
+          }
+        }
+      }
+    },
     "Save…": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "حفظ…"
+          }
+        }
+      }
+    },
+    "Scan Results": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نتائج الفحص"
           }
         }
       }
@@ -3223,6 +4983,16 @@
         }
       }
     },
+    "Sets the pitch range used to analyze the recordings.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحدد نطاق الطبقة المستخدم في تحليل التسجيلات."
+          }
+        }
+      }
+    },
     "Settings": {
       "localizations": {
         "ar": {
@@ -3253,6 +5023,16 @@
         }
       }
     },
+    "Share…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة…"
+          }
+        }
+      }
+    },
     "Sharpening": {
       "localizations": {
         "ar": {
@@ -3269,6 +5049,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "عرض كل الأصوات"
+          }
+        }
+      }
+    },
+    "Show Log": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض السجل"
+          }
+        }
+      }
+    },
+    "Show in Finder": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإظهار في Finder"
           }
         }
       }
@@ -3293,6 +5093,42 @@
         }
       }
     },
+    "Skipped, No Recording: %lld lines": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستبعَد لعدم وجود تسجيل: %lld سطر"
+          }
+        }
+      }
+    },
+    "Skipped, No Transcript: %lld, such as %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Skipped, No Transcript: %1$lld, such as %2$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستبعَد لعدم وجود نص: %1$lld، مثل %2$@"
+          }
+        }
+      }
+    },
+    "Some transcripts contain Latin letters. For a voice that also reads English, choose Arabic and English.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتوي بعض النصوص على حروف لاتينية. لصوت يقرأ الإنجليزية أيضًا، اختر العربية والإنجليزية."
+          }
+        }
+      }
+    },
     "Sort By": {
       "localizations": {
         "ar": {
@@ -3313,6 +5149,16 @@
         }
       }
     },
+    "Source": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المصدر"
+          }
+        }
+      }
+    },
     "Source of the recordings: %@": {
       "localizations": {
         "ar": {
@@ -3329,6 +5175,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "نطق"
+          }
+        }
+      }
+    },
+    "Speaker": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المتحدث"
+          }
+        }
+      }
+    },
+    "Speaker: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المتحدث: %@"
           }
         }
       }
@@ -3393,6 +5259,78 @@
         }
       }
     },
+    "Stage %lld of %lld: %@%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Stage %1$lld of %2$lld: %3$@%4$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المرحلة %1$lld من %2$lld: %3$@%4$@"
+          }
+        }
+      }
+    },
+    "Start Training": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بدء التدريب"
+          }
+        }
+      }
+    },
+    "Starting": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البدء"
+          }
+        }
+      }
+    },
+    "Starting…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ البدء…"
+          }
+        }
+      }
+    },
+    "Status": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحالة"
+          }
+        }
+      }
+    },
+    "Step %lld of 6: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Step %1$lld of 6: %2$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخطوة %1$lld من 6: %2$@"
+          }
+        }
+      }
+    },
     "Step %lld: %@": {
       "localizations": {
         "ar": {
@@ -3433,12 +5371,68 @@
         }
       }
     },
+    "Stop Training": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف التدريب"
+          }
+        }
+      }
+    },
+    "Stop Training?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف التدريب؟"
+          }
+        }
+      }
+    },
+    "Stopped": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوقف"
+          }
+        }
+      }
+    },
+    "Stopped at stage %lld of %lld, %lld%% complete.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Stopped at stage %1$lld of %2$lld, %3$lld%% complete."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توقف عند المرحلة %1$lld من %2$lld، واكتمل %3$lld%%."
+          }
+        }
+      }
+    },
     "Stopped. The text diacritized so far is in the result.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تم الإيقاف. النص الذي شُكِّل حتى الآن موجود في النتيجة."
+          }
+        }
+      }
+    },
+    "Stopping…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ الإيقاف…"
           }
         }
       }
@@ -3459,6 +5453,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "يوقف العينة."
+          }
+        }
+      }
+    },
+    "Storage Used": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المساحة المستخدمة"
+          }
+        }
+      }
+    },
+    "Submission: Official Voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التقديم: صوت رسمي"
+          }
+        }
+      }
+    },
+    "Submit as Official Voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التقديم كصوت رسمي"
+          }
+        }
+      }
+    },
+    "Submit “%@”?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تقديم “%@”؟"
+          }
+        }
+      }
+    },
+    "Submit…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تقديم…"
+          }
+        }
+      }
+    },
+    "Summary": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملخص"
+          }
+        }
+      }
+    },
+    "Sync Voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مزامنة الأصوات"
+          }
+        }
+      }
+    },
+    "Syncing…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ المزامنة…"
           }
         }
       }
@@ -3543,12 +5617,52 @@
         }
       }
     },
+    "Text, Word, OpenDocument, RTF, EPUB, FictionBook, HTML, Markdown and PDF files.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملفات النص وWord وOpenDocument وRTF وEPUB وFictionBook وHTML وMarkdown وPDF."
+          }
+        }
+      }
+    },
+    "The %@ language isn’t available. Check your internet connection and try again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اللغة %@ غير متاحة. تحقّق من اتصالك بالإنترنت ثم أعد المحاولة."
+          }
+        }
+      }
+    },
     "The File Couldn’t Be Opened": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تعذّر فتح الملف"
+          }
+        }
+      }
+    },
+    "The MP3 encoder of Convert to Audio, by Gabriel Bouvigne, Pete Everett, Romain Beauxis and contributors. LGPL.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مرمِّز MP3 في التحويل إلى صوت، من تطوير Gabriel Bouvigne وPete Everett وRomain Beauxis ومساهمين آخرين. LGPL."
+          }
+        }
+      }
+    },
+    "The PDF is protected with a password.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف PDF محمي بكلمة سر."
           }
         }
       }
@@ -3603,6 +5717,16 @@
         }
       }
     },
+    "The audio couldn’t be encoded. Choose another format and try again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر ترميز الصوت. اختر تنسيقًا آخر وأعد المحاولة."
+          }
+        }
+      }
+    },
     "The default pronunciation dictionary, the names of emoji and symbols, text cleanup and the audio filter design (rhvoice-arabic, GPL-3.0), the voices Zayd, Reem, Aisha and Aseel, and the Aseel and Leen datasets they published for BayanTTS.": {
       "localizations": {
         "ar": {
@@ -3613,12 +5737,32 @@
         }
       }
     },
+    "The dictionary file is damaged. A copy of it is kept the next time you change the dictionary.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف القاموس تالف. ستُحفظ نسخة منه عند تغييرك القاموس في المرة القادمة."
+          }
+        }
+      }
+    },
     "The dictionary has no entries to export.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "لا توجد في القاموس مدخلات لتصديرها."
+          }
+        }
+      }
+    },
+    "The download didn’t finish. Try again later.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يكتمل التنزيل. حاول مرة أخرى لاحقًا."
           }
         }
       }
@@ -3643,6 +5787,16 @@
         }
       }
     },
+    "The file contains items that aren’t part of a voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحتوي الملف على عناصر ليست جزءًا من صوت."
+          }
+        }
+      }
+    },
     "The file does not contain any dictionary entries.": {
       "localizations": {
         "ar": {
@@ -3653,12 +5807,62 @@
         }
       }
     },
+    "The file has no text to read. A scanned document contains only images.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يحتوي الملف على نص للقراءة. المستند الممسوح ضوئيًا يحتوي على صور فقط."
+          }
+        }
+      }
+    },
+    "The file is damaged or isn’t in the format its name suggests.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملف تالف أو ليس بالتنسيق الذي يدل عليه اسمه."
+          }
+        }
+      }
+    },
+    "The file is damaged. Try downloading it again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملف تالف. حاول تنزيله مرة أخرى."
+          }
+        }
+      }
+    },
     "The list of voices couldn’t be updated. Check your internet connection. The voices known to this version of Fasih are shown.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تعذّر تحديث قائمة الأصوات. تحقق من اتصالك بالإنترنت. تُعرض الأصوات المعروفة لهذا الإصدار من فصيح."
+          }
+        }
+      }
+    },
+    "The lowest pitch must be lower than the highest.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يجب أن تكون أدنى طبقة أقل من أعلى طبقة."
+          }
+        }
+      }
+    },
+    "The name is used for the voice’s files. Diacritize the Arabic name so the sample pronounces it correctly.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُستخدم الاسم لملفات الصوت. شكّل الاسم العربي لتنطقه العينة نطقًا صحيحًا."
           }
         }
       }
@@ -3683,12 +5887,42 @@
         }
       }
     },
+    "The server didn’t respond. Try again later.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يستجب الخادم. حاول مرة أخرى لاحقًا."
+          }
+        }
+      }
+    },
     "The server returned error %lld. Try again later.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "أعاد الخادم الخطأ %lld. حاول مرة أخرى لاحقًا."
+          }
+        }
+      }
+    },
+    "The text has nothing that can be read aloud.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يحتوي النص على ما يمكن قراءته بصوت عالٍ."
+          }
+        }
+      }
+    },
+    "The transcripts are in Arabic, but %@ is selected.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النصوص بالعربية، لكن اللغة المحددة هي %@."
           }
         }
       }
@@ -3703,12 +5937,62 @@
         }
       }
     },
+    "The voice couldn’t be loaded. Try again, or choose another voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تحميل الصوت. أعد المحاولة أو اختر صوتًا آخر."
+          }
+        }
+      }
+    },
     "The voice is installed on this device.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "سيُثبَّت الصوت على هذا الجهاز."
+          }
+        }
+      }
+    },
+    "The voice pack is larger than 25 MB. Upload it to a file-sharing service and include the link instead.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حجم حزمة الصوت أكبر من 25 ميغابايت. ارفعها إلى خدمة لمشاركة الملفات وأضف رابطها بدلًا منها."
+          }
+        }
+      }
+    },
+    "The voice reads this sentence to introduce itself.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يقرأ الصوت هذه الجملة ليعرّف بنفسه."
+          }
+        }
+      }
+    },
+    "The voice stopped responding. Try again, or choose another voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توقف الصوت عن الاستجابة. أعد المحاولة أو اختر صوتًا آخر."
+          }
+        }
+      }
+    },
+    "The voice was built, but it makes no sound.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بُني الصوت، لكنه لا يُصدر أي صوت."
           }
         }
       }
@@ -3743,6 +6027,26 @@
         }
       }
     },
+    "There isn’t enough storage space.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد مساحة تخزين كافية."
+          }
+        }
+      }
+    },
+    "There isn’t enough storage.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد مساحة تخزين كافية."
+          }
+        }
+      }
+    },
     "These requests contain no personal information. The servers that host these files may keep standard connection logs, such as IP addresses, under their own privacy policies.": {
       "localizations": {
         "ar": {
@@ -3753,12 +6057,32 @@
         }
       }
     },
+    "These settings apply only to converted audio.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنطبق هذه الإعدادات على الصوت المحوَّل فقط."
+          }
+        }
+      }
+    },
     "These settings apply only to speech in Fasih. VoiceOver uses its own speaking rate, pitch and volume.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تُطبَّق هذه الإعدادات على النطق في فصيح فقط، إذ يستخدم التعليق الصوتي سرعة الكلام وحدة الصوت ومستواه الخاصة به."
+          }
+        }
+      }
+    },
+    "These voices are in iCloud. Remove them from this device only, or delete them from all your devices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذه الأصوات موجودة في iCloud. أزلها من هذا الجهاز فقط، أو احذفها من جميع أجهزتك."
           }
         }
       }
@@ -3783,6 +6107,16 @@
         }
       }
     },
+    "This voice is in iCloud. Remove it from this device only, or delete it from all your devices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا الصوت موجود في iCloud. أزله من هذا الجهاز فقط، أو احذفه من جميع أجهزتك."
+          }
+        }
+      }
+    },
     "This voice is incomplete: it has neither a voice model nor recordings.": {
       "localizations": {
         "ar": {
@@ -3803,12 +6137,132 @@
         }
       }
     },
+    "To submit this voice, enter: %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لتقديم هذا الصوت، أدخل: %@."
+          }
+        }
+      }
+    },
     "To use Fasih with VoiceOver, choose a Fasih voice in the VoiceOver settings on this %@.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "لاستخدام فصيح مع التعليق الصوتي، اختر أحد أصوات فصيح في إعدادات التعليق الصوتي على %@."
+          }
+        }
+      }
+    },
+    "Train New Voice…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تدريب صوت جديد…"
+          }
+        }
+      }
+    },
+    "Training": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التدريب"
+          }
+        }
+      }
+    },
+    "Training Models": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تدريب النماذج"
+          }
+        }
+      }
+    },
+    "Training Models, Pass 1": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تدريب النماذج، الجولة الأولى"
+          }
+        }
+      }
+    },
+    "Training Models, Pass 2": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تدريب النماذج، الجولة الثانية"
+          }
+        }
+      }
+    },
+    "Training continues while you use Fasih. Each stage is announced as it starts.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستمر التدريب أثناء استخدامك فصيح، ويُعلَن عن كل مرحلة عند بدئها."
+          }
+        }
+      }
+    },
+    "Training failed for “%@”.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فشل تدريب “%@”."
+          }
+        }
+      }
+    },
+    "Training failed. %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فشل التدريب. %@"
+          }
+        }
+      }
+    },
+    "Training started": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بدأ التدريب"
+          }
+        }
+      }
+    },
+    "Training, %lld%%": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قيد التدريب، %lld%%"
+          }
+        }
+      }
+    },
+    "Transcripts can be a table such as metadata.csv, a JSON file, a text file for each recording, or a list of sentences for numbered recordings. Audio can be WAV, FLAC, MP3, M4A, AIFF, or CAF. Recordings longer than 40 seconds are skipped.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكن أن تكون النصوص جدولًا مثل metadata.csv، أو ملف JSON، أو ملفًا نصيًا لكل تسجيل، أو قائمة جمل لتسجيلات مرقّمة. ويمكن أن يكون الصوت بصيغة WAV أو FLAC أو MP3 أو M4A أو AIFF أو CAF. تُستبعد التسجيلات التي تزيد مدتها على 40 ثانية."
           }
         }
       }
@@ -3863,12 +6317,52 @@
         }
       }
     },
+    "Turn off an option to hear that kind of text as written. Add Hijri Date reads the Hijri date after each date.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عند إيقاف أحد الخيارات، يُقرأ ذلك النوع من النص كما هو مكتوب. ويضيف «إضافة التاريخ الهجري» التاريخ الهجري بعد كل تاريخ."
+          }
+        }
+      }
+    },
     "Turn on Detect Languages.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "شغِّل اكتشاف اللغات."
+          }
+        }
+      }
+    },
+    "Unavailable while a Fasih %@ voice is installed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير متاح ما دام صوت %@ من فصيح مثبّتًا"
+          }
+        }
+      }
+    },
+    "Unpacking": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فك الضغط"
+          }
+        }
+      }
+    },
+    "Up to Date": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "محدَّثة"
           }
         }
       }
@@ -3913,12 +6407,32 @@
         }
       }
     },
+    "Updates are available for %lld voices. They’re in Voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تتوفر تحديثات لـ%lld أصوات في الأصوات."
+          }
+        }
+      }
+    },
     "Updating…": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ التحديث…"
+          }
+        }
+      }
+    },
+    "Use 2 to 31 Latin letters, digits, spaces, or hyphens.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم من 2 إلى 31 حرفًا لاتينيًا أو رقمًا أو مسافة أو شرطة."
           }
         }
       }
@@ -3953,12 +6467,32 @@
         }
       }
     },
+    "Use Voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام الصوت"
+          }
+        }
+      }
+    },
     "Use in This App": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "استخدام في هذا التطبيق"
+          }
+        }
+      }
+    },
+    "Use “%@”?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام “%@”؟"
           }
         }
       }
@@ -4013,6 +6547,42 @@
         }
       }
     },
+    "Voice Installed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تثبيت الصوت"
+          }
+        }
+      }
+    },
+    "Voice Networks": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شبكات الأصوات"
+          }
+        }
+      }
+    },
+    "Voice Pack: %@ (%@ MB)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Voice Pack: %1$@ (%2$@ MB)"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حزمة الصوت: %1$@ (%2$@ ميغابايت)"
+          }
+        }
+      }
+    },
     "Voice Quality": {
       "localizations": {
         "ar": {
@@ -4029,6 +6599,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "متجر الأصوات"
+          }
+        }
+      }
+    },
+    "Voice Training": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تدريب الأصوات"
           }
         }
       }
@@ -4103,6 +6683,16 @@
         }
       }
     },
+    "Voices you add are installed on your other devices when Fasih opens. Voices you train or add from a file are stored in iCloud; others download from their source.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُثبَّت الأصوات التي تضيفها على أجهزتك الأخرى عند فتح فصيح. تُحفظ الأصوات التي تدرّبها أو تضيفها من ملف في iCloud، وتُنزَّل الأصوات الأخرى من مصدرها."
+          }
+        }
+      }
+    },
     "Voices you download are available to VoiceOver right away.": {
       "localizations": {
         "ar": {
@@ -4129,6 +6719,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "مستوى الصوت"
+          }
+        }
+      }
+    },
+    "WAV isn’t compressed.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WAV غير مضغوط."
+          }
+        }
+      }
+    },
+    "Wait for it to finish, or stop it, then resume this voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتظر حتى ينتهي أو أوقفه، ثم استأنف هذا الصوت."
+          }
+        }
+      }
+    },
+    "Wait until the check finishes.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتظر حتى ينتهي الفحص."
           }
         }
       }
@@ -4173,12 +6793,12 @@
         }
       }
     },
-    "When Full Case Endings is on, every case ending is pronounced, as in classical Arabic.": {
+    "When Full Case Endings is on, every case ending is pronounced, as in classical Arabic. Proofreading reads diacritics exactly as written.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "عند تشغيل «الإعراب الكامل»، تُنطق علامات الإعراب كلها كما في القراءة الفصحى المتأنية."
+            "value": "عند تشغيل «الإعراب الكامل»، تُنطق علامات الإعراب كلها كما في القراءة الفصحى المتأنية. ويقرأ «تدقيق التشكيل» الحركات كما كُتبت تمامًا."
           }
         }
       }
@@ -4193,6 +6813,22 @@
         }
       }
     },
+    "With Transcripts: %lld (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "With Transcripts: %1$lld (%2$@)"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مع النصوص: %1$lld (%2$@)"
+          }
+        }
+      }
+    },
     "Word or Phrase": {
       "localizations": {
         "ar": {
@@ -4203,12 +6839,32 @@
         }
       }
     },
+    "Words": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكلمات"
+          }
+        }
+      }
+    },
     "Words in your pronunciation dictionary are pronounced your way wherever Fasih speaks.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تُنطق الكلمات الموجودة في قاموس النطق بطريقتك أينما تحدّث فصيح."
+          }
+        }
+      }
+    },
+    "Writing Voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كتابة الصوت"
           }
         }
       }
@@ -4283,12 +6939,122 @@
         }
       }
     },
+    "about %@ remaining": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متبقٍّ نحو %@"
+          }
+        }
+      }
+    },
+    "iCloud": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud"
+          }
+        }
+      }
+    },
+    "less than a minute remaining": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متبقٍّ أقل من دقيقة"
+          }
+        }
+      }
+    },
+    "sentence list": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قائمة جمل"
+          }
+        }
+      }
+    },
+    "table": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جدول"
+          }
+        }
+      }
+    },
+    "text file per recording": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف نصي لكل تسجيل"
+          }
+        }
+      }
+    },
     "used in this app": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "مستخدم في هذا التطبيق"
+          }
+        }
+      }
+    },
+    "“%@” doesn’t improve with a network.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يتحسّن “%@” بالشبكة."
+          }
+        }
+      }
+    },
+    "“%@” is now available in Voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصبح “%@” متاحًا في الأصوات."
+          }
+        }
+      }
+    },
+    "“%@” is ready to convert.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” جاهز للتحويل."
+          }
+        }
+      }
+    },
+    "“%@” is ready with its network.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصبح “%@” جاهزًا بشبكته."
+          }
+        }
+      }
+    },
+    "“%@” is ready.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” جاهز."
           }
         }
       }

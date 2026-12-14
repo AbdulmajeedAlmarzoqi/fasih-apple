@@ -1,0 +1,40 @@
+--- a/src/core/hts_vocoder_wrapper.cpp	2026-12-11 01:02:06
++++ b/src/core/hts_vocoder_wrapper.cpp	2026-12-11 01:02:06
+@@ -25,6 +25,15 @@
+ #include <cstdlib>
+ #include <cstdio>
+ 
++// fasih-apple: a callback of the calling thread that gets every generated spectrum frame (fasih_mgc_capture)
++static thread_local void (*fasih_apple_mgc_sink)(const float*,unsigned int,void*)=nullptr;
++static thread_local void* fasih_apple_mgc_sink_user=nullptr;
++extern "C" void fasih_mgc_capture(void (*sink)(const float* frame,unsigned int count,void* user),void* user)
++{
++  fasih_apple_mgc_sink=sink;
++  fasih_apple_mgc_sink_user=user;
++}
++
+ namespace RHVoice
+ {
+   hts_vocoder_wrapper::hts_vocoder_wrapper()
+@@ -97,6 +106,9 @@
+       }
+     ms_filter();
+     static FILE* dump=std::getenv("RHVOICE_DUMP_MGC")?std::fopen(std::getenv("RHVOICE_DUMP_MGC"), "ab"):nullptr;
++    // fasih-apple: the same frames to a callback of the calling thread (the voice trainer's spectral filter), as
++    // an app cannot point a whole process's synthesis at a file
++    void (*const sink)(const float*,unsigned int,void*)=fasih_apple_mgc_sink;
+     for(auto j=i; j<m; ++j)
+       {
+         frame_t f;
+@@ -110,6 +122,11 @@
+           {
+             std::vector<float> fv(f.spec.begin(), f.spec.end());
+             std::fwrite(fv.data(), sizeof(float), fv.size(), dump);
++          }
++        if(sink)
++          {
++            std::vector<float> fv(f.spec.begin(), f.spec.end());
++            sink(fv.data(), (unsigned int)fv.size(), fasih_apple_mgc_sink_user);
+           }
+         f.lf0=HTS_NODATA;
+         if(HTS_PStreamSet_get_msd_flag(pss, 1, j) == TRUE)

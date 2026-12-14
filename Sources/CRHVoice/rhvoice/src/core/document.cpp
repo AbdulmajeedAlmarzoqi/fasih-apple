@@ -461,7 +461,20 @@ namespace RHVoice
             else
               pos=sentence_position_final;
           }
-        u=it->create_utterance(pos);
+        // Fasih: a sentence the language cannot read at all (only punctuation, as in a message starting with ":" or
+        // "...", or no word it can pronounce) is left out, with its marks still reported; it used to end the whole
+        // message, so every sentence after it was lost too
+        try
+          {
+            u=it->create_utterance(pos);
+          }
+        catch(const std::exception&)
+          {
+            u.reset();
+            if(!it->notify_client())
+              return;
+            continue;
+          }
         if((u.get()!=0)&&(u->has_voice()))
           if(!(u->get_voice().synthesize(*u,get_owner())))
             return;

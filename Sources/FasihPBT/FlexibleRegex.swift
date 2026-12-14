@@ -47,9 +47,9 @@ public struct FlexibleRegex: @unchecked Sendable {
         return true
     }
 
-    /// `build_flexible_regex(orig)`: nil where the Python returns None.
-    public init?(_ orig: String) {
-        guard let p = FlexibleRegex.build(orig) else { return nil }
+    /// `build_flexible_regex(orig, caps_exact)`: nil where the Python returns None.
+    public init?(_ orig: String, capsExact: Bool = false) {
+        guard let p = FlexibleRegex.build(orig, capsExact: capsExact) else { return nil }
         self = p
     }
 
@@ -63,10 +63,32 @@ public struct FlexibleRegex: @unchecked Sendable {
     }
 
     static let leadArabic = "(?<!" + arAnyPreceding + ")"
-    static let leadLatin = "(?<![a-zA-Z0-9_])"
+    /// 2.2: not inside a word joined by an apostrophe either (the "ai" of j'ai, the "s" of it's), nor next to an
+    /// accented letter (as the Python writes it: a raw string, so the escapes are in the pattern's text).
+    static let leadLatin = #"(?<![a-zA-Z0-9_\u00C0-\u024F'\u2019])"#
+    static let tailLatin = #"(?![a-zA-Z0-9_\u00C0-\u024F]|['\u2019][a-zA-Z])"#
 
-    /// The pattern parts of `build_flexible_regex`, without compiling.
-    static func parts(_ orig: String) -> (python: String, icu: String, ignoreCase: Bool, required: [[UInt32]])? {
+    /// The scalars of `[a-zA-Z0-9_\u00C0-\u024F]`, and with `'` and `’`, as Python matches them without and with
+    /// IGNORECASE (which adds ɓ, ẞ, the Kelvin sign and the like: every character whose lowercase is one of theirs).
+    static let latinWord: [UInt32] = Array(0x30...0x39) + Array(0x41...0x5A) + [0x5F] + Array(0x61...0x7A) + Array(0xC0...0x24F)
+    static let latinWordApostrophe: [UInt32] = latinWord + [0x27, 0x2019]
+    static func ignoringCase(_ cls: [UInt32]) -> [UInt32] {
+        var out = Set<UInt32>()
+        for v in cls {
+            guard let c = Unicode.Scalar(v) else { continue }
+            out.formUnion(PyCase.matchingScalars(c))
+        }
+        return out.sorted()
+    }
+    static let latinWordIgnoreCase = ignoringCase(latinWord)
+    static let latinWordApostropheIgnoreCase = ignoringCase(latinWordApostrophe)
+    static let asciiLetters: [UInt32] = Array(0x41...0x5A) + Array(0x61...0x7A)
+    static let asciiLettersIgnoreCase = ignoringCase(asciiLetters)
+
+    /// The pattern parts of `build_flexible_regex(orig, caps_exact)`, without compiling. `capsExact` (2.2, the default
+    /// rules): an entry written in capitals (AI, HA, APK) is an abbreviation and matches capitals only, so the words ai
+    /// (French j'ai), ha and la are read as words.
+    static func parts(_ orig: String, capsExact: Bool = false) -> (python: String, icu: String, ignoreCase: Bool, required: [[UInt32]])? {
         // if not orig or not orig.strip(): return None
         let stripped = orig.pyStripped
         if stripped.isEmpty { return nil }
@@ -78,8 +100,10 @@ public struct FlexibleRegex: @unchecked Sendable {
         func isAlnumOrUnderscore(_ c: Unicode.Scalar) -> Bool { c.pyIsAlnum || c == "_" }
         // has_arabic: the first character is Arabic, or any character of the loop is
         let hasArabic = inArabicBlock(first) || first == "\u{0670}" || first == "\u{0671}" || clean.contains(where: inArabicBlock)
-        let ignoreCase = !hasArabic
-        let wordClass = ignoreCase ? PyCase.asciiWordIgnoreCase : PyCase.asciiWord
+        // flags = 0 if has_arabic or (caps_exact and clean.isupper() and re.search("[A-Z]", clean)) else re.IGNORECASE
+        let cleanString = String(String.UnicodeScalarView(clean))
+        let capitals = capsExact && cleanString.pyIsUpper && clean.contains(where: { ("A"..."Z").contains($0) })
+        let ignoreCase = !hasArabic && !capitals
 
         var py = ""
         var icu = ""
@@ -90,7 +114,7 @@ public struct FlexibleRegex: @unchecked Sendable {
             icu += leadArabic
         } else if isAlnumOrUnderscore(first) {
             py += leadLatin
-            icu += "(?<!" + icuClass(wordClass) + ")"
+            icu += "(?<!" + icuClass(ignoreCase ? latinWordApostropheIgnoreCase : latinWordApostrophe) + ")"
         }
 
         for ch in clean {
@@ -136,14 +160,15 @@ public struct FlexibleRegex: @unchecked Sendable {
             py += tail
             icu += tail
         } else if isAlnumOrUnderscore(last) {
-            py += "(?![a-zA-Z0-9_])"
-            icu += "(?!" + icuClass(wordClass) + ")"
+            py += tailLatin
+            icu += "(?!" + icuClass(ignoreCase ? latinWordIgnoreCase : latinWord) + "|" + icuClass([0x27, 0x2019])
+                + icuClass(ignoreCase ? asciiLettersIgnoreCase : asciiLetters) + ")"
         }
         return (py, icu, ignoreCase, required)
     }
 
-    static func build(_ orig: String) -> FlexibleRegex? {
-        guard let p = parts(orig) else { return nil }
+    static func build(_ orig: String, capsExact: Bool = false) -> FlexibleRegex? {
+        guard let p = parts(orig, capsExact: capsExact) else { return nil }
         return FlexibleRegex(pattern: p.python, ignoreCase: p.ignoreCase, hasPrefixGroup: false,
                              icuPattern: p.icu, required: p.required)
     }
@@ -176,11 +201,14 @@ public struct CompiledRule: Sendable {
     let template: PyTemplate
     /// What a substitution may add to the text (for the pre-filter).
     let addedScalars: [UInt32]
+    /// `_latin_to_arabic(rule)` (2.2): written in Latin letters, read in Arabic ones.
+    let latinToArabic: Bool
 
     init(original: String, replacement: String, pattern: FlexibleRegex, asTemplate: Bool) {
         self.original = original
         self.replacement = replacement
         self.pattern = pattern
+        latinToArabic = isLatinToArabic(original, replacement)
         if asTemplate {
             template = PyTemplate(replacement, groups: pattern.hasPrefixGroup ? 1 : 0,
                                   names: pattern.hasPrefixGroup ? ["pre"] : [])

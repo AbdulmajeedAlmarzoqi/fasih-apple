@@ -29,6 +29,9 @@ final class VoiceStore {
 
     // Fasih voice packs
     private(set) var packs: [VoicePack] = []
+    /// The language packs of Fasih's list (German, Norwegian, Turkish): installed with a voice in their language, never
+    /// listed as voices.
+    private(set) var languagePacks: [VoicePack] = []
     private(set) var installed: [String: VoicePack] = [:]
     /// Every Fasih voice the user has: the ones that came with the app, then the downloaded ones.
     private(set) var voices: [FasihVoice] = []
@@ -40,6 +43,9 @@ final class VoiceStore {
     private(set) var installedCatalog: Set<String> = []
     /// The RHVoice voices the user has downloaded, by language, then name.
     private(set) var catalogVoices: [CatalogVoiceInfo] = []
+    /// RHVoice voices left out of the engine while a Fasih voice of a language of the same name is installed (2.2:
+    /// RHVoice's Turkish and Fasih's; `VoiceLibrary.isShadowed`), by key.
+    private(set) var shadowedCatalog: Set<String> = []
     private(set) var rhvoiceError: String?
     private var downloads: [String: Downloader] = [:]
     /// Incremented whenever voices are installed or removed (views and the engine refresh).
@@ -49,11 +55,26 @@ final class VoiceStore {
     private var queueRunning = false
     /// Voices being written or downloaded to be saved (Save).
     private(set) var saving = 0
+    /// An Arabic voice the user has just downloaded from the store, offered for Fasih to speak with in the app
+    /// (Fasih 2.2); not an update, nor a voice installed from another device.
+    var offeredVoice: FasihVoice?
+    /// The language packs being downloaded on their own (2.2: for the trainer, a voice from a file, an update), by
+    /// language, with their progress; a voice from the store downloads its language with it.
+    private(set) var languageProgress: [String: DownloadProgress] = [:]
+    private var languageTasks: [String: Task<Void, Error>] = [:]
+    private var languageDownloads: [String: Downloader] = [:]
 
     init() {
         Self.removeUnfinishedInstalls()
         refreshInstalled()
-        packs = VoiceLibrary.shared.bundledPackList.voices
+        setCatalog(VoiceLibrary.shared.bundledPackList.voices)
+    }
+
+    /// Fasih's voice list, split into its voices and its language packs; entries of a kind this version does not
+    /// know (a newer list) are left out.
+    private func setCatalog(_ entries: [VoicePack]) {
+        packs = entries.filter(\.isVoice)
+        languagePacks = entries.filter(\.isLanguagePack)
     }
 
     /// Removes the folders of installs that never finished (".<id>.new"), left by an
@@ -61,6 +82,7 @@ final class VoiceStore {
     /// Nothing downloads or installs while the app starts.
     private static func removeUnfinishedInstalls() {
         let fm = FileManager.default
+        LanguagePacks.removeUnfinishedInstalls()
         for folder in [FasihPaths.shared.packs, FasihPaths.shared.catalogVoices] {
             for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
             where name.hasPrefix(".") && name.hasSuffix(".new") {
@@ -85,6 +107,7 @@ final class VoiceStore {
         }
         let catalog = library.installedCatalogVoices
         installedCatalog = Set(catalog.map(\.key))
+        shadowedCatalog = installedCatalog.subtracting(library.availableCatalogVoices.map(\.key))
         catalogVoices = catalog.sorted {
             switch $0.languageDisplayName.localizedStandardCompare($1.languageDisplayName) {
             case .orderedAscending: true
@@ -106,10 +129,10 @@ final class VoiceStore {
             let (data, resp) = try await URLSession.shared.data(from: Self.fasihCatalogURL)
             guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let list = try JSONDecoder().decode(VoiceLibrary.PackList.self, from: data)
-            packs = list.voices
+            setCatalog(list.voices)
             catalogError = nil
         } catch {
-            packs = VoiceLibrary.shared.bundledPackList.voices
+            setCatalog(VoiceLibrary.shared.bundledPackList.voices)
             catalogError = String(localized: "The list of voices couldn’t be updated. Check your internet connection. The voices known to this version of Fasih are shown.")
         }
         catalogLoaded = true
@@ -195,9 +218,10 @@ final class VoiceStore {
 
     // MARK: - Fasih packs
 
-    func install(_ pack: VoicePack, quality: VoiceQuality) {
+    func install(_ pack: VoicePack, quality: VoiceQuality, offerUse: Bool = false) {
         guard canStart(pack.id) else { return }
-        Task { await performInstall(pack, quality: quality) }
+        let new = installed[pack.id] == nil
+        Task { await performInstall(pack, quality: quality, offerUse: offerUse && new) }
     }
 
     /// Downloads voices one after the other, each waiting its turn (`.queued`): the add-on's Install
@@ -225,20 +249,34 @@ final class VoiceStore {
 
     private func canStart(_ id: String) -> Bool { phases[id] == nil || phases[id] == .idle || isFailed(id) }
 
-    private func performInstall(_ pack: VoicePack, quality: VoiceQuality) async {
+    private func performInstall(_ pack: VoicePack, quality: VoiceQuality, offerUse: Bool = false) async {
         guard let url = URL(string: pack.dataUrl) else { return }
-        guard Self.hasRoom(for: pack) else {
+        // 2.2: a voice in German, Norwegian or Turkish comes with its language, downloaded with it (first), unless the
+        // language is installed and up to date
+        let language: VoicePack?
+        do { language = try languagePackToDownload(for: pack.language) } catch {
+            phases[pack.id] = .failed(Self.reason(error))
+            announce(String(localized: "\(pack.displayName) couldn’t be downloaded. \(Self.reason(error))"))
+            return
+        }
+        guard Self.hasRoom(for: pack, plus: language?.size ?? 0) else {
             let message = String(localized: "There isn’t enough storage for \(pack.displayName). It needs about \(Format.bytes(Int64(pack.size) * 2)).")
             phases[pack.id] = .failed(message)
             announce(message)
             return
         }
-        let progress = DownloadProgress(Downloader.Progress(total: Int64(pack.size)))
+        let progress = DownloadProgress(Downloader.Progress(total: Int64(pack.size + (language?.size ?? 0))))
         phases[pack.id] = .downloading(progress)
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-\(pack.id)-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         let id = pack.id
-        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size)], folder: work) { p in
+        var items: [Downloader.Item] = []
+        if let language, let languageURL = URL(string: language.dataUrl) {
+            items.append(.init(key: "language", url: languageURL, md5Base64: language.dataMd5, expectedSize: language.size,
+                               sha256Hex: language.dataSha256))
+        }
+        items.append(.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size, sha256Hex: pack.dataSha256))
+        let d = Downloader(items: items, folder: work) { p in
             Task { @MainActor in progress.value = p }
         }
         downloads[id] = d
@@ -247,23 +285,154 @@ final class VoiceStore {
             let files = try await d.run()
             phases[id] = .installing
             try await Task.detached(priority: .userInitiated) {
+                if let language, let zip = files["language"] { try LanguagePacks.install(language, zip: zip) }
                 try Self.installPack(pack, zip: files["pack"]!, quality: quality)
             }.value
             phases[id] = nil
             downloads[id] = nil
             refreshInstalled()
+            // a voice whose own voice.info names a language the list did not say: its language now
+            await installMissingLanguage(forVoice: id)
             revision += 1
             AVSpeechSynthesisProviderVoice.updateSpeechVoices()
             announce(String(localized: "\(pack.displayName) is ready to use."))
+            if offerUse, let v = installed[id]?.voice, v.isArabic { offeredVoice = v }
         } catch {
             downloads[id] = nil
             if case Downloader.DownloadError.cancelled = error {
                 phases[id] = nil
             } else {
-                phases[id] = .failed(error.localizedDescription)
-                announce(String(localized: "\(pack.displayName) couldn’t be downloaded. \(error.localizedDescription)"))
+                phases[id] = .failed(Self.reason(error))
+                announce(String(localized: "\(pack.displayName) couldn’t be downloaded. \(Self.reason(error))"))
             }
         }
+    }
+
+    // MARK: - language packs (Fasih 2.2: German, Norwegian, Turkish)
+
+    /// The language's name in the interface's language ("German", "Norwegian Bokmål"), from its RHVoice name.
+    nonisolated static func languageDisplayName(_ language: String) -> String {
+        LanguagePacks.codes[language].flatMap { Locale.current.localizedString(forLanguageCode: $0) } ?? language
+    }
+
+    /// A language pack is not in the voice list, so it can't be downloaded.
+    enum LanguagePackError: LocalizedError {
+        case unavailable(String)
+        var errorDescription: String? {
+            switch self {
+            case .unavailable(let language):
+                String(localized: "The \(VoiceStore.languageDisplayName(language)) language isn’t available. Check your internet connection and try again.")
+            }
+        }
+    }
+
+    /// The voice list's entry of a language's pack.
+    func languagePackEntry(for language: String) -> VoicePack? {
+        languagePacks.first { LanguagePacks.language(of: $0) == language }
+    }
+
+    /// The language pack to download with a voice of this language (a name or a code): none for a language that
+    /// needs no pack or whose pack is installed and up to date; throws when it is needed and the list does not have it.
+    func languagePackToDownload(for voiceLanguage: String?) throws -> VoicePack? {
+        guard let voiceLanguage, let language = LanguagePacks.language(for: voiceLanguage) else { return nil }
+        let entry = languagePackEntry(for: language)
+        guard let have = LanguagePacks.installedVersion(of: language) else {
+            guard let entry else { throw LanguagePackError.unavailable(language) }
+            return entry
+        }
+        if let entry, Self.newer(entry.version, than: have) { return entry }
+        return nil
+    }
+
+    /// Why an RHVoice voice is silent (2.2): a Fasih voice of a language with the same name is installed, and the
+    /// engine can have only one of the two (RHVoice's Turkish and Fasih's).
+    func unavailableNote(_ voice: CatalogVoiceInfo) -> String? {
+        guard shadowedCatalog.contains(voice.key) else { return nil }
+        return String(localized: "Unavailable while a Fasih \(voice.languageDisplayName) voice is installed")
+    }
+
+    /// Downloads and installs a language's pack on its own: for the trainer, a voice from a file or another device,
+    /// or an update. One download per language at a time; a second call waits for it.
+    func installLanguage(_ language: String) async throws {
+        if let running = languageTasks[language] { return try await running.value }
+        guard let entry = languagePackEntry(for: language), let url = URL(string: entry.dataUrl) else {
+            throw LanguagePackError.unavailable(language)
+        }
+        let progress = DownloadProgress(Downloader.Progress(total: Int64(entry.size)))
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-language-\(entry.id)-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        let d = Downloader(items: [.init(key: "language", url: url, md5Base64: entry.dataMd5, expectedSize: entry.size,
+                                         sha256Hex: entry.dataSha256)], folder: work) { p in
+            Task { @MainActor in progress.value = p }
+        }
+        let task = Task {
+            defer { try? FileManager.default.removeItem(at: work) }
+            let files = try await d.run()
+            try await Task.detached(priority: .userInitiated) { try LanguagePacks.install(entry, zip: files["language"]!) }.value
+        }
+        languageProgress[language] = progress
+        languageTasks[language] = task
+        languageDownloads[language] = d
+        defer {
+            languageProgress[language] = nil
+            languageTasks[language] = nil
+            languageDownloads[language] = nil
+        }
+        try await task.value
+        // the voices of that language speak now
+        refreshInstalled()
+        revision += 1
+        AVSpeechSynthesisProviderVoice.updateSpeechVoices()
+    }
+
+    /// Stops a language's download.
+    func cancelLanguage(_ language: String) { languageDownloads[language]?.cancel() }
+
+    /// A voice installed without its language (a list that did not say the voice's language): the language is
+    /// installed now, so the voice speaks.
+    private func installMissingLanguage(forVoice id: String) async {
+        guard let p = installed[id], let language = LanguagePacks.language(of: p), !LanguagePacks.isInstalled(language) else { return }
+        do { try await installLanguage(language) } catch { Diagnostics.error("\(language): \(error.localizedDescription)") }
+    }
+
+    /// The installed language packs the voice list has a newer version of, updated at once (the update check): they
+    /// are small, offer no choice, and keep the voices of their languages reading as the list intends.
+    func updateLanguagePacks() async {
+        for entry in languagePacks {
+            guard let language = LanguagePacks.language(of: entry), let have = LanguagePacks.installedVersion(of: language),
+                  Self.newer(entry.version, than: have) else { continue }
+            do { try await installLanguage(language) } catch { Diagnostics.error("\(language): \(error.localizedDescription)") }
+        }
+    }
+
+    /// Why a download or an install failed, in one plain sentence (Fasih 2.2): no internet, no room, a damaged file,
+    /// files that are not a voice's, or a server that did not answer.
+    nonisolated static func reason(_ error: Error) -> String {
+        if let e = error as? Downloader.DownloadError { return e.errorDescription ?? error.localizedDescription }
+        if let e = error as? ZipArchive.ZipError {
+            if case .unsafePath = e { return String(localized: "The file contains items that aren’t part of a voice.") }
+            return String(localized: "The file is damaged. Try downloading it again.")
+        }
+        // 2.2: a language pack that is not the language it should be, or whose dictionaries can't be read
+        if error is LanguagePacks.Failure || error is FSTMap.Failure {
+            return String(localized: "The file is damaged. Try downloading it again.")
+        }
+        if let e = error as? URLError {
+            switch e.code {
+            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff:
+                return String(localized: "No internet connection.")
+            case .timedOut, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .badServerResponse:
+                return String(localized: "The server didn’t respond. Try again later.")
+            default:
+                return String(localized: "The download didn’t finish. Try again later.")
+            }
+        }
+        let ns = error as NSError
+        if (ns.domain == NSCocoaErrorDomain && ns.code == NSFileWriteOutOfSpaceError)
+            || (ns.domain == NSPOSIXErrorDomain && ns.code == Int(ENOSPC)) {
+            return String(localized: "There isn’t enough storage.")
+        }
+        return error.localizedDescription
     }
 
     private func isFailed(_ id: String) -> Bool { if case .failed = phases[id] { return true } else { return false } }
@@ -271,7 +440,10 @@ final class VoiceStore {
     /// Unpacks a pack next to the installed ones, writes its voice for the current quality
     /// settings (a premium voice: rebuilds its unit table), then puts it in place in one step.
     nonisolated static func installPack(_ pack: VoicePack, zip: URL, quality: VoiceQuality) throws {
-        try installUnpacked(pack, quality: quality) { try ZipArchive(url: zip).extract(to: $0) }
+        let archive = try ZipArchive(url: zip)
+        // a pack with files that are not a voice's is refused before anything is unpacked (Fasih 2.2)
+        try VoicePackMembers.check(archive.entries.map(\.path))
+        try installUnpacked(pack, quality: quality) { try archive.extract(to: $0) }
     }
 
     /// Installs a pack that `unpack` writes into a staging folder in a pack's layout (data/,
@@ -319,11 +491,12 @@ final class VoiceStore {
 
     /// Whether the device has room for a pack: its download, what it unpacks to, and, for a
     /// premium voice, its rebuilt unit table, with a margin.
-    nonisolated static func hasRoom(for pack: VoicePack) -> Bool {
+    nonisolated static func hasRoom(for pack: VoicePack, plus language: Int = 0) -> Bool {
         let folder = FasihPaths.shared.packs
         guard let free = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
                 .volumeAvailableCapacityForImportantUsage else { return true }
-        return free > Int64(pack.size) * 3 + 50_000_000
+        // a language pack unpacks to about two and a half times its download
+        return free > Int64(pack.size) * 3 + Int64(language) * 4 + 50_000_000
     }
 
     func cancel(_ id: String) {
@@ -415,8 +588,8 @@ final class VoiceStore {
                 if case Downloader.DownloadError.cancelled = error {
                     phases[key] = nil
                 } else {
-                    phases[key] = .failed(error.localizedDescription)
-                    announce(String(localized: "\(voice.name) couldn’t be downloaded. \(error.localizedDescription)"))
+                    phases[key] = .failed(Self.reason(error))
+                    announce(String(localized: "\(voice.name) couldn’t be downloaded. \(Self.reason(error))"))
                 }
             }
         }
@@ -446,6 +619,10 @@ final class VoiceStore {
         let id = c.pack.id
         phases[id] = .installing
         do {
+            // 2.2: a voice in German, Norwegian or Turkish needs its language: downloaded first when it is not installed
+            if let language = LanguagePacks.language(for: c.languageName), !LanguagePacks.isInstalled(language) {
+                try await installLanguage(language)
+            }
             try await Task.detached(priority: .userInitiated) {
                 try Self.installUnpacked(c.pack, quality: quality) { try VoicePackFile.unpack(c, into: $0) }
             }.value
@@ -498,7 +675,8 @@ final class VoiceStore {
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-\(id)-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: work) }
-        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size)], folder: work) { p in
+        let d = Downloader(items: [.init(key: "pack", url: url, md5Base64: pack.dataMd5, expectedSize: pack.size,
+                                         sha256Hex: pack.dataSha256)], folder: work) { p in
             Task { @MainActor in progress.value = p }
         }
         downloads[id] = d

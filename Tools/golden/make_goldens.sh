@@ -1,8 +1,12 @@
 #!/bin/bash
 # Regenerates Tests/Golden/*.jsonl from Fasih's original Python pipeline.
-# Needs Tools/reference/build_reference.sh to have been run once.
+# Needs Tools/reference/build_reference.sh to have been run once. FASIH_UPSTREAM: the upstream checkout, when it is not
+# ../upstream/Fasih beside this package (the driver helpers are read from it).
+# Fasih 2.2's short-text rule (fewer than 8 Arabic words diacritized by Barq when Rawi or Rawi + Barq is chosen) is on,
+# as it ships; the *.no_short_barq goldens are made with FASIH_SHORT_TEXT_BARQ=0, so Rawi on short lines stays tested.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+unset FASIH_SHORT_TEXT_BARQ
 REF="$ROOT/Tools/reference/build/venv/bin/python -I $ROOT/Tools/reference/ref.py"
 C=$ROOT/Tests/Corpus; G=$ROOT/Tests/Golden
 mkdir -p "$G"
@@ -69,7 +73,7 @@ artn hijri_dates '{"hijri": true}' < "$C/ar_textnorm_dates.txt"
 for k in numbers ordinals dates times currency percent phone symbols abbrev math roman; do
   artn "no_$k" "{\"$k\": false}" < "$C/ar_textnorm_options.txt"
 done
-artn all_off '{"numbers": false, "ordinals": false, "dates": false, "times": false, "currency": false, "percent": false, "phone": false, "symbols": false, "abbrev": false, "math": false, "roman": false, "unknown": true}' < "$C/ar_textnorm_options.txt"
+artn all_off '{"numbers": false, "ordinals": false, "dates": false, "times": false, "currency": false, "percent": false, "phone": false, "symbols": false, "abbrev": false, "math": false, "roman": false, "counted": false, "honorifics": false, "unknown": true}' < "$C/ar_textnorm_options.txt"
 # ar_textnorm's number words alone (private helpers; num2words' ordinal through _ordinal)
 for f in _ar_cardinal _cardinal _ordinal _ordinal_def _ordinal_definite; do
   run "ar_textnorm.$f" $REF call arabic.ar_textnorm.$f < "$C/ar_textnorm_ints.txt"
@@ -184,4 +188,97 @@ done
 # bilingual voices: what their English is made of, and a whole line as the voice is given it
 for h in en_bilingual en_spell_vowelless en_bilingual_breaks en_letters split bilingual; do
   run "driver.$h.bilingual" $REF driver $h < "$C/bilingual.txt"
+done
+
+# --- Fasih 2.2 (upstream bd87202): Tests/Corpus/*_v22.txt ---
+V22=$C/arabic_v22.txt
+run pipeline_v22_rawi_barq $REF process --diacritizer rawi_barq < "$V22"
+run pipeline_v22_rawi      $REF process --diacritizer rawi < "$V22"
+run pipeline_v22_barq      $REF process --diacritizer shams < "$V22"
+run pipeline_v22_fullcase  $REF process --opt full_case=true < "$V22"
+run pipeline_v22_nowaqf    $REF process --opt pausal_ending=false < "$V22"
+run pipeline_v22_mixed_arabic    $REF process --opt mixed_priority=arabic < "$V22"
+run pipeline_v22_mixed_secondary $REF process --opt mixed_priority=secondary < "$V22"
+run pipeline_v22_noemoji   $REF process --opt read_emojis=false < "$V22"
+# proofreading: the harakat as written, the mushaf's pause signs and verse numbers (also with Rawi + Barq, the default)
+run pipeline_v22_proofing  $REF process --opt proofing=true < <(cat "$C/quran_v22.txt" "$V22")
+run pipeline_v22_proofing_rawi_barq $REF process --diacritizer rawi_barq --opt proofing=true < <(cat "$C/quran_v22.txt" "$V22")
+run pipeline_v22_quran     $REF process < "$C/quran_v22.txt"
+run pipeline_v22_quran_fullcase $REF process --opt full_case=true < "$C/quran_v22.txt"
+# the reading switches, all off (as written), with the textnorm corpora too
+TN_OFF="--opt textnorm.counted=false --opt textnorm.dates=false --opt textnorm.hijri=false --opt textnorm.times=false --opt textnorm.currency=false --opt textnorm.abbrev=false --opt textnorm.honorifics=false --opt textnorm.phone=false"
+run pipeline_v22_switches_off $REF process $TN_OFF < <(cat "$V22" "$C/ar_textnorm_v22.txt" "$C/ar_textnorm_options.txt")
+run pipeline_v22_switches_hijri $REF process --opt textnorm.hijri=true < <(cat "$C/ar_textnorm_v22.txt" "$C/ar_textnorm_dates.txt")
+run pipeline_v22_chars      $REF process --char < "$C/chars_v22.txt"
+run pipeline_v22_chars_word $REF process < "$C/chars_v22.txt"
+# the user's entries, each once on the text as written (Tests/Corpus/pbt_userdic_v22/user-dic.json)
+run pipeline_v22_userdic env FASIH_REF_CONFIG="$C/pbt_userdic_v22" $REF process < <(cat "$C/pbt_userdic_v22.txt" "$C/pbt_rules_v22.txt")
+run dictionary_manager.apply_user_dictionary.pbt_userdic_v22 env FASIH_REF_CONFIG="$C/pbt_userdic_v22" $REF call pbt.dictionary_manager.apply_user_dictionary < "$C/pbt_userdic_v22.txt"
+run dictionary_manager.apply_default_rules.pbt_rules_v22 $REF call pbt.dictionary_manager.apply_default_rules < "$C/pbt_rules_v22.txt"
+run pipeline_v22_rules $REF process < "$C/pbt_rules_v22.txt"
+for f in replace_emojis is_genuine_emoji_or_flag; do
+  run "dictionary_manager.$f.pbt_emoji_v22" $REF call pbt.dictionary_manager.$f < "$C/pbt_emoji_v22.txt"
+done
+run dictionary_manager.build_flexible_regex.pbt_flexible_v22 pbtcall dictionary_manager build_flexible_regex < "$C/pbt_flexible_v22.txt"
+# ar_textnorm: minor units, dates that do not exist, the new switches
+run ar_textnorm.normalize.v22 $REF call arabic.ar_textnorm.normalize < "$C/ar_textnorm_v22.txt"
+TN22=$(mktemp); cat "$C/ar_textnorm_options.txt" "$C/ar_textnorm_v22.txt" > "$TN22"
+for k in counted honorifics phone abbrev; do
+  artn "no_${k}_v22" "{\"$k\": false}" < "$TN22"
+done
+rm -f "$TN22"
+# light case: -an after alif and hamza, and on a hamza over alif
+for f in light_case pausal_ending; do
+  run "ar_prep.$f.v22" $REF call arabic.ar_prep.$f < "$C/vowelled_v22.txt"
+done
+run arabic_pipeline._uthmani.v22 $REF call arabic_pipeline._uthmani < "$C/quran_v22.txt"
+# English, French and the driver
+run en_prep.prepare.v22 $REF call en_prep.prepare < "$C/english_v22.txt"
+for h in en en_homographs en_us en_bilingual caps_words; do
+  run "driver.$h.english_v22" $REF driver $h < "$C/english_v22.txt"
+done
+run fr_prep.prepare.v22 $REF call fr_prep.prepare < "$C/french_v22.txt"
+run driver.fr.french_v22 $REF driver fr < "$C/french_v22.txt"
+for h in en_bilingual caps_words bilingual; do
+  run "driver.$h.bilingual_v22" $REF driver $h < "$C/bilingual_v22.txt"
+done
+for h in attach_lone_numbers attach_lone_numbers_arabic_first; do
+  run "driver.$h.sequences_v22" $REF driver $h < "$C/sequences_v22.txt"
+done
+run driver.fallback_ssml.v22 $REF driver fallback_ssml < "$C/ssml_v22.txt"
+
+# --- the short-text rule off (FASIH_SHORT_TEXT_BARQ=0): Rawi and Rawi + Barq on short lines too ---
+export FASIH_SHORT_TEXT_BARQ=0
+run pipeline_rawi.no_short_barq      $REF process --diacritizer rawi < "$ALL"
+run pipeline_rawi_barq.no_short_barq $REF process --diacritizer rawi_barq < "$ALL"
+run pipeline_v22_rawi.no_short_barq      $REF process --diacritizer rawi < "$V22"
+run pipeline_v22_rawi_barq.no_short_barq $REF process --diacritizer rawi_barq < "$V22"
+run ar_tashkeel.diacritize_strict.no_short_barq $REF call arabic.ar_tashkeel.diacritize_strict < "$ALL"
+run ar_tashkeel.diacritize_strict.rawi_barq.no_short_barq $REF call arabic.ar_tashkeel.diacritize_strict --diacritizer rawi_barq < "$ALL"
+unset FASIH_SHORT_TEXT_BARQ
+
+# --- Fasih 2.2's German, Norwegian and Turkish front ends (scripts/{de,nb,tr}_prep.py): self-contained modules, run
+# from the upstream checkout with the system's Python. As the driver calls them (_other_prep: the text unchanged where
+# the module raises), and as the trainer's make_ssml.py prepares a recording's text (a sentence end inside it a comma).
+UPSTREAM=${FASIH_UPSTREAM:-$ROOT/../upstream/Fasih}
+OTHER_PREP='
+import importlib, json, re, sys
+sys.path.insert(0, sys.argv[1])
+mod = importlib.import_module(sys.argv[2])
+for raw in sys.stdin.read().split("\n"):
+    if raw == "":
+        continue
+    line = raw.replace("\\n", "\n")
+    text = re.sub(r"[.!?]+(?=.*\w)", ",", line.strip()) if sys.argv[3] == "training" else line
+    try:
+        out = mod.prepare(text)
+    except Exception:
+        out = text
+    sys.stdout.write(json.dumps({"in": line, "out": out}, ensure_ascii=False) + "\n")
+'
+for pair in de:german nb:norwegian tr:turkish; do
+  code=${pair%%:*}; corpus=${pair#*:}
+  for mode in driver training; do
+    run "${code}_prep.prepare.$mode" python3 -I -c "$OTHER_PREP" "$UPSTREAM/scripts" "${code}_prep" "$mode" < "$C/${corpus}_v22.txt"
+  done
 done

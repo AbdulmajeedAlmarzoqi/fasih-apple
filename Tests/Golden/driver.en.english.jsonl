@@ -7,7 +7,7 @@
 {"in": "He earned $1.05 in interest.", "out": "He earned 1 dollar and 5 cents in interest."}
 {"in": "It costs ¥500 in Tokyo.", "out": "It costs 500 yen in Tokyo."}
 {"in": "Save $3.5 now!", "out": "Save 3 dollars and 50 cents now!"}
-{"in": "$007 is not a price.", "out": "007 dollars is not a price."}
+{"in": "$007 is not a price.", "out": "7 dollars is not a price."}
 {"in": "The budget is $1,234,567.89 this year.", "out": "The budget is 1234567 dollars and 89 cents this year."}
 {"in": "We spent 30$ and 45£.", "out": "We spent 30 dollars and 45 pounds."}
 {"in": "The meeting is on 2026-12-04 at noon.", "out": "The meeting is on the fourth of December twenty twenty-six at noon."}

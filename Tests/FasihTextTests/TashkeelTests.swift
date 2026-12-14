@@ -15,9 +15,16 @@ final class TashkeelTests: XCTestCase {
         XCTAssertNotNil(Self.barq)
     }
 
+    /// Rawi chosen: since 2.2 a text of fewer than 8 Arabic words goes to Barq (the add-on's default).
     func testDiacritizeStrictRawi() throws {
+        let rawi = try XCTUnwrap(Self.rawi), barq = try XCTUnwrap(Self.barq)
+        try Golden.check("ar_tashkeel.diacritize_strict") { Tashkeel.diacritizeStrict($0, backend: rawi, shortTextBackend: { barq }) }
+    }
+
+    /// Rawi on short text too (`FASIH_SHORT_TEXT_BARQ=0`).
+    func testDiacritizeStrictRawiWithoutShortTextRule() throws {
         let rawi = try XCTUnwrap(Self.rawi)
-        try Golden.check("ar_tashkeel.diacritize_strict") { Tashkeel.diacritizeStrict($0, backend: rawi) }
+        try Golden.check("ar_tashkeel.diacritize_strict.no_short_barq") { Tashkeel.diacritizeStrict($0, backend: rawi) }
     }
 
     func testDiacritizeStrictBarq() throws {

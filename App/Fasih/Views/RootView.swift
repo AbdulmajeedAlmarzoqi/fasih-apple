@@ -5,7 +5,7 @@ import SwiftUI
 /// app's Settings window instead of a section, and the Voice Store is a section of its own
 /// (on iPhone and iPad it is opened from Voices).
 enum AppSection: String, CaseIterable, Identifiable {
-    case listen, voices, voiceStore, diacritize, dictionary, settings
+    case listen, voices, voiceStore, trainer, diacritize, dictionary, settings
     var id: String { rawValue }
 
     var title: LocalizedStringKey {
@@ -13,6 +13,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .listen: "Listen"
         case .voices: "Voices"
         case .voiceStore: "Voice Store"
+        case .trainer: "Voice Training"
         case .diacritize: "Diacritize"
         case .dictionary: "Dictionary"
         case .settings: "Settings"
@@ -24,6 +25,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .listen: "waveform"
         case .voices: "person.wave.2"
         case .voiceStore: "arrow.down.circle"
+        case .trainer: "waveform.badge.plus"
         case .diacritize: "character.textbox"
         case .dictionary: "character.book.closed"
         case .settings: "gearshape"
@@ -37,9 +39,12 @@ enum AppSection: String, CaseIterable, Identifiable {
         #if os(macOS)
         case .voices: MacVoicesView(mode: .installed)
         case .voiceStore: MacVoicesView(mode: .store)
+        case .trainer: TrainerView()
         #else
         case .voices: VoicesView()
         case .voiceStore: VoiceStoreView()
+        // training is on Mac only
+        case .trainer: VoiceStoreView()
         #endif
         case .diacritize: DiacritizeView()
         case .dictionary: DictionaryView()
@@ -48,7 +53,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     }
 
     #if os(macOS)
-    static let sidebar: [AppSection] = [.listen, .voices, .voiceStore, .diacritize, .dictionary]
+    static let sidebar: [AppSection] = [.listen, .voices, .voiceStore, .trainer, .diacritize, .dictionary]
     #else
     static let tabs: [AppSection] = [.listen, .voices, .diacritize, .dictionary, .settings]
     #endif
@@ -62,10 +67,25 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var updates = model.updates
+        @Bindable var store = model.voiceStore
         content
             .saveVoices($saveRequest)
             .sheet(isPresented: $updates.showResult) {
                 UpdateSheet()
+            }
+            // a voice just downloaded from the store: offered for the app to speak with (Fasih 2.2)
+            .alert(store.offeredVoice.map { Text("Use “\($0.displayName)”?") } ?? Text(verbatim: ""),
+                   isPresented: Binding(get: { store.offeredVoice.map { $0.name != model.settings.voice } ?? false },
+                                        set: { if !$0 { store.offeredVoice = nil } }),
+                   presenting: store.offeredVoice) { voice in
+                Button("Use Voice") {
+                    model.settings.voice = voice.name
+                    store.offeredVoice = nil
+                }
+                .keyboardShortcut(.defaultAction)
+                Button("Not Now", role: .cancel) { store.offeredVoice = nil }
+            } message: { voice in
+                Text("Fasih can read with \(voice.displayName) in this app. You can change this in Voices.")
             }
             // the engines follow the voices installed or deleted, wherever that happened
             .onChange(of: model.voiceStore.revision) { model.voicesChanged() }
@@ -96,6 +116,7 @@ struct RootView: View {
             NavigationStack {
                 (section == .settings ? AppSection.listen : section).content
             }
+            .environment(model.trainer)
         }
         .frame(minWidth: 760, minHeight: 520)
     }

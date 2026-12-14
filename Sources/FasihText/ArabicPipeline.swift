@@ -27,6 +27,17 @@ public final class ArabicPipeline: @unchecked Sendable {
         /// driver for bilingual voices only, whose phrasing was learned on less Arabic and rushed
         /// the end of such a stretch.
         public var longRunBreaks = false
+        /// `proofing` (2.2, "Proofreading: read the harakat exactly as written"): for checking a vowelled text (a
+        /// lesson, a poem, the Qur'an in Uthmani script). No fixed words, no light case endings and no pausal
+        /// ending change the harakat written; the mushaf's pause signs are pauses and a verse number is read apart.
+        public var proofreading = false
+        /// `textnorm` (2.2): ar_textnorm's options, the driver's Arabic reading switches (counted nouns, dates, the
+        /// Hijri date, times, currency, abbreviations, honorifics, codes digit by digit).
+        public var textnorm = ArabicTextNormalizer.Options()
+        /// The short-text rule (2.2): fewer than 8 Arabic words are diacritized by Barq when Rawi or Rawi + Barq is
+        /// chosen (Rawi reads a word from the sentence around it). Off only to test Rawi on short text
+        /// (`FASIH_SHORT_TEXT_BARQ=0` in the add-on).
+        public var shortTextBarq = true
         public init() {}
     }
 
@@ -62,6 +73,7 @@ public final class ArabicPipeline: @unchecked Sendable {
         pbt = PBTAdapter(resources: textResources)
         self.models = models
         self.textResources = textResources
+        FrPrep.setResources(textResources)   // 2.2: fr_h_aspire.txt, for the French voice's liaison
     }
 
     // MARK: - dictionaries and diacritizers
@@ -149,6 +161,8 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// hyphen): the voice read them as breaks inside a word.
     static let invisible = re("[\u{00AD}\u{061C}\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{2064}\u{2066}-\u{2069}\u{FEFF}]")
     static let tatweel = "\u{0640}"
+    /// A tatweel that does not carry a hamza (2.2).
+    static let tatweelStretch = re("\u{0640}(?![\u{064B}-\u{0652}]*\u{0654})")
 
     /// Whether `c` is never seen, so never spoken: the `invisible` characters, and every
     /// other character Unicode marks as default ignorable (variation selectors, tags...).
@@ -178,10 +192,14 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// battery level in Arabic) is read like %, and a sign typed before the number (%50, as
     /// right-to-left typing often leaves it) is read after it: "خمسون بالمئة", never
     /// "بالمئة خمسون".
+    ///
+    /// Only in text with Arabic letters: in Turkish the sign comes first by rule (%50 is "yüzde elli", Fasih 2.2's
+    /// Turkish front end reads it so), and text without Arabic is read as it is written.
     static func percentSigns(_ text: String) -> String {
         guard text.pyContains("\u{066A}") || text.pyContains("%") else { return text }
         var out = arabicPercentAfter.sub("\\1%", text)
         out = arabicPercentBefore.sub("%", out)
+        guard out.unicodeScalars.contains(where: { (0x0621...0x064A).contains($0.value) }) else { return out }
         return percentFirst.sub("\\1%", out)
     }
 
@@ -200,7 +218,9 @@ public final class ArabicPipeline: @unchecked Sendable {
         }
         var text = invisible.sub("", input)
         if text.pyContains(tatweel) {
-            let rest = text.pyReplace(tatweel, "")
+            // 2.2: a tatweel that carries a hamza (سُـِٔلَ, ٱلۡـَٔاخِرَة, in Qur'anic script) is kept for `uthmani`, which
+            // reads it as a hamza; it used to be deleted first, and سُـِٔلَ came out سِءَل
+            let rest = tatweelStretch.sub("", text)
             // inside or next to words the tatweel is only stretching: dropped; alone, named
             text = rest.pyStrip.isEmpty ? invisibleNames[tatweel]! : rest
         }
@@ -266,8 +286,12 @@ public final class ArabicPipeline: @unchecked Sendable {
 
     // MARK: - mixed Arabic / Latin text
 
-    static let latWord = "[A-Za-z][A-Za-z0-9@._+\\-/'\u{2019}&#%]*"
-    static let island = re("(?:\\d+(?:[.,:]\\d+)*[ \\t]*)?" + latWord + "(?:[ \\t]*[.,:;!?]?[ \\t]+(?=[A-Za-z0-9])(?:\\d+(?:[.,:]\\d+)*|" + latWord + "))*")
+    /// `_LAT_WORD` (2.2: accented letters too, café, à).
+    static let latWord = "[A-Za-z\u{00C0}-\u{024F}][A-Za-z\u{00C0}-\u{024F}0-9@._+\\-/'\u{2019}&#%]*"
+    /// `_URL` (2.2): a web address or an e-mail is one island with everything in it (? = # : and the rest), not cut at
+    /// "=" with the rest read in Arabic; trailing sentence punctuation stays outside.
+    static let url = "(?:[A-Za-z][A-Za-z0-9+.\\-]*://|www\\.)[^\\s<>\"'\u{0600}-\u{06FF}]*[^\\s<>\"'.,;:!?)\\]\u{0600}-\u{06FF}\u{060C}\u{061F}]"
+    static let island = re(url + "|" + "(?:\\d+(?:[.,:]\\d+)*[ \\t]*)?" + latWord + "(?:[ \\t]*[.,:;!?]?[ \\t]+(?=[A-Za-z\u{00C0}-\u{024F}0-9])(?:\\d+(?:[.,:]\\d+)*|" + latWord + "))*")
     static let romanOK = re("(?:X{0,2})(?:IX|IV|V?I{0,3})")
     static let arabicChar = re("[\u{0600}-\u{06FF}]")
     static let pua: UInt32 = 0xE000
@@ -309,6 +333,44 @@ public final class ArabicPipeline: @unchecked Sendable {
         }
     }
 
+    /// `_CLOCK_AMPM`, `_CODES`, `_AMOUNT_CODE` (2.2): in Arabic text, a time with AM/PM after «الساعة» and an amount
+    /// with a currency code (20 USD) belong to the Arabic sentence: «الساعة 5 PM» was read «خمسة» then an English
+    /// "PM", and «الرسم 20 USD.» read the number in Arabic and the code in English. They are put in Arabic words
+    /// before the Latin islands are taken out.
+    static let clockAmPm = re("((?:\u{0627}\u{0644})?\u{0633}\u{0627}\u{0639}\u{0629}\\s*\\d{1,2}(?:[:.]\\d{2})?)\\s*([AaPp])\\.?\\s?[Mm]\\.?(?![A-Za-z])")
+    static let currencyCodes: [(String, String)] = [
+        ("USD", "دولار"), ("EUR", "يورو"), ("GBP", "جنيه إسترليني"), ("SAR", "ريال"), ("AED", "درهم"), ("EGP", "جنيه مصري"),
+        ("KWD", "دينار كويتي"), ("QAR", "ريال قطري"), ("JOD", "دينار أردني"), ("LBP", "ليرة لبنانية"), ("BHD", "دينار بحريني"),
+        ("OMR", "ريال عماني"), ("IQD", "دينار عراقي"), ("SYP", "ليرة سورية"), ("MAD", "درهم مغربي"), ("TND", "دينار تونسي"),
+        ("DZD", "دينار جزائري"), ("JPY", "ين"), ("CHF", "فرنك سويسري"), ("TRY", "ليرة تركية"),
+    ]
+    static let currencyCodeNames = Dictionary(uniqueKeysWithValues: currencyCodes)
+    static let amountCode = re("(?<=[\u{0621}-\u{064A}\u{064B}-\u{0652}]\\s)(\\d[\\d,]*(?:\\.\\d+)?)\\s*("
+                               + currencyCodes.map(\.0).joined(separator: "|") + ")(?![A-Za-z])")
+
+    /// `_arabic_attached` (2.2).
+    static func arabicAttached(_ text: String) -> String {
+        let t = clockAmPm.sub(text) { m in
+            m.group(1)! + ("Aa".unicodeScalars.contains(m.group(2)!.unicodeScalars.first!)
+                           ? " \u{0635}\u{0628}\u{0627}\u{062D}\u{064B}\u{0627}" : " \u{0645}\u{0633}\u{0627}\u{0621}\u{064B}")
+        }
+        return amountCode.sub(t) { m in m.group(1)! + " " + currencyCodeNames[m.group(2)!]! }
+    }
+
+    /// `_OTHER_SCRIPT` (2.2): letters of scripts no Fasih voice reads (Cyrillic, Greek, Hebrew, Chinese, Japanese,
+    /// Korean, Hindi, Thai...) were dropped by the engine, or silenced the whole sentence; a short phrase now says that
+    /// something was skipped there.
+    static let otherScriptClass = "[\u{0370}-\u{03FF}\u{0400}-\u{052F}\u{0530}-\u{058F}\u{0590}-\u{05FF}\u{0900}-\u{0DFF}\u{0E00}-\u{0EFF}"
+        + "\u{10A0}-\u{10FF}\u{1100}-\u{11FF}\u{3040}-\u{30FF}\u{3400}-\u{4DBF}\u{4E00}-\u{9FFF}\u{AC00}-\u{D7AF}]"
+    static let otherScriptRx = re(otherScriptClass + "+(?:[ \\t\\n\u{0300}-\u{036F}]*" + otherScriptClass + "+)*")
+    /// `_OTHER_SAID`: نَصٌّ بِلُغَةٍ أُخْرَى
+    static let otherSaid = " \u{0646}\u{064E}\u{0635}\u{0651}\u{064C} \u{0628}\u{0650}\u{0644}\u{064F}\u{063A}\u{064E}\u{0629}\u{064D} \u{0623}\u{064F}\u{062E}\u{0652}\u{0631}\u{064E}\u{0649} "
+
+    /// `other_script`: runs of letters no voice reads, as the phrase نَصٌّ بِلُغَةٍ أُخْرَى.
+    public static func otherScript(_ text: String) -> String {
+        text.isEmpty ? text : otherScriptRx.sub(otherSaid, text)
+    }
+
     /// `_engine_punct`: the engine only knows Latin ? and ; as sentence ends (with ؟ and ؛ a
     /// question got a comma's pause and no question intonation).
     static func enginePunct(_ s: String) -> String {
@@ -340,6 +402,9 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let fractionWords: [Unicode.Scalar: String] = ["½": "نصف", "¼": "ربع", "¾": "ثلاثة أرباع", "⅓": "ثلث", "⅔": "ثلثان",
                                                           "⅛": "ثمن"]
 
+    static let footnoteDigits = Set("\u{00B9}\u{00B2}\u{00B3}\u{2070}\u{2074}\u{2075}\u{2076}\u{2077}\u{2078}\u{2079}".unicodeScalars)
+    static let footnoteAfter = Set(".,:;)»\"'".unicodeScalars)
+
     /// `_fold_digits` (Fasih 2.1.1): digits written in other forms (fullwidth ０, superscript ⁰, subscript ₀,
     /// mathematical 𝟎, circled ⓪) become ordinary digits, the other number forms their plain spelling (Ⅻ → XII,
     /// ⅕ → 1/5), and a fraction that is the whole text a word (½ → نصف). They reached the engine as they were.
@@ -354,7 +419,14 @@ public final class ArabicPipeline: @unchecked Sendable {
             } else if let word = fractionWords[ch], !(out.last.map { $0.pyIsDigit || $0 == " " } ?? false), whole == s {
                 out.append(word)
             } else if ch.pyIsDigit && !(("0"..."9").contains(ch) || (0x0660...0x0669).contains(ch.value) || (0x06F0...0x06F9).contains(ch.value)) {
-                out.append(ch.properties.numericValue.map { String(Int($0)) } ?? s)
+                let d = ch.properties.numericValue
+                // 2.2: a superscript number right after a word is a footnote mark: it stays a number of its own, set apart
+                // (كتاب¹ read «كتاب واحد», not glued to the word), instead of becoming part of the word
+                if d != nil && footnoteDigits.contains(ch), let last = out.last?.unicodeScalars.last,
+                   last.pyIsAlpha || footnoteAfter.contains(last) {
+                    out.append(" ")
+                }
+                out.append(d.map { String(Int($0)) } ?? s)
             } else {
                 out.append(s)
             }
@@ -364,8 +436,8 @@ public final class ArabicPipeline: @unchecked Sendable {
 
     /// `_numbers_to_words` (Fasih 2.1.1): a digit or number sign still in the Arabic text is said as a word, never
     /// passed to the engine, whose Arabic language has no rules for them (a 0 could freeze it). Applied to the
-    /// Arabic text only: Fasih 2.1.1 applies it after putting back what was kept for the other voice, which also
-    /// said «Windows 11» as «Windows واحد واحد» and «mp3» as «mp ثلاثة».
+    /// Arabic text only (`_engine_safe`, which 2.2 runs before what was kept for the other voice is put back; 2.1.1
+    /// said «Windows 11» as «Windows واحد واحد» and «mp3» as «mp ثلاثة»).
     static func numbersToWords(_ s: String) -> String {
         guard s.unicodeScalars.contains(where: \.pyIsNumeric) else { return s }
         var out = String.UnicodeScalarView()
@@ -382,9 +454,13 @@ public final class ArabicPipeline: @unchecked Sendable {
         return String(out)
     }
 
+    /// `_engine_safe`: letters of other scripts named (2.2), numbers in words (2.1.1), a wasl alif after a pause
+    /// spoken, and what the engine cannot pronounce made safe.
     static func engineSafe(_ input: String) -> String {
         if input.isEmpty { return input }
-        let s = waslAfterPause.sub(input) { m in (m.group(1) ?? "") + (m.group(2) ?? "") + "\u{0627}" }
+        var s = otherScript(input)
+        s = numbersToWords(s)
+        s = waslAfterPause.sub(s) { m in (m.group(1) ?? "") + (m.group(2) ?? "") + "\u{0627}" }
         let safe = badWasl.sub("\u{0627}", s.pyTranslate(rareLetters))
         return badZh.sub(safe) { $0.value == "\u{0698}" ? "\u{062C}" : "\u{06AF}" }
     }
@@ -394,6 +470,8 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let latinOrDigitAlone = re(#"\s*[A-Za-z0-9]\s*"#)
     static let anyDigit = re("[0-9\u{0660}-\u{0669}]")
     static let anyLatin = re("[A-Za-z]")
+    static let anyLatinOrAccented = re("[A-Za-z\u{00C0}-\u{024F}]")
+    static let latinWithAccents = re("[A-Za-z][\u{0300}-\u{036F}]+")
     static let arabicAny = re("[\u{0600}-\u{06FF}]")
 
     /// `_step`: a stage's result, or the text unchanged when it produced nothing.
@@ -416,14 +494,20 @@ public final class ArabicPipeline: @unchecked Sendable {
             if text.pyStrip.isEmpty { return text }
         }
         text = Self.foldDigits(text)
+        // 2.2: a Latin letter followed by separate accents (e + ◌́, as some programs send é) is composed first, so the
+        // word is not cut in two (l’école read "l'e" then "cole"); Arabic is left exactly as written
+        if text.unicodeScalars.contains(where: { (0x0300...0x036F).contains($0.value) }) {
+            text = Self.latinWithAccents.sub(text) { m in m.value.nfc }
+        }
         if Self.invisible.search(text) != nil || text.pyContains(Self.tatweel) {
             let new = Self.cleanInvisible(text)
             if new != text && new.pyStrip.isEmpty { return new }
             if Self.invisibleNames.values.contains(new) { return Self.engineSafe(Self.step(ArPrep.markWasl, new)) }
             text = new
         }
-        var out = Self.step(pbt.applyUserDictionary, text)
-        out = Self.step(pbt.applyDefaultRules, out)
+        // 2.2: the user's entries first, then the default rules, each on the text as written: what an entry produced is
+        // not rewritten by another entry or by a default rule (it still goes through the diacritizer and the rest)
+        var out = pbt.applyDictionaries(text)
         out = Self.percentSigns(out)
         // single characters (cursor movement, spelling): name them
         if (charRequest || out.pyStrip.pyLen == 1) && Self.latinOrDigitAlone.fullmatch(out) == nil {
@@ -455,20 +539,32 @@ public final class ArabicPipeline: @unchecked Sendable {
                         return Self.engineSafe(Self.step(ArPrep.markWasl, Self.step(ArPrep.pausalEnding, Self.alifFatha(name))))
                     }
                 }
-                let num = ArabicTextNormalizer.normalize(out)
+                let num = ArabicTextNormalizer.normalize(out, options: options.textnorm)
                 if Self.arabicAny.search(num) == nil { return out }
                 out = num  // continue: diacritize the number words like any Arabic text
                 diacritize = true
+            } else if Self.otherScriptRx.search(out) != nil && Self.anyLatinOrAccented.search(out) == nil {
+                // 2.2: letters no voice reads
+                let one = out.pyStrip
+                if charRequest && one.pyLen == 1, let name = one.unicodeScalars.first!.properties.name {
+                    // one such character, being spelled: its Unicode name, in English, for the secondary voice
+                    return name.pyLower
+                }
+                let said = Self.engineSafe(out).pyStrip
+                return said.isEmpty ? out : said
             } else {
                 return out  // pure Latin/other text: the secondary voice reads it
             }
         }
+        if options.mixedPriority == .auto {
+            out = Self.arabicAttached(out)
+        }
         let (protected, keep) = Self.protect(out, mode: options.mixedPriority)
-        // digits that are still left in the Arabic text are said as words (2.1.1's `_numbers_to_words`), before
-        // what was kept for the other voice is put back: a number kept for the secondary voice, or inside Latin
-        // text (Windows 11, mp3), stays for that voice to read
-        return Self.enginePunct(Self.unprotect(Self.numbersToWords(arabicCore(protected, diacritize: diacritize, options: options,
-                                                                                isCancelled: isCancelled)), keep))
+        // 2.2: the Arabic engine's safety pass (digits to words, letters it cannot read) runs on the Arabic text before
+        // the Latin islands are put back, not on them: "iPhone 15 Pro" stays one English island instead of "iPhone",
+        // Arabic digit names, "Pro"; a number kept for the secondary voice stays for that voice to read
+        return Self.unprotect(Self.enginePunct(arabicCore(protected, diacritize: diacritize, options: options,
+                                                          isCancelled: isCancelled)), keep)
     }
 
     static let abd = re("(?<![\u{0621}-\u{064A}])(\u{0639}\u{0628}\u{062F})(?=\u{0627}\u{0644}[\u{0621}-\u{064A}]{2})")
@@ -505,16 +601,38 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let fixedPrefixLetters = Set("\u{0648}\u{0641}\u{0628}\u{0644}\u{0643}".unicodeScalars)
     static func isMark(_ c: Unicode.Scalar) -> Bool { (0x064B...0x0652).contains(c.value) }
 
-    /// `_fixed_words`.
-    func fixedWords(_ text: String) -> String {
+    /// The bare form of a word for the fixed-word table and `_authored`: no harakat, no dagger alif, ٱ as ا.
+    static func fixedBare(_ t: [Unicode.Scalar]) -> String.UnicodeScalarView {
+        var bareScalars = String.UnicodeScalarView()
+        for c in t where !isMark(c) && c != "\u{0670}" {
+            bareScalars.append(c == "\u{0671}" ? "\u{0627}" : c)
+        }
+        return bareScalars
+    }
+
+    /// `_authored` (2.2): the words the writer vowelled (bare form). A fixed-word entry never replaces vowels the
+    /// writer typed (عُمَان stayed عُمَان, not عَمَّان; حَسُنَ, أَسْلِمْ likewise).
+    static func authored(_ text: String) -> Set<String> {
+        var out = Set<String>()
+        for m in wordRx.finditer(text) {
+            let t = m.value.scalars
+            if t.contains(where: { (0x064B...0x0651).contains($0.value) }) {
+                out.insert(String(fixedBare(t)))
+            }
+        }
+        return out
+    }
+
+    /// `_fixed_words(text, authored)`.
+    func fixedWords(_ text: String, authored: Set<String> = []) -> String {
         let table = fixedTable()
         if table.isEmpty { return text }
         return Self.wordRx.sub(text) { m in
             let tok = m.value
             let t = tok.scalars
-            var bareScalars = String.UnicodeScalarView()
-            for c in t where !Self.isMark(c) && c != "\u{0670}" {
-                bareScalars.append(c == "\u{0671}" ? "\u{0627}" : c)
+            let bareScalars = Self.fixedBare(t)
+            if !authored.isEmpty && authored.contains(String(bareScalars)) {
+                return tok
             }
             let bare = Array(bareScalars)
             for cut in 0...2 {
@@ -821,8 +939,20 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// sukun, tanween and madda forms become the usual marks, a letter marked as never
     /// pronounced is left out (أُو۟لَٰٓئِكَ), and the pause signs are pauses where stopping is
     /// required or preferred.
-    static func uthmani(_ text: String) -> String {
-        if uthChars.search(text) == nil { return text }
+    static func uthmani(_ text: String) -> String { uthmani(text, proofing: false) }
+
+    static let uthVerseNumber = re("\u{06DD}\\s*([0-9\u{0660}-\u{0669}\u{06F0}-\u{06F9}]+)")
+    static let uthOtherPauses = re("[\u{06D6}\u{06D9}\u{06DB}\u{06DC}]")
+
+    /// `_uthmani` with `options["proofing"]` (2.2): every pause sign of the mushaf (صلى قلى ج م لا ∴) is a pause, and an
+    /// end-of-verse sign with its number is read as the number, set apart.
+    static func uthmani(_ input: String, proofing: Bool) -> String {
+        if uthChars.search(input) == nil { return input }
+        var text = input
+        if proofing {
+            text = uthVerseNumber.sub(text) { m in "\u{060C} " + m.group(1)! + "\u{060C}" }
+            text = uthOtherPauses.sub("\u{060C}", text)
+        }
         var t = uthPause.sub("\u{060C}", text)                       // قلى، ج، م: a pause
         t = uthTanween.sub(t) { m in                                  // تَوَّابَۢا: tanween
             ["\u{064E}": "\u{064B}", "\u{064F}": "\u{064C}", "\u{0650}": "\u{064D}"][m.group(1)!]!
@@ -851,14 +981,15 @@ public final class ArabicPipeline: @unchecked Sendable {
 
     /// `_arabic_core`.
     func arabicCore(_ input: String, diacritize: Bool, options: Options, isCancelled: (() -> Bool)?) -> String {
-        var out = Self.step(Self.uthmani, input)
+        var out = Self.step({ Self.uthmani($0, proofing: options.proofreading) }, input)
         out = Self.step(pbt.normalizePresentationForms, out)
         out = Self.abd.sub("\\1 ", out)        // names written joined: عبدالله -> عبد الله
-        out = Self.step({ ArabicTextNormalizer.normalize($0) }, out)
+        out = Self.step({ ArabicTextNormalizer.normalize($0, options: options.textnorm) }, out)
         if pbt.isPreDiacritizedSpelling(out) {
             return Self.step(ArPrep.markWasl, Self.alifMarks(Self.alifFatha(out)))
         }
         out = Self.step(Self.tanweenPre, out)
+        let authored = Self.authored(out)
         // 2.1: a fully vowelled text (the Qur'an, poetry, hadith, school books) keeps the case endings its author wrote
         var letters = 0, marks = 0
         for c in out.unicodeScalars {
@@ -867,24 +998,35 @@ public final class ArabicPipeline: @unchecked Sendable {
         let vowelled = letters > 3 && Double(marks) >= 0.6 * Double(letters)
         if diacritize, let backend = backend(options.diacritizer) {
             let (bare, had) = Self.stripLoneTanween(out)
-            let d = Tashkeel.diacritizeStrict(bare, backend: backend, isCancelled: isCancelled)
+            // 2.2 (O-09): fewer than 8 Arabic words go to Barq when Rawi or Rawi + Barq is chosen
+            let short: (() -> DiacritizerBackend?)? = options.shortTextBarq && options.diacritizer != .barq
+                ? { self.backend(.barq) } : nil
+            let d = Tashkeel.diacritizeStrict(bare, backend: backend, shortTextBackend: short, isCancelled: isCancelled)
             if !d.pyStrip.isEmpty { out = Self.restoreTanween(d, had) }
             out = Self.step(pbt.dedupeTanween, out)
             out = Self.step(pbt.fixBareHamzaVowel, out)
             out = Self.step(pbt.swapTanweenFathaAlif, out)
         }
         out = Self.step(Self.tanweenPost, out)
-        if diacritize && !vowelled {
-            out = Self.step(fixedWords, out)
+        let proofing = options.proofreading     // 2.2: the writer's harakat exactly as written
+        if diacritize && !vowelled && !proofing {
+            out = Self.step({ self.fixedWords($0, authored: authored) }, out)
             out = Self.step({ self.phraseBreaks($0, longRunBreaks: options.longRunBreaks) }, out)
         }
-        if !options.fullCase && !vowelled {
+        if !options.fullCase && !vowelled && !proofing {
             out = Self.step(ArPrep.lightCase, out)      // everyday reading: no case endings mid-phrase
         }
-        if options.pausalEnding {
-            out = Self.step(ArPrep.pausalEnding, out)   // our own waqf
+        // 2.2 (L-23): one letter with its marks, said on its own (a grapheme the user is inspecting, بَّ), keeps the
+        // marks the writer gave it; the pause would take its vowel away
+        let lone = Self.loneLetter.fullmatch(out) != nil
+        if options.pausalEnding && !options.fullCase && !proofing && !lone {
+            // our own waqf. 2.2: not with Full case endings, which is chosen to hear every final vowel, the last
+            // word's included
+            out = Self.step(ArPrep.pausalEnding, out)
             out = Self.step(Self.tanweenPost, out)
         }
         return Self.step(ArPrep.markWasl, out)
     }
+
+    static let loneLetter = re("\\s*[\u{0621}-\u{064A}][\u{064B}-\u{0652}\u{0670}]+\\s*")
 }

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Re-creates the vendored sources of the CRHVoice target (see README.md) from:
 #   - an RHVoice clone with its boost submodules checked out (any commit; the base commit is exported),
-#   - a Fasih clone (engine/RHVOICE_BASE_COMMIT, engine/rhvoice-world-vocoder.patch, engine/world).
+#   - a Fasih clone (engine/RHVOICE_BASE_COMMIT, engine/rhvoice-*.patch, engine/world, unit/src).
 # usage: Sources/CRHVoice/vendor.sh RHVOICE_REPO FASIH_REPO [WORK_DIR]
 # Only include/, rhvoice/, boost/ and units/ in this directory are replaced. Needs git, Xcode (xcrun clang++).
 set -euo pipefail
@@ -11,46 +11,61 @@ FASIH=$(cd "${2:?Fasih repository}" && pwd)
 WORK=${3:-$HERE/../../.build-rhvoice-work}
 mkdir -p "$WORK"; WORK=$(cd "$WORK" && pwd)
 BASE=$(tr -d '[:space:]' < "$FASIH/engine/RHVOICE_BASE_COMMIT")
-PATCH=$FASIH/engine/rhvoice-world-vocoder.patch
-# Fasih 2.0: a word the voice cannot pronounce is left out instead of silencing the sentence
-SKIP_PATCH=$FASIH/engine/rhvoice-skip-bad-words.patch
-# Fasih 2.1: bilingual languages (an en/ folder: Latin words read with its English dictionary, in one voice)
-# and question intonation for voices without a key; applied in unit/build_engine.sh's order
-BI_PATCH=$FASIH/engine/rhvoice-bilingual.patch
-Q_PATCH=$FASIH/engine/rhvoice-question-intonation.patch
-# Fasih 2.0's premium voices: the unit-selection engine (unit/src), wired into RHVoice's engine pool
+# Fasih 2.2's engine patches, in unit/build_engine.sh's order (each is made against the ones before it):
+#   portability          tclap's copy constructors for newer compilers (tclap only serves RHVoice's tools)
+#   world-vocoder        the WORLD vocoder and the modulation-spectrum postfilter
+#   language-features    ext_<property> phoneme features for data-only languages
+#   skip-bad-words       a word (or a sentence of punctuation) the language cannot read is left out
+#   bilingual            Latin words read with the language's en/ dictionary (ArabicEnglish)
+#   question-intonation  a voice without a pitch key still gets its language's question rise
+#   compounds            compound.txt: unknown words cut into words of the lexicon (German, Norwegian)
+ENGINE_PATCHES=(rhvoice-portability.patch rhvoice-world-vocoder.patch rhvoice-language-features.patch
+                rhvoice-skip-bad-words.patch rhvoice-bilingual.patch rhvoice-question-intonation.patch
+                rhvoice-compounds.patch)
+UPSTREAM_ORDER=$(sed -n 's/^PATCHES="\(.*\)"$/\1/p' "$FASIH/unit/build_engine.sh")
+if [ "$UPSTREAM_ORDER" != "${ENGINE_PATCHES[*]}" ]; then
+  echo "unit/build_engine.sh applies \"$UPSTREAM_ORDER\", not \"${ENGINE_PATCHES[*]}\": update vendor.sh" >&2; exit 1
+fi
+# Fasih's premium voices: the unit-selection engine (unit/src), wired into RHVoice's engine pool
 # the way unit/build_engine.sh does (fasih-apple-unit-pool.patch)
 UNIT=$FASIH/unit/src
-POOL_PATCH=$WORK/fasih-apple-unit-pool.patch
-cp "$HERE/rhvoice/patches/fasih-apple-unit-pool.patch" "$POOL_PATCH"
-# this project's own fix, applied after Fasih's patch (README.md); kept aside, as step 5 replaces rhvoice/
-OWN_PATCH=$WORK/fasih-apple-msd-bounds.patch
-cp "$HERE/rhvoice/patches/fasih-apple-msd-bounds.patch" "$OWN_PATCH"
-# this project's compact storage of the languages' FSTs (README.md): the same lookups and the same sound, with less
-# memory than the files instead of about twice them (Fasih 2.1's English and French dictionaries are much larger)
-FST_PATCH=$WORK/fasih-apple-compact-fst.patch
-cp "$HERE/rhvoice/patches/fasih-apple-compact-fst.patch" "$FST_PATCH"
-# this project's mapped unit table for premium voices (README.md): applied to the unit-selection engine once placed
-UNITS_PATCH=$WORK/fasih-apple-mapped-units.patch
-cp "$HERE/rhvoice/patches/fasih-apple-mapped-units.patch" "$UNITS_PATCH"
+# this project's own patches (README.md), kept aside as step 5 replaces rhvoice/. Applied after Fasih's, in this order:
+#   msd-bounds      a fix to src/hts_engine/HTS_pstream.c
+#   unit-pool       a voice folder with units.bin gets the unit-selection engine
+#   compact-fst     the languages' FSTs in less memory than their files, or mapped
+#   mgc-capture     the generated spectrum to a callback, for the voice trainer
+OWN_PATCHES=(fasih-apple-msd-bounds.patch fasih-apple-unit-pool.patch fasih-apple-compact-fst.patch
+             fasih-apple-mgc-capture.patch)
+# and to the unit-selection engine once placed:
+#   mapped-units    the unit table, its indexes, pitch marks and packet offsets mapped from units.map
+#   join-net        the join network mapped from join.fasihnet, and never learned in the speaking process
+UNIT_PATCHES=(fasih-apple-mapped-units.patch fasih-apple-join-net.patch)
+for p in "${OWN_PATCHES[@]}" "${UNIT_PATCHES[@]}"; do cp "$HERE/rhvoice/patches/$p" "$WORK/$p"; done
 VERSION=1.19.2   # getVersionFromGit("RHVOICE" "1.19.2") in RHVoice's CMakeLists.txt at $BASE
 
-# 1. RHVoice at the base commit, Fasih's patch, WORLD in src/core/world (BUILD-NOTES.md)
+# 1. RHVoice at the base commit, Fasih's patches, WORLD in src/core/world (BUILD-NOTES.md), this project's patches
 SRC=$WORK/rhvoice-base
 rm -rf "$SRC"; mkdir -p "$SRC"
 git -C "$RHV" archive "$BASE" src/core src/hts_engine src/include src/lib src/third-party/utf8 \
   src/third-party/rapidxml src/third-party/tclap LICENSE.md LICENSE_APPLE_APP_STORE.md licenses/gpl-2.0.txt \
   licenses/gpl-3.0.txt doc/en/License.md | tar -x -C "$SRC"
-(cd "$SRC" && git init -q && git add -A && git -c user.name=vendor -c user.email=vendor@localhost commit -qm base \
-  && git apply "$PATCH" && git apply "$SKIP_PATCH" && git apply "$BI_PATCH" && git apply "$Q_PATCH" \
-  && git apply "$OWN_PATCH" && git apply "$POOL_PATCH" && git apply "$FST_PATCH")
+(cd "$SRC" && git init -q && git add -A && git -c user.name=vendor -c user.email=vendor@localhost commit -qm base)
+for p in "${ENGINE_PATCHES[@]}"; do
+  (cd "$SRC" && git apply --whitespace=nowarn "$FASIH/engine/$p") || { echo "engine/$p does not apply" >&2; exit 1; }
+done
+for p in "${OWN_PATCHES[@]}"; do
+  (cd "$SRC" && git apply "$WORK/$p") || { echo "$p does not apply" >&2; exit 1; }
+done
 mkdir -p "$SRC/src/core/world"; cp -R "$FASIH/engine/world/." "$SRC/src/core/world/"
-# the unit-selection engine (no us_vocoder.cpp: its optional neural smoothing loads ONNX Runtime at
-# run time; port/us_vocoder_none.cpp stands in for it), miniz, and sonic at the base commit's submodule
+# the unit-selection engine (no us_vocoder.cpp: its optional neural smoothing loads ONNX Runtime at run time;
+# port/us_vocoder_none.cpp stands in for it; no us_learn.cpp: port/FasihLearn.cpp is its learner as a function),
+# miniz, and sonic at the base commit's submodule
 cp "$UNIT/us_core.hpp" "$UNIT/us_engine_impl.hpp" "$UNIT/us_vocoder.hpp" "$SRC/src/include/core/"
 cp "$UNIT/us_core.cpp" "$UNIT/us_engine_impl.cpp" "$SRC/src/core/"
 perl -pi -e 's|#include "us_core.hpp"|#include "core/us_core.hpp"|' "$SRC/src/core/us_core.cpp"
-(cd "$SRC" && git apply "$UNITS_PATCH")
+for p in "${UNIT_PATCHES[@]}"; do
+  (cd "$SRC" && git apply "$WORK/$p") || { echo "$p does not apply" >&2; exit 1; }
+done
 mkdir -p "$SRC/src/core/miniz"; cp "$UNIT/miniz/miniz.c" "$UNIT/miniz/miniz.h" "$SRC/src/core/miniz/"
 SONIC=$(git -C "$RHV" ls-tree "$BASE" external/libs/sonic | awk '{print $3}')
 mkdir -p "$SRC/src/third-party/sonic"
@@ -120,6 +135,10 @@ module CRHVoice {
     header "RHVoice_common.h"
     header "RHVoice.h"
     header "../port/FasihUnits.h"
+    header "../port/FasihLabels.h"
+    header "../port/FasihUsage.h"
+    header "../port/FasihCapture.h"
+    header "../port/FasihLearn.h"
     export *
 }
 EOF
@@ -131,7 +150,8 @@ cp -R "$S/third-party/utf8" "$S/third-party/rapidxml" "$S/third-party/sonic" "$H
 cp "$SRC/LICENSE.md" "$SRC/LICENSE_APPLE_APP_STORE.md" "$HERE/rhvoice/"
 cp "$SRC/licenses/gpl-2.0.txt" "$SRC/licenses/gpl-3.0.txt" "$HERE/rhvoice/licenses/"
 cp "$SRC/doc/en/License.md" "$HERE/rhvoice/doc/en/"
-cp "$PATCH" "$SKIP_PATCH" "$BI_PATCH" "$Q_PATCH" "$OWN_PATCH" "$POOL_PATCH" "$FST_PATCH" "$UNITS_PATCH" "$HERE/rhvoice/patches/"
+for p in "${ENGINE_PATCHES[@]}"; do cp "$FASIH/engine/$p" "$HERE/rhvoice/patches/"; done
+for p in "${OWN_PATCHES[@]}" "${UNIT_PATCHES[@]}"; do cp "$WORK/$p" "$HERE/rhvoice/patches/"; done
 cp "$FASIH/LICENSE" "$HERE/rhvoice/patches/LICENSE-Fasih-GPL-3.0.txt"
 while read -r f; do
   rel=${f#"$BOOST_FULL"/*/include/}
@@ -162,6 +182,6 @@ EOF
     "$rel" "$up" "$up" "$rel" > "$unit"
 done
 
-echo "RHVoice $BASE + $(basename "$PATCH") + $(basename "$SKIP_PATCH") + $(basename "$BI_PATCH") + $(basename "$Q_PATCH") + Fasih's unit engine; sonic $SONIC;" \
-  "$(wc -l < "$DEPS" | tr -d ' ') boost headers"
+echo "RHVoice $BASE + ${ENGINE_PATCHES[*]} + ${OWN_PATCHES[*]} + Fasih's unit engine + ${UNIT_PATCHES[*]};" \
+  "sonic $SONIC; $(wc -l < "$DEPS" | tr -d ' ') boost headers"
 (cd "$SRC" && git diff --stat)

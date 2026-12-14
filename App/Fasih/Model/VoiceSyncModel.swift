@@ -1,0 +1,404 @@
+import FasihKit
+import Foundation
+import Observation
+import SwiftUI
+
+/// iCloud voice sync on this device (`VoiceSync`): off until the user turns it on in Settings.
+///
+/// While Fasih is open it watches the app's iCloud container and brings it and this device together: voices of
+/// this device go to iCloud (a voice from a file or trained with its voice pack, the others by name), voices of
+/// the user's other devices are installed here (from iCloud, or from where they are published), and a voice
+/// deleted from all devices is deleted here. Fasih's speech extension never touches iCloud: it speaks with the
+/// voices installed here, as before.
+@MainActor @Observable
+final class VoiceSyncModel {
+    nonisolated static let containerID = "iCloud.com.abdulmajeedalmarzoqi.fasih"
+    private static let enabledKey = "iCloudVoiceSync"
+    private static let excludedKey = "iCloudVoiceSyncExcluded"
+
+    enum State: Equatable {
+        case off
+        /// No iCloud account on this device (or iCloud Drive is off for Fasih).
+        case noAccount
+        case syncing
+        case upToDate(Date)
+        case failed(String)
+    }
+
+    private(set) var state: State = .off
+    private(set) var enabled = UserDefaults.standard.bool(forKey: enabledKey)
+    /// What the voices take in iCloud, in bytes.
+    private(set) var usage: Int64 = 0
+    /// The voices in iCloud, by key (`VoiceSync.key`).
+    private(set) var synced: Set<String> = []
+
+    @ObservationIgnored private weak var model: AppModel?
+    @ObservationIgnored private var folder: VoiceSync.Folder?
+    @ObservationIgnored private var query: NSMetadataQuery?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var accountObserver: NSObjectProtocol?
+    @ObservationIgnored private var debounce: Task<Void, Never>?
+    @ObservationIgnored private var running = false
+    @ObservationIgnored private var again = false
+    /// Voices being installed from iCloud now.
+    @ObservationIgnored private var installing: Set<String> = []
+
+    /// Voices deleted from this device only: not installed here again (until the user installs them here).
+    private var excluded: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: Self.excludedKey) ?? []) }
+        set { UserDefaults.standard.set(newValue.sorted(), forKey: Self.excludedKey) }
+    }
+
+    func attach(_ model: AppModel) {
+        self.model = model
+        if enabled { start() }
+    }
+
+    func setEnabled(_ on: Bool) {
+        guard on != enabled else { return }
+        enabled = on
+        UserDefaults.standard.set(on, forKey: Self.enabledKey)
+        if on { start() } else { stop() }
+    }
+
+    /// Voices were installed or deleted here.
+    func localChanged() { schedule() }
+
+    /// The app came to the front: anything new from the other devices.
+    func refresh() { schedule(after: 0.2) }
+
+    /// The key of a voice the app lists.
+    static func key(_ voice: RemovableVoice) -> String {
+        switch voice {
+        case .pack(let p): VoiceSync.key(pack: p.id)
+        case .catalog(let c): VoiceSync.key(catalog: c.key)
+        }
+    }
+
+    /// Whether deleting a voice should ask "this device or all devices".
+    func isSynced(_ voice: RemovableVoice) -> Bool { enabled && synced.contains(Self.key(voice)) }
+
+    /// A voice deleted from this device only: it stays in iCloud and on the other devices.
+    func deletedHere(_ voices: [RemovableVoice]) {
+        var ex = excluded
+        for v in voices { ex.insert(Self.key(v)) }
+        excluded = ex
+    }
+
+    /// A voice deleted from all devices: its removal goes to iCloud, and its entry and pack are deleted there.
+    func deletedEverywhere(_ voices: [RemovableVoice]) {
+        let keys = voices.map(Self.key)
+        synced.subtract(keys)
+        guard let folder else { return }
+        Task.detached(priority: .userInitiated) {
+            for k in keys { try? folder.remove(k) }
+        }
+    }
+
+    // MARK: - starting and stopping
+
+    private func start() {
+        stopWatching()
+        watchAccount()
+        guard FileManager.default.ubiquityIdentityToken != nil else { state = .noAccount; return }
+        state = .syncing
+        Task {
+            // this can take a while the first time, and must not run on the main thread
+            let root = await Task.detached { FileManager.default.url(forUbiquityContainerIdentifier: Self.containerID) }.value
+            guard enabled else { return }
+            guard let root else { state = .noAccount; return }
+            let folder = VoiceSync.Folder(root: root)
+            do {
+                try await Task.detached { try folder.prepare() }.value
+            } catch {
+                state = .failed(error.localizedDescription)
+                return
+            }
+            self.folder = folder
+            startQuery()
+        }
+    }
+
+    private func stop() {
+        stopWatching()
+        if let o = accountObserver { NotificationCenter.default.removeObserver(o) }
+        accountObserver = nil
+        state = .off
+        synced = []
+    }
+
+    private func stopWatching() {
+        debounce?.cancel()
+        query?.stop()
+        query = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        folder = nil
+    }
+
+    /// Signing in or out of iCloud, or turning iCloud Drive off for Fasih.
+    private func watchAccount() {
+        guard accountObserver == nil else { return }
+        accountObserver = NotificationCenter.default.addObserver(forName: .NSUbiquityIdentityDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.enabled else { return }
+                self.start()
+            }
+        }
+    }
+
+    /// Every file of the container, and its changes, as iCloud tells them.
+    private func startQuery() {
+        let q = NSMetadataQuery()
+        q.searchScopes = [NSMetadataQueryUbiquitousDataScope]
+        q.predicate = NSPredicate(format: "%K LIKE '*'", NSMetadataItemFSNameKey)
+        for name in [Notification.Name.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: q, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.schedule() }
+            })
+        }
+        query = q
+        q.start()
+    }
+
+    private func schedule(after delay: Double = 1) {
+        guard enabled, folder != nil else { return }
+        debounce?.cancel()
+        debounce = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            await self?.reconcile()
+        }
+    }
+
+    // MARK: - bringing iCloud and this device together
+
+    private struct Listed: Sendable {
+        var url: URL
+        var size: Int64
+        var current: Bool
+        var key: String { url.deletingPathExtension().lastPathComponent }
+        var folder: String { url.deletingLastPathComponent().lastPathComponent }
+    }
+
+    private func reconcile() async {
+        guard let folder, let query, query.isStarted, model != nil else { return }
+        if running { again = true; return }
+        running = true
+        defer {
+            running = false
+            if again { again = false; schedule() }
+        }
+        state = .syncing
+
+        query.disableUpdates()
+        var listed: [Listed] = []
+        for i in 0..<query.resultCount {
+            guard let item = query.result(at: i) as? NSMetadataItem,
+                  let url = item.value(forAttribute: NSMetadataItemURLKey) as? URL else { continue }
+            let size = (item.value(forAttribute: NSMetadataItemFSSizeKey) as? NSNumber)?.int64Value ?? 0
+            let status = item.value(forAttribute: NSMetadataUbiquitousItemDownloadingStatusKey) as? String
+            listed.append(Listed(url: url, size: size, current: status == NSMetadataUbiquitousItemDownloadingStatusCurrent))
+        }
+        query.enableUpdates()
+        usage = listed.reduce(0) { $0 + $1.size }
+
+        let jsons = listed.filter { $0.url.pathExtension == "json" && ["Voices", "Removed"].contains($0.folder) }
+        // entries and removals not on this device yet: asked for, and their voices left alone until they are here
+        let pending = Set(jsons.filter { !$0.current }.map(\.key))
+        let read = await Task.detached(priority: .utility) { () -> (entries: [VoiceSync.Entry], removals: [VoiceSync.Removal], local: [VoiceSync.Entry]) in
+            var entries: [VoiceSync.Entry] = [], removals: [VoiceSync.Removal] = []
+            for j in jsons {
+                guard j.current else { try? FileManager.default.startDownloadingUbiquitousItem(at: j.url); continue }
+                if j.folder == "Voices" { if let e = try? folder.readEntry(j.url) { entries.append(e) } }
+                else if let r = try? folder.readRemoval(j.url) { removals.append(r) }
+            }
+            return (entries, removals, Self.localEntries())
+        }.value
+
+        let plan = VoiceSync.plan(local: read.local, remote: read.entries, removals: read.removals, excluded: excluded)
+        let packs = Dictionary(listed.filter { $0.url.pathExtension == "zip" }.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        await apply(plan, pending: pending, packs: packs)
+        await reconcileNetworks(listed, folder: folder)
+
+        // what iCloud holds now
+        let removedAt = Dictionary(read.removals.map { ($0.key, $0.removed) }, uniquingKeysWith: { max($0, $1) })
+        var keys = Set(read.entries.filter { e in removedAt[e.key].map { e.added > $0 } ?? true }.map(\.key))
+        keys.formUnion(plan.upload.map(\.key))
+        keys.subtract(plan.remove)
+        synced = keys
+        if case .failed = state {} else { state = .upToDate(Date()) }
+    }
+
+    private func apply(_ plan: VoiceSync.Plan, pending: Set<String>, packs: [String: Listed]) async {
+        guard let model, let folder else { return }
+        if !plan.include.isEmpty { excluded.subtract(plan.include) }
+
+        // deleted on another device, from all devices
+        let removed = plan.remove.filter { !pending.contains($0) }
+        if !removed.isEmpty {
+            let store = model.voiceStore
+            var s = model.settings
+            var names: [String] = []
+            for key in removed {
+                if let p = store.installed.values.first(where: { VoiceSync.key(pack: $0.id) == key }) {
+                    store.remove(p, settings: &s, announcing: false)
+                    names.append(p.displayName)
+                } else if let c = store.catalogVoices.first(where: { VoiceSync.key(catalog: $0.key) == key }) {
+                    store.remove(c, settings: &s, announcing: false)
+                    names.append(c.voiceName)
+                }
+            }
+            model.settings = s
+            if !names.isEmpty {
+                AccessibilityNotification.Announcement(String(localized: "Deleted from all devices: \(Format.spoken(names))")).post()
+            }
+        }
+
+        // this device's voices to iCloud (not one whose entry in iCloud is still on its way here)
+        let uploads = plan.upload.filter { !pending.contains($0.key) }
+        let clear = plan.clearRemovals
+        if !uploads.isEmpty || !clear.isEmpty {
+            do {
+                try await Task.detached(priority: .utility) {
+                    for k in clear { try? folder.clearRemoval(k) }
+                    for e in uploads {
+                        if e.kind == .file, let p = e.pack {
+                            let source = FasihPaths.shared.packs.appendingPathComponent(p.id)
+                            try folder.upload(e) { try VoicePackFile.save(packFolder: source, pack: p, to: $0) }
+                        } else {
+                            try folder.upload(e)
+                        }
+                    }
+                }.value
+            } catch {
+                state = .failed(error.localizedDescription)
+            }
+        }
+
+        // the other devices' voices to this one
+        for e in plan.install + plan.replace where !installing.contains(e.key) && !pending.contains(e.key) {
+            await install(e, pack: packs[e.key])
+        }
+    }
+
+    private func install(_ e: VoiceSync.Entry, pack listed: Listed?) async {
+        guard let model, let folder else { return }
+        let store = model.voiceStore
+        switch e.kind {
+        case .store:
+            if !store.catalogLoaded { await store.loadFasihCatalog() }
+            guard let id = e.pack?.id, let p = store.packs.first(where: { $0.id == id }), !store.isBusy(p.id) else { return }
+            store.install(p, quality: model.settings.engineQuality)
+        case .catalog:
+            if store.languages.isEmpty { await store.loadRHVoiceCatalog() }
+            guard let c = e.catalog, let lang = store.languages.first(where: { $0.id == c.languageID }),
+                  let v = lang.voices.first(where: { $0.id == c.voiceID }), !store.isBusy(store.catalogKey(lang, v)) else { return }
+            store.install(v, of: lang)
+        case .file:
+            guard let listed else { return }
+            // the pack is downloaded first; iCloud tells when it is here, and this runs again
+            guard listed.current else {
+                try? FileManager.default.startDownloadingUbiquitousItem(at: listed.url)
+                return
+            }
+            installing.insert(e.key)
+            defer { installing.remove(e.key) }
+            let key = e.key
+            do {
+                let c = try await Task.detached(priority: .utility) { () throws -> VoicePackFile.Candidate in
+                    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-icloud-\(UUID().uuidString)")
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    let copy = dir.appendingPathComponent(key + ".zip")
+                    do {
+                        try folder.copyPack(key, to: copy)
+                        return try VoicePackFile.inspect(copy)
+                    } catch {
+                        try? FileManager.default.removeItem(at: dir)
+                        throw error
+                    }
+                }.value
+                defer { try? FileManager.default.removeItem(at: c.file.deletingLastPathComponent()) }
+                // another voice of the same name here: left as it is
+                guard !store.nameConflict(for: c.pack) else { return }
+                try await store.install(file: c, quality: model.settings.engineQuality)
+            } catch {
+                state = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    /// Voice Networks: a network learned on one device goes to iCloud, the voice on another device takes it (once it is
+    /// checked against that copy of the voice), and each voice's switch follows the latest change, wherever it was made.
+    private func reconcileNetworks(_ listed: [Listed], folder: VoiceSync.Folder) async {
+        guard let model else { return }
+        let premium = model.voiceStore.installed.values.filter(\.isPremium).map(\.id)
+        guard !premium.isEmpty else { return }
+        let changed = VoiceNetworks.changedDates()
+        let files = listed.filter { $0.folder == "Networks" && $0.url.pathExtension == "fasihnet" }
+        let switches = listed.filter { $0.folder == "Networks" && $0.url.pathExtension == "json" }
+        let fileByKey = Dictionary(files.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let read = await Task.detached(priority: .utility) { () -> (local: [VoiceSync.LocalNetwork], remote: [String: VoiceSync.NetworkInfo]) in
+            var remote: [String: VoiceSync.NetworkInfo] = [:]
+            for s in switches {
+                guard s.current else { try? FileManager.default.startDownloadingUbiquitousItem(at: s.url); continue }
+                if let info = try? folder.readSwitch(s.url) { remote[s.key] = info }
+            }
+            let local = premium.map { id -> VoiceSync.LocalNetwork in
+                let d = VoiceNetworks.data(id), key = VoiceSync.key(pack: id)
+                return VoiceSync.LocalNetwork(key: key, hasNetwork: JoinNetwork.isValid(in: d), enabled: JoinNetwork.isEnabled(in: d),
+                                              changed: changed[key])
+            }
+            return (local, remote)
+        }.value
+        let plan = VoiceSync.networkPlan(local: read.local, remoteFiles: Set(fileByKey.keys), remoteSwitches: read.remote)
+        guard !plan.isEmpty else { return }
+        for (key, on) in plan.applySwitch {
+            if let info = read.remote[key] { model.voiceNetworks.applySwitch(on, key: key, changed: info.changed) }
+        }
+        let localByKey = Dictionary(read.local.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        do {
+            try await Task.detached(priority: .utility) {
+                func id(_ key: String) -> String { String(key.dropFirst("pack-".count)) }
+                for key in plan.uploadNetwork {
+                    try folder.uploadNetwork(key, from: VoiceNetworks.data(id(key)).appendingPathComponent(JoinNetwork.fileName))
+                }
+                for key in plan.uploadSwitch {
+                    guard let l = localByKey[key] else { continue }
+                    try folder.writeSwitch(key, VoiceSync.NetworkInfo(enabled: l.enabled, changed: l.changed ?? Date()))
+                }
+                for key in plan.download {
+                    guard let f = fileByKey[key] else { continue }
+                    guard f.current else { try? FileManager.default.startDownloadingUbiquitousItem(at: f.url); continue }
+                    let data = VoiceNetworks.data(id(key))
+                    let incoming = data.appendingPathComponent(JoinNetwork.fileName + ".icloud")
+                    try? FileManager.default.removeItem(at: incoming)
+                    try folder.copyNetwork(key, to: incoming)
+                    let dest = data.appendingPathComponent(JoinNetwork.fileName)
+                    _ = try? FileManager.default.removeItem(at: dest)
+                    try FileManager.default.moveItem(at: incoming, to: dest)
+                    // a network learned for another version of the voice is not this copy's: removed again
+                    if !JoinNetwork.isValid(in: data) { try? FileManager.default.removeItem(at: dest) }
+                }
+            }.value
+        } catch {
+            state = .failed(error.localizedDescription)
+        }
+        model.voiceNetworks.refresh()
+    }
+
+    /// The voices installed here (not the bundled ones), and when.
+    nonisolated static func localEntries() -> [VoiceSync.Entry] {
+        let library = VoiceLibrary.shared, paths = FasihPaths.shared
+        func date(_ url: URL) -> Date {
+            (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+        }
+        let packs = library.installedPacks.map {
+            VoiceSync.Entry.pack($0, installed: date(paths.packs.appendingPathComponent($0.id).appendingPathComponent("pack.json")))
+        }
+        let catalog = library.installedCatalogVoices.map {
+            VoiceSync.Entry.catalog($0, installed: date(paths.catalogVoices.appendingPathComponent($0.key).appendingPathComponent("info.json")))
+        }
+        return packs + catalog
+    }
+}

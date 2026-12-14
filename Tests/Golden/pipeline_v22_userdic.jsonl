@@ -1,0 +1,31 @@
+{"in": "foo", "out": "bar"}
+{"in": "foo bar", "out": "bar baz"}
+{"in": "bar foo", "out": "baz bar"}
+{"in": "رأيت قطة", "out": "رَأَيْتُ هِرَّة"}
+{"in": "رأيت قطة وهرة", "out": "رَأَيْتُ هِرَّةً وَقِطّ"}
+{"in": "قال xyz ثم", "out": "قَالَ la ثُمّ"}
+{"in": "xyz", "out": "la"}
+{"in": "the boy", "out": "the بُويْ"}
+{"in": "ولد boy", "out": "وُلِدَ بُويْ"}
+{"in": "قرأت لجبران", "out": "قَرَأْتُ لِجُبْرَانَ خَلِيل"}
+{"in": "جبران وخليل", "out": "جُبْرَان خَلِيل وَخَلِيلُ ٱللَّاهْ"}
+{"in": "LA", "out": "LA"}
+{"in": "la", "out": "la"}
+{"in": "à la livraison", "out": "à la livraison"}
+{"in": "ذهب la ثم عاد", "out": "ذَهَبَ la ثُمَّ عَاد"}
+{"in": "لا la لا", "out": "لَا la لَا"}
+{"in": "j'ai faim", "out": "j'ai faim"}
+{"in": "j’ai faim", "out": "j’ai faim"}
+{"in": "ai", "out": "ai"}
+{"in": "AI", "out": "A. I"}
+{"in": "the AI said", "out": "the A. I said"}
+{"in": "HA ha Ha", "out": "H A ha Ha"}
+{"in": "APK apk Apk", "out": "A. P K A. P K A. P K"}
+{"in": "boy and earth", "out": "بُويْ and earth"}
+{"in": "it's", "out": "it's"}
+{"in": "USD 20", "out": "USD 20"}
+{"in": "SAR", "out": "SAR"}
+{"in": "DCIM", "out": "DCIM"}
+{"in": "manchester united", "out": "manchester united"}
+{"in": "café", "out": "café"}
+{"in": "naïve ai", "out": "naïve ai"}

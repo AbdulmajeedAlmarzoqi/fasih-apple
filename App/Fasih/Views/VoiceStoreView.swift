@@ -500,7 +500,7 @@ struct StorePackRow: View {
     }
 
     private func download() {
-        store.install(pack, quality: model.settings.engineQuality)
+        store.install(pack, quality: model.settings.engineQuality, offerUse: true)
     }
 
     private func toggleSample() {

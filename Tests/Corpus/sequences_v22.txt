@@ -1,0 +1,10 @@
+list	1. 	Open the file menu.	 Next.
+1. 	افتح الملف
+1. 	Open
+<char on>	1	a
+2) 	Save as
+3	Settings
+١. 	Open
+12. 	 Close
+1. 	<char on>	Open
+1. 	2. 	Open
