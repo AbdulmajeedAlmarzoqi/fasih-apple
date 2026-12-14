@@ -87,6 +87,16 @@
         }
       }
     },
+    "%@ is ready.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصبح %@ جاهزًا."
+          }
+        }
+      }
+    },
     "%@ of %@": {
       "localizations": {
         "ar": {
@@ -1103,6 +1113,17 @@
         }
       }
     },
+    "Best Quality": {
+      "comment": "A neural model: the best of the three",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أفضل جودة"
+          }
+        }
+      }
+    },
     "Breathiness": {
       "localizations": {
         "ar": {
@@ -2021,6 +2042,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "هل تريد حذف \"%@\"؟"
+          }
+        }
+      }
+    },
+    "Deleted %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حُذف %@."
           }
         }
       }
@@ -2999,6 +3030,16 @@
         }
       }
     },
+    "In This App Only": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في هذا التطبيق فقط"
+          }
+        }
+      }
+    },
     "In VoiceOver Utility, click the Speech category, then click Voices.": {
       "localizations": {
         "ar": {
@@ -3079,6 +3120,16 @@
         }
       }
     },
+    "Installed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثبَّت"
+          }
+        }
+      }
+    },
     "Installed Voices": {
       "localizations": {
         "ar": {
@@ -3155,6 +3206,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "حُفظت حزمة الصوت. راجع السجل لمعرفة التفاصيل."
+          }
+        }
+      }
+    },
+    "Its voices will be removed. You can download it again at any time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستُزال أصواته. يمكنك تنزيله مرة أخرى في أي وقت."
           }
         }
       }
@@ -3569,6 +3630,83 @@
         }
       }
     },
+    "Neural": {
+      "comment": "A neural voice: one of Fasih 2.2's optional voices",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عصبي"
+          }
+        }
+      }
+    },
+    "Neural Vocoder": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المرمِّز الصوتي العصبي"
+          }
+        }
+      }
+    },
+    "Neural Voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأصوات العصبية"
+          }
+        }
+      }
+    },
+    "Neural voices are optional and aren’t part of Fasih. They’re for noncommercial use only.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأصوات العصبية اختيارية وليست جزءًا من فصيح، وهي للاستخدام غير التجاري فقط."
+          }
+        }
+      }
+    },
+    "Neural voices can’t speak without a vocoder. You can download it again at any time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكن للأصوات العصبية النطق دون مرمِّز صوتي. يمكنك تنزيله مرة أخرى في أي وقت."
+          }
+        }
+      }
+    },
+    "Neural voices need a vocoder. %@ (%@) will also be downloaded.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Neural voices need a vocoder. %1$@ (%2$@) will also be downloaded."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتاج الأصوات العصبية إلى مرمِّز صوتي، لذا سيُنزَّل %@ ‏(%@) أيضًا."
+          }
+        }
+      }
+    },
+    "Neural voices need a vocoder. Vocos 44 kHz sounds brighter and is slightly slower.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتاج الأصوات العصبية إلى مرمِّز صوتي. صوت Vocos ‏44 كيلوهرتز أنصع، وهو أبطأ قليلًا."
+          }
+        }
+      }
+    },
     "New Entry…": {
       "localizations": {
         "ar": {
@@ -3905,6 +4043,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح…"
+          }
+        }
+      }
+    },
+    "Optional downloads by nipponjo and others, not part of Fasih. For noncommercial use only.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيلات اختيارية من nipponjo وآخرين، وليست جزءًا من فصيح. للاستخدام غير التجاري فقط."
           }
         }
       }
@@ -5115,6 +5263,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "مستبعَد لعدم وجود نص: %1$lld، مثل %2$@"
+          }
+        }
+      }
+    },
+    "Smaller and Faster": {
+      "comment": "A neural model: the lite one",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصغر وأسرع"
           }
         }
       }
@@ -6533,6 +6692,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "منخفض جدًا"
+          }
+        }
+      }
+    },
+    "Vocoder Required": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يلزم مرمِّز صوتي"
+          }
+        }
+      }
+    },
+    "Vocoders": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المرمِّزات الصوتية"
+          }
+        }
+      }
+    },
+    "Vocos 44 kHz sounds brighter and is slightly slower.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صوت Vocos ‏44 كيلوهرتز أنصع، وهو أبطأ قليلًا."
           }
         }
       }
