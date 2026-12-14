@@ -30,6 +30,9 @@ except Exception:
     packs = json.load(open(local, encoding="utf-8")) if os.path.exists(local) else {"version": 1, "voices": []}
 samples = {os.path.splitext(f)[0] for f in os.listdir(os.path.join(out, "samples"))}
 for v in packs["voices"]:
+    # Fasih 2.2's language packs (German, Norwegian, Turkish) keep the language they hold, and are not voices
+    if v.get("kind") == "language":
+        continue
     # English voices (Evan, and Fasih 2.1's British Arthur); every other one is Arabic, bilingual voices included
     v["language"] = "en" if v["id"] in ("evan", "arthur", "arthur-premium") else "ar"
     v["sample"] = v["name"] in samples
