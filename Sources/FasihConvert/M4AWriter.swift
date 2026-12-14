@@ -40,9 +40,9 @@ final class M4AWriter: AudioFileWriter {
                 var bitrate = UInt32(kbps * 1000)
                 try Self.check(AudioConverterSetProperty(converter, kAudioConverterEncodeBitRate,
                                                          UInt32(MemoryLayout<UInt32>.size), &bitrate), "bit rate")
-                var config: CFArray?
+                var config: Unmanaged<CFArray>?
                 try Self.check(ExtAudioFileSetProperty(ref, kExtAudioFileProperty_ConverterConfig,
-                                                       UInt32(MemoryLayout<CFArray?>.size), &config), "converter settings")
+                                                       UInt32(MemoryLayout<Unmanaged<CFArray>?>.size), &config), "converter settings")
             }
         } catch {
             ExtAudioFileDispose(ref)
