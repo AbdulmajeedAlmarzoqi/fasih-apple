@@ -76,6 +76,8 @@ public final class FasihPaths: @unchecked Sendable {
     public var catalogVoices: URL { sub("RHVoice") }
     /// Fasih's language packs (2.2: German, Norwegian, Turkish), one folder per language (`LanguagePacks`).
     public var languagePacks: URL { sub("Languages") }
+    /// Neural voices (Fasih 2.2), downloaded and prepared by the app: `NeuralStore(folder:)` of FasihNeural.
+    public var neuralVoices: URL { sub("Neural") }
     /// A writable folder RHVoice may use as its data path.
     public var engineData: URL { sub("Engine") }
     public var caches: URL { sub("Caches") }
@@ -94,7 +96,7 @@ public final class FasihPaths: @unchecked Sendable {
             createUnprotectedDirectory(u)
             // voices can be downloaded or written again, so they stay out of backups (a premium
             // voice is up to 300 MB once unpacked), as Apple's data storage guidelines ask
-            if ["Packs", "Voices", "RHVoice", "Languages", "Engine", "Caches"].contains(name) {
+            if ["Packs", "Voices", "RHVoice", "Languages", "Neural", "Engine", "Caches"].contains(name) {
                 var values = URLResourceValues()
                 values.isExcludedFromBackup = true
                 try? u.setResourceValues(values)

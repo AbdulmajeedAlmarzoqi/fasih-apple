@@ -12,6 +12,8 @@ let package = Package(
         .library(name: "FasihKit", targets: ["FasihKit"]),
         .library(name: "FasihTrainer", targets: ["FasihTrainer"]),
         .library(name: "FasihConvert", targets: ["FasihConvert"]),
+        // Fasih 2.2's optional neural voices (downloaded models): Sources/FasihNeural/README.md.
+        .library(name: "FasihNeural", targets: ["FasihNeural"]),
     ],
     targets: [
         // Python `re` / `str` semantics for the ported code (PyRegex, PyString).
@@ -83,10 +85,41 @@ let package = Package(
         // engines at once. Only the app links it, not the speech extension.
         // CFasihAudio: the Opus encoder's set-up (opus_encoder_ctl is variadic, which Swift cannot call).
         .target(name: "CFasihAudio", dependencies: ["COpus"], path: "Sources/CFasihAudio"),
-        .target(name: "FasihConvert", dependencies: ["FasihKit", "FasihEngine", "FasihText", "CShine", "CFasihAudio"],
+        // NeuralRenderer.swift: conversions with a neural voice (FasihNeural).
+        .target(name: "FasihConvert", dependencies: ["FasihKit", "FasihEngine", "FasihText", "CShine", "CFasihAudio", "FasihNeural"],
                 path: "Sources/FasihConvert"),
-        .testTarget(name: "FasihConvertTests", dependencies: ["FasihConvert", "FasihKit", "FasihEngine", "COpus"],
+        .testTarget(name: "FasihConvertTests", dependencies: ["FasihConvert", "FasihKit", "FasihEngine", "COpus", "FasihNeural"],
                     path: "Tests/FasihConvertTests", exclude: ["Fixtures"]),
+
+        // Neural voices (Fasih 2.2): nipponjo's MixerTTS / FastPitch acoustic models and Vocos vocoders, downloaded
+        // by the user. CNeural runs their ONNX graphs with Accelerate, the weights mapped from an aligned copy of
+        // the model (clean memory), and holds the port of upstream's neural_host (block scheduling, WSOLA, limiter).
+        .target(name: "CNeural", path: "Sources/CNeural",
+                cSettings: [.define("ACCELERATE_NEW_LAPACK"), .unsafeFlags(["-O3"])],
+                linkerSettings: [.linkedFramework("Accelerate")]),
+        // eSpeak NG (GPL-3.0), English only: the English neural voices' phonemes (IPA).
+        // eSpeak NG 1.52.0's text-to-phonemes code, unchanged, compiled through units/ (vendor.sh; README.md): no audio,
+        // no MBROLA, no async thread. port/config.h is its configuration; -fwrapv as eSpeak NG's own build has it.
+        .target(name: "CESpeakNG", path: "Sources/CESpeakNG",
+                exclude: ["README.md", "COPYING", "vendor.sh", "espeak-ng"],
+                sources: ["units", "fasih_espeak.c"],
+                cSettings: [.headerSearchPath("port"), .headerSearchPath("espeak-ng/src/include"),
+                            .headerSearchPath("espeak-ng/src/include/compat"),
+                            .headerSearchPath("espeak-ng/src/ucd-tools/src/include"), .unsafeFlags(["-fwrapv"])]),
+        // English text to IPA (ESpeak.ipa), with eSpeak NG's English data built by CESpeakNG/vendor.sh.
+        .target(name: "FasihESpeak", dependencies: ["CESpeakNG"], path: "Sources/FasihESpeak",
+                resources: [.copy("espeak-ng-data")]),
+        // The Arabic front end of the neural voices: Fasih's fixes (neural.py), Buckwalter, Nawar Halabi's
+        // phonetiser (CC BY-NC 4.0) as nipponjo's tts_arabic adapts it, and the models' symbol ids.
+        .target(name: "FasihNeuralText", dependencies: ["FasihTextSupport"], path: "Sources/FasihNeuralText"),
+        .target(name: "FasihNeural", dependencies: ["CNeural", "FasihNeuralText", "FasihESpeak", "FasihTextSupport"],
+                path: "Sources/FasihNeural", exclude: ["README.md"]),
+
+        .testTarget(name: "FasihNeuralTests", dependencies: ["FasihNeural", "FasihNeuralText", "FasihESpeak", "CNeural"],
+                    path: "Tests/FasihNeuralTests", exclude: ["Fixtures"]),
+        .testTarget(name: "FasihNeuralTextTests", dependencies: ["FasihNeuralText", "FasihTextSupport"],
+                    path: "Tests/FasihNeuralTextTests", exclude: ["Fixtures"]),
+        .testTarget(name: "FasihESpeakTests", dependencies: ["FasihESpeak"], path: "Tests/FasihESpeakTests"),
 
         .testTarget(name: "FasihEngineTests", dependencies: ["FasihEngine", "FasihText", "FasihKit"], path: "Tests/FasihEngineTests"),
         .testTarget(name: "FasihTextTests", dependencies: ["FasihText", "FasihTextSupport", "FasihPBT"], path: "Tests/FasihTextTests"),
