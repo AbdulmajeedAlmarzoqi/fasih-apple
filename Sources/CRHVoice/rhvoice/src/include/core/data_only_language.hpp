@@ -68,6 +68,11 @@ struct locale_info
 
     void before_g2p(utterance& u) const;
     bool try_compound(const std::vector<std::string>& input, std::vector<std::string>& output) const;
+    // Fasih: compound words cut against the lexicon (compound.txt: "min N", then "link LETTERS PHONES...")
+    bool split_compound(const std::vector<std::string>& input, std::size_t pos, std::vector<std::string>& output, int parts, int affixes) const;
+    std::size_t compound_min{0};
+    typedef std::vector<std::pair<std::vector<std::string>, std::vector<std::string>>> affix_list;
+    affix_list compound_links, compound_prefixes, compound_suffixes;
 
     const data_only_language_info& info;
     const fst g2p_fst;

@@ -164,8 +164,10 @@ public enum VoicePackFile {
                 guard fm.fileExists(atPath: f.path, isDirectory: &isDir), !isDir.boolValue else { continue }
                 let rel = top + "/" + sub
                 if hasVariants && rel == "data/24000/voice.data" { continue }
-                // the mapped unit table is this device's, made from the voice at install (UnitTable.writeMap)
+                // the mapped unit table is this device's, made from the voice at install (UnitTable.writeMap), and so
+                // are the voice's join network and its switch (JoinNetwork)
                 if rel == "data/units.map" || rel == "data/units.map.tmp" { continue }
+                if top == "data" && JoinNetwork.deviceFiles.contains(sub) { continue }
                 try zip.addFile(f, as: rel, compress: f.lastPathComponent != "audio.opa")
             }
         }

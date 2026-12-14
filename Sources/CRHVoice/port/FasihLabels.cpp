@@ -1,6 +1,7 @@
 /* The voice trainer's labeller (this project's own code; see README.md). Adapted from RHVoice's
    src/utils/make-hts-labels.cpp, Copyright (C) 2012, 2013 Olga Yakovleva, GPL-2.0-or-later: the same labels,
    without the command line and without writing to standard output, with the engine's paths given. */
+#include "../units/third_party_warnings.h"   // the vendored engine headers' reviewed warnings
 #include "FasihLabels.h"
 #include "core/document.hpp"
 #include "core/engine.hpp"

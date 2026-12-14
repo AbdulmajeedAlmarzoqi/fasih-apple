@@ -1,5 +1,10 @@
 /* The voice trainer's pruning statistics (this project's own code; see README.md): the original trainer's
-   unit/src/us_usage.cpp (fasih-us-usage; Riad Assoum, Fasih, GPL-3.0) as a function, the sentences in parallel. */
+   unit/src/us_usage.cpp (fasih-us-usage; Riad Assoum, Fasih, GPL-3.0) as a function, the sentences in parallel.
+   Fasih 2.2's changes to it are to its command line: its per-recording table (OUT) has one row per recording instead
+   of 10,000, and its list is read tab-separated. Pruning uses only the counts per unit (OUT_UNITS), which this gives;
+   they come from the engine's own select_units, so 2.2's choices apply here as there: one contiguity rule, a phone
+   the voice lacks read with the closest one (phonesim.txt), and units marked removed (quality 255) never chosen.
+   A label file that cannot be read is an error, as in 2.2. */
 #include "../units/third_party_warnings.h"   // the vendored engine header's reviewed warnings
 #include "FasihUsage.h"
 #include "core/us_core.hpp"

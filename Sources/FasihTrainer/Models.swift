@@ -293,10 +293,10 @@ public enum Models {
             }
         }
         note("vowel check: \(flagged) vowel units sound closer to another vowel")
-        // stored as cost × 20 in the unit's spare byte (np.round: half to even, in float32)
+        // stored as cost × 20 in the unit's spare byte (np.round: half to even, in float32); 255 is reserved for
+        // units pruned from the voice, which the engine never chooses (Fasih 2.2's build_models.py: at most 254)
         var units = try Data(contentsOf: voice.appendingPathComponent("units.bin"))
         for k in 0..<nu {
-            // 2.2 (d54c8ee): the score stops at 254 and never takes 255, the value prune_voice.py gives a removed unit
             let q = min(max((score[k] * 20).rounded(.toNearestOrEven), 0), 254)
             units[units.startIndex + U.recordStart + k * U.recordSize + 3] = UInt8(q)
         }

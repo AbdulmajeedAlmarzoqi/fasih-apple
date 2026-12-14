@@ -80,6 +80,24 @@ final class VoicePackFileTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: unpacked.appendingPathComponent("fasih-voice.json").path))
     }
 
+    /// What belongs to this device stays out of a saved premium voice: its mapped unit table (units.map) and its
+    /// join network and switch (join.fasihnet, join.on), each made again where the voice is installed.
+    func testDeviceFilesLeftOut() throws {
+        let pack = VoicePack(id: "premy", name: "Premy", name_ar: "بريمي", gender: "male", description: "A test voice.",
+                             version: "1.0", dataUrl: "", dataMd5: "", size: 0, language: "ar", quality: "premium")
+        let folder = dir.appendingPathComponent("Packs/premy")
+        try write(Data("name=Premy\nlanguage=Arabic\ngender=male\nformat=3\n".utf8), "data/voice.info", in: folder)
+        try write(random(1000), "data/units.bin", in: folder)
+        try write(random(1000), "data/audio.opa", in: folder)
+        for f in ["units.map", "units.map.tmp", "join.fasihnet", "join.fasihnet.part", "join.on"] {
+            try write(random(100), "data/" + f, in: folder)
+        }
+        let out = dir.appendingPathComponent("premy.zip")
+        try VoicePackFile.save(packFolder: folder, pack: pack, to: out)
+        XCTAssertEqual(Set(try ZipArchive(url: out).entries.map(\.path)),
+                       ["data/voice.info", "data/units.bin", "data/audio.opa", "fasih-voice.json"])
+    }
+
     /// A premium voice in a ready add-on's layout (a manifest beside data/), its recordings stored.
     func testPremiumVoiceFromAddon() throws {
         let z = dir.appendingPathComponent("Haytham-Premium-1.0.nvda-addon")
