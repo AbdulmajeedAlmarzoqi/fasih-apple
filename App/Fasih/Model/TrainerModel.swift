@@ -146,7 +146,7 @@ final class TrainerModel {
             lines.append(String(localized: "Skipped, No Transcript: \(sc.unmatchedAudio.count), such as \(f.lastPathComponent)"))
         }
         if sc.unmatchedText > 0 { lines.append(String(localized: "Skipped, No Recording: \(sc.unmatchedText) lines")) }
-        if sc.arabic && [.english, .french].contains(draft.language) {
+        if sc.arabic && ![.arabic, .arabicEnglish].contains(draft.language) {
             lines.append(String(localized: "The transcripts are in Arabic, but \(Self.name(draft.language)) is selected."))
         }
         if let d = sc.diacritized, [.arabic, .arabicEnglish].contains(draft.language) {
@@ -164,7 +164,18 @@ final class TrainerModel {
         case .english: String(localized: "English")
         case .french: String(localized: "French")
         case .arabicEnglish: String(localized: "Arabic and English")
+        // 2.2: languages Fasih reads with a language pack, named as the system names them
+        case .german, .norwegian, .turkish: VoiceStore.languageDisplayName(l.rawValue)
         }
+    }
+
+    /// A language whose pack must be downloaded before a voice can be trained in it (2.2: German, Norwegian, Turkish).
+    func needsLanguagePack(_ l: TrainingLanguage) -> Bool { l.needsLanguagePack && !LanguagePacks.isInstalled(l.rawValue) }
+
+    /// The notice when a language's pack is missing: training a voice in it needs it (the original refuses at Start).
+    static func languageRequired(_ l: TrainingLanguage) -> Notice {
+        Notice(title: String(localized: "\(name(l)) Language Required"),
+               message: String(localized: "Download the \(name(l)) language to train a voice in it."))
     }
 
     static func name(_ q: Trainer.Quality) -> String { q == .premium ? String(localized: "Premium") : String(localized: "Compact") }
@@ -185,6 +196,8 @@ final class TrainerModel {
     /// Why the step cannot be left yet, or nil (the original's checks on Next).
     func problem(leaving step: Int) -> Notice? {
         switch step {
+        case 2:
+            if needsLanguagePack(draft.language) { return Self.languageRequired(draft.language) }
         case 3:
             if draft.scanning { return Notice(title: String(localized: "Checking Recordings"), message: String(localized: "Wait until the check finishes.")) }
             if draft.scan?.items.isEmpty ?? true {
@@ -248,6 +261,11 @@ final class TrainerModel {
     func start() {
         let d = draft
         guard let scan = d.scan else { return }
+        // 2.2: German, Norwegian and Turkish need their language pack
+        guard !needsLanguagePack(d.language) else {
+            notice = Self.languageRequired(d.language)
+            return
+        }
         // 2.2 (T-10): an inverted pitch range is refused at Start too
         guard d.f0Min < d.f0Max else {
             notice = Notice(title: String(localized: "Invalid Pitch Range"),
