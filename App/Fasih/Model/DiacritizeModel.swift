@@ -1,3 +1,4 @@
+import FasihConvert
 import FasihKit
 import FasihText
 import FasihTextSupport
@@ -137,18 +138,18 @@ final class DiacritizeModel {
 
     func stop() { cancelled.set() }
 
-    /// `_read_text_file`: a .txt (UTF-8, UTF-16 or Windows Arabic) or a .docx file (its text only: no deleted text of
-    /// tracked changes, no field codes, `WordDocument`).
+    /// `_read_text_file`: a .txt (UTF-8, UTF-16 or Windows Arabic), as written, or a .docx file, read as Convert to
+    /// Audio reads it (`DocumentText`: field codes and deleted text left out).
     static func readText(from url: URL) throws -> String {
         if url.pathExtension.lowercased() == "docx" {
-            return try WordDocument.text(contentsOf: url)
+            do {
+                return try DocumentText.read(url)
+            } catch DocumentText.ReadError.noText {
+                return ""
+            } catch is DocumentText.ReadError {
+                throw CocoaError(.fileReadCorruptFile)
+            }
         }
-        let raw = try Data(contentsOf: url)
-        if raw.starts(with: [0xEF, 0xBB, 0xBF]) { return String(decoding: raw.dropFirst(3), as: UTF8.self) }
-        if let s = String(data: raw, encoding: .utf8) { return s }
-        if raw.starts(with: [0xFF, 0xFE]) || raw.starts(with: [0xFE, 0xFF]), let s = String(data: raw, encoding: .utf16) { return s }
-        let cp1256 = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.windowsArabic.rawValue)))
-        if let s = String(data: raw, encoding: cp1256) { return s }
-        return String(decoding: raw, as: UTF8.self)
+        return DocumentText.decode(try Data(contentsOf: url))
     }
 }

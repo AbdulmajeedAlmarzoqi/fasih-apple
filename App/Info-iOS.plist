@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists/1.0.dtd">
+<!-- Keys of the iOS app that build settings cannot give; the rest of its Info.plist is generated (project.yml). -->
+<plist version="1.0">
+<dict>
+	<!-- Convert to Audio: a continued processing task per conversion (BGContinuedProcessingTask, iOS 26) -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).convert.*</string>
+	</array>
+</dict>
+</plist>

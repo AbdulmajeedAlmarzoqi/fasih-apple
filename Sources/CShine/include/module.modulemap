@@ -1,0 +1,4 @@
+module CShine {
+    header "shine.h"
+    export *
+}
