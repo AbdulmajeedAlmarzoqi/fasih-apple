@@ -280,20 +280,30 @@ private struct RemoveVoicesDialog: ViewModifier {
     @Binding var voices: [RemovableVoice]?
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
+    @Environment(VoiceSyncModel.self) private var sync
 
     func body(content: Content) -> some View {
         content.confirmationDialog(Text("Delete \(voices?.count ?? 0) Voices?"),
                                    isPresented: Binding(get: { voices != nil }, set: { if !$0 { voices = nil } }),
                                    titleVisibility: .visible, presenting: voices) { list in
-            Button("Delete \(list.count) Voices", role: .destructive) {
-                var s = model.settings
-                store.removeAll(list, settings: &s)
-                model.settings = s
-                voices = nil
+            if list.contains(where: sync.isSynced) {
+                // with iCloud: on this device only, or on all the user's devices
+                Button("Delete from This Device", role: .destructive) { delete(list, everywhere: false) }
+                Button("Delete from All Devices", role: .destructive) { delete(list, everywhere: true) }
+            } else {
+                Button("Delete \(list.count) Voices", role: .destructive) { delete(list, everywhere: false) }
             }
         } message: { list in
             Text(Format.spoken(list.map(\.name)) + "\n" + String(localized: "You can download them again at any time."))
         }
+    }
+
+    private func delete(_ list: [RemovableVoice], everywhere: Bool) {
+        if everywhere { sync.deletedEverywhere(list) } else { sync.deletedHere(list.filter(sync.isSynced)) }
+        var s = model.settings
+        store.removeAll(list, settings: &s)
+        model.settings = s
+        voices = nil
     }
 }
 
@@ -301,25 +311,41 @@ private struct RemoveVoiceDialog: ViewModifier {
     @Binding var voice: RemovableVoice?
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
+    @Environment(VoiceSyncModel.self) private var sync
 
     func body(content: Content) -> some View {
         content.confirmationDialog(Text("Delete “\(voice?.name ?? "")”?"),
                                    isPresented: Binding(get: { voice != nil }, set: { if !$0 { voice = nil } }),
                                    titleVisibility: .visible, presenting: voice) { voice in
-            Button("Delete Voice", role: .destructive) {
-                var s = model.settings
-                switch voice {
-                case .pack(let p): store.remove(p, settings: &s)
-                case .catalog(let c): store.remove(c, settings: &s)
-                }
-                model.settings = s
+            if sync.isSynced(voice) {
+                // with iCloud: on this device only, or on all the user's devices
+                Button("Delete from This Device", role: .destructive) { delete(voice, everywhere: false) }
+                Button("Delete from All Devices", role: .destructive) { delete(voice, everywhere: true) }
+            } else {
+                Button("Delete Voice", role: .destructive) { delete(voice, everywhere: false) }
             }
         } message: { voice in
-            switch voice {
-            case .pack: Text("You can download it again at any time from the Voice Store.")
-            case .catalog: Text("You can download it again at any time.")
+            if sync.isSynced(voice) {
+                Text("Deleted from this device only, it stays in iCloud and on your other devices. Deleted from all devices, it is deleted from iCloud too.")
+            } else {
+                switch voice {
+                case .pack: Text("You can download it again at any time from the Voice Store.")
+                case .catalog: Text("You can download it again at any time.")
+                }
             }
         }
+    }
+
+    private func delete(_ voice: RemovableVoice, everywhere: Bool) {
+        if sync.isSynced(voice) {
+            if everywhere { sync.deletedEverywhere([voice]) } else { sync.deletedHere([voice]) }
+        }
+        var s = model.settings
+        switch voice {
+        case .pack(let p): store.remove(p, settings: &s)
+        case .catalog(let c): store.remove(c, settings: &s)
+        }
+        model.settings = s
     }
 }
 

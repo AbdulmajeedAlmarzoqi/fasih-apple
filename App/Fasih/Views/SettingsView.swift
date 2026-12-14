@@ -19,6 +19,7 @@ struct SettingsView: View {
             ReadingSettingsSection(settings: $model.settings)
             VoiceOverSettingsSection(settings: $model.settings)
             UpdateSettingsSection(settings: $model.settings)
+            VoiceSyncSettingsSection()
             DiagnosticsSettingsSection(settings: $model.settings)
             Section {
                 NavigationLink("Use Fasih with VoiceOver") { SetupGuideView() }
@@ -243,6 +244,36 @@ struct UpdateSettingsSection: View {
     }
 }
 
+/// iCloud: the user's voices kept in their own iCloud and installed on their other devices (off unless turned on).
+struct VoiceSyncSettingsSection: View {
+    @Environment(VoiceSyncModel.self) private var sync
+
+    var body: some View {
+        Section {
+            Toggle("Sync Voices with iCloud", isOn: Binding(get: { sync.enabled }, set: { sync.setEnabled($0) }))
+            if sync.enabled {
+                LabeledContent("Status") { Text(status) }
+                LabeledContent("iCloud Storage Used") { Text(Format.bytes(sync.usage)) }
+            }
+        } header: {
+            Text("iCloud").headerStyle()
+        } footer: {
+            Text("Voices you add on one device are installed on your other devices when Fasih opens there. Voices you trained or added from a file are kept in your iCloud; voices from the Voice Store and RHVoice are downloaded again from where they are published. Deleting a voice asks whether to delete it from this device only or from all your devices.")
+                .footnoteStyle()
+        }
+    }
+
+    private var status: String {
+        switch sync.state {
+        case .off: String(localized: "Off")
+        case .noAccount: String(localized: "Sign in to iCloud, with iCloud Drive on, to sync voices.")
+        case .syncing: String(localized: "Syncing…")
+        case .upToDate(let date): String(localized: "Up to date (\(date.formatted(date: .omitted, time: .shortened)))")
+        case .failed(let message): String(localized: "Couldn’t sync: \(message)")
+        }
+    }
+}
+
 /// Detailed diagnostics: how Fasih speaks, written to the device's log to find a problem
 /// (`Diagnostics`). Off by default; it turns itself off after a week.
 struct DiagnosticsSettingsSection: View {
@@ -324,6 +355,9 @@ struct MacSettingsView: View {
             }
             Tab("Voice Updates", systemImage: "arrow.triangle.2.circlepath") {
                 pane("Voice Updates") { UpdateSettingsSection(settings: $model.settings) }
+            }
+            Tab("iCloud", systemImage: "icloud") {
+                pane("iCloud") { VoiceSyncSettingsSection() }
             }
             Tab("Diagnostics", systemImage: "stethoscope") {
                 pane("Diagnostics") { DiagnosticsSettingsSection(settings: $model.settings) }

@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct FasihApp: App {
     @State private var model = AppModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -11,6 +12,7 @@ struct FasihApp: App {
                 .environment(model)
                 .environment(model.speaker)
                 .environment(model.voiceStore)
+                .environment(model.voiceSync)
                 .task {
                     #if DEBUG
                     #if os(iOS)
@@ -25,6 +27,10 @@ struct FasihApp: App {
         #if os(macOS)
         .defaultSize(width: 1000, height: 700)
         #endif
+        // back in Fasih: what the other devices added or deleted meanwhile
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.voiceSync.refresh() }
+        }
         .commands {
             FasihCommands(model: model)
         }
@@ -35,6 +41,7 @@ struct FasihApp: App {
                 .environment(model)
                 .environment(model.speaker)
                 .environment(model.voiceStore)
+                .environment(model.voiceSync)
         }
 
         Window("Privacy Policy", id: GuideWindow.privacyID) {

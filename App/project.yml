@@ -106,6 +106,10 @@ targets:
         # the app's own speech holds a premium voice's unit table in memory (about 120 MB for
         # Haytham Premium); Apple offers this entitlement to apps, not to app extensions
         com.apple.developer.kernel.increased-memory-limit: true
+        # iCloud voice sync (an opt-in setting): the app's own iCloud Drive container, private to Fasih
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.abdulmajeedalmarzoqi.fasih]
+        com.apple.developer.icloud-services: [CloudDocuments]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.abdulmajeedalmarzoqi.fasih]
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -131,6 +135,10 @@ targets:
         com.apple.security.network.client: true
         com.apple.security.files.user-selected.read-write: true
         com.apple.security.application-groups: [JLNFD3HP3G.com.abdulmajeedalmarzoqi.fasih]
+        # iCloud voice sync (an opt-in setting): the app's own iCloud Drive container, private to Fasih
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.abdulmajeedalmarzoqi.fasih]
+        com.apple.developer.icloud-services: [CloudDocuments]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.abdulmajeedalmarzoqi.fasih]
     settings:
       base:
         PRODUCT_NAME: Fasih

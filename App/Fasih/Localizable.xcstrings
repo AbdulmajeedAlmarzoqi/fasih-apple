@@ -1353,6 +1353,16 @@
         }
       }
     },
+    "Couldn’t sync: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت المزامنة: %@"
+          }
+        }
+      }
+    },
     "Data Fasih Collects": {
       "localizations": {
         "ar": {
@@ -1585,6 +1595,26 @@
         }
       }
     },
+    "Delete from All Devices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحذف من جميع الأجهزة"
+          }
+        }
+      }
+    },
+    "Delete from This Device": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحذف من هذا الجهاز"
+          }
+        }
+      }
+    },
     "Delete the Selected Voice…": {
       "localizations": {
         "ar": {
@@ -1601,6 +1631,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "هل تريد حذف \"%@\"؟"
+          }
+        }
+      }
+    },
+    "Deleted from this device only, it stays in iCloud and on your other devices. Deleted from all devices, it is deleted from iCloud too.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إذا حذفته من هذا الجهاز فقط، فإنه يبقى في iCloud وعلى أجهزتك الأخرى. وإذا حذفته من جميع الأجهزة، فإنه يُحذف من iCloud أيضًا."
+          }
+        }
+      }
+    },
+    "Deleted on all your devices: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حُذف من جميع أجهزتك: %@"
           }
         }
       }
@@ -2305,6 +2355,16 @@
         }
       }
     },
+    "If you turn on Sync Voices with iCloud in Settings (it is off unless you do), the voices you add are kept in your own iCloud account, in a private folder that only Fasih on your devices uses, so that your other devices can install them. Voices you trained or added from a file are stored there; voices from the Voice Store and RHVoice are recorded by name only. Nothing else is stored there, and Fasih’s developer has no access to it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إذا فعّلت «مزامنة الأصوات عبر iCloud» في الإعدادات (وهي متوقفة ما لم تفعّلها)، تُحفظ الأصوات التي تضيفها في حسابك أنت على iCloud، في مجلد خاص لا يستخدمه إلا فصيح على أجهزتك، لتتمكن أجهزتك الأخرى من تثبيتها. تُحفظ فيه الأصوات التي درّبتها أو أضفتها من ملف، أما أصوات متجر الأصوات وRHVoice فتُسجَّل بأسمائها فقط. ولا يُحفظ فيه شيء غير ذلك، ولا يستطيع مطوّر فصيح الوصول إليه."
+          }
+        }
+      }
+    },
     "Import Dictionary…": {
       "localizations": {
         "ar": {
@@ -2569,12 +2629,12 @@
         }
       }
     },
-    "Last updated: November 29, 2026": {
+    "Last updated: December 14, 2026": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "آخر تحديث: ٢٩ نوفمبر ٢٠٢٦"
+            "value": "آخر تحديث: ١٤ ديسمبر ٢٠٢٦"
           }
         }
       }
@@ -3015,6 +3075,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "موافق"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوقفة"
           }
         }
       }
@@ -4101,6 +4171,16 @@
         }
       }
     },
+    "Sign in to iCloud, with iCloud Drive on, to sync voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل الدخول إلى iCloud وفعّل iCloud Drive لمزامنة الأصوات."
+          }
+        }
+      }
+    },
     "Size": {
       "localizations": {
         "ar": {
@@ -4287,6 +4367,16 @@
         }
       }
     },
+    "Status": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحالة"
+          }
+        }
+      }
+    },
     "Status:": {
       "localizations": {
         "ar": {
@@ -4449,6 +4539,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "الملخص:"
+          }
+        }
+      }
+    },
+    "Sync Voices with iCloud": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مزامنة الأصوات عبر iCloud"
+          }
+        }
+      }
+    },
+    "Syncing…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ المزامنة…"
           }
         }
       }
@@ -5121,6 +5231,16 @@
         }
       }
     },
+    "Up to date (%@)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأصوات محدَّثة (%@)"
+          }
+        }
+      }
+    },
     "Update": {
       "localizations": {
         "ar": {
@@ -5373,6 +5493,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الأصوات المدرَّبة أو قيد التدريب:"
+          }
+        }
+      }
+    },
+    "Voices you add on one device are installed on your other devices when Fasih opens there. Voices you trained or added from a file are kept in your iCloud; voices from the Voice Store and RHVoice are downloaded again from where they are published. Deleting a voice asks whether to delete it from this device only or from all your devices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُثبَّت الأصوات التي تضيفها على أحد أجهزتك على أجهزتك الأخرى عند فتح فصيح عليها. تُحفظ الأصوات التي درّبتها أو أضفتها من ملف في حسابك على iCloud، أما أصوات متجر الأصوات وRHVoice فتُنزَّل من جديد من حيث نُشرت. وعند حذف صوت يسألك فصيح: أتحذفه من هذا الجهاز فقط أم من جميع أجهزتك؟"
           }
         }
       }
@@ -5749,6 +5879,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "أنثى"
+          }
+        }
+      }
+    },
+    "iCloud": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud"
+          }
+        }
+      }
+    },
+    "iCloud Storage Used": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المساحة المستخدمة في iCloud"
           }
         }
       }
