@@ -1,6 +1,6 @@
 # Fasih Privacy Policy
 
-Last updated: December 6, 2026
+Last updated: December 14, 2026
 
 Fasih is an Arabic text-to-speech app for iPhone, iPad and Mac, with system voices for VoiceOver. This policy explains what happens to your information when you use it.
 
@@ -14,12 +14,18 @@ None. Fasih does not collect, store on any server, sell or share any personal in
 - Speech for VoiceOver and other system features is generated on your device by Fasih's speech extension.
 - Your settings and your pronunciation dictionary are stored on your device, in a container shared only by the Fasih app and its speech extension. Deleting the app deletes them.
 - Voice files you install from a file or save are read from and written to only the places you choose.
+- Voice training on Mac and Convert to Audio run entirely on your device. They read only the files you choose, and converted audio is saved only where you choose.
+
+## iCloud
+
+If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Sync is off by default, and Fasih’s developer can’t access this data.
 
 ## Network use
 
 Fasih connects to the internet only to:
 
-- download the voices you choose, and the list of available voices, from the Fasih project's releases on GitHub (github.com) and from the RHVoice voice catalog (rhvoice.kvark.crazedns.ru);
+- download the voices and languages you choose, and the list of available voices, from the Fasih project's releases on GitHub (github.com) and from the RHVoice voice catalog (rhvoice.kvark.crazedns.ru);
+- download the neural voices you choose from Hugging Face (huggingface.co);
 - play, when you ask, the sample published with a voice that has none in the app (from the same releases on GitHub);
 - check, once a day or when you ask, whether newer versions of the voices you downloaded are available (you can turn this off in Settings).
 
@@ -41,7 +47,7 @@ Abdulmajeed Almarzoqi, through the GitHub issues page: https://github.com/Abdulm
 
 # سياسة الخصوصية لتطبيق فصيح
 
-آخر تحديث: ٦ ديسمبر ٢٠٢٦
+آخر تحديث: ١٤ ديسمبر ٢٠٢٦
 
 فصيح تطبيق لتحويل النص العربي إلى كلام على iPhone وiPad وMac، مع أصوات للتعليق الصوتي في النظام. توضّح هذه السياسة ما يحدث لمعلوماتك عند استخدامه.
 
@@ -55,12 +61,18 @@ Abdulmajeed Almarzoqi, through the GitHub issues page: https://github.com/Abdulm
 - الكلام الذي يولّده فصيح للتعليق الصوتي وميزات النظام الأخرى يُولَّد على جهازك بواسطة امتداد النطق في فصيح.
 - إعداداتك وقاموس النطق محفوظة على جهازك، في حاوية لا يشاركها إلا تطبيق فصيح وامتداد النطق الخاص به، وتُحذف بحذف التطبيق.
 - ملفات الأصوات التي تثبّتها من ملف أو تحفظها تُقرأ وتُكتب في الأماكن التي تختارها أنت فقط.
+- يعمل تدريب الأصوات على Mac والتحويل إلى صوت بالكامل على جهازك، ولا يقرآن إلا الملفات التي تختارها، ويُحفظ الصوت المحوَّل في المكان الذي تختاره فقط.
+
+## iCloud
+
+إذا فعّلت “مزامنة الأصوات” في الإعدادات، تُحفظ الأصوات التي تضيفها في حسابك على iCloud لتتمكن أجهزتك الأخرى من تثبيتها. تُحفظ الأصوات التي تدرّبها أو تضيفها من ملف كاملةً، وتُحفظ الأصوات الأخرى بأسمائها فقط. المزامنة متوقفة افتراضيًا، ولا يستطيع مطوّر فصيح الوصول إلى هذه البيانات.
 
 ## استخدام الشبكة
 
 يتصل فصيح بالإنترنت فقط من أجل:
 
-- تنزيل الأصوات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ‏(github.com)، ومن فهرس أصوات RHVoice ‏(rhvoice.kvark.crazedns.ru)؛
+- تنزيل الأصوات واللغات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ‏(github.com)، ومن فهرس أصوات RHVoice ‏(rhvoice.kvark.crazedns.ru)؛
+- تنزيل الأصوات العصبية التي تختارها من Hugging Face ‏(huggingface.co)؛
 - تشغيل العيّنة المنشورة مع صوت ليست له عيّنة في التطبيق، عند طلبك (من إصدارات GitHub نفسها)؛
 - البحث مرة يوميًا، أو عند طلبك، عن إصدارات أحدث من الأصوات التي نزّلتها (ويمكنك إيقاف ذلك من الإعدادات).
 

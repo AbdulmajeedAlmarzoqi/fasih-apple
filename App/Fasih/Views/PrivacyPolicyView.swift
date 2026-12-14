@@ -13,6 +13,7 @@ struct PrivacyPolicyView: View {
                 Bulleted("Text you speak, diacritize or open in Fasih is processed entirely on your device and is never sent anywhere.")
                 Bulleted("Speech for VoiceOver and other system features is generated on your device by Fasih’s speech extension.")
                 Bulleted("Your settings and your pronunciation dictionary are stored on your device, in a container shared only by the Fasih app and its speech extension. Deleting the app deletes them.")
+                Bulleted("Voice training on Mac and Convert to Audio run entirely on your device. They read only the files you choose.")
             } header: {
                 Text("On Your Device").headerStyle()
             }
@@ -23,7 +24,7 @@ struct PrivacyPolicyView: View {
             }
         } secondary: {
             Section {
-                Bulleted("Fasih connects to the internet only to download the voices you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, and to play, when you ask, the sample published with a voice.")
+                Bulleted("Fasih connects to the internet only to download the voices and languages you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, to download the neural voices you choose from Hugging Face, and to play, when you ask, the sample published with a voice.")
                 Bulleted("It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.")
                 Bulleted("These requests contain no personal information. The servers that host these files may keep standard connection logs, such as IP addresses, under their own privacy policies.")
             } header: {

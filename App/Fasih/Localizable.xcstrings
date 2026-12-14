@@ -2659,12 +2659,12 @@
         }
       }
     },
-    "Fasih connects to the internet only to download the voices you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, and to play, when you ask, the sample published with a voice.": {
+    "Fasih connects to the internet only to download the voices and languages you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, to download the neural voices you choose from Hugging Face, and to play, when you ask, the sample published with a voice.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا يتصل فصيح بالإنترنت إلا لتنزيل الأصوات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ومن فهرس أصوات RHVoice، ولتشغيل العينة المنشورة مع الصوت حين تطلبها."
+            "value": "لا يتصل فصيح بالإنترنت إلا لتنزيل الأصوات واللغات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ومن فهرس أصوات RHVoice، ولتنزيل الأصوات العصبية التي تختارها من Hugging Face، ولتشغيل العينة المنشورة مع الصوت حين تطلبها."
           }
         }
       }
@@ -6649,6 +6649,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تُطبَّق إعدادات جودة الصوت على الأصوات المدمجة في فصيح وفي التعليق الصوتي، أما الأصوات الممتازة فتستخدم تسجيلاتها دون تغيير."
+          }
+        }
+      }
+    },
+    "Voice training on Mac and Convert to Audio run entirely on your device. They read only the files you choose.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعمل تدريب الأصوات على Mac والتحويل إلى صوت بالكامل على جهازك، ولا يقرآن إلا الملفات التي تختارها."
           }
         }
       }
