@@ -1,5 +1,6 @@
 import FasihConvert
 import FasihKit
+import FasihNeural
 import Foundation
 import Observation
 import SwiftUI
@@ -85,7 +86,13 @@ final class ConvertModel {
             bitrates = d.dictionary(forKey: Self.bitratesKey) as? [String: Int] ?? [:]
             loadedSaved = true
         }
-        if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == voice.voice }) { voice.voice = settings.voice }
+        if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == voice.voice }) && !NeuralHost.shared.isArabicVoice(voice.voice) {
+            voice.voice = settings.voice
+        }
+        // 2.2: an English neural secondary voice that was deleted: Automatic
+        if let sv = voice.secondaryVoice, sv.hasPrefix(NeuralVoiceInfo.prefix), NeuralHost.shared.voice(sv) == nil {
+            voice.secondaryVoice = nil
+        }
     }
 
     private func save() {
@@ -206,8 +213,10 @@ final class ConvertModel {
             let result: Result<AudioConversion.Summary, Error>
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                // the voice library is read here, off the main thread
-                let factory = EngineRendererFactory(voice: voice, settings: settings)
+                // the voice library is read here, off the main thread; a neural voice (2.2) with its own renderers
+                let factory: PieceRendererFactory = NeuralVoiceInfo.parse(voice.voice) != nil
+                    ? try NeuralRendererFactory(voice: voice, settings: settings, vocoder: settings.neuralVocoder)
+                    : EngineRendererFactory(voice: voice, settings: settings)
                 let conversion = AudioConversion(text: text, factory: factory)
                 job.attach(conversion)
                 let writer = try AudioFileWriters.make(file, url: url, sampleRate: factory.sampleRate)

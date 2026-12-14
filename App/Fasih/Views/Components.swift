@@ -1,5 +1,6 @@
 import FasihEngine
 import FasihKit
+import FasihNeural
 import SwiftUI
 
 extension Color {
@@ -127,7 +128,7 @@ struct Card<Content: View>: View {
     }
 }
 
-/// The choice of Fasih voice for the app's own speech.
+/// The choice of Fasih voice for the app's own speech: Fasih's Arabic voices, then the Arabic neural voices (2.2).
 struct VoicePicker: View {
     @Binding var selection: String
     @Environment(VoiceStore.self) private var store
@@ -138,10 +139,33 @@ struct VoicePicker: View {
             ForEach(voices) { v in
                 Text(v.displayName).tag(v.name)
             }
+            ForEach(store.neural.arabicVoices) { v in
+                Text("\(v.displayName) (\(Format.neural))").tag(v.id)
+            }
         } label: {
             Text("Voice")
         }
-        .id(store.revision)
+        .id("\(store.revision)-\(store.neural.revision)")
+    }
+}
+
+/// The choice of the voice for text in other languages: Automatic, the voices of other languages, then the English
+/// neural voices (2.2), which are secondary voices only, as upstream offers them.
+struct SecondaryVoicePicker: View {
+    @Binding var selection: String?
+    @Environment(AppModel.self) private var model
+    @Environment(VoiceStore.self) private var store
+
+    var body: some View {
+        Picker("Secondary Voice", selection: $selection) {
+            Text("Automatic").tag(String?.none)
+            ForEach(model.secondaryChoices, id: \.name) { v in
+                Text("\(v.name) (\(Format.language(String(v.language.prefix(2)))))").tag(Optional(v.name))
+            }
+            ForEach(store.neural.englishVoices) { v in
+                Text("\(v.displayName) (\(Format.neural))").tag(Optional(v.id))
+            }
+        }
     }
 }
 

@@ -130,12 +130,7 @@ struct ConvertView: View {
         @Bindable var model = model
         return Section {
             VoicePicker(selection: $model.voice.voice)
-            Picker("Secondary Voice", selection: $model.voice.secondaryVoice) {
-                Text("Automatic").tag(String?.none)
-                ForEach(app.secondaryChoices, id: \.name) { v in
-                    Text("\(v.name) (\(Format.language(String(v.language.prefix(2)))))").tag(Optional(v.name))
-                }
-            }
+            SecondaryVoicePicker(selection: $model.voice.secondaryVoice)
             PercentSlider(title: "Speaking Rate", value: $model.voice.rate)
             Toggle("Rate Boost", isOn: $model.voice.rateBoost)
             PercentSlider(title: "Pitch", value: $model.voice.pitch)

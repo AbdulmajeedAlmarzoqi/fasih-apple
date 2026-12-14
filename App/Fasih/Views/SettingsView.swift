@@ -1,5 +1,6 @@
 import FasihEngine
 import FasihKit
+import FasihNeural
 import FasihText
 import SwiftUI
 
@@ -68,15 +69,10 @@ struct VoiceSettingsSection: View {
                 #if os(iOS)
                 .pickerStyle(.navigationLink)
                 #endif
-            Picker("Secondary Voice", selection: $settings.secondaryVoice) {
-                Text("Automatic").tag(String?.none)
-                ForEach(model.secondaryChoices, id: \.name) { v in
-                    Text("\(v.name) (\(Format.language(String(v.language.prefix(2)))))").tag(Optional(v.name))
-                }
-            }
-            #if os(iOS)
-            .pickerStyle(.navigationLink)
-            #endif
+            SecondaryVoicePicker(selection: $settings.secondaryVoice)
+                #if os(iOS)
+                .pickerStyle(.navigationLink)
+                #endif
         } header: {
             Text("Voices").headerStyle()
         } footer: {
@@ -112,9 +108,10 @@ struct SpeechSettingsSection: View {
 }
 
 /// Voice quality: applied to every compact voice, VoiceOver's included, as soon as it changes
-/// (`AppModel.settings` writes the voices before saving it).
+/// (`AppModel.settings` writes the voices before saving it). The neural voices' vocoder (2.2), when both are installed.
 struct QualitySettingsSection: View {
     @Binding var settings: FasihSettings
+    @Environment(VoiceStore.self) private var store
 
     var body: some View {
         Section {
@@ -145,6 +142,20 @@ struct QualitySettingsSection: View {
         } footer: {
             Text("Reduces the breathy sound of ق, ط and ش. The voice may sound slightly muffled.")
                 .footnoteStyle()
+        }
+        // otherwise the vocoder installed is the one used
+        let vocoders = store.neural.installedVocoders
+        if vocoders.count > 1 {
+            Section {
+                Picker("Neural Vocoder", selection: Binding(
+                    get: { vocoders.first { $0.id == settings.neuralVocoder }?.id ?? vocoders[0].id },
+                    set: { settings.neuralVocoder = $0 })) {
+                    ForEach(vocoders) { Text($0.title).tag($0.id) }
+                }
+            } footer: {
+                Text("Vocos 44 kHz sounds brighter and is slightly slower.")
+                    .footnoteStyle()
+            }
         }
     }
 }
