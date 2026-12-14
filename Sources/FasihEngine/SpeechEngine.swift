@@ -65,6 +65,9 @@ public struct SynthParams: Equatable, Sendable {
     /// A volume below the voice's own (0...1), applied to the finished audio as Apple's voices
     /// apply theirs (`OutputVolume`): the app's Volume slider below its middle.
     public var outputVolume = 1.0
+    /// Whether rate boost is in `relativeRate` (`rateBoostFactor`): a neural voice has a rate boost of its own
+    /// (`NeuralProsodyRequest`). RHVoice is given the relative rate alone.
+    public var rateBoost = false
     public init() {}
 
     /// NVDA's sliders (0...100, 50 = the voice's default) and rate boost. Below 50 the volume is
@@ -82,6 +85,7 @@ public struct SynthParams: Equatable, Sendable {
         if rateBoost {
             p.relativeRate = rateBoostFactor
             p.dontClipRate = true
+            p.rateBoost = true
         }
         return p
     }
@@ -94,6 +98,7 @@ public struct SynthParams: Equatable, Sendable {
         if rateBoost {
             p.relativeRate = rateBoostFactor
             p.dontClipRate = true
+            p.rateBoost = true
         }
         return p
     }
@@ -112,6 +117,17 @@ public final class SpeechEngine: @unchecked Sendable {
     public private(set) var voices: [EngineVoice] = []
     private var languages: [String: String] = [:]   // voice name -> language
     private var resourcePaths: [String]
+
+    /// Fasih 2.2's neural voices (FasihKit's `NeuralHost`), when it has any: a voice whose id starts with "neural:" and
+    /// that it has is spoken by it (`speakNeural`). Every other voice is spoken as before, whether it is set or not.
+    public var neuralVoices: NeuralVoiceProvider? {
+        get { neuralLock.lock(); defer { neuralLock.unlock() }; return neural }
+        set { neuralLock.lock(); neural = newValue; neuralLock.unlock() }
+    }
+    private var neural: NeuralVoiceProvider?
+    private let neuralLock = NSLock()
+    /// The ids of the neural voices: upstream's "neural:<model>:<speaker>".
+    public static let neuralPrefix = "neural:"
 
     /// `dataPath`: a writable folder RHVoice may use (it reads `RHVoice.conf` there, if any);
     /// `resourcePaths`: one folder per language and per voice.
@@ -188,6 +204,18 @@ public final class SpeechEngine: @unchecked Sendable {
     /// The language RHVoice lists a voice with ("ar", "en_US", "ar_EN" for a bilingual voice).
     public func language(of voice: String) -> String? { languages[voice] }
 
+    /// The language of a neural voice that is installed ("ar", "en_US"); nil for any other voice.
+    func neuralLanguage(_ voice: String) -> String? {
+        guard voice.hasPrefix(Self.neuralPrefix), let n = neuralVoices else { return nil }
+        return n.language(of: voice)
+    }
+
+    /// Whether `voice` is a neural voice that is installed (2.2).
+    public func isNeuralVoice(_ voice: String) -> Bool { neuralLanguage(voice) != nil }
+
+    /// A voice's language: RHVoice's, or a neural voice's.
+    func voiceLanguage(_ voice: String) -> String? { languages[voice] ?? neuralLanguage(voice) }
+
     /// Tests only: lists a voice with another language (routing for a bilingual voice without
     /// one installed). Not while the engine speaks.
     func setLanguage(_ language: String?, of voice: String) {
@@ -203,6 +231,8 @@ public final class SpeechEngine: @unchecked Sendable {
     /// non-Arabic voice. "" when there is none at all.
     public func secondaryVoice(_ options: SpeakOptions) -> String {
         if let sv = options.secondaryVoice, let v = voices.first(where: { $0.name == sv }), !v.isArabic { return sv }
+        // 2.2: an English neural voice chosen as the secondary voice
+        if let sv = options.secondaryVoice, let l = neuralLanguage(sv), Self.languageCode(l) != "ar" { return sv }
         var others = voices.filter { !$0.isArabic }.map(\.name)
         others = others.filter { $0 == "Bdl" } + others.filter { $0 != "Bdl" }
         let ui = String(options.interfaceLanguage.lowercased().prefix(2))
@@ -221,14 +251,16 @@ public final class SpeechEngine: @unchecked Sendable {
         if code.isEmpty || code == "ar" { return nil }
         var others: [String] = []
         let sec = secondaryVoice(options)
+        // 2.2: the neural voice chosen as the secondary voice, for its language, before any other
+        if let l = neuralLanguage(sec), Self.languageCode(l) == code { return sec }
         for v in [preferring, sec].compactMap({ $0 }) + voices.filter({ !$0.isArabic }).map(\.name)
         where !v.isEmpty && !others.contains(v) && !isArabicVoice(v) {
             others.append(v)
         }
-        if full.contains("_"), let p = others.first(where: { (languages[$0] ?? "").lowercased() == full }) {
+        if full.contains("_"), let p = others.first(where: { (voiceLanguage($0) ?? "").lowercased() == full }) {
             return p
         }
-        return others.first { (languages[$0] ?? "").lowercased().prefix(2) == code.prefix(2) }
+        return others.first { (voiceLanguage($0) ?? "").lowercased().prefix(2) == code.prefix(2) }
     }
 
     /// "en" for "en-US", "en_GB" or "EN"; "" for nil.
@@ -239,7 +271,7 @@ public final class SpeechEngine: @unchecked Sendable {
     /// Whether a voice reads Arabic (an Arabic or a bilingual voice). A voice the engine does not
     /// have is taken as Arabic, the add-on's primary voices being Arabic.
     public func isArabicVoice(_ voice: String) -> Bool {
-        guard let l = languages[voice] else { return true }
+        guard let l = languages[voice] ?? neuralLanguage(voice) else { return true }
         return l.lowercased().hasPrefix("ar")
     }
 
@@ -310,7 +342,10 @@ public final class SpeechEngine: @unchecked Sendable {
         let primaryIsArabic = isArabicVoice(primary)
         let arabicVoice: String = {
             if primaryIsArabic { return primary }
-            if let v = options.arabicVoice, voices.contains(where: { $0.name == v && $0.isArabic }) { return v }
+            if let v = options.arabicVoice,
+               voices.contains(where: { $0.name == v && $0.isArabic }) || Self.languageCode(neuralLanguage(v)) == "ar" {
+                return v
+            }
             return arabicVoices.first?.name ?? primary
         }()
         // the voice for Latin text when no language says otherwise: the secondary voice, or the
@@ -357,6 +392,11 @@ public final class SpeechEngine: @unchecked Sendable {
         }
         func say(_ voice: String, _ items: [SpeechItem], final: Bool) {
             if cancel.isCancelled { return }
+            if neuralLanguage(voice) != nil, let neural = neuralVoices {
+                // 2.2: a neural voice's segment (`_neural_say`)
+                speakNeural(voice: voice, items: items, provider: neural, params: params, player: player)
+                return
+            }
             var items = items
             if isArabicVoice(voice) { items = withoutDigits(items) }
             speakMessage(voice: voice, items: Self.messageItems(items), final: final, params: params, player: player)
@@ -449,6 +489,12 @@ public final class SpeechEngine: @unchecked Sendable {
             let tagged = explicit != nil && v == explicit
             let bi = bilingual && !tagged
             let fr = !v.isEmpty && !bi && isFrench(v)
+            if !v.isEmpty && !bi && neuralLanguage(v) != nil {
+                // 2.2: an English neural secondary voice: eSpeak NG reads the text as written (numbers, abbreviations);
+                // a spelled letter is given its English name
+                emit(v, .text(spelling && !chunk.pyStrip.isEmpty ? Segmentation.englishLetters(chunk) : chunk))
+                return
+            }
             if spelling {
                 // 2.1: the French language has no letter names (it said « caractère soixante-cinq »):
                 // the letter is named here and read as a word
@@ -781,9 +827,53 @@ public final class SpeechEngine: @unchecked Sendable {
         return out
     }
 
-    /// Sees each message (voice and SSML) before RHVoice speaks it. For tests only; nil
-    /// otherwise.
+    /// Sees each message (voice and SSML) before RHVoice speaks it, and each text a neural voice is given (voice and
+    /// text). For tests only; nil otherwise.
     nonisolated(unsafe) public static var messageObserver: ((_ voice: String, _ ssml: String) -> Void)?
+
+    /// `_neural_say` (2.2): a neural voice's segment. Its text is gathered up to each index mark and spoken in one call
+    /// (the voice makes its pieces and the pauses between them), then the mark is reported; the sound is already
+    /// levelled and limited (upstream's `raw`), so it goes to the sink at the utterance's volume only, past the output
+    /// stage and the silence gate. Commands other than marks and pauses are left out, as upstream does. A voice that
+    /// cannot speak its text is heard as the short tone of a refused message, and its marks are still reported.
+    private func speakNeural(voice: String, items: [SpeechItem], provider: NeuralVoiceProvider, params: SynthParams,
+                             player: Player) {
+        let prosody = NeuralProsodyRequest(params)
+        var text = ""
+        func flush() {
+            let t = text.pyStrip
+            text = ""
+            guard !t.isEmpty, !player.cancel.isCancelled else { return }
+            Self.messageObserver?(voice, t)
+            do {
+                try provider.speak(t, voice: voice, rate: prosody.rate, pitch: prosody.pitch, volume: prosody.volume,
+                                   rateBoost: prosody.rateBoost, sampleRate: sampleRate,
+                                   shouldStop: { player.cancel.isCancelled }) { player.playRaw($0) }
+            } catch {
+                player.refusalCue()
+            }
+        }
+        for item in items {
+            if player.cancel.isCancelled { return }
+            switch item {
+            case .text(let t):
+                // pieces given one after the other (letters spelled one by one, names of symbols) are kept apart
+                if let end = text.unicodeScalars.last, !end.pyIsSpace, let start = t.unicodeScalars.first, !start.pyIsSpace {
+                    text += " "
+                }
+                text += t
+            case .mark(let name):
+                flush()
+                if !player.reachMark(name) { return }
+            case .pause(let ms):
+                flush()
+                player.silence(milliseconds: Double(ms))
+            default:
+                break
+            }
+        }
+        flush()
+    }
 
     /// `SpeakText.__call__`: one engine message for one voice.
     private func speakMessage(voice: String, items: [SpeechItem], final: Bool, params: SynthParams, player: Player) {
@@ -902,6 +992,10 @@ public final class SpeechEngine: @unchecked Sendable {
         let sink = NullSink()
         let player = Player(sampleRate: sampleRate, sink: sink, cancel: CancelToken())
         for v in voiceNames where !v.isEmpty {
+            if neuralLanguage(v) != nil {
+                neuralVoices?.warm(v)   // 2.2: its model and vocoder, read now
+                continue
+            }
             let text = (languages[v] ?? "ar").hasPrefix("ar") ? "\u{0644}\u{0627}" : "a"
             speakMessage(voice: v, items: [.text(text)], final: false, params: SynthParams(), player: player)
         }
@@ -963,6 +1057,16 @@ final class Player {
     func setEngineRate(_ rate: Int) {
         if gate.sampleRate != rate { gate = SilenceGate(sampleRate: rate) }
         resampler = rate == outputRate ? nil : Resampler(from: rate, to: outputRate)
+    }
+
+    /// Sound that needs no output stage (a neural voice's, already levelled and limited), at the sink's rate: given
+    /// to the sink at the utterance's volume.
+    func playRaw(_ samples: UnsafeBufferPointer<Int16>) {
+        guard !cancel.isCancelled, !samples.isEmpty else { return }
+        let out = applyingGain(Array(samples))
+        sink.write(out)
+        written += out.count
+        wroteAudio = true
     }
 
     /// The samples at the utterance's volume.

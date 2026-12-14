@@ -1,0 +1,61 @@
+import Foundation
+
+/// Voices the engine does not speak with RHVoice: Fasih 2.2's optional neural voices, whose ids are upstream's
+/// ("neural:<model>:<speaker>"). FasihKit gives the engine its provider (`NeuralHost`, built on FasihNeural); the engine
+/// routes text to it as upstream's driver does (`_neural_say`): the Arabic runs of the pipeline's text to an Arabic
+/// neural voice, the Latin runs to an English one when it is the secondary voice.
+public protocol NeuralVoiceProvider: AnyObject {
+    /// The language of one of its voices as RHVoice names languages ("ar"; "en_US" for the English models, trained on
+    /// American speech), or nil when `voice` is not one of its voices (another voice, or one not installed).
+    func language(of voice: String) -> String?
+
+    /// Loads a voice before its first words (its model and vocoder read from storage).
+    func warm(_ voice: String)
+
+    /// Speaks `text` (Fasih's diacritized Arabic for an Arabic voice; text as written for an English one) at
+    /// `sampleRate`, with Fasih's 0...100 rate, pitch and volume (50: the voice's own) and rate boost, giving the sound
+    /// to `audio` as it is made. Returns when it is done, or soon after `shouldStop` returns true.
+    func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
+               shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws
+}
+
+/// The prosody a neural voice is given for an utterance: the engine's (RHVoice's) values mapped to Fasih's 0...100
+/// scale, which the neural voices take (upstream's `Engine.params`).
+public struct NeuralProsodyRequest: Equatable, Sendable {
+    public var rate = 50
+    public var pitch = 50
+    public var volume = 50
+    public var rateBoost = false
+
+    public init(rate: Int = 50, pitch: Int = 50, volume: Int = 50, rateBoost: Bool = false) {
+        self.rate = rate
+        self.pitch = pitch
+        self.volume = volume
+        self.rateBoost = rateBoost
+    }
+
+    /// The fastest a neural voice is asked to speak, before rate boost (2.3x): its model goes up to 1.5x, WSOLA up to
+    /// 4x more (beyond that it does nothing), and the English models are 1.15x slower to begin with.
+    static let maximumSpeed = 5.0
+    static let minimumSpeed = 0.25
+    /// The neural voices' own rate boost (upstream's `Engine.BOOST`): RHVoice's 2.5 is heard as 2.3x.
+    static let neuralRateBoost = 2.3
+
+    /// From the engine's prosody for an utterance (`SynthParams`, with the utterance's own rate and pitch already in the
+    /// relative values). The speed is that of Fasih's other voices: 2^absolute × relative (RHVoice's), the app's
+    /// sliders (0...100) as they are, the system's rate as its factor (190% is rate 96). Pitch: the app's slider, and
+    /// the system's factor on upstream's scale (2^((pitch − 50) / 120)), within 0...100. Volume: only louder than the
+    /// voice's own (the app's Volume above its middle); softer is applied to the finished sound on Apple's scale
+    /// (`OutputVolume`), as for every voice.
+    public init(_ p: SynthParams) {
+        let boost = p.rateBoost
+        var speed = pow(2, p.absoluteRate) * p.relativeRate / (boost ? SynthParams.rateBoostFactor : 1)
+        speed = min(max(speed, Self.minimumSpeed), Self.maximumSpeed / (boost ? Self.neuralRateBoost : 1))
+        rate = Int((50 + 50 * log2(speed)).rounded())
+        let pitch = 50 * (1 + p.absolutePitch) + 120 * log2(max(p.relativePitch, 0.01))
+        self.pitch = min(100, max(0, Int(pitch.rounded())))
+        let volume = 50 * (1 + p.absoluteVolume) * p.relativeVolume
+        self.volume = min(100, max(50, Int(volume.rounded())))
+        rateBoost = boost
+    }
+}
