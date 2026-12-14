@@ -320,11 +320,13 @@ final class ConvertModel {
         return url
     }()
 
-    /// A file name for a title: no path separators or characters Windows refuses.
+    /// A file name for a title: no path separators or characters Windows refuses, and no dot at either end (a hidden
+    /// file, or one Windows refuses). Never empty: the file exporter throws on an empty name.
     static func fileName(_ title: String) -> String {
         let bad = CharacterSet(charactersIn: "/\\:?%*|\"<>").union(.controlCharacters).union(.newlines)
-        let name = title.components(separatedBy: bad).joined(separator: " ").trimmingCharacters(in: .whitespaces)
-        return name.isEmpty ? "Fasih" : String(name.prefix(80))
+        let ends = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "."))
+        let name = title.components(separatedBy: bad).joined(separator: " ").trimmingCharacters(in: ends)
+        return name.isEmpty ? "Fasih" : String(name.prefix(80)).trimmingCharacters(in: ends)
     }
 
     // MARK: - words for the progress
