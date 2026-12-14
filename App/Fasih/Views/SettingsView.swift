@@ -15,12 +15,12 @@ struct SettingsView: View {
             VoiceSettingsSection(settings: $model.settings)
             SpeechSettingsSection(settings: $model.settings)
             QualitySettingsSection(settings: $model.settings)
+            VoiceNetworksSettingsSection()
         } secondary: {
             ReadingSettingsSection(settings: $model.settings)
             VoiceOverSettingsSection(settings: $model.settings)
             UpdateSettingsSection(settings: $model.settings)
             VoiceSyncSettingsSection()
-            VoiceNetworksSettingsSection()
             DiagnosticsSettingsSection(settings: $model.settings)
             Section {
                 NavigationLink("Use Fasih with VoiceOver") { SetupGuideView() }
@@ -412,7 +412,10 @@ struct MacSettingsView: View {
                 pane("Reading") { ReadingSettingsSection(settings: $model.settings) }
             }
             Tab("Voice Quality", systemImage: "slider.horizontal.3") {
-                pane("Voice Quality") { QualitySettingsSection(settings: $model.settings) }
+                pane("Voice Quality") {
+                    QualitySettingsSection(settings: $model.settings)
+                    VoiceNetworksSettingsSection()
+                }
             }
             Tab("VoiceOver", systemImage: "voiceover") {
                 pane("VoiceOver") { VoiceOverSettingsSection(settings: $model.settings) }
@@ -422,9 +425,6 @@ struct MacSettingsView: View {
             }
             Tab("iCloud", systemImage: "icloud") {
                 pane("iCloud") { VoiceSyncSettingsSection() }
-            }
-            Tab("Voice Networks", systemImage: "point.3.connected.trianglepath.dotted") {
-                pane("Voice Networks") { VoiceNetworksSettingsSection() }
             }
             Tab("Diagnostics", systemImage: "stethoscope") {
                 pane("Diagnostics") { DiagnosticsSettingsSection(settings: $model.settings) }

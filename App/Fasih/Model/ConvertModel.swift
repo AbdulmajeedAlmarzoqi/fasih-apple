@@ -1,0 +1,343 @@
+import FasihConvert
+import FasihKit
+import Foundation
+import Observation
+import SwiftUI
+
+/// Convert to Audio (Fasih 2.2): typed or pasted text, or a book or document, made into an audio file with a Fasih
+/// voice and the voice settings chosen here. One conversion at a time, for the whole app: it goes on when its screen
+/// or window is closed, and they show it again when opened.
+@MainActor @Observable
+final class ConvertModel {
+    static let shared = ConvertModel()
+
+    enum Source: String { case text, file }
+
+    /// A book or document whose text was read.
+    struct Document: Equatable {
+        let name: String
+        let text: String
+        let words: Int
+    }
+
+    /// The file a conversion made, until it is saved or shared (it stays in the app's temporary folder).
+    struct Output: Equatable {
+        let url: URL
+        let title: String
+        let format: AudioFileFormat
+        let duration: TimeInterval
+        let size: Int64
+    }
+
+    /// An alert: a title and a short message.
+    struct Problem: Identifiable, Equatable {
+        let id = UUID()
+        let title: String
+        let message: String
+    }
+
+    var source: Source = .text
+    var text = ""
+    private(set) var document: Document?
+    /// The name of the file being read.
+    private(set) var reading: String?
+
+    /// The window's own voice settings, kept between conversions (Fasih 2.2's `convert_*` settings).
+    var voice = ConversionVoice(voice: "Aseel") { didSet { save() } }
+    var format: AudioFileFormat = .mp3 { didSet { save() } }
+    private var bitrates: [String: Int] = [:]
+    /// The bit rate of the format chosen, in kbps; nil for WAV.
+    var bitrate: Int? {
+        get { format.bitrate(near: bitrates[format.rawValue]) }
+        set { bitrates[format.rawValue] = newValue; save() }
+    }
+
+    private(set) var isConverting = false
+    private(set) var progress: AudioConversion.Progress?
+    private(set) var output: Output?
+    var problem: Problem?
+
+    @ObservationIgnored private var job: Job?
+    @ObservationIgnored private var lastAnnounced = (step: 0, date: Date.distantPast)
+    @ObservationIgnored private let activity = ConversionActivity()
+    @ObservationIgnored private var loadedSaved = false
+
+    private init() {
+        activity.onExpire = { [weak self] in self?.cancel() }
+    }
+
+    // MARK: - settings
+
+    private static let voiceKey = "convertVoice", formatKey = "convertFormat", bitratesKey = "convertBitrates"
+
+    /// The saved choices, or the app's own voice settings the first time; a voice no longer installed is replaced by
+    /// the app's voice.
+    func prepare(settings: FasihSettings) {
+        if !loadedSaved {
+            // read before anything is saved (each assignment saves them all once `loadedSaved` is set)
+            let d = UserDefaults.standard
+            if let data = d.data(forKey: Self.voiceKey), let v = try? JSONDecoder().decode(ConversionVoice.self, from: data) {
+                voice = v
+            } else {
+                voice = ConversionVoice(settings: settings)
+            }
+            format = d.string(forKey: Self.formatKey).flatMap(AudioFileFormat.init(rawValue:)) ?? .mp3
+            bitrates = d.dictionary(forKey: Self.bitratesKey) as? [String: Int] ?? [:]
+            loadedSaved = true
+        }
+        if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == voice.voice }) { voice.voice = settings.voice }
+    }
+
+    private func save() {
+        guard loadedSaved else { return }
+        let d = UserDefaults.standard
+        d.set(try? JSONEncoder().encode(voice), forKey: Self.voiceKey)
+        d.set(format.rawValue, forKey: Self.formatKey)
+        d.set(bitrates, forKey: Self.bitratesKey)
+    }
+
+    // MARK: - the text
+
+    /// The text to convert.
+    var sourceText: String { source == .text ? text : document?.text ?? "" }
+
+    var canConvert: Bool {
+        !isConverting && reading == nil && !sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Text from Listen: converted as typed there.
+    func use(text: String) {
+        guard !isConverting, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        self.text = text
+        source = .text
+    }
+
+    /// Reads a book or document chosen in the file picker, off the main thread.
+    func open(_ url: URL) {
+        let name = url.lastPathComponent
+        reading = name
+        source = .file
+        Task {
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<String, Error> in
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                return Result { try DocumentText.read(url) }
+            }.value
+            reading = nil
+            switch result {
+            case .success(let text):
+                document = Document(name: name, text: text, words: text.split(whereSeparator: \.isWhitespace).count)
+                AccessibilityNotification.Announcement(String(localized: "“\(name)” is ready to convert.")).post()
+            case .failure(let error):
+                problem = Problem(title: String(localized: "Couldn’t Open “\(name)”"), message: Self.message(reading: error))
+            }
+        }
+    }
+
+    static func message(reading error: Error) -> String {
+        switch error as? DocumentText.ReadError {
+        case .unsupported: String(localized: "Fasih can’t read this kind of file.")
+        case .damaged: String(localized: "The file is damaged or isn’t in the format its name suggests.")
+        case .locked: String(localized: "The PDF is protected with a password.")
+        case .noText: String(localized: "The file has no text to read. A scanned document contains only images.")
+        case nil: error.localizedDescription
+        }
+    }
+
+    /// The title of the file: the document's name, or the first words of the text.
+    var title: String {
+        if source == .file, let document { return (document.name as NSString).deletingPathExtension }
+        // the first sentence of the first line, up to six words and 40 characters
+        let firstLine = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        var words: [Substring] = []
+        for w in firstLine.split(whereSeparator: \.isWhitespace) where words.count < 6 {
+            if (words + [w]).joined(separator: " ").count > 40 { break }
+            words.append(w)
+            if let last = w.last, ".!?؟:;؛".contains(last) { break }
+        }
+        let t = words.joined(separator: " ").trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+        return t.isEmpty ? String(localized: "Fasih Audio") : t
+    }
+
+    // MARK: - converting
+
+    /// The conversion running on its thread: the model holds it to cancel it.
+    final class Job: @unchecked Sendable {
+        private let lock = NSLock()
+        private var conversion: AudioConversion?
+        private var cancelled = false
+
+        func attach(_ c: AudioConversion) {
+            lock.lock()
+            conversion = c
+            let stop = cancelled
+            lock.unlock()
+            if stop { c.cancel() }
+        }
+
+        func cancel() {
+            lock.lock()
+            cancelled = true
+            let c = conversion
+            lock.unlock()
+            c?.cancel()
+        }
+
+        var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+    }
+
+    func convert(settings: FasihSettings) {
+        guard canConvert else { return }
+        let text = sourceText
+        let title = title
+        let file = AudioFileSettings(format: format, bitrate: bitrate, title: title)
+        let voice = voice
+        discardOutput()
+        let folder = Self.outputFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let url = folder.appendingPathComponent(Self.fileName(title) + "." + format.fileExtension)
+        let job = Job()
+        self.job = job
+        isConverting = true
+        progress = nil
+        lastAnnounced = (0, Date())
+        activity.begin(title: title)
+
+        let thread = Thread {
+            let result: Result<AudioConversion.Summary, Error>
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                // the voice library is read here, off the main thread
+                let factory = EngineRendererFactory(voice: voice, settings: settings)
+                let conversion = AudioConversion(text: text, factory: factory)
+                job.attach(conversion)
+                let writer = try AudioFileWriters.make(file, url: url, sampleRate: factory.sampleRate)
+                do {
+                    // progress and the end reach the main thread in the order they come (a queue, not tasks)
+                    let summary = try conversion.run(into: writer) { p in
+                        DispatchQueue.main.async { MainActor.assumeIsolated { ConvertModel.shared.update(p, job: job) } }
+                    }
+                    try writer.finish()
+                    result = .success(summary)
+                } catch {
+                    writer.abandon()
+                    throw error
+                }
+            } catch {
+                try? FileManager.default.removeItem(at: folder)
+                result = .failure(job.isCancelled ? ConversionError.cancelled : error)
+            }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    ConvertModel.shared.finish(result, url: url, title: title, format: file.format, job: job)
+                }
+            }
+        }
+        thread.qualityOfService = .userInitiated
+        thread.name = "Fasih conversion"
+        thread.start()
+    }
+
+    func cancel() {
+        job?.cancel()
+    }
+
+    private func update(_ p: AudioConversion.Progress, job: Job) {
+        guard job === self.job, isConverting else { return }
+        progress = p
+        activity.update(fraction: p.fraction, status: Self.status(p))
+        // VoiceOver hears the progress every tenth, at most every 20 seconds, without interrupting
+        let step = Int(p.fraction * 10)
+        if step > lastAnnounced.step, step < 10, Date().timeIntervalSince(lastAnnounced.date) >= 20 {
+            lastAnnounced = (step, Date())
+            var text = AttributedString(Self.status(p))
+            text.accessibilitySpeechAnnouncementPriority = .low
+            AccessibilityNotification.Announcement(text).post()
+        }
+    }
+
+    private func finish(_ result: Result<AudioConversion.Summary, Error>, url: URL, title: String, format: AudioFileFormat,
+                        job: Job) {
+        guard job === self.job else { return }
+        self.job = nil
+        isConverting = false
+        switch result {
+        case .success(let summary):
+            let size = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.int64Value ?? 0
+            output = Output(url: url, title: title, format: format, duration: summary.audioSeconds, size: size)
+            activity.end(success: true)
+            AccessibilityNotification.Announcement(
+                String(localized: "Conversion complete. \(Self.duration(summary.audioSeconds)) of audio.")).post()
+        case .failure(let error):
+            progress = nil
+            activity.end(success: false)
+            if (error as? ConversionError) == .cancelled {
+                AccessibilityNotification.Announcement(String(localized: "Conversion canceled.")).post()
+            } else {
+                problem = Problem(title: String(localized: "Couldn’t Convert Text"), message: Self.message(converting: error))
+            }
+        }
+    }
+
+    static func message(converting error: Error) -> String {
+        switch error {
+        case ConversionError.voiceUnavailable:
+            return String(localized: "The voice couldn’t be loaded. Try again, or choose another voice.")
+        case ConversionError.voiceStopped:
+            return String(localized: "The voice stopped responding. Try again, or choose another voice.")
+        case ConversionError.noText, ConversionError.noSpeech:
+            return String(localized: "The text has nothing that can be read aloud.")
+        case is AudioFileError:
+            return String(localized: "The audio couldn’t be encoded. Choose another format and try again.")
+        default:
+            let ns = error as NSError
+            if (ns.domain == NSCocoaErrorDomain && ns.code == NSFileWriteOutOfSpaceError)
+                || (ns.domain == NSPOSIXErrorDomain && ns.code == Int(ENOSPC)) {
+                return String(localized: "There isn’t enough storage space.")
+            }
+            return error.localizedDescription
+        }
+    }
+
+    /// Removes the last file made (once saved or shared, or when another conversion starts).
+    func discardOutput() {
+        if let output { try? FileManager.default.removeItem(at: output.url.deletingLastPathComponent()) }
+        output = nil
+    }
+
+    /// Converted files wait here until they are saved; what an earlier launch left is removed at the first conversion.
+    static let outputFolder: URL = {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Converted Audio", isDirectory: true)
+        try? FileManager.default.removeItem(at: url)
+        return url
+    }()
+
+    /// A file name for a title: no path separators or characters Windows refuses.
+    static func fileName(_ title: String) -> String {
+        let bad = CharacterSet(charactersIn: "/\\:?%*|\"<>").union(.controlCharacters).union(.newlines)
+        let name = title.components(separatedBy: bad).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? "Fasih" : String(name.prefix(80))
+    }
+
+    // MARK: - words for the progress
+
+    /// "45% complete, about 3 minutes remaining".
+    static func status(_ p: AudioConversion.Progress) -> String {
+        let percent = p.fraction.formatted(.percent.precision(.fractionLength(0)))
+        guard let left = p.remaining else { return String(localized: "\(percent) complete") }
+        return String(localized: "\(percent) complete, \(remaining(left))")
+    }
+
+    /// "about 3 minutes remaining", "less than a minute remaining".
+    static func remaining(_ seconds: TimeInterval) -> String {
+        if seconds < 60 { return String(localized: "less than a minute remaining") }
+        let minutes = (seconds / 60).rounded()
+        let d = Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .wide))
+        return String(localized: "about \(d) remaining")
+    }
+
+    /// "1 hour, 12 minutes", "45 seconds".
+    static func duration(_ seconds: TimeInterval) -> String {
+        let allowed: Set<Duration.UnitsFormatStyle.Unit> = seconds >= 3600 ? [.hours, .minutes] : [.minutes, .seconds]
+        return Duration.seconds(seconds.rounded()).formatted(.units(allowed: allowed, width: .wide))
+    }
+}
