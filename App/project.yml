@@ -61,6 +61,9 @@ targetTemplates:
       - target: ${synth}
       - package: FasihKit
         product: FasihKit
+      # Convert to Audio: the app only, not the speech extension
+      - package: FasihKit
+        product: FasihConvert
     settings:
       base:
         PRODUCT_NAME: Fasih
@@ -117,6 +120,8 @@ targets:
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: NO
         INFOPLIST_KEY_UIBackgroundModes: audio
+        # merged into the generated Info.plist: Convert to Audio's continued processing task (iOS 26)
+        INFOPLIST_FILE: Info-iOS.plist
   FasihMac:
     templates: [App]
     templateAttributes: { synth: FasihSynthMac }

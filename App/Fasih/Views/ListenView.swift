@@ -68,6 +68,14 @@ struct PhoneListenView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Fasih")
         .toolbar {
+            // Convert to Audio, with the text typed here
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink {
+                    ConvertView(initialText: text)
+                } label: {
+                    Label("Convert to Audio", systemImage: "waveform.badge.plus")
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink {
                     SetupGuideView()
@@ -85,6 +93,7 @@ struct PhoneListenView: View {
 /// as in other Mac apps.
 struct MacListenView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     @SceneStorage("listenText") private var text = defaultListenText
 
     var body: some View {
@@ -116,6 +125,13 @@ struct MacListenView: View {
         .navigationTitle("Listen")
         .toolbar {
             ToolbarItem { TextActionsMenu(text: $text) }
+            // Convert to Audio, with the text typed here
+            ToolbarItem {
+                Button("Convert to Audio…", systemImage: "waveform.badge.plus") {
+                    ConvertModel.shared.use(text: text)
+                    openWindow(id: ConvertWindow.id)
+                }
+            }
         }
     }
 }
