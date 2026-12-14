@@ -102,3 +102,13 @@ final class MoreLanguagesTests: XCTestCase {
         XCTAssertEqual(Segmentation.other("", "21"), "21")
     }
 }
+
+/// The percent sign typed before a number is moved after it only in Arabic text; Turkish writes it first by rule.
+final class PercentSignLanguageTests: XCTestCase {
+    func testThePercentSignMovesOnlyInArabicText() {
+        XCTAssertEqual(ArabicPipeline.percentSigns("خصم %50 اليوم"), "خصم 50% اليوم")
+        XCTAssertEqual(ArabicPipeline.percentSigns("البطارية ٥٠٪"), "البطارية ٥٠%")
+        XCTAssertEqual(ArabicPipeline.percentSigns("İndirim %50 bugün"), "İndirim %50 bugün")
+        XCTAssertEqual(TrPrep.prepare(ArabicPipeline.percentSigns("İndirim %50")), TrPrep.prepare("İndirim %50"))
+    }
+}

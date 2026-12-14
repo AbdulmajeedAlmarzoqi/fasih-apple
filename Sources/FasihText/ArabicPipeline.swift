@@ -192,10 +192,14 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// battery level in Arabic) is read like %, and a sign typed before the number (%50, as
     /// right-to-left typing often leaves it) is read after it: "خمسون بالمئة", never
     /// "بالمئة خمسون".
+    ///
+    /// Only in text with Arabic letters: in Turkish the sign comes first by rule (%50 is "yüzde elli", Fasih 2.2's
+    /// Turkish front end reads it so), and text without Arabic is read as it is written.
     static func percentSigns(_ text: String) -> String {
         guard text.pyContains("\u{066A}") || text.pyContains("%") else { return text }
         var out = arabicPercentAfter.sub("\\1%", text)
         out = arabicPercentBefore.sub("%", out)
+        guard out.unicodeScalars.contains(where: { (0x0621...0x064A).contains($0.value) }) else { return out }
         return percentFirst.sub("\\1%", out)
     }
 
