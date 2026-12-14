@@ -104,4 +104,62 @@ final class PremiumMemoryTests: XCTestCase {
             }
         }
     }
+
+    /// Footprint (dirty memory: what the speech extension's limit counts) and resident memory (every page in memory,
+    /// the mapped ones read included), in MB.
+    static func memory() -> (footprint: Double, resident: Double) {
+        guard let i = ProcessMemory.vmInfo() else { return (-1, -1) }
+        return (Double(i.phys_footprint) / 1_048_576, Double(i.resident_size) / 1_048_576)
+    }
+
+    /// Loading a premium voice from its units.map stays a mapping: fast, and a few MB of the process's own, as the
+    /// unit table is not read through at load (Fasih 2.2 computes the speaker's mean pitch and the join network's
+    /// stamp from every unit; units.map revision 2 keeps both). Prints the time, footprint and resident memory the
+    /// load adds, and after speaking.
+    func testMappedLoadStaysFastAndLight() throws {
+        var folder = try premiumFolder()
+        var copy: URL?
+        defer { if let copy { try? FileManager.default.removeItem(at: copy) } }
+        if !UnitTable.mapIsCurrent(in: folder) {
+            // the voice's folder is left as it is: a copy (an APFS clone) gets the units.map the app would write
+            let c = FileManager.default.temporaryDirectory.appendingPathComponent("PremiumMemoryTests-\(UUID().uuidString)")
+            try FileManager.default.copyItem(at: folder, to: c)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: c.path)
+            try? FileManager.default.removeItem(at: c.appendingPathComponent("units.map"))
+            try UnitTable.writeMap(in: c)
+            copy = c; folder = c
+        }
+        XCTAssertTrue(UnitTable.mapIsCurrent(in: folder))
+        let info = try String(contentsOf: folder.appendingPathComponent("voice.info"), encoding: .utf8)
+        let name = String(try XCTUnwrap(info.split(whereSeparator: \.isNewline).first { $0.hasPrefix("name=") }).dropFirst(5))
+        let settings = FasihSettings()
+        let pipeline = SynthesisHost.shared.textPipeline()
+        pipeline.preload(options: settings.pipelineOptions)
+        let paths = VoiceLibrary.shared.resourcePaths(quality: settings.engineQuality) + [folder.path]
+        let engine = try XCTUnwrap(SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: paths, pipeline: pipeline))
+        var options = settings.speakOptions(forSystem: true)
+        options.arabicVoice = name
+        // the text pipeline and a compact voice first, so what follows is the premium voice's own
+        engine.warm(["Aseel"])
+        let m0 = Self.memory()
+        let t0 = Date()
+        engine.warm([name])
+        let load = Date().timeIntervalSince(t0)
+        let m1 = Self.memory()
+        for text in Self.texts {
+            let sink = Collect()
+            engine.speak(SpeechSequence(text: text), primary: name, options: options, sink: sink, cancel: CancelToken())
+            XCTAssertGreaterThan(sink.samples.count, 24000, text)
+        }
+        let m2 = Self.memory()
+        print(String(format: "[premium load] %@ from units.map: loaded in %.3f s; footprint +%.1f MB, resident +%.1f MB; "
+                     + "after speaking footprint +%.1f MB, resident +%.1f MB (footprint %.0f MB, resident %.0f MB)",
+                     name, load, m1.footprint - m0.footprint, m1.resident - m0.resident,
+                     m2.footprint - m0.footprint, m2.resident - m0.resident, m2.footprint, m2.resident))
+        XCTAssertLessThan(load, 0.25, "the voice is mapped, not built")
+        XCTAssertLessThan(m1.footprint - m0.footprint, 24, "the unit table is mapped, not written in memory")
+        // reading the unit table through (Fasih 2.2's loops over every unit) would add most of the file's size
+        let mapMB = Double((try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent("units.map").path)[.size] as? Int) ?? 0) / 1_048_576
+        XCTAssertLessThan(m1.resident - m0.resident, 0.6 * mapMB, "the unit table is not read through at load")
+    }
 }
