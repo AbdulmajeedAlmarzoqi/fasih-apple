@@ -1,0 +1,177 @@
+import AVFAudio
+@testable import FasihEngine
+@testable import FasihKit
+import FasihNeural
+import FasihText
+import Foundation
+import XCTest
+
+/// The neural voices speaking through the engine (`NeuralHost`), as the app and the speech extension speak them, and as
+/// the system is offered them. Without models: the placement and the settings. With FASIH_NEURAL_MODELS (a folder of the
+/// models as upstream pins them, as for FasihNeuralTests): real voices, installed into the App Group's neural folder.
+final class NeuralVoicesTests: XCTestCase {
+    override class func setUp() { EngineTests.setUp() }
+
+    /// The shared host's store (the App Group's folder, a temporary one in tests), with these items installed.
+    func installed(_ ids: [String]) throws -> NeuralHost {
+        guard let models = ProcessInfo.processInfo.environment["FASIH_NEURAL_MODELS"], !models.isEmpty else {
+            throw XCTSkip("FASIH_NEURAL_MODELS is not set")
+        }
+        let host = NeuralHost.shared
+        for id in ids {
+            let item = try XCTUnwrap(NeuralCatalog.item(id))
+            if host.store.isInstalled(item) { continue }
+            let files = item.files.map { f in
+                [f.name, f.url.lastPathComponent].map { URL(fileURLWithPath: models).appendingPathComponent($0) }
+                    .first { FileManager.default.fileExists(atPath: $0.path) }
+            }
+            guard files.allSatisfy({ $0 != nil }) else { throw XCTSkip("\(id) is not in FASIH_NEURAL_MODELS") }
+            try host.store.install(item, from: files.map { $0! })
+        }
+        host.refresh()
+        return host
+    }
+
+    override func tearDown() {
+        // the other tests see no neural voice
+        let host = NeuralHost.shared
+        host.close()
+        for item in host.store.installedItems { try? host.store.remove(item) }
+        host.refresh()
+        super.tearDown()
+    }
+
+    final class Collect: SpeechSink {
+        var samples: [Int16] = []
+        var marks: [(Int, String)] = []
+        func write(_ s: [Int16]) { samples += s }
+        func mark(_ name: String) { marks.append((samples.count, name)) }
+    }
+
+    func engine() throws -> SpeechEngine {
+        let e = try XCTUnwrap(SynthesisHost.shared.currentEngine(settings: FasihSettings()))
+        XCTAssertTrue(e.neuralVoices === NeuralHost.shared)
+        return e
+    }
+
+    // MARK: - without models
+
+    /// On iPhone and iPad the speech extension offers FastPitch and English Large to no one: they speak in the app.
+    func testPlacement() throws {
+        let store = NeuralStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent("fasih-neural-\(UUID().uuidString)"))
+        let system = NeuralHost(store: store, systemVoiceOnly: true, vocoder: { nil })
+        let app = NeuralHost(store: store, systemVoiceOnly: false, vocoder: { nil })
+        for item in NeuralCatalog.items {
+            XCTAssertTrue(app.canSpeak(item), item.id)
+            XCTAssertEqual(system.canSpeak(item), !["fastpitch", "en-mixer384"].contains(item.id), item.id)
+        }
+        XCTAssertTrue(system.voices.isEmpty)
+        XCTAssertNil(system.language(of: "neural:mixer128:0"))
+    }
+
+    /// The vocoder setting is kept, and settings without it read as before.
+    func testVocoderSetting() throws {
+        var s = FasihSettings()
+        XCTAssertNil(s.neuralVocoder)
+        s.neuralVocoder = "vocos44"
+        let back = try JSONDecoder().decode(FasihSettings.self, from: JSONEncoder().encode(s))
+        XCTAssertEqual(back.neuralVocoder, "vocos44")
+        let old = try JSONDecoder().decode(FasihSettings.self, from: Data(#"{"voice": "Riad"}"#.utf8))
+        XCTAssertEqual(old.voice, "Riad")
+        XCTAssertNil(old.neuralVocoder)
+    }
+
+    // MARK: - with models
+
+    /// An Arabic neural voice reads the Arabic, Bdl the English; the sound is the voice's (24 kHz, heard), the marks
+    /// come after their text.
+    func testANeuralVoiceSpeaks() throws {
+        let host = try installed(["mixer80", "vocos22"])
+        XCTAssertEqual(host.voices.map(\.id), ["neural:mixer80:0", "neural:mixer80:1", "neural:mixer80:2", "neural:mixer80:3"])
+        XCTAssertEqual(host.language(of: "neural:mixer80:2"), "ar")
+        let e = try engine()
+        let sink = Collect()
+        var messages: [String] = []
+        SpeechEngine.messageObserver = { v, m in messages.append(v) }
+        defer { SpeechEngine.messageObserver = nil }
+        let seq = SSMLReader.read(#"<speak>مرحبا بكم في فصيح. <mark name="m1"/>Press OK to continue.<mark name="m2"/> ثم اضغط زر الإغلاق.</speak>"#)
+        e.speak(seq, primary: "neural:mixer80:1", options: SpeakOptions(), sink: sink, cancel: CancelToken())
+        XCTAssertEqual(messages, ["neural:mixer80:1", "Bdl", "neural:mixer80:1"])
+        XCTAssertEqual(sink.marks.map(\.1), ["m1", "m2"])
+        XCTAssertGreaterThan(sink.marks[0].0, 24000 / 2, "the first sentence is heard before m1")
+        XCTAssertGreaterThan(sink.samples.count, 3 * 24000)
+        XCTAssertGreaterThan(EngineTests.rms(sink.samples), 800)
+        try EngineTests.writeWAV(sink.samples, to: EngineTests.wavDir.appendingPathComponent("neural-mixer80.wav"))
+        XCTAssertEqual(host.openVoices, ["mixer80+vocos22"])
+    }
+
+    /// An English neural voice as the secondary voice; one model of each language open at a time, the one used before
+    /// closed when the voice changes; the vocoder chosen.
+    func testEnglishAndOneModelPerLanguage() throws {
+        let host = try installed(["mixer80", "mixer128", "en-mixer80", "vocos22", "vocos44"])
+        let e = try engine()
+        var o = SpeakOptions()
+        o.secondaryVoice = "neural:en-mixer80:0"
+        XCTAssertEqual(e.secondaryVoice(o), "neural:en-mixer80:0")
+        let sink = Collect()
+        e.speak(SpeechSequence(text: "اضغط على Open file ثم انتظر"), primary: "neural:mixer80:0", options: o, sink: sink, cancel: CancelToken())
+        XCTAssertGreaterThan(EngineTests.rms(sink.samples), 800)
+        XCTAssertEqual(host.openVoices, ["en-mixer80+vocos22", "mixer80+vocos22"])
+        e.speak(SpeechSequence(text: "مرحبا"), primary: "neural:mixer128:3", options: o, sink: Collect(), cancel: CancelToken())
+        XCTAssertEqual(host.openVoices, ["en-mixer80+vocos22", "mixer128+vocos22"])
+        // the voice changed to one of Fasih's: what is not needed is closed
+        host.keep(only: ["Aseel", "neural:en-mixer80:0"])
+        XCTAssertEqual(host.openVoices, ["en-mixer80+vocos22"])
+        // Vocos 44 kHz, chosen
+        let chosen = NeuralHost(store: host.store, systemVoiceOnly: false, vocoder: { "vocos44" })
+        let s44 = Collect()
+        e.neuralVoices = chosen
+        defer { e.neuralVoices = NeuralHost.shared }
+        e.speak(SpeechSequence(text: "مرحبا بكم"), primary: "neural:mixer128:0", options: SpeakOptions(), sink: s44, cancel: CancelToken())
+        XCTAssertEqual(chosen.openVoices, ["mixer128+vocos44"])
+        XCTAssertGreaterThan(EngineTests.rms(s44.samples), 800)
+    }
+
+    /// A stop ends a neural voice's long reading within a moment.
+    func testStoppingANeuralVoice() throws {
+        _ = try installed(["mixer80", "vocos22"])
+        let e = try engine()
+        let long = String(repeating: "هذه جملة طويلة تتكرر كثيرا لاختبار الإيقاف السريع للكلام، وهي تقرأ بصوت عصبي. ", count: 30)
+        let token = CancelToken()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.4) { token.cancel() }
+        let start = Date()
+        e.speak(SpeechSequence(text: long), primary: "neural:mixer80:0", options: SpeakOptions(), sink: Collect(), cancel: token)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1.2)
+    }
+
+    /// Through the host, as the app and the speech extension speak: the voice kept (not replaced by Aseel), the request
+    /// spoken; the system is offered the voices, each under its language, and finds them by their identifiers.
+    func testTheHostAndTheSystemVoices() throws {
+        let host = try installed(["mixer80", "en-mixer80", "vocos22"])
+        let e = try engine()
+        XCTAssertEqual(SynthesisHost.resolve("neural:mixer80:2", in: e), "neural:mixer80:2")
+        XCTAssertEqual(SynthesisHost.resolve("neural:mixer128:2", in: e), "Aseel", "not installed")
+        let done = expectation(description: "spoken")
+        let sink = Collect()
+        SynthesisHost.shared.speak(SpeechSequence(text: "مرحبا بكم"), voice: "neural:mixer80:2", forSystem: true, sink: sink) { ok in
+            XCTAssertTrue(ok)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 30)
+        XCTAssertGreaterThan(EngineTests.rms(sink.samples), 800)
+
+        let voices = SystemVoices.providerVoices()
+        let arabic = try XCTUnwrap(voices.first { $0.identifier == SystemVoices.prefix + "neural.mixer80.0" })
+        XCTAssertEqual(arabic.primaryLanguages, ["ar-001"])
+        XCTAssertTrue(arabic.name.hasSuffix("(Fasih)") || arabic.name.hasSuffix("(فصيح)"), arabic.name)
+        XCTAssertGreaterThan(arabic.voiceSize, 50_000_000)
+        let english = try XCTUnwrap(voices.first { $0.identifier == SystemVoices.prefix + "neural.en-mixer80.0" })
+        XCTAssertEqual(english.primaryLanguages, ["en-US"])
+        XCTAssertEqual(voices.filter { $0.identifier.contains(".neural.") }.count, 5)
+        XCTAssertEqual(SystemVoices.engineVoice(forIdentifier: "com.abdulmajeedalmarzoqi.fasih.synth." + arabic.identifier),
+                       "neural:mixer80:0")
+        XCTAssertEqual(SystemVoices.engineVoice(forIdentifier: SystemVoices.prefix + "neural.en-mixer80.0"), "neural:en-mixer80:0")
+        XCTAssertNil(SystemVoices.engineVoice(forIdentifier: SystemVoices.prefix + "neural.mixer128.0"))
+        XCTAssertEqual(host.voices.count, 5)
+    }
+}

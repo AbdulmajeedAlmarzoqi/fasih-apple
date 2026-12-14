@@ -10,6 +10,9 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     public var voice: String = "Aseel"
     /// Secondary voice for non-Arabic text; nil is "Automatic (a voice in the app's language, else English)".
     public var secondaryVoice: String?
+    /// The neural voices' vocoder (Fasih 2.2), when both are installed: "vocos22" or "vocos44". Nil, or one that is not
+    /// installed: Vocos 22 kHz, as upstream, else the one installed (`NeuralStore.vocoder(preferring:)`).
+    public var neuralVocoder: String?
     /// Rate, pitch, volume (0...100, 50 = the voice's default) and rate boost, for the app's
     /// own speech; VoiceOver brings its own rate, pitch and volume.
     public var rate: Int = 50
@@ -89,6 +92,7 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         func v<T: Decodable>(_ k: CodingKeys, _ def: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? nil ?? def }
         voice = v(.voice, d.voice)
         secondaryVoice = (try? c.decodeIfPresent(String.self, forKey: .secondaryVoice)) ?? nil
+        neuralVocoder = (try? c.decodeIfPresent(String.self, forKey: .neuralVocoder)) ?? nil
         rate = v(.rate, d.rate)
         pitch = v(.pitch, d.pitch)
         volume = v(.volume, d.volume)

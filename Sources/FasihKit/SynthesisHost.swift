@@ -52,6 +52,8 @@ public final class SynthesisHost: @unchecked Sendable {
         let paths = library.resourcePaths(quality: quality)
         let started = Date()
         let e = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: paths, pipeline: pipeline)
+        // 2.2: the neural voices, spoken where their ids are chosen
+        e?.neuralVoices = NeuralHost.shared
         log.notice("engine created in \(Int(Date().timeIntervalSince(started) * 1000)) ms with \(e?.voices.count ?? 0) voices, footprint \(ProcessMemory.footprintMB) MB")
         stateLock.lock()
         engine = e
@@ -66,7 +68,7 @@ public final class SynthesisHost: @unchecked Sendable {
         queue.async {
             let settings = SettingsStore.shared.current
             let key = (voice ?? settings.voice) + "|" + VoiceLibrary.shared.generation(quality: settings.engineQuality)
-                + "|" + settings.pipelineOptions.diacritizer.rawValue
+                + "|" + settings.pipelineOptions.diacritizer.rawValue + "|" + (settings.neuralVocoder ?? "")
             if self.preloaded == key { return }
             let pipeline = self.textPipeline()
             log.notice("preload: text pipeline, footprint \(ProcessMemory.footprintMB) MB")
@@ -82,6 +84,8 @@ public final class SynthesisHost: @unchecked Sendable {
             let arabic = engine.isArabicVoice(primary) ? "" : Self.resolve(settings.voice, in: engine)
             var names: [String] = []
             for v in [primary, arabic, secondary] where !v.isEmpty && !names.contains(v) { names.append(v) }
+            // a neural voice opens only for the voices about to speak (the one used before is closed)
+            NeuralHost.shared.keep(only: names)
             engine.warm(names)
             self.preloaded = key   // only once everything loaded: a preload that failed is tried again
             log.notice("preload: voices warmed, footprint \(ProcessMemory.footprintMB) MB")
@@ -122,6 +126,8 @@ public final class SynthesisHost: @unchecked Sendable {
             if let secondaryVoice { options.secondaryVoice = secondaryVoice }
             // Arabic text in an utterance for a voice of another language goes to the user's voice
             options.arabicVoice = Self.resolve(settings.voice, in: engine)
+            // 2.2: the neural voices this request may speak with stay open; one the voice changed from is closed
+            NeuralHost.shared.keep(only: [primary, options.arabicVoice ?? "", engine.secondaryVoice(options)])
             let ready = DispatchTime.now().uptimeNanoseconds
             engine.speak(sequence, primary: primary, options: options, sink: sink, cancel: token)
             if diagnostics {
@@ -147,6 +153,7 @@ public final class SynthesisHost: @unchecked Sendable {
             self.generation = ""
             self.stateLock.unlock()
             self.preloaded = nil
+            NeuralHost.shared.close()
             if had { Diagnostics.always("engine released (\(reason)): \(ProcessMemory.summary)") }
         }
     }
@@ -159,10 +166,10 @@ public final class SynthesisHost: @unchecked Sendable {
     }
 
     /// A voice the engine has: the one asked for (an Arabic voice, or one of another language
-    /// the system chose for its language), else Aseel, Riad, Jamal, else the first Arabic voice
-    /// (the add-on's fallback when a voice is not installed).
+    /// the system chose for its language, or a neural voice that is installed), else Aseel, Riad, Jamal, else the
+    /// first Arabic voice (the add-on's fallback when a voice is not installed).
     static func resolve(_ name: String, in engine: SpeechEngine) -> String {
-        if engine.voices.contains(where: { $0.name == name }) { return name }
+        if engine.voices.contains(where: { $0.name == name }) || engine.isNeuralVoice(name) { return name }
         let ar = engine.arabicVoices.map(\.name)
         return ["Aseel", "Riad", "Jamal"].first(where: ar.contains) ?? ar.first ?? name
     }
