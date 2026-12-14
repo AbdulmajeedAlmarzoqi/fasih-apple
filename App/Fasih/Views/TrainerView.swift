@@ -242,7 +242,11 @@ private struct LanguagePackRow: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 LabeledContent {
-                    Button(failure == nil ? "Download" : "Try Again") { download() }
+                    if failure == nil {
+                        Button("Download") { download() }
+                    } else {
+                        Button("Try Again") { download() }
+                    }
                 } label: {
                     Text("Download the \(name) language to train a voice in it.")
                 }

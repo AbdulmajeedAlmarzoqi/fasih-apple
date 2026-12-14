@@ -41,6 +41,23 @@ final class OtherLanguagesRoutingTests: XCTestCase {
                       "\(out)")
     }
 
+    /// Whole sentences as a screen reader sends them, with dates, ordinals and amounts (the trained voices' check, in
+    /// OtherLanguagesVoiceTests, speaks the same).
+    func testSentences() throws {
+        let cases = [
+            ("de", "Am 3. Oktober 2026 um 14:30 Uhr kostet das Ticket 12,50 € und 21 Personen kommen.",
+             "Am dritten Oktober zwei tausend sechs und zwanzig um vierzehn Uhr dreißig kostet das Ticket zwölf Euro fünfzig und ein und zwanzig Personen kommen."),
+            ("nb_NO", "Den 17.05.2026 kl. 14.30 koster billetten 1 250 kr, og 21 personer kommer.",
+             "Den syttende mai to tusen og tjueseks klokka fjorten tretti koster billetten tusen to hundre og femti kroner, og tjueen personer kommer."),
+            ("tr_TR", "21. yüzyılın 3. kitabı 12.10.2026 tarihinde saat 14:30'da 1.250 TL ile 2023'te basıldı.",
+             "yirmi birinci yüzyılın üçüncü kitabı on iki Ekim iki bin yirmi altı tarihinde saat on dört otuz'da bin iki yüz elli lira ile iki bin yirmi üçte basıldı."),
+        ]
+        for (lang, text, said) in cases {
+            let out = try messages(as: lang, "<speak xml:lang=\"\(lang.prefix(2))\">\(text)</speak>")
+            XCTAssertTrue(out.contains { $0.hasPrefix("Elise:") && $0.contains(said) }, "\(lang): \(out)")
+        }
+    }
+
     /// A voice of a language without a front end of its own reads the text as written.
     func testOtherLanguagesUnchanged() throws {
         let out = try messages(as: "ru_RU", #"<speak xml:lang="ru">Am 3. Oktober</speak>"#)
