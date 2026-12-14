@@ -193,13 +193,16 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// right-to-left typing often leaves it) is read after it: "خمسون بالمئة", never
     /// "بالمئة خمسون".
     ///
-    /// Only in text with Arabic letters: in Turkish the sign comes first by rule (%50 is "yüzde elli", Fasih 2.2's
-    /// Turkish front end reads it so), and text without Arabic is read as it is written.
+    /// Not in Latin text without Arabic: in Turkish the sign comes first by rule (%50 is "yüzde elli", Fasih 2.2's
+    /// Turkish front end reads it so). A number alone ("%50") is still read as Arabic writes it.
     static func percentSigns(_ text: String) -> String {
         guard text.pyContains("\u{066A}") || text.pyContains("%") else { return text }
         var out = arabicPercentAfter.sub("\\1%", text)
         out = arabicPercentBefore.sub("%", out)
-        guard out.unicodeScalars.contains(where: { (0x0621...0x064A).contains($0.value) }) else { return out }
+        let scalars = out.unicodeScalars
+        let arabic = scalars.contains { (0x0621...0x064A).contains($0.value) }
+        let latin = scalars.contains { ("a"..."z").contains($0) || ("A"..."Z").contains($0) || (0xC0...0x24F).contains($0.value) }
+        if latin && !arabic { return out }
         return percentFirst.sub("\\1%", out)
     }
 

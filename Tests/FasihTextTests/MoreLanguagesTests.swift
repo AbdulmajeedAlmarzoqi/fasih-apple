@@ -108,6 +108,7 @@ final class PercentSignLanguageTests: XCTestCase {
     func testThePercentSignMovesOnlyInArabicText() {
         XCTAssertEqual(ArabicPipeline.percentSigns("خصم %50 اليوم"), "خصم 50% اليوم")
         XCTAssertEqual(ArabicPipeline.percentSigns("البطارية ٥٠٪"), "البطارية ٥٠%")
+        XCTAssertEqual(ArabicPipeline.percentSigns("%50"), "50%", "a number alone is read as Arabic writes it")
         XCTAssertEqual(ArabicPipeline.percentSigns("İndirim %50 bugün"), "İndirim %50 bugün")
         XCTAssertEqual(TrPrep.prepare(ArabicPipeline.percentSigns("İndirim %50")), TrPrep.prepare("İndirim %50"))
     }
