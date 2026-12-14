@@ -114,10 +114,14 @@ final class V21RoutingTests: XCTestCase {
         XCTAssertFalse(all.contains("xml:lang"), all)
     }
 
+    /// Fasih 2.2: text marked with a language goes to that language's voice, also with a bilingual voice (an
+    /// explicit tag wins over its own English); unmarked Latin text stays with the bilingual voice.
     func testBilingualEnglishMarkedText() throws {
         let out = try bilingualMessages(#"<speak xml:lang="en-US">Go to https://example.com now</speak>"#)
-        XCTAssertTrue(out.allSatisfy { $0.hasPrefix("Aseel:") }, "\(out)")
+        XCTAssertTrue(out.allSatisfy { $0.hasPrefix("Bdl:") }, "\(out)")
         XCTAssertTrue(out.joined().contains("H T T P S colon slash slash"), "\(out)")
+        let unmarked = try bilingualMessages("Go to https://example.com now")
+        XCTAssertTrue(unmarked.allSatisfy { $0.hasPrefix("Aseel:") }, "\(unmarked)")
     }
 
     /// Spelling with a bilingual voice: Latin letters named in English and read as words,
@@ -125,8 +129,11 @@ final class V21RoutingTests: XCTestCase {
     func testBilingualSpelling() throws {
         let a = try bilingualMessages(#"<say-as interpret-as="characters">A</say-as>"#)
         XCTAssertEqual(a.map { $0.trimmingCharacters(in: .whitespaces) }, ["Aseel: ay"])
-        let w = try bilingualMessages(#"<speak xml:lang="en-US"><say-as interpret-as="characters">w</say-as></speak>"#)
+        let w = try bilingualMessages(#"<say-as interpret-as="characters">w</say-as>"#)
         XCTAssertEqual(w.map { $0.trimmingCharacters(in: .whitespaces) }, ["Aseel: double you"])
+        // (2.2: marked English is spelled by the English voice, the tag winning over the bilingual voice)
+        let marked = try bilingualMessages(#"<speak xml:lang="en-US"><say-as interpret-as="characters">w</say-as></speak>"#)
+        XCTAssertTrue(marked.allSatisfy { $0.hasPrefix("Bdl:") }, "\(marked)")
         let comma = try bilingualMessages(#"<speak xml:lang="en-US"><say-as interpret-as="characters">,</say-as></speak>"#)
         XCTAssertTrue(comma.joined().contains("فَاصِلَة"), "\(comma)")
         let ba = try bilingualMessages(#"<say-as interpret-as="characters">ب</say-as>"#)
