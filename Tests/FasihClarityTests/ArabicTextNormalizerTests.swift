@@ -100,13 +100,53 @@ final class ArabicTextNormalizerTests: XCTestCase {
 
     func testGoldenAllSwitchesOff() throws {
         let off = Options(numbers: false, ordinals: false, dates: false, hijri: false, times: false, currency: false,
-                          percent: false, phone: false, symbols: false, abbrev: false, math: false, roman: false)
+                          percent: false, phone: false, symbols: false, abbrev: false, math: false, roman: false,
+                          counted: false, honorifics: false)
         try checkNormalize("ar_textnorm.normalize.opt_all_off", off)
         var keys: [String: Bool] = ["unknown": true]
-        for k in ["numbers", "ordinals", "dates", "times", "currency", "percent", "phone", "symbols", "abbrev", "math", "roman"] {
+        for k in ["numbers", "ordinals", "dates", "times", "currency", "percent", "phone", "symbols", "abbrev", "math", "roman",
+                  "counted", "honorifics"] {
             keys[k] = false
         }
         XCTAssertEqual(Options(overrides: keys), off)
+    }
+
+    // MARK: - Fasih 2.2
+
+    /// The minor unit of a currency ($12.50, سنت), extra digits read as a decimal ($0.005), dates that do not exist
+    /// (31/02, 29/02 of a common year), and the new switches (counted, honorifics; phone and abbrev also guard the
+    /// code and page passes), each off on the options corpus and Tests/Corpus/ar_textnorm_v22.txt.
+    func testGoldenVersion22() throws {
+        try checkNormalize("ar_textnorm.normalize.v22")
+        for k in ["counted", "honorifics", "phone", "abbrev"] {
+            try checkNormalize("ar_textnorm.normalize.opt_no_\(k)_v22", Options(overrides: [k: false]))
+        }
+    }
+
+    /// Fasih's tests/test_arabic.py (0e0bdce): the Arabic reading switches, each one off reads the text as written.
+    func testReadingSwitches() {
+        let cases: [(String, [String: Bool], String)] = [
+            ("وصلت 2 رسالة", [:], "وصلت رسالتان"), ("وصلت 2 رسالة", ["counted": false], "وصلت اثنان رسالة"),
+            ("منذ 2 ساعة", ["counted": false], "منذ اثنان ساعة"), ("5 دقائق", ["counted": false], "خمسة دقائق"),
+            ("5 دقائق", [:], "خمس دقائق"), ("1 رسالة", ["counted": false], "واحد رسالة"),
+            ("قال (رض)", ["honorifics": false], "قال (رض)"), ("ص 45", ["abbrev": false], "ص خمسة وأربعون"),
+            ("الرمز 4829", ["phone": false], "الرمز أربعة آلاف وثمانمئة وتسعة وعشرون"),
+        ]
+        for (src, opts, want) in cases {
+            XCTAssertEqual(ArabicTextNormalizer.normalize(src, options: Options(overrides: opts)), want, "\(opts) \(src)")
+        }
+        XCTAssertTrue(Options().counted && Options().honorifics)
+    }
+
+    func testDaysInMonth() {
+        XCTAssertEqual(ArabicTextNormalizer.daysInMonth(2026, 2), 28)
+        XCTAssertEqual(ArabicTextNormalizer.daysInMonth(2024, 2), 29)
+        XCTAssertEqual(ArabicTextNormalizer.daysInMonth(1900, 2), 28)
+        XCTAssertEqual(ArabicTextNormalizer.daysInMonth(2000, 2), 29)
+        XCTAssertEqual(ArabicTextNormalizer.daysInMonth(2026, 4), 30)
+        XCTAssertEqual(ArabicTextNormalizer.normalize("موعدنا 31/02/2026"), ArabicTextNormalizer.normalize("موعدنا 31/02/2026"))
+        XCTAssertFalse(ArabicTextNormalizer.normalize("موعدنا 31/02/2026").contains("فبراير"))
+        XCTAssertTrue(ArabicTextNormalizer.normalize("موعدنا 29/02/2024").contains("فبراير"))
     }
 
     // MARK: - fold_digits
