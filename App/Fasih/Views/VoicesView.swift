@@ -1,5 +1,6 @@
 import FasihEngine
 import FasihKit
+import FasihNeural
 import SwiftUI
 
 /// Voices: the user's voices by language, then the voice store. The search field finds a
@@ -70,6 +71,7 @@ struct VoicesView: View {
     private func results(for query: String, in groups: [InstalledLanguage]) -> some View {
         let languages = groups.filter { $0.language.matches(query) }
         let voices = groups.flatMap(\.voices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }
+        let neural = groups.flatMap(\.neuralVoices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }
         let catalog = groups.flatMap(\.catalogVoices).filter { SearchText.matches(query, $0.voiceName) }
         if !languages.isEmpty {
             Section {
@@ -84,11 +86,12 @@ struct VoicesView: View {
                 Text("Languages").headerStyle()
             }
         }
-        if !voices.isEmpty || !catalog.isEmpty {
+        if !voices.isEmpty || !neural.isEmpty || !catalog.isEmpty {
             Section {
                 ForEach(voices, id: \.installedRowID) { voice in
                     InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) }
                 }
+                ForEach(neural) { NeuralVoiceRow(voice: $0) }
                 ForEach(catalog, id: \.key) { voice in
                     InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) }
                 }
@@ -96,7 +99,7 @@ struct VoicesView: View {
                 Text("Voices").headerStyle()
             }
         }
-        if languages.isEmpty && voices.isEmpty && catalog.isEmpty {
+        if languages.isEmpty && voices.isEmpty && neural.isEmpty && catalog.isEmpty {
             ContentUnavailableView.search(text: search).listRowBackground(Color.clear)
         }
     }
@@ -105,6 +108,7 @@ struct VoicesView: View {
         guard !query.isEmpty else { return 0 }
         return groups.filter { $0.language.matches(query) }.count
             + groups.flatMap(\.voices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }.count
+            + groups.flatMap(\.neuralVoices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }.count
             + groups.flatMap(\.catalogVoices).filter { SearchText.matches(query, $0.voiceName) }.count
     }
 }
@@ -161,6 +165,8 @@ struct InstalledLanguageView: View {
                         ForEach(group.voices, id: \.installedRowID) { voice in
                             InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) }
                         }
+                        // 2.2: the neural voices, deleted with their model in the Voice Store
+                        ForEach(group.neuralVoices) { NeuralVoiceRow(voice: $0) }
                         ForEach(group.catalogVoices, id: \.key) { voice in
                             InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) }
                         }

@@ -1,5 +1,6 @@
 import FasihEngine
 import FasihKit
+import FasihNeural
 import FasihText
 import Foundation
 #if os(iOS)
@@ -76,6 +77,8 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
     private let options: SpeakOptions
     private let resourcePaths: [String]
     private let pipeline: ArabicPipeline
+    /// The neural vocoder chosen (2.2), for an English neural voice chosen as the secondary voice.
+    private let neuralVocoder: String?
 
     /// `settings`: the app's settings, for what the window does not choose (the diacritizer, reading options, voice
     /// quality). Reads the voice library: call it off the main thread. `additionalVoices`: voice folders outside the
@@ -88,6 +91,7 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         options = o
         isPremium = premium ?? VoiceLibrary.shared.allVoices.first { $0.name == voice.voice }?.isPremium ?? false
         resourcePaths = VoiceLibrary.shared.resourcePaths(quality: settings.engineQuality) + additionalVoices
+        neuralVocoder = settings.neuralVocoder
         pipeline = SynthesisHost.shared.textPipeline()
         let dict = PronunciationDictionary.shared
         pipeline.setUserDictionary(dict.entries.map { ($0.original, $0.replacement) }, stamp: dict.stamp)
@@ -98,6 +102,10 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
     public func makeRenderer() throws -> PieceRenderer {
         guard let engine = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: resourcePaths, pipeline: pipeline)
         else { throw ConversionError.voiceUnavailable }
+        // 2.2: an English neural voice chosen as the secondary voice reads the Latin text, as in the app's own speech;
+        // each worker has its own (they share the mapped weights)
+        let vocoder = neuralVocoder
+        engine.neuralVoices = NeuralHost(systemVoiceOnly: false, vocoder: { vocoder })
         // the voice chosen, or the add-on's fallback when it is no longer installed
         var primary = voice.voice
         if !engine.voices.contains(where: { $0.name == primary }) {

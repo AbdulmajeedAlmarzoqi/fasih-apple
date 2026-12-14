@@ -1,6 +1,7 @@
 #if os(macOS)
 import FasihEngine
 import FasihKit
+import FasihNeural
 import SwiftUI
 
 /// Voices on Mac, laid out as Spoken Content's Manage Voices: the languages on the left, the
@@ -41,7 +42,8 @@ struct MacVoicesView: View {
         case .installed:
             return store.installedLanguages.map { g in
                 MacLanguage(language: g.language,
-                            voices: g.voices.map { .installed($0) } + g.catalogVoices.map { .installedCatalog($0) })
+                            voices: g.voices.map { .installed($0) } + g.neuralVoices.map { .neural($0) }
+                                + g.catalogVoices.map { .installedCatalog($0) })
             }
         case .store:
             return store.storeLanguages.map { g in
@@ -64,6 +66,10 @@ struct MacVoicesView: View {
     private var selected: MacLanguage? {
         shownLanguages.first { $0.id == languageID } ?? shownLanguages.first
     }
+
+    /// The sidebar's entry for the neural voices' downloads (the store), in the place of a language.
+    static let neuralID = "neural-voices"
+    private var showsNeural: Bool { mode == .store && languageID == Self.neuralID }
 
     /// The voices of the language selected, filtered and ordered (the store's filters).
     private func voices(of language: MacLanguage) -> [MacVoice] {
@@ -91,7 +97,9 @@ struct MacVoicesView: View {
             languageList
                 .frame(minWidth: 150, idealWidth: 180, maxWidth: 220)
             Group {
-                if let selected {
+                if showsNeural {
+                    MacNeuralItemsView()
+                } else if let selected {
                     voiceList(selected)
                 } else {
                     emptyState
@@ -100,10 +108,10 @@ struct MacVoicesView: View {
             .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationTitle(mode == .installed ? "Voices" : "Voice Store")
-        .navigationSubtitle(selected?.language.displayName ?? "")
+        .navigationSubtitle(showsNeural ? String(localized: "Neural Voices") : selected?.language.displayName ?? "")
         .searchable(text: $search, placement: .toolbar, prompt: Text("Search Languages or Voices"))
         .toolbar {
-            if mode == .store, selected?.hasPacks == true { filterMenu }
+            if mode == .store, !showsNeural, selected?.hasPacks == true { filterMenu }
             ToolbarItem {
                 Button("Install a Voice from a File…", systemImage: "square.and.arrow.down.on.square") { importing = true }
                     .help("Install a voice pack (.zip), official or not, or a voice saved as an NVDA add-on")
@@ -117,6 +125,7 @@ struct MacVoicesView: View {
         .onChange(of: languageID) { selection = [] }
         .removeVoiceDialog($confirmRemove)
         .removeVoicesDialog($confirmRemoveAll)
+        .neuralItemDialogs()
         .installVoiceFile(isPresented: $importing)
         .onChange(of: model.menuCommand, initial: true) { _, command in
             if command == .installVoiceFile, mode == .installed {
@@ -129,7 +138,7 @@ struct MacVoicesView: View {
     // MARK: - languages
 
     private var languageList: some View {
-        List(selection: Binding(get: { selected?.id }, set: { languageID = $0 })) {
+        List(selection: Binding(get: { showsNeural ? Self.neuralID : selected?.id }, set: { languageID = $0 })) {
             Section {
                 ForEach(shownLanguages) { l in
                     Text(l.language.displayName)
@@ -146,6 +155,16 @@ struct MacVoicesView: View {
             }
             if mode == .store, store.languages.isEmpty, store.rhvoiceError == nil {
                 ProgressView("Loading…").controlSize(.small).frame(maxWidth: .infinity)
+            }
+            if mode == .store {
+                // 2.2: the neural voices' models and vocoders
+                Section {
+                    Text("Neural Voices")
+                        .badge(NeuralCatalog.items.count)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("Neural Voices"))
+                        .tag(Self.neuralID)
+                }
             }
         }
         .listStyle(.sidebar)
@@ -330,9 +349,12 @@ enum MacVoice: Identifiable {
     case installedCatalog(CatalogVoiceInfo)
     case pack(VoicePack)
     case catalog(CatalogLanguage, CatalogVoice)
+    /// A neural voice (2.2), deleted with its model in the store.
+    case neural(NeuralVoiceInfo)
 
     var id: String {
         switch self {
+        case .neural(let v): "neural-" + v.id
         case .installed(let v): "installed-" + v.id
         case .installedCatalog(let c): "rhvoice-" + c.key
         case .pack(let p): "pack-" + p.id
@@ -346,6 +368,7 @@ enum MacVoice: Identifiable {
         case .installedCatalog(let c): c.voiceName
         case .pack(let p): p.displayName
         case .catalog(_, let v): v.name
+        case .neural(let v): v.displayName
         }
     }
 
@@ -355,6 +378,7 @@ enum MacVoice: Identifiable {
         case .installedCatalog(let c): SearchText.matches(query, c.voiceName)
         case .pack(let p): SearchText.matches(query, p.name, p.arabicName)
         case .catalog(_, let v): SearchText.matches(query, v.name)
+        case .neural(let v): SearchText.matches(query, v.name, v.nameArabic)
         }
     }
 }
@@ -373,6 +397,7 @@ struct VoiceActions {
         case .installedCatalog(let c): c.key
         case .pack(let p): hasSample(p) ? p.name : nil
         case .catalog: nil
+        case .neural(let v): v.id
         }
     }
 
@@ -387,6 +412,7 @@ struct VoiceActions {
         case .installedCatalog(let c): c.key
         case .pack(let p): p.id
         case .catalog(let l, let c): store.catalogKey(l, c)
+        case .neural(let v): v.id
         }
     }
 
@@ -418,6 +444,8 @@ struct VoiceActions {
             }
         case .catalog:
             break
+        case .neural(let v):
+            speaker.toggleSample(of: v.id) { speaker.playSample(of: v) }
         }
     }
 
@@ -439,18 +467,27 @@ struct VoiceActions {
     /// An Arabic voice not yet the one Fasih speaks with in this app.
     func canUse(_ v: MacVoice) -> Bool {
         if case .installed(let f) = v { return f.isArabic && model.settings.voice != f.name }
+        if case .neural(let n) = v { return n.language == "ar" && model.settings.voice != n.id }
         return false
     }
 
     func isAppVoice(_ v: MacVoice) -> Bool {
         if case .installed(let f) = v { return model.settings.voice == f.name }
+        if case .neural(let n) = v { return model.settings.voice == n.id }
         return false
     }
 
     func use(_ v: MacVoice) {
-        guard case .installed(let f) = v, f.isArabic else { return }
-        model.settings.voice = f.name
-        AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(f.displayName) in this app.")).post()
+        switch v {
+        case .installed(let f) where f.isArabic:
+            model.settings.voice = f.name
+            AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(f.displayName) in this app.")).post()
+        case .neural(let n) where n.language == "ar":
+            model.settings.voice = n.id
+            AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(n.displayName) in this app.")).post()
+        default:
+            break
+        }
     }
 
     /// A Fasih voice that can be saved as a voice pack: a downloaded one (from this Mac), or one of
@@ -498,6 +535,8 @@ struct MacVoiceRow: View {
             return [Format.gender(p.gender), Format.voiceKind(premium: p.isPremium), Format.bytes(Int64(p.size))]
         case .catalog(_, let v):
             return [v.ctry2code.flatMap { Locale.current.localizedString(forRegionCode: $0) }, "RHVoice"].compactMap { $0 }
+        case .neural(let v):
+            return [Format.neural, v.model.title]
         }
     }
 
@@ -565,6 +604,7 @@ struct MacVoiceRow: View {
         switch voice {
         case .installed(let v): VoiceAvatar(name: v.displayName, female: v.isFemale, size: 34)
         case .pack(let p): VoiceAvatar(name: p.displayName, female: p.gender == "female", size: 34)
+        case .neural(let v): VoiceAvatar(name: v.displayName, female: false, size: 34)
         default:
             Image(systemName: "globe")
                 .font(.body.bold())

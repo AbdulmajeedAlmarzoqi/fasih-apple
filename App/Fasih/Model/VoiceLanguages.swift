@@ -1,5 +1,6 @@
 import FasihEngine
 import FasihKit
+import FasihNeural
 import Foundation
 
 /// A language of the user's voices or of the voice store, as the Voices tab lists them: the
@@ -36,13 +37,14 @@ struct VoiceLanguage: Hashable, Identifiable {
     }
 }
 
-/// The voices the user has in one language: Fasih's (bundled or downloaded) and RHVoice's.
+/// The voices the user has in one language: Fasih's (bundled or downloaded), the neural ones (2.2) and RHVoice's.
 struct InstalledLanguage: Identifiable {
     let language: VoiceLanguage
     var voices: [FasihVoice] = []
+    var neuralVoices: [NeuralVoiceInfo] = []
     var catalogVoices: [CatalogVoiceInfo] = []
     var id: String { language.id }
-    var count: Int { voices.count + catalogVoices.count }
+    var count: Int { voices.count + neuralVoices.count + catalogVoices.count }
 }
 
 /// The voices of one language not on this device yet: Fasih's packs and RHVoice's voices.
@@ -68,6 +70,11 @@ extension VoiceStore {
         for v in voices {
             let l = VoiceLanguage(code: v.language, name: v.language)
             groups[l.id, default: InstalledLanguage(language: l)].voices.append(v)
+        }
+        // Arabic neural voices with the Arabic voices; the English ones (secondary voices) with the English voices
+        for v in neural.voices {
+            let l = VoiceLanguage(code: v.language, name: v.language)
+            groups[l.id, default: InstalledLanguage(language: l)].neuralVoices.append(v)
         }
         for c in catalogVoices {
             let l = VoiceLanguage(code: code(of: c), name: c.languageName)

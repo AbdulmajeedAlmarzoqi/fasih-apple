@@ -93,6 +93,20 @@ try speaker.speak(diacritizedArabic, speaker: info.speaker, rate: 50, pitch: 50,
   holds the pinned files named as `NeuralFile.name` (or as upstream saves them: `fp_ms.onnx`). The model-free tests
   always run.
 
+## Where it is connected
+
+- `FasihEngine`: `NeuralVoiceProvider` (NeuralVoices.swift) and `SpeechEngine.speakNeural`, the routing above;
+  `NeuralProsodyRequest` maps the engine's prosody to the 0...100 scale. Other voices are untouched.
+- `FasihKit`: `NeuralHost`, the provider of the app and of the speech extension (one model per language open, the
+  vocoder setting `FasihSettings.neuralVocoder`, the placement in the iOS extension); `SynthesisHost` gives it to its
+  engine; `SystemVoices` offers the voices to the system ("Mixer 1 Neural (Fasih)").
+- `FasihConvert`: `NeuralRendererFactory` for a neural voice; each `EngineRenderer` has a `NeuralHost` for an English
+  neural secondary voice.
+- The app: `NeuralVoiceStore` (downloads), `NeuralVoicesUI.swift` (the store's rows, the voices' rows), the pickers,
+  Voice Quality's vocoder, About.
+- Tests: `NeuralRoutingTests` (a stand-in provider: routing, marks, a stop, volume, prosody, other voices unchanged),
+  `NeuralVoicesTests` (real models with FASIH_NEURAL_MODELS).
+
 ## Licences (for About)
 
 - **nipponjo's Arabic models** (MixerTTS, MixerTTS Lite, FastPitch): not for commercial use. They were trained on

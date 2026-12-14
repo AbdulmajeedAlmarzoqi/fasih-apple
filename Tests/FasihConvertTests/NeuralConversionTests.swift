@@ -16,13 +16,13 @@ final class NeuralConversionTests: XCTestCase {
         FasihPaths.overrideSupport = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-tests-\(UUID().uuidString)")
     }
 
-    func installed(_ ids: [String]) throws -> NeuralStore {
+    func installed(_ ids: [String], in given: NeuralStore? = nil) throws -> NeuralStore {
         guard let models = ProcessInfo.processInfo.environment["FASIH_NEURAL_MODELS"], !models.isEmpty else {
             throw XCTSkip("FASIH_NEURAL_MODELS is not set")
         }
-        let store = Self.store ?? NeuralStore(folder: FileManager.default.temporaryDirectory
+        let store = given ?? Self.store ?? NeuralStore(folder: FileManager.default.temporaryDirectory
             .appendingPathComponent("fasih-neural-convert-\(UUID().uuidString)"))
-        Self.store = store
+        if given == nil { Self.store = store }
         for id in ids {
             let item = try XCTUnwrap(NeuralCatalog.item(id))
             if store.isInstalled(item) { continue }
@@ -69,6 +69,30 @@ final class NeuralConversionTests: XCTestCase {
         let summary = try AudioConversion(text: "The second paragraph is in English. ثم تعود العربية.", factory: factory, workers: 1)
             .run(into: ConversionTests.MemoryWriter())
         XCTAssertGreaterThan(summary.audioSeconds, 2)
+    }
+
+    /// One of Fasih's voices with an English neural voice as its secondary voice: each worker's engine has the neural
+    /// voices installed in the App Group (`NeuralHost`), and the English goes to the neural voice, as in the app.
+    func testAFasihVoiceWithAnEnglishNeuralSecondaryVoice() throws {
+        let store = try installed(["en-mixer80", "vocos22"], in: NeuralStore(folder: FasihPaths.shared.neuralVoices))
+        defer { for item in store.installedItems { try? store.remove(item) } }
+        let lock = NSLock()
+        var voices: [String] = []
+        SpeechEngine.messageObserver = { v, _ in
+            lock.lock()
+            voices.append(v)
+            lock.unlock()
+        }
+        defer { SpeechEngine.messageObserver = nil }
+        let factory = EngineRendererFactory(voice: ConversionVoice(voice: "Aseel", secondaryVoice: "neural:en-mixer80:0"),
+                                            settings: FasihSettings())
+        let writer = ConversionTests.MemoryWriter()
+        let summary = try AudioConversion(text: "مرحبا بكم في فصيح. The second sentence is in English.", factory: factory,
+                                          workers: 1).run(into: writer)
+        XCTAssertGreaterThan(summary.audioSeconds, 2)
+        XCTAssertTrue(voices.contains("neural:en-mixer80:0"), "\(voices)")
+        XCTAssertTrue(voices.contains("Aseel"), "\(voices)")
+        XCTAssertFalse(voices.contains("Bdl"), "\(voices)")
     }
 
     func testANeuralVoiceThatIsNotInstalledCannotStart() throws {

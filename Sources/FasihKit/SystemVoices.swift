@@ -1,5 +1,6 @@
 import AVFAudio
 import FasihEngine
+import FasihNeural
 import Foundation
 
 /// The voices Fasih offers to the system (VoiceOver, Spoken Content, AVSpeechSynthesizer): every
@@ -21,9 +22,14 @@ public enum SystemVoices {
     public static let prefix = "com.abdulmajeedalmarzoqi.fasih.voice."
     /// After `prefix`, for a voice of RHVoice's catalogue: its language and voice ids follow.
     static let catalogPrefix = "rhvoice."
+    /// After `prefix`, for a neural voice (2.2): its model and speaker follow ("neural.mixer128.0").
+    static let neuralPrefix = "neural."
 
     public static func identifier(for voice: FasihVoice) -> String { prefix + voice.id }
     public static func identifier(for voice: CatalogVoiceInfo) -> String { prefix + catalogPrefix + voice.key }
+    public static func identifier(for voice: NeuralVoiceInfo) -> String {
+        prefix + neuralPrefix + voice.model.id + "." + String(voice.speaker)
+    }
 
     /// The engine's name for the voice an identifier from a request stands for (Aseel, Bdl,
     /// a catalogue voice's name), or nil for an identifier that is not one of the user's voices.
@@ -31,6 +37,15 @@ public enum SystemVoices {
         guard let r = identifier.range(of: prefix, options: .backwards) else { return nil }
         let id = String(identifier[r.upperBound...])
         let library = VoiceLibrary.shared
+        if id.hasPrefix(neuralPrefix) {
+            // "neural.mixer128.0" -> "neural:mixer128:0", when it is installed (and can speak here)
+            let rest = id.dropFirst(neuralPrefix.count)
+            guard let dot = rest.lastIndex(of: "."), let speaker = Int(rest[rest.index(after: dot)...]) else { return nil }
+            let voice = NeuralVoiceInfo.id(model: String(rest[..<dot]), speaker: speaker)
+            let host = NeuralHost.shared
+            if host.voice(voice) == nil { host.refresh() }   // installed a moment ago
+            return host.voice(voice)?.id
+        }
         if id.hasPrefix(catalogPrefix) {
             let key = id.dropFirst(catalogPrefix.count)
             return library.availableCatalogVoices.first { $0.key == key }?.voiceName
@@ -104,6 +119,7 @@ public enum SystemVoices {
             p.voiceSize = Int64(library.size(of: v))
             return p
         }
+        out += neuralVoices(arabicNames: ar, version: version)
         for c in library.availableCatalogVoices {
             guard let code = c.languageCode else { continue }
             let info = library.voiceInfo(of: c)
@@ -121,6 +137,25 @@ public enum SystemVoices {
             out.append(p)
         }
         return out
+    }
+
+    /// The neural voices (2.2), each under its language: Arabic ones as Arabic voices, English ones as American English
+    /// voices (their model is LJ Speech's). On iPhone and iPad, those that can be the system voice there.
+    static func neuralVoices(arabicNames: Bool, version: String) -> [AVSpeechSynthesisProviderVoice] {
+        let host = NeuralHost.shared
+        // the system asks again right after the app installs or deletes one: the voices as they are now
+        host.refresh()
+        let vocoder = host.store.vocoder(preferring: SettingsStore.shared.current.neuralVocoder)
+        let vocoderSize = vocoder.map { host.store.diskSize(of: $0) } ?? 0
+        return host.voices.filter { NeuralHost.isSystemVoice($0.model) }.map { v in
+            let name = arabicNames ? "\(v.nameArabic) العصبي (فصيح)" : "\(v.name) Neural (Fasih)"
+            let (primary, supported) = languages(code: v.language == "ar" ? "ar" : "en", region: v.language == "ar" ? nil : "US")
+            let p = AVSpeechSynthesisProviderVoice(name: name, identifier: identifier(for: v), primaryLanguages: [primary],
+                                                   supportedLanguages: supported)
+            p.version = version
+            p.voiceSize = host.store.diskSize(of: v.model) + vocoderSize
+            return p
+        }
     }
 }
 

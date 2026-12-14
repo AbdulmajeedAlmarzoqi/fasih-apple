@@ -63,6 +63,8 @@ final class VoiceStore {
     private(set) var languageProgress: [String: DownloadProgress] = [:]
     private var languageTasks: [String: Task<Void, Error>] = [:]
     private var languageDownloads: [String: Downloader] = [:]
+    /// Fasih 2.2's neural voices: their models and vocoders, downloaded from the store.
+    let neural = NeuralVoiceStore()
 
     init() {
         Self.removeUnfinishedInstalls()

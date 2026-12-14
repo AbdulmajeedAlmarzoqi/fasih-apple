@@ -1,3 +1,4 @@
+import FasihNeural
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -66,7 +67,24 @@ enum Credits {
             Credit(title: String(localized: "RHVoice Voice Manager"),
                    detail: String(localized: "The voice catalog by Alexander Linkov, used for voices in other languages."),
                    url: nil),
+            neural,
         ]
+    }
+
+    /// Fasih 2.2's neural voices: the models, vocoders and text front end, each with its licence, as the catalogue
+    /// records them (`NeuralItem.licenses`, `NeuralCatalog.frontEndLicenses`), and the notice that they are for
+    /// noncommercial use only.
+    static var neural: Credit {
+        let arabic = VoiceDescriptions.arabicInterface
+        var seen = Set<String>()
+        let lines = (NeuralCatalog.items.flatMap(\.licenses) + NeuralCatalog.frontEndLicenses).compactMap { l -> String? in
+            guard seen.insert(l.summary).inserted else { return nil }
+            return "• " + (arabic ? l.summaryArabic : l.summary)
+        }
+        return Credit(title: String(localized: "Neural Voices"),
+                      detail: ([String(localized: "Optional downloads by nipponjo and others, not part of Fasih. For noncommercial use only.")]
+                               + lines).joined(separator: "\n"),
+                      url: URL(string: "https://github.com/nipponjo/tts_arabic"))
     }
 
     static var licenses: String {

@@ -1,5 +1,6 @@
 import FasihEngine
 import FasihKit
+import FasihNeural
 import SwiftUI
 
 /// The voice store: the languages that have voices to download, Fasih's and RHVoice's, then
@@ -44,10 +45,13 @@ struct VoiceStoreView: View {
                                            description: Text("Every voice is on this device. A voice you delete comes back here."))
                         .listRowBackground(Color.clear)
                 }
+                // 2.2: the neural voices' models and vocoders, downloaded and deleted here
+                NeuralVoicesSections()
             } else {
                 results(for: query, in: groups)
             }
         }
+        .neuralItemDialogs()
         #if os(iOS)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search Languages or Voices"))
         #else
@@ -71,6 +75,7 @@ struct VoiceStoreView: View {
         let languages = groups.filter { $0.language.matches(query) }
         let packs = groups.flatMap(\.packs).filter { SearchText.matches(query, $0.name, $0.arabicName) }
         let catalog = Self.catalogVoices(in: groups, matching: query)
+        let neural = NeuralCatalog.items.filter { $0.matches(query) }
         if !languages.isEmpty {
             Section {
                 ForEach(languages) { group in
@@ -92,7 +97,8 @@ struct VoiceStoreView: View {
                 Text("Voices").headerStyle()
             }
         }
-        if languages.isEmpty && packs.isEmpty && catalog.isEmpty {
+        NeuralVoicesSections(query: query)
+        if languages.isEmpty && packs.isEmpty && catalog.isEmpty && neural.isEmpty {
             ContentUnavailableView.search(text: search).listRowBackground(Color.clear)
         }
     }
@@ -108,6 +114,7 @@ struct VoiceStoreView: View {
         return groups.filter { $0.language.matches(query) }.count
             + groups.flatMap(\.packs).filter { SearchText.matches(query, $0.name, $0.arabicName) }.count
             + Self.catalogVoices(in: groups, matching: query).count
+            + NeuralCatalog.items.filter { $0.matches(query) }.count
     }
 }
 
