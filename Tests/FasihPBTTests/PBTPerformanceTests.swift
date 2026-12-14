@@ -19,8 +19,9 @@ final class PBTPerformanceTests: XCTestCase {
             dm = DictionaryManager(resourcesDirectory: res)
             times.append(Self.ms(t0))
         }
-        XCTAssertEqual(dm.defaultRules.count, 215)
-        XCTAssertEqual(dm.emojiMap.count, 4053)
+        // Fasih 2.2: the Latin words read in Arabic letters are left out (215 rules before), and the keycaps added
+        XCTAssertEqual(dm.defaultRules.count, 196)
+        XCTAssertEqual(dm.emojiMap.count, 4077)
 
         // the parts of the load
         var t0 = DispatchTime.now().uptimeNanoseconds

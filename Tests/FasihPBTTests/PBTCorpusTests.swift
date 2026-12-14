@@ -95,10 +95,24 @@ final class PBTCorpusTests: XCTestCase {
 
     func testFlexibleRegexPatterns() throws {
         // the pattern text and the IGNORECASE flag, exactly as Python's build_flexible_regex
-        try Golden.checkJSON("dictionary_manager.build_flexible_regex.pbt_flexible") { s -> Any? in
-            let a = self.args(s)
-            guard a.count == 1 else { return Golden.Raised() }
-            return FlexibleRegex(a[0]).map { [$0.pattern, $0.ignoreCase] as [Any] }
+        // (a second argument is caps_exact, 2.2: any non-empty string is true)
+        for name in ["dictionary_manager.build_flexible_regex.pbt_flexible", "dictionary_manager.build_flexible_regex.pbt_flexible_v22"] {
+            try Golden.checkJSON(name) { s -> Any? in
+                let a = self.args(s)
+                guard a.count == 1 || a.count == 2 else { return Golden.Raised() }
+                return FlexibleRegex(a[0], capsExact: a.count == 2 && !a[1].isEmpty).map { [$0.pattern, $0.ignoreCase] as [Any] }
+            }
+        }
+    }
+
+    /// The Latin boundaries of 2.2 under IGNORECASE, as Python's `re` matches them (counted with Python 3.14 over
+    /// every code point): `[a-zA-Z0-9_\u00C0-\u024F'\u2019]`, the same without the apostrophes, and `[a-zA-Z]`.
+    func testLatinBoundaryClasses() {
+        XCTAssertEqual(FlexibleRegex.latinWordApostropheIgnoreCase.count, 494)
+        XCTAssertEqual(FlexibleRegex.latinWordIgnoreCase.count, 492)
+        XCTAssertEqual(FlexibleRegex.asciiLettersIgnoreCase.count, 56)
+        for extra: UInt32 in [0x253, 0x292, 0x1E9E, 0x212A, 0x212B, 0x2C65, 0xA7DC] {
+            XCTAssertTrue(FlexibleRegex.latinWordIgnoreCase.contains(extra), String(extra, radix: 16))
         }
     }
 
