@@ -1,6 +1,7 @@
 import AVFAudio
 import FasihEngine
 import FasihKit
+import FasihNeural
 import FasihText
 import Foundation
 import Observation
@@ -60,7 +61,8 @@ final class AppModel {
         commits += 1
         SettingsStore.shared.save(settings)
         if settings.diacritizer != old.diacritizer || settings.voice != old.voice
-            || settings.secondaryVoice != old.secondaryVoice || settings.engineQuality != old.engineQuality {
+            || settings.secondaryVoice != old.secondaryVoice || settings.engineQuality != old.engineQuality
+            || settings.neuralVocoder != old.neuralVocoder {
             SynthesisHost.shared.preload(voice: settings.voice)
         }
     }
@@ -82,8 +84,11 @@ final class AppModel {
     init() {
         settings = SettingsStore.shared.current
         dictionary = PronunciationDictionary.shared.entries
-        // a bundled voice moved to a download in an earlier version, or a removed pack
-        if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == settings.voice }) { settings.voice = "Aseel" }
+        // a bundled voice moved to a download in an earlier version, or a removed pack (2.2: or neural voice)
+        if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == settings.voice })
+            && !NeuralHost.shared.isArabicVoice(settings.voice) {
+            settings.voice = "Aseel"
+        }
         // voices not yet written for the quality chosen (settings from a version without
         // `preparedQuality`, or voices removed): written off the main thread
         if settings.preparedQuality != settings.quality {
