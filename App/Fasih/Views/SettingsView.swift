@@ -163,9 +163,10 @@ struct ReadingSettingsSection: View {
             Toggle("Read Emoji and Symbols", isOn: $settings.readEmojis)
             Toggle("Pausal Form at Sentence End", isOn: $settings.pausalEnding)
             Toggle("Full Case Endings", isOn: $settings.fullCaseEndings)
+            Toggle("Proofreading", isOn: $settings.proofreading)
             Toggle("Trim Leading Silence", isOn: $settings.trimLeadingSilence)
         } footer: {
-            Text("When Full Case Endings is on, every case ending is pronounced, as in classical Arabic.")
+            Text("When Full Case Endings is on, every case ending is pronounced, as in classical Arabic. Proofreading reads diacritics exactly as written.")
                 .footnoteStyle()
         }
         Section {
@@ -179,6 +180,22 @@ struct ReadingSettingsSection: View {
             #endif
         } footer: {
             Text(mixedDetail).footnoteStyle()
+        }
+        // Fasih 2.2's Arabic reading switches (the add-on's `_TEXTNORM_SETTINGS`)
+        Section {
+            Toggle("Match Numbers to Nouns", isOn: $settings.countedNouns)
+            Toggle("Read Dates as Words", isOn: $settings.datesInWords)
+            Toggle("Add Hijri Date", isOn: $settings.hijriDates)
+            Toggle("Read Times as Words", isOn: $settings.timesInWords)
+            Toggle("Read Prices with Currency", isOn: $settings.currencyInWords)
+            Toggle("Expand Abbreviations", isOn: $settings.expandAbbreviations)
+            Toggle("Expand Honorifics", isOn: $settings.expandHonorifics)
+            Toggle("Read Codes Digit by Digit", isOn: $settings.codesDigitByDigit)
+        } header: {
+            Text("Numbers and Abbreviations").headerStyle()
+        } footer: {
+            Text("Turn off an option to hear that kind of text as written. Add Hijri Date reads the Hijri date after each date.")
+                .footnoteStyle()
         }
     }
 

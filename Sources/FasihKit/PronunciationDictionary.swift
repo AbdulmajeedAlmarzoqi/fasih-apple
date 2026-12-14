@@ -22,8 +22,16 @@ public final class PronunciationDictionary: @unchecked Sendable {
     private let lock = NSLock()
     private var cached: [DictionaryEntry] = []
     private var cachedStamp: Date?
+    private let fileURL: URL?
 
-    public var url: URL { FasihPaths.shared.supportDirectory.appendingPathComponent("user-dic.json") }
+    /// `url`: another file than the App Group's user-dic.json (tests).
+    init(url: URL? = nil) { fileURL = url }
+
+    public var url: URL { fileURL ?? FasihPaths.shared.supportDirectory.appendingPathComponent("user-dic.json") }
+
+    /// Where a dictionary file that cannot be read is kept when the dictionary is next saved (Fasih 2.2's
+    /// user-dic.json.damaged), instead of being replaced by the new list.
+    public var damagedURL: URL { url.appendingPathExtension("damaged") }
 
     /// Changes whenever the file does (the extension rebuilds its matchers then).
     public var stamp: Date? {
@@ -41,9 +49,20 @@ public final class PronunciationDictionary: @unchecked Sendable {
         return cached
     }
 
-    /// Reads the add-on's format, keeping only complete entries (as its dialog does).
-    public static func decode(_ data: Data) -> [DictionaryEntry] {
-        guard let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
+    /// Whether the dictionary file is there but cannot be read (not a JSON list of entries): its entries are then
+    /// none, and the file is kept aside when the dictionary is saved.
+    public var isDamaged: Bool {
+        guard let data = try? Data(contentsOf: url) else { return false }
+        return Self.decodeChecked(data) == nil
+    }
+
+    /// Reads the add-on's format, keeping only complete entries (as its dialog does); none for a file that cannot
+    /// be read.
+    public static func decode(_ data: Data) -> [DictionaryEntry] { decodeChecked(data) ?? [] }
+
+    /// `decode`, or nil when the data is not a JSON list of entries (the add-on's dialog then says so).
+    public static func decodeChecked(_ data: Data) -> [DictionaryEntry]? {
+        guard let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
         return list.compactMap { e in
             guard let o = e["original"] as? String, let r = e["replacement"] as? String,
                   !o.isEmpty, !r.isEmpty else { return nil }
@@ -56,10 +75,16 @@ public final class PronunciationDictionary: @unchecked Sendable {
         return (try? JSONSerialization.data(withJSONObject: list, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data("[]".utf8)
     }
 
-    /// Saves the whole dictionary; the speech extension applies it at its next utterance.
+    /// Saves the whole dictionary; the speech extension applies it at its next utterance. A file that could not be
+    /// read is first kept aside as user-dic.json.damaged (Fasih 2.2: it is never replaced by an empty list).
     public func save(_ entries: [DictionaryEntry]) {
         lock.lock()
         defer { lock.unlock() }
+        if let data = try? Data(contentsOf: url), Self.decodeChecked(data) == nil {
+            let fm = FileManager.default
+            try? fm.removeItem(at: damagedURL)
+            try? fm.moveItem(at: url, to: damagedURL)
+        }
         FasihPaths.shared.writeUnprotected(Self.encode(entries), to: url)
         cached = entries
         cachedStamp = stamp

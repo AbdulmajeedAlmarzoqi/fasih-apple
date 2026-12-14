@@ -32,6 +32,27 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     public var pausalEnding = true
     /// Full case endings (classical reading).
     public var fullCaseEndings = false
+    /// Proofreading (Fasih 2.2): the harakat exactly as written, for checking a vowelled text (a lesson, a poem, the
+    /// Qur'an in Uthmani script): no fixed words, light case or pausal ending; the mushaf's pause signs are pauses and
+    /// a verse number is read apart.
+    public var proofreading = false
+    /// The Arabic reading switches (Fasih 2.2, `_TEXTNORM_SETTINGS`), with ar_textnorm's defaults: the number agrees
+    /// with the counted noun (2 رسالة read رسالتان)...
+    public var countedNouns = true
+    /// ...dates in words...
+    public var datesInWords = true
+    /// ...the Hijri date added after a date (off)...
+    public var hijriDates = false
+    /// ...times in words (14:30 as the time of day)...
+    public var timesInWords = true
+    /// ...prices with their currency in words...
+    public var currencyInWords = true
+    /// ...abbreviations in full (د. as دكتور, ص 45 as صفحة)...
+    public var expandAbbreviations = true
+    /// ...honorific signs in full (ﷺ, (ص), (رض))...
+    public var expandHonorifics = true
+    /// ...and codes and phone numbers digit by digit.
+    public var codesDigitByDigit = true
     /// Mixed Arabic and Latin text.
     public var mixedPriority: ArabicPipeline.MixedPriority = .auto
     /// Diacritizer: Rawi + Barq (the default since Fasih 2.1: the fewest mistakes), Rawi, or Barq (the fastest).
@@ -78,6 +99,15 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         readEmojis = v(.readEmojis, d.readEmojis)
         pausalEnding = v(.pausalEnding, d.pausalEnding)
         fullCaseEndings = v(.fullCaseEndings, d.fullCaseEndings)
+        proofreading = v(.proofreading, d.proofreading)
+        countedNouns = v(.countedNouns, d.countedNouns)
+        datesInWords = v(.datesInWords, d.datesInWords)
+        hijriDates = v(.hijriDates, d.hijriDates)
+        timesInWords = v(.timesInWords, d.timesInWords)
+        currencyInWords = v(.currencyInWords, d.currencyInWords)
+        expandAbbreviations = v(.expandAbbreviations, d.expandAbbreviations)
+        expandHonorifics = v(.expandHonorifics, d.expandHonorifics)
+        codesDigitByDigit = v(.codesDigitByDigit, d.codesDigitByDigit)
         mixedPriority = v(.mixedPriority, d.mixedPriority)
         diacritizer = v(.diacritizer, d.diacritizer)
         diacritizerMovedToRawiBarq = v(.diacritizerMovedToRawiBarq, false)   // absent in settings before 2.1
@@ -99,8 +129,18 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         o.readEmojis = readEmojis
         o.pausalEnding = pausalEnding
         o.fullCase = fullCaseEndings
+        o.proofreading = proofreading
         o.mixedPriority = mixedPriority
         o.diacritizer = diacritizer
+        // the reading switches, as the driver passes them (`options["textnorm"]`)
+        o.textnorm.counted = countedNouns
+        o.textnorm.dates = datesInWords
+        o.textnorm.hijri = hijriDates
+        o.textnorm.times = timesInWords
+        o.textnorm.currency = currencyInWords
+        o.textnorm.abbrev = expandAbbreviations
+        o.textnorm.honorifics = expandHonorifics
+        o.textnorm.phone = codesDigitByDigit
         return o
     }
 
