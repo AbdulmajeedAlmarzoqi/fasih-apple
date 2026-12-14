@@ -697,6 +697,16 @@
         }
       }
     },
+    "Add Hijri Date": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة التاريخ الهجري"
+          }
+        }
+      }
+    },
     "Add a word or phrase as it is written, and how Fasih should say it.": {
       "localizations": {
         "ar": {
@@ -1473,6 +1483,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعذّر تثبيت الصوت"
+          }
+        }
+      }
+    },
+    "Couldn’t Read Dictionary": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت قراءة القاموس"
           }
         }
       }
@@ -2273,6 +2293,26 @@
         }
       }
     },
+    "Expand Abbreviations": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة الاختصارات كاملة"
+          }
+        }
+      }
+    },
+    "Expand Honorifics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة صيغ الصلاة والترضّي كاملة"
+          }
+        }
+      }
+    },
     "Export Dictionary…": {
       "localizations": {
         "ar": {
@@ -3033,6 +3073,16 @@
         }
       }
     },
+    "Match Numbers to Nouns": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مطابقة العدد للمعدود"
+          }
+        }
+      }
+    },
     "Measuring Recordings": {
       "localizations": {
         "ar": {
@@ -3269,6 +3319,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لم يبدأ"
+          }
+        }
+      }
+    },
+    "Numbers and Abbreviations": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأعداد والاختصارات"
           }
         }
       }
@@ -3777,6 +3837,16 @@
         }
       }
     },
+    "Proofreading": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تدقيق التشكيل"
+          }
+        }
+      }
+    },
     "Quality": {
       "localizations": {
         "ar": {
@@ -3867,12 +3937,52 @@
         }
       }
     },
+    "Read Codes Digit by Digit": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة الرموز رقمًا رقمًا"
+          }
+        }
+      }
+    },
+    "Read Dates as Words": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة التواريخ بالكلمات"
+          }
+        }
+      }
+    },
     "Read Emoji and Symbols": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "قراءة الرموز التعبيرية والرموز"
+          }
+        }
+      }
+    },
+    "Read Prices with Currency": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة الأسعار مع العملة"
+          }
+        }
+      }
+    },
+    "Read Times as Words": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة الأوقات بالكلمات"
           }
         }
       }
@@ -5111,6 +5221,16 @@
         }
       }
     },
+    "The dictionary file is damaged. A copy of it is kept the next time you change the dictionary.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف القاموس تالف. ستُحفظ نسخة منه عند تغييرك القاموس في المرة القادمة."
+          }
+        }
+      }
+    },
     "The dictionary has no entries to export.": {
       "localizations": {
         "ar": {
@@ -5611,6 +5731,16 @@
         }
       }
     },
+    "Turn off an option to hear that kind of text as written. Add Hijri Date reads the Hijri date after each date.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عند إيقاف أحد الخيارات، يُقرأ ذلك النوع من النص كما هو مكتوب. ويضيف «إضافة التاريخ الهجري» التاريخ الهجري بعد كل تاريخ."
+          }
+        }
+      }
+    },
     "Turn on Detect Languages.": {
       "localizations": {
         "ar": {
@@ -6047,12 +6177,12 @@
         }
       }
     },
-    "When Full Case Endings is on, every case ending is pronounced, as in classical Arabic.": {
+    "When Full Case Endings is on, every case ending is pronounced, as in classical Arabic. Proofreading reads diacritics exactly as written.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "عند تشغيل «الإعراب الكامل»، تُنطق علامات الإعراب كلها كما في القراءة الفصحى المتأنية."
+            "value": "عند تشغيل «الإعراب الكامل»، تُنطق علامات الإعراب كلها كما في القراءة الفصحى المتأنية. ويقرأ «تدقيق التشكيل» الحركات كما كُتبت تمامًا."
           }
         }
       }

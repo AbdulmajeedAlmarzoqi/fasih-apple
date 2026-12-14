@@ -46,7 +46,22 @@ struct DictionaryView: View {
                 Button("OK", role: .cancel) {}
             }
             .onChange(of: model.menuCommand, initial: true) { _, command in perform(command) }
+            // a dictionary file that can't be read (Fasih 2.2 says so instead of emptying it): said once per launch
+            .onAppear {
+                if !Self.damageReported && PronunciationDictionary.shared.isDamaged {
+                    Self.damageReported = true
+                    damaged = true
+                }
+            }
+            .alert("Couldn’t Read Dictionary", isPresented: $damaged) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("The dictionary file is damaged. A copy of it is kept the next time you change the dictionary.")
+            }
     }
+
+    @State private var damaged = false
+    private static var damageReported = false
 
     /// A command from the menu bar (see MenuCommand).
     private func perform(_ command: MenuCommand?) {
