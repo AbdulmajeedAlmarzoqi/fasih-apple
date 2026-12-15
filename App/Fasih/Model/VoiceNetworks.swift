@@ -30,7 +30,7 @@ final class VoiceNetworks {
     @ObservationIgnored private var backgroundTasks: [String: UIBackgroundTaskIdentifier] = [:]
     #endif
 
-    private static let changedKey = "voiceNetworkSwitchChanged"
+    private nonisolated static let changedKey = "voiceNetworkSwitchChanged"
 
     func attach(_ model: AppModel) {
         self.model = model

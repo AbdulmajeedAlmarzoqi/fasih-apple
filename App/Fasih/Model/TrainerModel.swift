@@ -335,13 +335,16 @@ final class TrainerModel {
         }
         Task.detached(priority: .userInitiated) { [weak self] in
             r.run()
-            await MainActor.run {
-                guard let self else { return }
-                self.runs[job.id] = nil
-                self.statuses[job.id] = job.status
-                self.finished(job)
-            }
+            let model = self
+            await model?.runEnded(job)
         }
+    }
+
+    /// A run has returned (done, failed or stopped): its final status, then what follows.
+    private func runEnded(_ job: TrainingJob) {
+        runs[job.id] = nil
+        statuses[job.id] = job.status
+        finished(job)
     }
 
     func stop(_ id: String) {

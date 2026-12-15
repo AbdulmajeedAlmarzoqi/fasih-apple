@@ -30,26 +30,24 @@ final class ConversionBenchmark: XCTestCase {
 
     /// The highest footprint while `body` runs, sampled every 20 ms.
     static func peak<T>(_ body: () throws -> T) rethrows -> (T, Double) {
-        let lock = NSLock()
-        var highest = footprint()
-        var running = true
+        let shared = PeakSampling(highest: footprint())
         let sampler = Thread {
             while true {
-                lock.lock()
-                let go = running
-                highest = max(highest, footprint())
-                lock.unlock()
+                shared.lock.lock()
+                let go = shared.running
+                shared.highest = max(shared.highest, footprint())
+                shared.lock.unlock()
                 if !go { break }
                 Thread.sleep(forTimeInterval: 0.02)
             }
         }
         sampler.start()
         let result = try body()
-        lock.lock()
-        running = false
-        highest = max(highest, footprint())
-        let h = highest
-        lock.unlock()
+        shared.lock.lock()
+        shared.running = false
+        shared.highest = max(shared.highest, footprint())
+        let h = shared.highest
+        shared.lock.unlock()
         return (result, h)
     }
 
@@ -110,4 +108,12 @@ final class ConversionBenchmark: XCTestCase {
         SynthesisHost.shared.textPipeline().preload(options: FasihSettings().pipelineOptions)
         try measure("\(name) (premium)", factory: factory, workers: [1, 2, ConversionWorkers.recommended(premium: true)])
     }
+}
+
+/// What `ConversionBenchmark.peak`'s sampling thread and its caller share, under its lock.
+private final class PeakSampling: @unchecked Sendable {
+    let lock = NSLock()
+    var highest: Double
+    var running = true
+    init(highest: Double) { self.highest = highest }
 }
