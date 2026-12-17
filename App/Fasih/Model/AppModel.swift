@@ -107,6 +107,20 @@ final class AppModel {
             settings.detailedDiagnostics = true
             SettingsStore.shared.save(settings)
         }
+        // `-FasihDiagnosticsCheck YES` (support, with devicectl): the report is put together as Share Diagnostics does,
+        // and only its counts are logged (pulled with Tools/diagnostics/pull.sh): that the speech extension answered
+        if UserDefaults.standard.bool(forKey: "FasihDiagnosticsCheck") {
+            Task.detached(priority: .utility) {
+                let text = await DiagnosticsReport.text()
+                let lines = text.split(separator: "\n")
+                let app = lines.filter { $0.contains("\tapp\t") }.count
+                let ext = lines.filter { $0.contains("\textension\t") }.count
+                let requests = lines.filter { $0.contains("\textension\tspeech\trequest") }.count
+                let unread = text.contains("its events could not be read")
+                Diagnostics.always(.system, "diagnostics check: \(app) app lines, \(ext) speech extension lines "
+                    + "(\(requests) requests), extension \(unread ? "not read" : "read")")
+            }
+        }
         // the diagnostics files: made for the speech extension to write into, and kept to their last 14 days
         let diagnosticsOn = settings.detailedDiagnostics
         DispatchQueue.global(qos: .utility).async {
