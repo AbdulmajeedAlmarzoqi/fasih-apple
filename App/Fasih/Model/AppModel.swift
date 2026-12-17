@@ -99,13 +99,18 @@ final class AppModel {
                 self.settings.preparedQuality = quality
             }
         }
-        // `-FasihDiagnostics YES`: detailed diagnostics on, for a development install (launched with devicectl)
+        // `-FasihDiagnostics YES`: diagnostics on, for a development install (launched with devicectl)
         if UserDefaults.standard.bool(forKey: "FasihDiagnostics") && !settings.detailedDiagnostics {
-            settings.diagnosticsUntil = Date().addingTimeInterval(FasihSettings.diagnosticsDuration)
+            settings.detailedDiagnostics = true
             SettingsStore.shared.save(settings)
         }
-        Diagnostics.log("app started: \(Diagnostics.versions); \(Diagnostics.settingsSummary(settings)); "
-            + "voices \(VoiceLibrary.shared.allVoices.map(\.name).joined(separator: ", ")); \(ProcessMemory.summary)")
+        // the diagnostics files: made for the speech extension to write into, and kept to their last 14 days
+        let diagnosticsOn = settings.detailedDiagnostics
+        DispatchQueue.global(qos: .utility).async { DiagnosticsFile.shared.prepare(create: diagnosticsOn) }
+        Diagnostics.log(.app, "app started: \(Diagnostics.versions), language \(Bundle.main.preferredLocalizations.first ?? "-"); "
+            + "\(ProcessMemory.summary)")
+        Diagnostics.log(.app, "settings: \(Diagnostics.settingsSummary(settings))")
+        Diagnostics.log(.voices, "voices: \(Diagnostics.voicesSummary())")
         SynthesisHost.shared.preload(voice: settings.voice)
         ExtensionRegistration.refreshAfterInstall()
         // premium voices installed before Fasih mapped their unit tables get theirs now, once
@@ -144,6 +149,9 @@ final class AppModel {
         s.preparedQuality = settings.engineQuality
         s.checkForUpdatesAutomatically = settings.checkForUpdatesAutomatically
         s.lastUpdateCheck = settings.lastUpdateCheck
+        // not a speech setting
+        s.diagnosticsOn = settings.diagnosticsOn
+        s.diagnosticsUntil = settings.diagnosticsUntil
         settings = s
     }
 }

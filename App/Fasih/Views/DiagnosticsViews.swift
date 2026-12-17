@@ -1,0 +1,151 @@
+import CoreTransferable
+import FasihKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Settings > Diagnostics: the switch, and what was recorded, to share, view or delete (`Diagnostics`). Shown while
+/// diagnostics are on, and while anything recorded is left after they were turned off (kept 14 days at most).
+struct DiagnosticsSettingsSection: View {
+    @Binding var settings: FasihSettings
+    @State private var confirmDelete = false
+    @State private var recorded = DiagnosticsFile.shared.size > 0
+    #if os(macOS)
+    @State private var showLog = false
+    #endif
+
+    var body: some View {
+        Section {
+            Toggle("Record Diagnostics", isOn: Binding(
+                get: { settings.detailedDiagnostics },
+                set: { DiagnosticsSwitch.set($0, settings: &settings) }))
+            if settings.detailedDiagnostics || recorded {
+                ShareLink(item: DiagnosticsReport(), preview: SharePreview(Text("Fasih Diagnostics"),
+                                                                           image: Image(systemName: "doc.text"))) {
+                    Text("Share Diagnostics")
+                }
+                #if os(macOS)
+                Button("View Diagnostics") { showLog = true }
+                #else
+                NavigationLink("View Diagnostics") { DiagnosticsLogView() }
+                #endif
+                Button("Delete Diagnostics", role: .destructive) { confirmDelete = true }
+            }
+        } header: {
+            Text("Diagnostics").headerStyle()
+        } footer: {
+            Text("Diagnostics are kept only on this \(DeviceKind.current.name) and never include what Fasih reads. They’re shared only if you choose.")
+                .footnoteStyle()
+        }
+        .alert("Delete Diagnostics?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) {
+                DiagnosticsFile.shared.clear()
+                recorded = false
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The diagnostics recorded on this \(DeviceKind.current.name) will be deleted.")
+        }
+        .onAppear { recorded = DiagnosticsFile.shared.size > 0 }
+        #if os(macOS)
+        .sheet(isPresented: $showLog) {
+            NavigationStack {
+                DiagnosticsLogView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showLog = false }
+                        }
+                    }
+            }
+            .frame(minWidth: 640, idealWidth: 720, minHeight: 480, idealHeight: 560)
+        }
+        #endif
+    }
+}
+
+/// Turning diagnostics on and off, from Settings or Help Improve Fasih.
+@MainActor
+enum DiagnosticsSwitch {
+    static func set(_ on: Bool, settings: inout FasihSettings) {
+        guard on != settings.detailedDiagnostics else { return }
+        if on {
+            settings.detailedDiagnostics = true
+            // saved now, so what follows is recorded; the files made for the speech extension to write into
+            SettingsStore.shared.save(settings)
+            DiagnosticsFile.shared.prepare()
+            Diagnostics.always(.app, "diagnostics turned on: \(Diagnostics.versions), language \(Bundle.main.preferredLocalizations.first ?? "-")")
+            Diagnostics.log(.app, "settings: \(Diagnostics.settingsSummary(settings))")
+            Diagnostics.log(.voices, "voices: \(Diagnostics.voicesSummary())")
+        } else {
+            Diagnostics.always(.app, "diagnostics turned off")
+            settings.detailedDiagnostics = false
+        }
+    }
+}
+
+/// The report as a file, assembled when it is shared: `Fasih Diagnostics.txt`.
+struct DiagnosticsReport: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .plainText) { _ in
+            SentTransferredFile(try await Task.detached(priority: .userInitiated) { try DiagnosticsReport.write() }.value)
+        }
+        .suggestedFileName("Fasih Diagnostics.txt")
+    }
+
+    /// The report's text now.
+    static func text() -> String {
+        Diagnostics.report(lines: DiagnosticsFile.shared.lines(),
+                           appLanguage: Bundle.main.preferredLocalizations.first ?? "en",
+                           deviceLanguage: Locale.preferredLanguages.first ?? "-")
+    }
+
+    /// Writes the report into a new temporary folder.
+    static func write() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("diagnostics-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("Fasih Diagnostics.txt")
+        try text().write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+}
+
+/// View Diagnostics: exactly what Share Diagnostics sends, to read before sharing.
+struct DiagnosticsLogView: View {
+    @State private var lines: [String]?
+
+    var body: some View {
+        Group {
+            if let lines {
+                ScrollView([.vertical]) {
+                    LazyVStack(alignment: .leading, spacing: 4) {
+                        ForEach(lines.indices, id: \.self) { i in
+                            Text(verbatim: lines[i])
+                                .font(.caption.monospaced())
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .textSelection(.enabled)
+                    .padding()
+                }
+                // the file is in English, written left to right
+                .environment(\.layoutDirection, .leftToRight)
+            } else {
+                ProgressView()
+                    .accessibilityLabel(Text("Loading"))
+            }
+        }
+        .navigationTitle("Diagnostics")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                ShareLink(item: DiagnosticsReport(), preview: SharePreview(Text("Fasih Diagnostics"),
+                                                                           image: Image(systemName: "doc.text")))
+            }
+        }
+        .task {
+            let text = await Task.detached(priority: .userInitiated) { DiagnosticsReport.text() }.value
+            lines = text.components(separatedBy: "\n")
+        }
+    }
+}

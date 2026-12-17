@@ -35,6 +35,7 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
     private var longestWait: UInt64 = 0
     private var paddedFrames = 0
     private var summarized = false
+    private var summaryClaimed = false
     /// Finds the spoken words in the request's text (used on the engine's side only).
     private let aligner: WordAligner?
     /// Turns a range of the request's text into one of its SSML, as the system takes them.
@@ -149,6 +150,15 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
         if waited > longestWait { longestWait = waited }
         if given < asked && !finished { paddedFrames += asked - given }
         os_unfair_lock_unlock(lock)
+    }
+
+    /// True the first time only: whoever gets it writes the request's summary (the render thread hands it to another).
+    public func claimSummary() -> Bool {
+        os_unfair_lock_lock(lock)
+        defer { os_unfair_lock_unlock(lock) }
+        if summaryClaimed { return false }
+        summaryClaimed = true
+        return true
     }
 
     /// The request's timing in one line, once (nil after the first time).

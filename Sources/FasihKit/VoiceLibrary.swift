@@ -225,9 +225,9 @@ public final class VoiceLibrary: @unchecked Sendable {
             do {
                 try UnitTable.writeMap(in: data)
                 written.append(p.id)
-                Diagnostics.always("units.map written for \(p.id) in \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+                Diagnostics.always(.voices, "units.map written for \(Diagnostics.voice(pack: p)) in \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
             } catch {
-                Diagnostics.error("\(p.id): \(error.localizedDescription)")
+                Diagnostics.error(.voices, "units.map for \(Diagnostics.voice(pack: p)): \(Diagnostics.describe(error))")
             }
         }
         return written

@@ -297,13 +297,17 @@ final class VoiceStore {
             await installMissingLanguage(forVoice: id)
             revision += 1
             AVSpeechSynthesisProviderVoice.updateSpeechVoices()
+            Diagnostics.log(.downloads, "\(Diagnostics.voice(pack: pack)) \(pack.version): installed, \(pack.size / 1_000_000) MB"
+                + (language.map { " with language \($0.id)" } ?? ""))
             announce(String(localized: "\(pack.displayName) is ready to use."))
             if offerUse, let v = installed[id]?.voice, v.isArabic { offeredVoice = v }
         } catch {
             downloads[id] = nil
             if case Downloader.DownloadError.cancelled = error {
                 phases[id] = nil
+                Diagnostics.log(.downloads, "\(Diagnostics.voice(pack: pack)): cancelled")
             } else {
+                Diagnostics.log(.downloads, "\(Diagnostics.voice(pack: pack)): failed, \(Diagnostics.failureCategory(error))")
                 phases[id] = .failed(Self.reason(error))
                 announce(String(localized: "\(pack.displayName) couldn’t be downloaded. \(Self.reason(error))"))
             }
@@ -394,7 +398,9 @@ final class VoiceStore {
     /// installed now, so the voice speaks.
     private func installMissingLanguage(forVoice id: String) async {
         guard let p = installed[id], let language = LanguagePacks.language(of: p), !LanguagePacks.isInstalled(language) else { return }
-        do { try await installLanguage(language) } catch { Diagnostics.error("\(language): \(error.localizedDescription)") }
+        do { try await installLanguage(language) } catch {
+            Diagnostics.error(.downloads, "language \(language): \(Diagnostics.failureCategory(error))")
+        }
     }
 
     /// The installed language packs the voice list has a newer version of, updated at once (the update check): they
@@ -403,7 +409,9 @@ final class VoiceStore {
         for entry in languagePacks {
             guard let language = LanguagePacks.language(of: entry), let have = LanguagePacks.installedVersion(of: language),
                   Self.newer(entry.version, than: have) else { continue }
-            do { try await installLanguage(language) } catch { Diagnostics.error("\(language): \(error.localizedDescription)") }
+            do { try await installLanguage(language) } catch {
+                Diagnostics.error(.downloads, "language \(language): \(Diagnostics.failureCategory(error))")
+            }
         }
     }
 
@@ -471,7 +479,9 @@ final class VoiceStore {
             }
             // the table the speech extension maps instead of building in memory; without it the voice still
             // speaks, built in memory as before
-            do { try UnitTable.writeMap(in: data) } catch { Diagnostics.error("\(pack.id): \(error.localizedDescription)") }
+            do { try UnitTable.writeMap(in: data) } catch {
+                Diagnostics.error(.voices, "units.map for \(Diagnostics.voice(pack: pack)): \(Diagnostics.describe(error))")
+            }
         } else if !fm.fileExists(atPath: staging.appendingPathComponent("variants/base.data").path) {
             throw ZipArchive.ZipError.damaged("variants/base.data")
         }
@@ -584,12 +594,15 @@ final class VoiceStore {
                 revision += 1
                 // a catalogue voice is also a system voice of its language (VoiceOver's rotor)
                 AVSpeechSynthesisProviderVoice.updateSpeechVoices()
+                Diagnostics.log(.downloads, "catalog \(key) \(voice.version.string): installed")
                 announce(String(localized: "\(voice.name) is ready to use. You can now choose it as the secondary voice."))
             } catch {
                 downloads[key] = nil
                 if case Downloader.DownloadError.cancelled = error {
                     phases[key] = nil
+                    Diagnostics.log(.downloads, "catalog \(key): cancelled")
                 } else {
+                    Diagnostics.log(.downloads, "catalog \(key): failed, \(Diagnostics.failureCategory(error))")
                     phases[key] = .failed(Self.reason(error))
                     announce(String(localized: "\(voice.name) couldn’t be downloaded. \(Self.reason(error))"))
                 }
@@ -630,8 +643,10 @@ final class VoiceStore {
             }.value
         } catch {
             phases[id] = nil
+            Diagnostics.log(.voices, "\(Diagnostics.voice(pack: c.pack)) from a file: failed, \(Diagnostics.failureCategory(error))")
             throw error
         }
+        Diagnostics.log(.voices, "\(Diagnostics.voice(pack: c.pack)) installed from a file")
         phases[id] = nil
         refreshInstalled()
         revision += 1

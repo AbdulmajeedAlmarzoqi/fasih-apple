@@ -349,29 +349,6 @@ struct VoiceNetworksSettingsSection: View {
     }
 }
 
-/// Detailed diagnostics: how Fasih speaks, written to the device's log to find a problem
-/// (`Diagnostics`). Off by default; it turns itself off after a week.
-struct DiagnosticsSettingsSection: View {
-    @Binding var settings: FasihSettings
-
-    var body: some View {
-        Section {
-            Toggle("Detailed Diagnostics", isOn: Binding(
-                get: { settings.detailedDiagnostics },
-                set: { on in
-                    settings.diagnosticsUntil = on ? Date().addingTimeInterval(FasihSettings.diagnosticsDuration) : nil
-                    // the settings, so the log says what the speech that follows was made with
-                    if on { Diagnostics.always("detailed diagnostics turned on: \(Diagnostics.versions)") }
-                }))
-        } header: {
-            Text("Diagnostics").headerStyle()
-        } footer: {
-            Text("Records in your device’s log how Fasih speaks, including the text it reads, to help find problems. It turns off by itself after a week.")
-                .footnoteStyle()
-        }
-    }
-}
-
 /// The choice of diacritizer: Rawi + Barq (the default), Rawi or Barq.
 struct DiacritizerPicker: View {
     @Binding var selection: DiacritizerKind

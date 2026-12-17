@@ -93,7 +93,7 @@ final class ConversionActivity {
             }
         }
         guard registered else {
-            Diagnostics.error("convert: the continued processing task could not be registered")
+            Diagnostics.error(.convert, "the continued processing task could not be registered")
             return false
         }
         let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: String(localized: "Converting “\(title)”"),
@@ -104,14 +104,14 @@ final class ConversionActivity {
             return true
         } catch {
             // not now (too many such tasks running, or not permitted): the conversion goes on in the foreground
-            Diagnostics.always("convert: continued processing task not submitted (\(error.localizedDescription))")
+            Diagnostics.always(.convert, "continued processing task not submitted (\(Diagnostics.describe(error)))")
             return false
         }
     }
 
     @available(iOS 26, *)
     private func attach(_ task: BGContinuedProcessingTask) {
-        Diagnostics.log("convert: continued processing task running")
+        Diagnostics.log(.convert, "continued processing task running")
         continued = task
         task.expirationHandler = { [weak self] in
             Task { @MainActor in

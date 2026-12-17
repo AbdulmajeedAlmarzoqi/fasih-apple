@@ -72,15 +72,21 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     public var lastUpdateCheck: Date?
     /// A version the user chose to skip.
     public var skippedVersion: String?
-    /// Detailed diagnostics (Settings > Diagnostics) are on until this date: the app and the speech
-    /// extension write how Fasih speaks, the text included, to the device's log. Nil: off.
+    /// Diagnostics (Settings > Diagnostics, or Help Improve Fasih): the app and the speech extension keep a record of
+    /// what they do, never what is read, in a file on the device (`Diagnostics`, `DiagnosticsFile`), until turned off.
+    public var diagnosticsOn = false
+    /// Fasih 2.1.1's detailed diagnostics, which logged the text read and turned off after a week: on until this date.
+    /// Honoured until then (now without the text), and cleared when the setting is changed.
     public var diagnosticsUntil: Date?
 
-    /// Whether detailed diagnostics are on now.
-    public var detailedDiagnostics: Bool { (diagnosticsUntil ?? .distantPast) > Date() }
-
-    /// How long detailed diagnostics stay on once turned on.
-    public static let diagnosticsDuration: TimeInterval = 7 * 24 * 3600
+    /// Whether diagnostics are on now.
+    public var detailedDiagnostics: Bool {
+        get { diagnosticsOn || (diagnosticsUntil ?? .distantPast) > Date() }
+        set {
+            diagnosticsOn = newValue
+            diagnosticsUntil = nil
+        }
+    }
 
     public init() {}
 
@@ -124,6 +130,7 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         includeBetas = v(.includeBetas, d.includeBetas)
         lastUpdateCheck = (try? c.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)) ?? nil
         skippedVersion = (try? c.decodeIfPresent(String.self, forKey: .skippedVersion)) ?? nil
+        diagnosticsOn = v(.diagnosticsOn, d.diagnosticsOn)
         diagnosticsUntil = (try? c.decodeIfPresent(Date.self, forKey: .diagnosticsUntil)) ?? nil
     }
 
