@@ -1,10 +1,11 @@
 import FasihEngine
+import FasihText
 import Foundation
 
 /// Converts text to an audio file (Fasih 2.2's `convert.run`): several renderers speak the pieces at once, each piece
-/// whole on one worker, and the pieces are written in order with a pause after each (longer after a paragraph). Pieces
-/// finished ahead of the one to write wait in memory, a few at most: workers wait when they get too far ahead, so a
-/// book never is held in memory, only its text.
+/// whole on one worker, and the pieces are written in order with the pause chosen after each (`Pauses`, Fasih 2.22),
+/// none after the last. Pieces finished ahead of the one to write wait in memory, a few at most: workers wait when they
+/// get too far ahead, so a book never is held in memory, only its text.
 public final class AudioConversion: @unchecked Sendable {
     public struct Progress: Equatable, Sendable {
         public var piecesDone: Int
@@ -28,13 +29,66 @@ public final class AudioConversion: @unchecked Sendable {
         public var pieces: Int
     }
 
-    public static let paragraphPause = 0.45
-    public static let piecePause = 0.12
+    /// The silence between sentences and between paragraphs (Fasih 2.22): nil leaves the pauses the voice makes when it
+    /// speaks (its own silence at the end of a sentence, nothing added); a number of milliseconds is the whole silence
+    /// heard there: the voice's own trailing silence is trimmed and exactly that much is put in its place. With a pause
+    /// between sentences, each sentence is spoken on its own (cut where the voice cuts a text, `Segmentation.sentences`,
+    /// so it is diacritized as when it is read aloud).
+    public struct Pauses: Equatable, Codable, Sendable {
+        public var sentence: Int?
+        public var paragraph: Int?
+
+        public init(sentence: Int?, paragraph: Int?) {
+            self.sentence = sentence
+            self.paragraph = paragraph
+        }
+
+        /// `PAUSE_CHOICES`, in milliseconds (nil: the voice's own).
+        public static let choices: [Int?] = [nil, 100, 200, 300, 400, 500, 600, 750, 1000, 1500, 2000, 3000]
+        /// `SENTENCE_PAUSE_MS`, `PARAGRAPH_PAUSE_MS`.
+        public static let standard = Pauses(sentence: nil, paragraph: 600)
+        /// The voice's own pauses everywhere.
+        public static let voice = Pauses(sentence: nil, paragraph: nil)
+
+        /// A saved choice that is one of `choices`, else the standard one (`_pause_setting`).
+        public var valid: Pauses {
+            Pauses(sentence: Self.choices.contains(sentence) ? sentence : Self.standard.sentence,
+                   paragraph: Self.choices.contains(paragraph) ? paragraph : Self.standard.paragraph)
+        }
+    }
+
+    /// `QUIET`: samples this close to zero at the end of a piece are its silence (about -50 dB).
+    static let quiet: Int16 = 96
+    /// `KEEP_MS`: kept of that silence, so the voice's last sound fades out as it does when it speaks.
+    static let keptMilliseconds = 20
+
+    /// `trim_tail`: the samples without the silence after the voice's last sound, but for 20 ms of it.
+    public static func trimTail(_ samples: [Int16], sampleRate: Int) -> [Int16] {
+        var n = samples.count
+        while n > 0 && samples[n - 1] >= -quiet && samples[n - 1] <= quiet { n -= 1 }
+        if n == 0 { return [] }
+        let keep = min(samples.count - n, sampleRate * keptMilliseconds / 1000)
+        return Array(samples[0..<(n + keep)])
+    }
+
+    /// `by_sentence`: each piece cut into its sentences; the last one keeps the piece's end of paragraph.
+    public static func bySentence(_ pieces: [TextPiece], split: (String) -> [String] = { Segmentation.sentences($0) }) -> [TextPiece] {
+        var out: [TextPiece] = []
+        for piece in pieces {
+            var parts = split(piece.text).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            if parts.isEmpty { parts = [piece.text] }
+            for (k, p) in parts.enumerated() {
+                out.append(TextPiece(p, endsParagraph: piece.endsParagraph && k == parts.count - 1))
+            }
+        }
+        return out
+    }
     /// How long a voice may go without sound in the middle of a piece before the conversion gives up (Fasih 2.2: 120 s).
     public var stallTimeout: TimeInterval = 120
 
     public let pieces: [TextPiece]
     public let factory: PieceRendererFactory
+    public let pauses: Pauses
     public let workerCount: Int
     private let weights: [Int]
     private let totalWeight: Int
@@ -53,18 +107,23 @@ public final class AudioConversion: @unchecked Sendable {
     private var startFailures = 0
 
     /// `workers`: at most this many voices at once (also at most the factory's `maximumWorkers` and the pieces).
-    public init(pieces: [TextPiece], factory: PieceRendererFactory, workers: Int? = nil) {
+    /// `pauses`: what comes between the pieces (with a pause between sentences, cut them first: `bySentence`).
+    public init(pieces: [TextPiece], factory: PieceRendererFactory, workers: Int? = nil, pauses: Pauses = .standard) {
         self.pieces = pieces
         self.factory = factory
+        self.pauses = pauses
         workerCount = max(1, min(workers ?? factory.maximumWorkers, factory.maximumWorkers, max(1, pieces.count)))
         weights = pieces.map { max(1, $0.text.unicodeScalars.count) }
         totalWeight = max(1, weights.reduce(0, +))
     }
 
-    /// Text cut into pieces (`TextPieces`), after the line ends are made Unix ones.
-    public convenience init(text: String, factory: PieceRendererFactory, workers: Int? = nil) {
+    /// Text cut into pieces (`TextPieces`), after the line ends are made Unix ones; into sentences when there is a pause
+    /// between them.
+    public convenience init(text: String, factory: PieceRendererFactory, workers: Int? = nil, pauses: Pauses = .standard) {
         let unix = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-        self.init(pieces: TextPieces.split(unix), factory: factory, workers: workers)
+        let pieces = TextPieces.split(unix)
+        self.init(pieces: pauses.sentence == nil ? pieces : Self.bySentence(pieces), factory: factory, workers: workers,
+                  pauses: pauses)
     }
 
     /// Stops the conversion: `run` throws `ConversionError.cancelled` soon after.
@@ -129,10 +188,12 @@ public final class AudioConversion: @unchecked Sendable {
             let activeWorkers = started
             cond.unlock()
 
-            try samples.withUnsafeBufferPointer { try writer.write($0) }
-            if !samples.isEmpty && i < pieces.count - 1 {
-                let pause = pieces[i].endsParagraph ? Self.paragraphPause : Self.piecePause
-                try writer.writeSilence(frames: Int(ratePerSecond * pause))
+            // 2.22: the pause chosen in place of the voice's own trailing silence, or the piece as the voice ended it
+            let pause = pieces[i].endsParagraph ? pauses.paragraph : pauses.sentence
+            let sound = pause == nil ? samples : Self.trimTail(samples, sampleRate: writer.sampleRate)
+            try sound.withUnsafeBufferPointer { try writer.write($0) }
+            if let pause, pause > 0, !samples.isEmpty && i < pieces.count - 1 {
+                try writer.writeSilence(frames: Int(ratePerSecond * Double(pause) / 1000))
             }
             cond.lock()
             written = i + 1

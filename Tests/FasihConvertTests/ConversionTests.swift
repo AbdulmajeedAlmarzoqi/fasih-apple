@@ -2,6 +2,7 @@ import AVFoundation
 import FasihEngine
 @testable import FasihConvert
 import FasihKit
+import FasihText
 import Foundation
 import XCTest
 
@@ -65,7 +66,7 @@ final class ConversionTests: XCTestCase {
 
     // MARK: - a stand-in voice
 
-    /// Speaks piece `i` (its text is "i") as `length(i)` samples of value i + 1, in chunks, after `delay(i)`.
+    /// Speaks piece `i` (its text is "i") as `length(i)` samples of value 1000 + i, in chunks, after `delay(i)`.
     final class StandInFactory: PieceRendererFactory, @unchecked Sendable {
         let sampleRate = 24000
         let maximumWorkers: Int
@@ -109,7 +110,7 @@ final class ConversionTests: XCTestCase {
                 return
             }
             Thread.sleep(forTimeInterval: factory.delay(i))
-            let samples = [Int16](repeating: Int16(i + 1), count: factory.length(i))
+            let samples = [Int16](repeating: Int16(1000 + i), count: factory.length(i))
             var k = 0
             while k < samples.count && !cancel.isCancelled {
                 let n = min(64, samples.count - k)
@@ -142,7 +143,8 @@ final class ConversionTests: XCTestCase {
         // later pieces are often quicker: they finish out of order
         factory.delay = { i in Double((i * 7919) % 5) * 0.004 }
         let n = 40
-        let conversion = AudioConversion(pieces: Self.pieces(n), factory: factory, workers: 4)
+        let conversion = AudioConversion(pieces: Self.pieces(n), factory: factory, workers: 4,
+                                         pauses: .init(sentence: 120, paragraph: 450))
         XCTAssertEqual(conversion.workerCount, 4)
         let writer = MemoryWriter()
         var written = 0
@@ -163,7 +165,7 @@ final class ConversionTests: XCTestCase {
         // piece by piece: its samples, then 120 ms of silence, or 450 ms after a paragraph; none after the last
         var expected: [Int16] = []
         for i in 0..<n {
-            expected += [Int16](repeating: Int16(i + 1), count: factory.length(i))
+            expected += [Int16](repeating: Int16(1000 + i), count: factory.length(i))
             if i < n - 1 { expected += [Int16](repeating: 0, count: i % 3 == 2 ? 10800 : 2880) }
         }
         XCTAssertEqual(writer.samples, expected)
@@ -308,6 +310,94 @@ final class ConversionTests: XCTestCase {
         // the voices speak each piece alone: one voice or three give the same file
         XCTAssertEqual(files[0].count, files[1].count)
         XCTAssertEqual(files[0], files[1])
+    }
+
+    // MARK: - the pauses between sentences and paragraphs (Fasih 2.22)
+
+    /// Speaks each text as 0.2 s of sound and 150 ms of silence, as the voices end a sentence (tests/test_convert.py's
+    /// FakeSynth); records what it was given.
+    final class SentenceVoice: PieceRendererFactory, PieceRenderer, @unchecked Sendable {
+        let sampleRate = 24000
+        let maximumWorkers = 2
+        private let lock = NSLock()
+        private(set) var said: [String] = []
+        static let voiced = [Int16]((0..<4800).map { $0 % 2 == 0 ? 3000 : -3000 })
+        static let tail = [Int16](repeating: 0, count: 3600)
+        func makeRenderer() throws -> PieceRenderer { self }
+        func render(_ text: String, cancel: CancelToken, output: (UnsafeBufferPointer<Int16>) -> Void) throws {
+            lock.lock(); said.append(text); lock.unlock()
+            Self.voiced.withUnsafeBufferPointer(output)
+            Self.tail.withUnsafeBufferPointer(output)
+        }
+    }
+
+    /// tests/test_convert.py (4445b1a): `trim_tail` and `by_sentence`.
+    func testTrimTailAndSentences() {
+        let quietTail = [Int16]((0..<3600).map { $0 % 2 == 0 ? 40 : -40 })   // a near-silent end counts as silence
+        let v = SentenceVoice.voiced
+        XCTAssertEqual(AudioConversion.trimTail(v + quietTail + SentenceVoice.tail, sampleRate: 24000).count, v.count + 480,
+                       "the sound and 20 ms of the silence after it")
+        XCTAssertEqual(AudioConversion.trimTail(v + SentenceVoice.tail, sampleRate: 24000), v + [Int16](repeating: 0, count: 480))
+        XCTAssertEqual(AudioConversion.trimTail(SentenceVoice.tail, sampleRate: 24000), [], "silence alone: nothing")
+        XCTAssertEqual(AudioConversion.trimTail(v, sampleRate: 24000), v)
+        let split: (String) -> [String] = { $0.replacingOccurrences(of: ". ", with: ".|").components(separatedBy: "|") }
+        XCTAssertEqual(AudioConversion.bySentence([TextPiece("أ. ب. ج.", endsParagraph: true), TextPiece("د.", endsParagraph: false)],
+                                                  split: split),
+                       [TextPiece("أ.", endsParagraph: false), TextPiece("ب.", endsParagraph: false), TextPiece("ج.", endsParagraph: true),
+                        TextPiece("د.", endsParagraph: false)])
+        // the default cut is the voice's own (`_sentences`), so each sentence is diacritized as when it is read aloud
+        let two = "ذهب الطالب إلى المدرسة صباحا وقرأ ثلاثة كتب. ثم عاد إلى البيت بعد الظهر وتناول الغداء.\n"
+            + "وفي المساء كتب رسالة طويلة إلى صديقه. وقبل أن ينام راجع دروس الغد كلها."
+        XCTAssertEqual(AudioConversion.bySentence(TextPieces.split(two)).map(\.text),
+                       two.components(separatedBy: "\n").flatMap { Segmentation.sentences($0) }.map { $0.trimmingCharacters(in: .whitespaces) })
+        XCTAssertEqual(AudioConversion.bySentence(TextPieces.split(two)).count, 4)
+        XCTAssertEqual(AudioConversion.Pauses(sentence: 7, paragraph: 3000).valid, .init(sentence: nil, paragraph: 3000))
+        XCTAssertEqual(AudioConversion.Pauses.standard, .init(sentence: nil, paragraph: 600))
+    }
+
+    /// tests/test_convert.py's `fake_run`: the silence between sentences and paragraphs, as chosen. (As before, none
+    /// after the last piece.)
+    func testPauses() throws {
+        let text = "أ. ب. ج.\nد. هـ."
+        let split: (String) -> [String] = { $0.replacingOccurrences(of: ". ", with: ".|").components(separatedBy: "|") }
+        func run(_ pauses: AudioConversion.Pauses) throws -> (ms: Int, said: [String]) {
+            let voice = SentenceVoice()
+            var pieces = TextPieces.split(text)
+            if pauses.sentence != nil { pieces = AudioConversion.bySentence(pieces, split: split) }
+            let writer = MemoryWriter()
+            _ = try AudioConversion(pieces: pieces, factory: voice, pauses: pauses).run(into: writer)
+            return (writer.samples.count * 1000 / 24000, voice.said.sorted())
+        }
+        let own = try run(.voice)
+        XCTAssertEqual(own.said, ["أ. ب. ج.", "د. هـ."], "the voice's own pauses: a paragraph in one piece")
+        XCTAssertEqual(own.ms, 2 * 350, "nothing added")
+        XCTAssertEqual(try run(.standard).ms, 2 * 220 + 600, "600 ms after a paragraph in place of the voice's own")
+        let one = try run(.init(sentence: 1000, paragraph: 2000))
+        XCTAssertEqual(one.said, ["أ.", "ب.", "ج.", "د.", "هـ."].sorted(), "each sentence alone")
+        XCTAssertEqual(one.ms, 5 * 220 + 3 * 1000 + 2000)
+        XCTAssertEqual(try run(.init(sentence: 100, paragraph: 100)).ms, 5 * 220 + 4 * 100, "the voice's own 150 ms replaced")
+    }
+
+    /// With Fasih's voice: 1.5 s between sentences and 3 s between paragraphs are the longest silences, and the
+    /// voice's own pauses make the file shorter than the standard pauses.
+    func testPausesWithAVoice() throws {
+        let two = "ذهب الطالب إلى المدرسة صباحا وقرأ ثلاثة كتب. ثم عاد إلى البيت بعد الظهر وتناول الغداء.\n"
+            + "وفي المساء كتب رسالة طويلة إلى صديقه. وقبل أن ينام راجع دروس الغد كلها."
+        let factory = EngineRendererFactory(voice: ConversionVoice(voice: "Aseel"), settings: FasihSettings())
+        func run(_ pauses: AudioConversion.Pauses) throws -> [Int16] {
+            let writer = MemoryWriter()
+            _ = try AudioConversion(text: two, factory: factory, workers: 2, pauses: pauses).run(into: writer)
+            return writer.samples
+        }
+        let paused = try run(.init(sentence: 1500, paragraph: 3000))
+        var runs: [Int] = [], cur = 0
+        for x in paused {
+            if x >= -96 && x <= 96 { cur += 1 } else { if cur > 0 { runs.append(cur * 1000 / 24000) }; cur = 0 }
+        }
+        let longest = runs.sorted(by: >).prefix(3)
+        XCTAssertEqual(longest.filter { (3000...3060).contains($0) }.count, 1, "\(longest)")
+        XCTAssertEqual(longest.filter { (1500...1560).contains($0) }.count, 2, "\(longest)")
+        XCTAssertLessThan(try run(.voice).count, try run(.standard).count)
     }
 
     func testVoiceSettingsChangeTheSpeech() throws {

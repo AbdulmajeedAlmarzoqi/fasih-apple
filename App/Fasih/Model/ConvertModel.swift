@@ -46,6 +46,8 @@ final class ConvertModel {
     /// The window's own voice settings, kept between conversions (Fasih 2.2's `convert_*` settings).
     var voice = ConversionVoice(voice: "Aseel") { didSet { save() } }
     var format: AudioFileFormat = .mp3 { didSet { save() } }
+    /// The silence between sentences and between paragraphs (Fasih 2.22); nil in either: the voice's own pauses.
+    var pauses = AudioConversion.Pauses.standard { didSet { save() } }
     private var bitrates: [String: Int] = [:]
     /// The bit rate of the format chosen, in kbps; nil for WAV.
     var bitrate: Int? {
@@ -69,7 +71,8 @@ final class ConvertModel {
 
     // MARK: - settings
 
-    private static let voiceKey = "convertVoice", formatKey = "convertFormat", bitratesKey = "convertBitrates"
+    private static let voiceKey = "convertVoice", formatKey = "convertFormat", bitratesKey = "convertBitrates",
+                       pausesKey = "convertPauses"
 
     /// The saved choices, or the app's own voice settings the first time; a voice no longer installed is replaced by
     /// the app's voice.
@@ -84,6 +87,8 @@ final class ConvertModel {
             }
             format = d.string(forKey: Self.formatKey).flatMap(AudioFileFormat.init(rawValue:)) ?? .mp3
             bitrates = d.dictionary(forKey: Self.bitratesKey) as? [String: Int] ?? [:]
+            pauses = d.data(forKey: Self.pausesKey).flatMap { try? JSONDecoder().decode(AudioConversion.Pauses.self, from: $0) }?.valid
+                ?? .standard
             loadedSaved = true
         }
         if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == voice.voice }) && !NeuralHost.shared.isArabicVoice(voice.voice) {
@@ -101,6 +106,7 @@ final class ConvertModel {
         d.set(try? JSONEncoder().encode(voice), forKey: Self.voiceKey)
         d.set(format.rawValue, forKey: Self.formatKey)
         d.set(bitrates, forKey: Self.bitratesKey)
+        d.set(try? JSONEncoder().encode(pauses), forKey: Self.pausesKey)
     }
 
     // MARK: - the text
@@ -199,6 +205,7 @@ final class ConvertModel {
         let title = title
         let file = AudioFileSettings(format: format, bitrate: bitrate, title: title)
         let voice = voice
+        let pauses = pauses
         discardOutput()
         let folder = Self.outputFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let url = folder.appendingPathComponent(Self.fileName(title) + "." + format.fileExtension)
@@ -217,7 +224,7 @@ final class ConvertModel {
                 let factory: PieceRendererFactory = NeuralVoiceInfo.parse(voice.voice) != nil
                     ? try NeuralRendererFactory(voice: voice, settings: settings, vocoder: settings.neuralVocoder)
                     : EngineRendererFactory(voice: voice, settings: settings)
-                let conversion = AudioConversion(text: text, factory: factory)
+                let conversion = AudioConversion(text: text, factory: factory, pauses: pauses)
                 job.attach(conversion)
                 let writer = try AudioFileWriters.make(file, url: url, sampleRate: factory.sampleRate)
                 do {

@@ -89,7 +89,7 @@ let package = Package(
         // NeuralRenderer.swift: conversions with a neural voice (FasihNeural).
         .target(name: "FasihConvert", dependencies: ["FasihKit", "FasihEngine", "FasihText", "CShine", "CFasihAudio", "FasihNeural"],
                 path: "Sources/FasihConvert"),
-        .testTarget(name: "FasihConvertTests", dependencies: ["FasihConvert", "FasihKit", "FasihEngine", "COpus", "FasihNeural"],
+        .testTarget(name: "FasihConvertTests", dependencies: ["FasihConvert", "FasihKit", "FasihEngine", "FasihText", "COpus", "FasihNeural"],
                     path: "Tests/FasihConvertTests", exclude: ["Fixtures"]),
 
         // Neural voices (Fasih 2.2): nipponjo's MixerTTS / FastPitch acoustic models and Vocos vocoders, downloaded
