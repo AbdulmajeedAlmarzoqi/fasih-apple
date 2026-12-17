@@ -200,6 +200,68 @@ final class DiagnosticsTests: XCTestCase {
         for l in lines { XCTAssertNotNil(DiagnosticsFile.date(ofLine: Data(l.utf8)), l) }
     }
 
+    /// iOS: the speech extension's file is in its own container, which it may make; the app's instance reads only the
+    /// app's file, and the extension's lines come to it through the unit's state.
+    func testEachProcessKeepsItsOwnFileWhereTheyAreApart() {
+        let appFolder = folder(), extensionFolder = folder()
+        let app = DiagnosticsFile(folder: appFolder, process: .app, files: [.app])
+        let ext = DiagnosticsFile(folder: extensionFolder, process: .extension, mayCreate: true, files: [.extension])
+        let t = Date()
+        app.appendNow(category: "app", message: "app started", date: t)
+        ext.appendNow(category: "speech", message: "request #1 finished", date: t.addingTimeInterval(-1))
+        ext.appendNow(category: "speech", message: "request #2 finished", date: t.addingTimeInterval(1))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: ext.url(for: .extension).path))
+        XCTAssertEqual(app.lines().count, 1)
+        XCTAssertEqual(ext.lines().count, 2)
+        // the extension's answer, merged by time
+        let reply = DiagnosticsExchange.reply(nil, lines: ext.lines())
+        let merged = DiagnosticsFile.merge([app.lines(), DiagnosticsExchange.lines(in: reply) ?? []])
+        XCTAssertEqual(merged.map { $0.components(separatedBy: "\t").last ?? "" },
+                       ["request #1 finished", "app started", "request #2 finished"])
+        ext.clear()
+        XCTAssertEqual(ext.lines(), [])
+        XCTAssertEqual(app.lines().count, 1)
+    }
+
+    func testTheStateExchange() {
+        let base: [String: Any] = ["type": 1_635_087_216, "subtype": 1_718_839_656, "manufacturer": 1_181_968_744,
+                                   "version": 131_584, "name": "Fasih"]
+        XCTAssertNil(DiagnosticsExchange.request(in: base))
+        XCTAssertNil(DiagnosticsExchange.request(in: nil))
+        XCTAssertNil(DiagnosticsExchange.request(in: [DiagnosticsExchange.requestKey: "write"]))
+        XCTAssertNil(DiagnosticsExchange.request(in: [DiagnosticsExchange.requestKey: 1]))
+        // a request keeps the unit's own state
+        let asking = DiagnosticsExchange.state(base, asking: .read)
+        XCTAssertEqual(DiagnosticsExchange.request(in: asking), .read)
+        XCTAssertEqual(asking["name"] as? String, "Fasih")
+        XCTAssertEqual(DiagnosticsExchange.request(in: DiagnosticsExchange.state(nil, asking: .delete)), .delete)
+        // the answer: the unit's state with the lines, and no request left in it
+        let lines = ["2026-12-17T10:00:00.000Z\textension\tspeech\trequest #1", "2026-12-17T10:00:01.000Z\textension\tengine\tx"]
+        let reply = DiagnosticsExchange.reply(asking, lines: lines)
+        XCTAssertNil(DiagnosticsExchange.request(in: reply))
+        XCTAssertEqual(reply["type"] as? Int, 1_635_087_216)
+        XCTAssertEqual(DiagnosticsExchange.lines(in: reply), lines)
+        XCTAssertEqual(DiagnosticsExchange.lines(in: DiagnosticsExchange.reply(nil, lines: [])), [])
+        XCTAssertNil(DiagnosticsExchange.lines(in: base))
+        // the state is a property list, as the system carries it between the app and the extension
+        XCTAssertTrue(PropertyListSerialization.propertyList(reply, isValidFor: .binary))
+    }
+
+    func testMergingKeepsTimeOrderAndLeavesOutLinesWithoutATime() {
+        let a = ["2026-12-17T10:00:02.000Z\tapp\tapp\ta2", "2026-12-17T10:00:00.000Z\tapp\tapp\ta0"]
+        let b = ["garbage", "2026-12-17T10:00:01.000Z\textension\tspeech\tb1", "2026-12-17T10:00:02.000Z\textension\tspeech\tb2"]
+        let merged = DiagnosticsFile.merge([a, b]).map { $0.components(separatedBy: "\t").last ?? "" }
+        XCTAssertEqual(merged, ["a0", "b1", "a2", "b2"])
+        let since = DiagnosticsFile.merge([a, b], since: ISO8601DateFormatter().date(from: "2026-12-17T10:00:01Z")!)
+        XCTAssertEqual(since.count, 3)
+    }
+
+    func testTheReportSaysWhatItCouldNotInclude() {
+        let report = Diagnostics.report(lines: [], appLanguage: "en", deviceLanguage: "en", settings: FasihSettings(),
+                                        notes: ["Speech extension: its events could not be read (timed out)."])
+        XCTAssertTrue(report.contains("\nSpeech extension: its events could not be read (timed out).\n"), report)
+    }
+
     func testLinesOlderThanTwoWeeksAreDropped() {
         let dir = folder()
         let app = DiagnosticsFile(folder: dir, process: .app)
