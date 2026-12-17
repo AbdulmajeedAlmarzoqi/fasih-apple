@@ -22,6 +22,22 @@ public enum DiacritizerKind: String, CaseIterable, Codable, Sendable {
     case barq = "shams"
 }
 
+/// A change of diacritizer the user did not choose (Fasih 2.22: `ar_tashkeel.note`, said once by the add-on; here a line
+/// for the log, with no text in it).
+public enum DiacritizerNotice: String, Sendable {
+    /// Rawi did not answer (it could not load, or kept failing): Barq diacritizes instead.
+    case rawiStandIn = "rawi"
+    /// Barq could not load: Rawi diacritizes.
+    case barqUnavailable = "barq"
+
+    public var logLine: String {
+        switch self {
+        case .rawiStandIn: return "diacritizer: Rawi is not answering; Barq diacritizes instead"
+        case .barqUnavailable: return "diacritizer: Barq could not load; Rawi diacritizes"
+        }
+    }
+}
+
 /// Rawi's weights and vocabulary, loaded once and shared by the "rawi" and "rawi_barq"
 /// backends (the add-on runs one helper process per backend; here the model is read-only and
 /// thread-safe, so one copy serves both).
@@ -70,6 +86,14 @@ public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
     private let lock = NSLock()
     private var cache: [String: String] = [:]
     private var cacheOrder: [String] = []
+    /// 2.22 (`_stand_in`): Barq, for when Rawi alone is chosen and does not answer (Rawi + Barq has its partner).
+    var fallback: (() -> DiacritizerBackend?)?
+    /// Called when Rawi keeps failing (five times in a row) and Barq stands in: once, until Rawi answers again.
+    var onLastingFailure: (() -> Void)?
+    private var fails = 0
+    private var standInSaid = false
+    /// Tests: the model gives no answer, as when Rawi fails.
+    var notAnswering = false
 
     /// `modelURL`: rawi_fasih.bin (Tools/rawi/export_rawi.py); `vocabURL`: Rawi's vocab.json.
     public init?(modelURL: URL, vocabURL: URL) {
@@ -116,6 +140,7 @@ public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
 
     /// The model's raw mark classes for some ids (exposed for tests).
     func classes(_ ids: [Int32]) -> [Int32]? {
+        if notAnswering { return nil }
         var out = [Int32](repeating: 0, count: ids.count)
         let rc = ids.withUnsafeBufferPointer { inp in
             out.withUnsafeMutableBufferPointer { o in rawi_run(core.model, inp.baseAddress, ids.count, o.baseAddress) }
@@ -125,6 +150,7 @@ public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
 
     /// The classes and, per character, the model's confidence in them (`rawi_host ... conf`).
     func classesWithConfidence(_ ids: [Int32]) -> ([Int32], [Float])? {
+        if notAnswering { return nil }
         var out = [Int32](repeating: 0, count: ids.count)
         var conf = [Float](repeating: 0, count: ids.count)
         let rc = ids.withUnsafeBufferPointer { inp in
@@ -173,13 +199,20 @@ public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
         if ids.isEmpty { return text }
         var decoded: String?
         if let partner {
-            guard let (cls, conf) = classesWithConfidence(ids) else { return text }
-            decoded = decodeHybrid(stripped, cls, conf, text, partner: partner) ?? decode(stripped, cls)
-        } else {
-            guard let cls = classes(ids) else { return text }
+            if let (cls, conf) = classesWithConfidence(ids) {
+                decoded = decodeHybrid(stripped, cls, conf, text, partner: partner) ?? decode(stripped, cls)
+            }
+        } else if let cls = classes(ids) {
             decoded = decode(stripped, cls)
         }
-        let result = Tashkeel.restoreHamza(text, decoded!)
+        // 2.22: Rawi did not answer: Barq vowels the text instead of it being read bare, which is a different text in
+        // Arabic
+        guard let decoded else { return standIn(text, stripped) }
+        lock.lock()
+        fails = 0
+        standInSaid = false
+        lock.unlock()
+        let result = Tashkeel.restoreHamza(text, decoded)
         if text.pyLen <= 200 {
             lock.lock()
             if cache[text] == nil {
@@ -190,6 +223,25 @@ public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
             lock.unlock()
         }
         return result
+    }
+}
+
+extension RawiDiacritizer {
+    /// `_stand_in` (2.22): Barq diacritizes what Rawi did not answer for (the partner of Rawi + Barq, else `fallback`);
+    /// the text as written when there is no Barq. A lasting failure (five in a row) is reported once, until Rawi
+    /// answers again. Not cached: Rawi is asked again next time.
+    func standIn(_ text: String, _ stripped: String) -> String {
+        let barq = partner ?? fallback?()
+        lock.lock()
+        fails += 1
+        let lasting = barq != nil && fails >= 5 && !standInSaid
+        if lasting { standInSaid = true }
+        lock.unlock()
+        guard let barq else { return text }
+        let out = barq.diacritize(stripped)
+        if out.isEmpty { return text }
+        if lasting { onLastingFailure?() }
+        return Tashkeel.restoreHamza(text, out)
     }
 }
 

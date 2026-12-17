@@ -121,3 +121,91 @@ final class V222DriverTests: XCTestCase {
         }
     }
 }
+
+/// The diacritizer (1c5cbea): when Rawi does not answer, Barq vowels the text instead of it being read bare, and a
+/// lasting failure is noted once; when Barq cannot load, Rawi is used and that is noted.
+final class V222DiacritizerTests: XCTestCase {
+    /// A stand-in for Barq, as upstream's test has one.
+    final class FakeBarq: DiacritizerBackend, @unchecked Sendable {
+        let id = "shams"
+        var calls: [String] = []
+        func diacritize(_ text: String) -> String {
+            calls.append(text)
+            return text.replacingOccurrences(of: "كتب", with: "كَتَبَ")
+        }
+    }
+
+    static let models = PipelineTests.resources.appendingPathComponent("Models")
+
+    func rawi() throws -> RawiDiacritizer {
+        try XCTUnwrap(RawiDiacritizer(modelURL: Self.models.appendingPathComponent("rawi_fasih.bin"),
+                                      vocabURL: Self.models.appendingPathComponent("rawi_vocab.json")))
+    }
+
+    /// tests/test_arabic.py's cases.
+    func testBarqStandsInForRawi() throws {
+        let r = try rawi()
+        let barq = FakeBarq()
+        var noted = 0
+        r.fallback = { barq }
+        r.onLastingFailure = { noted += 1 }
+        r.notAnswering = true
+        XCTAssertEqual(r.diacritize("كتب"), "كَتَبَ", "Rawi not answering: Barq vowels the text")
+        XCTAssertEqual(barq.calls, ["كتب"], "Barq is given the text without harakat")
+        XCTAssertEqual(noted, 0, "one missed answer is not noted")
+        for _ in 0..<6 { _ = r.diacritize("كتب") }
+        XCTAssertEqual(noted, 1, "a lasting Rawi failure is noted once")
+        // Rawi answers again: a later lasting failure is noted again
+        r.notAnswering = false
+        XCTAssertNotEqual(r.diacritize("ذهب الولد"), "ذهب الولد")
+        r.notAnswering = true
+        for _ in 0..<5 { _ = r.diacritize("كتب") }
+        XCTAssertEqual(noted, 2)
+        // no Barq installed: the text as it is
+        r.fallback = { nil }
+        XCTAssertEqual(r.diacritize("كتب"), "كتب")
+        // Rawi + Barq: its partner stands in
+        let hybrid = RawiDiacritizer(hybridOf: r, partner: barq)
+        hybrid.notAnswering = true
+        XCTAssertEqual(hybrid.diacritize("كتب"), "كَتَبَ")
+    }
+
+    /// The pipeline notes a change of diacritizer the user did not choose, once, for the app's log.
+    func testNotices() throws {
+        let empty = FileManager.default.temporaryDirectory.appendingPathComponent("V222DiacritizerTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: empty) }
+        // Barq cannot load (no barq.tash): Rawi is used, and that is noted once
+        try FileManager.default.copyItem(at: Self.models.appendingPathComponent("rawi_fasih.bin"), to: empty.appendingPathComponent("rawi_fasih.bin"))
+        try FileManager.default.copyItem(at: Self.models.appendingPathComponent("rawi_vocab.json"), to: empty.appendingPathComponent("rawi_vocab.json"))
+        let noBarq = ArabicPipeline(textResources: PipelineTests.resources.appendingPathComponent("Text"), models: empty)
+        XCTAssertEqual(noBarq.backend(.barq)?.id, "rawi")
+        XCTAssertEqual(noBarq.backend(.rawiBarq)?.id, "rawi")
+        XCTAssertEqual(noBarq.takeNotice(), .barqUnavailable)
+        XCTAssertNil(noBarq.takeNotice())
+        // Rawi cannot load: Barq diacritizes for it rather than nothing
+        let noRawi = FileManager.default.temporaryDirectory.appendingPathComponent("V222DiacritizerTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: noRawi, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: noRawi) }
+        try FileManager.default.copyItem(at: Self.models.appendingPathComponent("barq.tash"), to: noRawi.appendingPathComponent("barq.tash"))
+        let p = ArabicPipeline(textResources: PipelineTests.resources.appendingPathComponent("Text"), models: noRawi)
+        XCTAssertEqual(p.backend(.rawi)?.id, "shams")
+        XCTAssertEqual(p.takeNotice(), .rawiStandIn)
+        var o = ArabicPipeline.Options()
+        o.diacritizer = .rawi
+        o.shortTextBarq = false
+        let said = p.process("ذهب الولد إلى المدرسة في الصباح الباكر وكان الجو جميلا جدا", options: o)
+        XCTAssertTrue(said.unicodeScalars.contains { (0x064B...0x0652).contains($0.value) }, said)
+        // the pipeline's own Rawi gets Barq as its stand-in
+        let full = ArabicPipeline(textResources: PipelineTests.resources.appendingPathComponent("Text"), models: Self.models)
+        let r = try XCTUnwrap(full.backend(.rawi) as? RawiDiacritizer)
+        r.notAnswering = true
+        defer { r.notAnswering = false }
+        let out = r.diacritize("ذهب الولد إلى المدرسة")
+        XCTAssertNotEqual(out, "ذهب الولد إلى المدرسة", "Barq vowels it")
+        for _ in 0..<5 { _ = r.diacritize("كتب الولد") }
+        XCTAssertEqual(full.takeNotice(), .rawiStandIn)
+        XCTAssertNil(full.takeNotice())
+        XCTAssertEqual(DiacritizerNotice.rawiStandIn.logLine, "diacritizer: Rawi is not answering; Barq diacritizes instead")
+    }
+}

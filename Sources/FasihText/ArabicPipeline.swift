@@ -61,6 +61,7 @@ public final class ArabicPipeline: @unchecked Sendable {
     private var rawi: RawiDiacritizer??
     private var barq: BarqDiacritizer??
     private var rawiBarq: RawiDiacritizer??
+    private var notices: [DiacritizerNotice] = []
     private var userStamp: AnyHashable?
     private let dataLock = NSLock()
     private var fixedStorage: [String: FixedWord]?
@@ -93,18 +94,25 @@ public final class ArabicPipeline: @unchecked Sendable {
     }
 
     /// The diacritizer for a choice, loaded on first use; Barq, and Rawi + Barq, fall back to
-    /// Rawi if they cannot load (`set_diacritizer`), and nil means none can (speech goes on
-    /// without).
+    /// Rawi if they cannot load (`set_diacritizer`; 2.22: noted, `takeNotice`), and nil means none can (speech goes on
+    /// without). 2.22: when Rawi does not answer, Barq diacritizes in its place (`RawiDiacritizer.standIn`); when it
+    /// cannot load at all, Barq is used for it.
     public func backend(_ kind: DiacritizerKind) -> DiacritizerBackend? {
         backendLock.lock()
         defer { backendLock.unlock() }
         if kind == .barq || kind == .rawiBarq {
-            if barq == nil { barq = .some(BarqDiacritizer(modelURL: models.appendingPathComponent("barq.tash"))) }
+            if barq == nil {
+                barq = .some(BarqDiacritizer(modelURL: models.appendingPathComponent("barq.tash")))
+                if case .some(nil) = barq { noteLocked(.barqUnavailable) }
+            }
             if kind == .barq, case .some(.some(let b)) = barq { return b }
         }
         if rawi == nil {
-            rawi = .some(RawiDiacritizer(modelURL: models.appendingPathComponent("rawi_fasih.bin"),
-                                         vocabURL: models.appendingPathComponent("rawi_vocab.json")))
+            let r = RawiDiacritizer(modelURL: models.appendingPathComponent("rawi_fasih.bin"),
+                                    vocabURL: models.appendingPathComponent("rawi_vocab.json"))
+            r?.fallback = { [weak self] in self?.barqLoaded() }
+            r?.onLastingFailure = { [weak self] in self?.note(.rawiStandIn) }
+            rawi = .some(r)
         }
         if kind == .rawiBarq {
             // `_load("rawi_barq")`: Rawi, with Barq as its partner; the same Rawi model as the
@@ -119,7 +127,44 @@ public final class ArabicPipeline: @unchecked Sendable {
             if case .some(.some(let h)) = rawiBarq { return h }
         }
         if case .some(.some(let r)) = rawi { return r }
+        // Rawi could not load: Barq diacritizes for it rather than nothing (it did not answer, as 2.22 puts it)
+        if let b = barqLoadedLocked() {
+            noteLocked(.rawiStandIn)
+            return b
+        }
         return nil
+    }
+
+    /// Barq, loaded if it was not (for Rawi's stand-in).
+    func barqLoaded() -> DiacritizerBackend? {
+        backendLock.lock()
+        defer { backendLock.unlock() }
+        return barqLoadedLocked()
+    }
+
+    private func barqLoadedLocked() -> DiacritizerBackend? {
+        if barq == nil { barq = .some(BarqDiacritizer(modelURL: models.appendingPathComponent("barq.tash"))) }
+        if case .some(.some(let b)) = barq { return b }
+        return nil
+    }
+
+    /// `ar_tashkeel.note` (2.22): a change of diacritizer the user did not choose, kept until it is taken.
+    func note(_ what: DiacritizerNotice) {
+        backendLock.lock()
+        noteLocked(what)
+        backendLock.unlock()
+    }
+
+    private func noteLocked(_ what: DiacritizerNotice) {
+        if !notices.contains(what) { notices.append(what) }
+    }
+
+    /// `take_notice` (2.22): the change of diacritizer to report once (the add-on says it before the next Arabic
+    /// speech; the app writes it to its log), or nil.
+    public func takeNotice() -> DiacritizerNotice? {
+        backendLock.lock()
+        defer { backendLock.unlock() }
+        return notices.isEmpty ? nil : notices.removeFirst()
     }
 
     /// `preload`: loads the diacritizer so the first utterance is not slow (and the pause
