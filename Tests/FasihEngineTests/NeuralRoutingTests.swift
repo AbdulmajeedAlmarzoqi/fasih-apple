@@ -112,6 +112,25 @@ final class NeuralRoutingTests: XCTestCase {
         XCTAssertGreaterThan(spoken.sink.samples.count, 2 * fake.samplesPerCall)
     }
 
+    /// A long text, piece by piece (`_sentences`; 2.21: each next piece prepared while the one before it is spoken):
+    /// every piece is the pipeline's own text for it, in order.
+    func testSentencesPreparedAhead() throws {
+        let fake = FakeNeural()
+        let sentences = ["ذهب الطالب إلى المدرسة في الصباح.", "قرأ المعلم قصة قصيرة على الطلاب.", "هل فهمتم القصة؟",
+                         "ثم عاد الجميع إلى بيوتهم.", "وكان الجو جميلا."]
+        let text = sentences.joined(separator: " ")
+        _ = speak(SpeechSequence(text: text), primary: "neural:fake:1", neural: fake)
+        var o = SpeakOptions().pipeline
+        o.loneAlifTanween = false
+        o.longRunBreaks = false
+        let pieces = Segmentation.sentences(text)
+        XCTAssertGreaterThan(pieces.count, 2)
+        let expected = pieces.map {
+            Self.engine.pipeline.process($0, diacritize: true, options: o, isCancelled: nil).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        XCTAssertEqual(fake.calls.map(\.text), expected)
+    }
+
     /// The text is the pipeline's own: what `ArabicPipeline.process` gives for it, without the engine's tidying or the
     /// spoken wasl alif the RHVoice voices get.
     func testTheNeuralVoiceGetsThePipelineText() throws {

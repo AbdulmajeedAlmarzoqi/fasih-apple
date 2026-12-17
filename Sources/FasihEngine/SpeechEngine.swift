@@ -132,6 +132,9 @@ public final class SpeechEngine: @unchecked Sendable {
     private var neuralFailureReported: Set<String> = []
     /// Problems for the log, never with user text in them (FasihKit's host writes them to its diagnostics).
     public var report: ((String) -> Void)?
+    /// `_prepare_lock` (2.21): one sentence is prepared at a time, also when one of a stopped utterance is still
+    /// finishing ahead.
+    private let prepareLock = NSLock()
     /// The ids of the neural voices: upstream's "neural:<model>:<speaker>".
     public static let neuralPrefix = "neural:"
 
@@ -644,11 +647,18 @@ public final class SpeechEngine: @unchecked Sendable {
                 continue
             case .text(let text) where !charMode && (text.pyLen > 300 || Segmentation.sentences(text).count > 1):
                 // a long text is prepared and spoken sentence by sentence: speech starts after
-                // the first one, and a cancel stops the work at the next sentence
-                for piece in Segmentation.sentences(text) where !ArabicPipeline.isInvisibleOnly(piece) {
+                // the first one, and a cancel stops the work at the next sentence. 2.21: the next sentence is
+                // diacritized while this one is spoken, so the voice goes on to it without waiting for its harakat
+                let pieces = Segmentation.sentences(text).filter { !ArabicPipeline.isInvisibleOnly($0) }
+                var ahead: PreparedAhead?
+                for (n, piece) in pieces.enumerated() {
                     if cancel.isCancelled { return }
-                    let new = pipeline.process(piece, diacritize: true, options: pipelineOptions(),
-                                               isCancelled: { cancel.isCancelled })
+                    let o = pipelineOptions()
+                    let new = ahead?.result() ?? prepare(piece, options: o, cancel: cancel)
+                    ahead = nil
+                    if n + 1 < pieces.count && !cancel.isCancelled {
+                        ahead = PreparedAhead(pieces[n + 1]) { [self] next in self.prepare(next, options: o, cancel: cancel) }
+                    }
                     emitRuns(new)
                     if cancel.isCancelled { return }
                     flush(sentence: false)   // the full stop that ends it is our pause to make
@@ -707,7 +717,7 @@ public final class SpeechEngine: @unchecked Sendable {
                 continue
             case .text(let text):
                 // 2.2: a stop reaches the diacritizer for short text too, not only for long text
-                let new = pipeline.process(text, diacritize: true, options: pipelineOptions(), isCancelled: { cancel.isCancelled })
+                let new = prepare(text, options: pipelineOptions(), cancel: cancel)
                 if cancel.isCancelled { return }
                 emitRuns(Self.keepingEdges(of: text, new))
                 continue
@@ -735,6 +745,13 @@ public final class SpeechEngine: @unchecked Sendable {
         if let v = curVoice, hasText(curItems) || curItems.contains(where: { !$0.isText }) {
             say(v, curItems, final: true)
         }
+    }
+
+    /// `_prepare_piece`: a sentence through the text pipeline, one at a time (`prepareLock`).
+    func prepare(_ text: String, options: ArabicPipeline.Options, cancel: CancelToken) -> String {
+        prepareLock.lock()
+        defer { prepareLock.unlock() }
+        return pipeline.process(text, diacritize: true, options: options, isCancelled: { cancel.isCancelled })
     }
 
     // MARK: - numbers
@@ -1250,6 +1267,25 @@ final class MessageContext {
         return player.reachWord(String(decoding: message[position..<position + length], as: UTF8.self))
     }
     func done() { player.done() }
+}
+
+/// `_prepare_ahead` (2.21): a sentence prepared on a thread of its own while the one before it is spoken. `result()`
+/// waits for it; a stopped utterance leaves it to finish on its own.
+final class PreparedAhead: @unchecked Sendable {
+    private let done = DispatchSemaphore(value: 0)
+    private var value: String?
+
+    init(_ text: String, _ work: @escaping @Sendable (String) -> String) {
+        DispatchQueue.global(qos: .userInteractive).async { [self] in
+            value = work(text)
+            done.signal()
+        }
+    }
+
+    func result() -> String? {
+        done.wait()
+        return value
+    }
 }
 
 /// Linear resampler for voices whose rate is not 24 kHz (some catalogue voices are 16 kHz).
