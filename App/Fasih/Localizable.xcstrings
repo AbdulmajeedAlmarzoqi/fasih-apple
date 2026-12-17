@@ -177,6 +177,16 @@
         }
       }
     },
+    "%@× Speed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السرعة %@×"
+          }
+        }
+      }
+    },
     "%lld Fasih voices are ready to use.": {
       "localizations": {
         "ar": {
@@ -1780,6 +1790,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعذّر فتح “%@”"
+          }
+        }
+      }
+    },
+    "Couldn’t Open Audio File": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر فتح الملف الصوتي"
+          }
+        }
+      }
+    },
+    "Couldn’t play the audio file.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تشغيل الملف الصوتي."
           }
         }
       }
@@ -3967,6 +3997,16 @@
         }
       }
     },
+    "Normal Speed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السرعة العادية"
+          }
+        }
+      }
+    },
     "No internet connection.": {
       "localizations": {
         "ar": {
@@ -4297,6 +4337,16 @@
         }
       }
     },
+    "Pause": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف مؤقت"
+          }
+        }
+      }
+    },
     "Pauses": {
       "localizations": {
         "ar": {
@@ -4347,6 +4397,16 @@
         }
       }
     },
+    "Playback Speed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرعة التشغيل"
+          }
+        }
+      }
+    },
     "Playing": {
       "localizations": {
         "ar": {
@@ -4373,6 +4433,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "شعر"
+          }
+        }
+      }
+    },
+    "Position": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الموضع"
           }
         }
       }
@@ -5491,6 +5561,26 @@
         }
       }
     },
+    "Skip Back %lld Seconds": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رجوع %lld ثانية"
+          }
+        }
+      }
+    },
+    "Skip Forward %lld Seconds": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تقديم %lld ثانية"
+          }
+        }
+      }
+    },
     "Skipped, No Recording: %lld lines": {
       "localizations": {
         "ar": {
@@ -6246,6 +6336,16 @@
         }
       }
     },
+    "The file is damaged or can’t be played.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملف تالف أو لا يمكن تشغيله."
+          }
+        }
+      }
+    },
     "The file is damaged or isn’t in the format its name suggests.": {
       "localizations": {
         "ar": {
@@ -6262,6 +6362,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الملف تالف. حاول تنزيله مرة أخرى."
+          }
+        }
+      }
+    },
+    "The file is no longer available.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يعد الملف متوفرًا."
           }
         }
       }
