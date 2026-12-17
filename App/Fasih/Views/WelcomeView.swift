@@ -97,14 +97,18 @@ struct FeatureRow: View {
     let title: LocalizedStringKey
     let detail: Text
     @ScaledMetric(relativeTo: .title) private var iconWidth: CGFloat = 44
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
+        // at the accessibility text sizes the symbol goes above the text, which keeps the width
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                                  : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        layout {
             Image(systemName: symbol)
                 .font(.title)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(.tint)
-                .frame(width: iconWidth)
+                .frame(width: typeSize.isAccessibilitySize ? nil : iconWidth)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.headline)
