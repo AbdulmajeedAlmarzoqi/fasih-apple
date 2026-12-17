@@ -225,12 +225,17 @@ struct DiacritizeView: View {
 
     private func open(_ result: Result<URL, Error>) {
         guard case .success(let url) = result else { return }
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        do {
-            model.input = try DiacritizeModel.readText(from: url)
-        } catch {
-            readError = error.localizedDescription
+        // read off the main thread: a long book or a large Word file must not freeze the screen
+        Task {
+            let read = await Task.detached(priority: .userInitiated) { () -> Result<String, Error> in
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                return Result { try DiacritizeModel.readText(from: url) }
+            }.value
+            switch read {
+            case .success(let text): model.input = text
+            case .failure(let error): readError = error.localizedDescription
+            }
         }
     }
 

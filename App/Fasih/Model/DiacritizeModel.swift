@@ -140,7 +140,7 @@ final class DiacritizeModel {
 
     /// `_read_text_file`: a .txt (UTF-8, UTF-16 or Windows Arabic), as written, or a .docx file, read as Convert to
     /// Audio reads it (`DocumentText`: field codes and deleted text left out).
-    static func readText(from url: URL) throws -> String {
+    nonisolated static func readText(from url: URL) throws -> String {
         if url.pathExtension.lowercased() == "docx" {
             do {
                 return try DocumentText.read(url)
