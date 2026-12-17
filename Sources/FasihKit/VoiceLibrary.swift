@@ -160,10 +160,19 @@ public final class VoiceLibrary: @unchecked Sendable {
     }
     public struct PackList: Codable, Sendable { public var version: Int; public var voices: [VoicePack] }
 
-    private lazy var catalog: Catalog? = {
-        guard let d = try? Data(contentsOf: paths.data.appendingPathComponent("catalog.json")) else { return nil }
-        return try? JSONDecoder().decode(Catalog.self, from: d)
-    }()
+    /// The bundled catalog, read once (under its own lock: the speech extension's threads read it at the same time
+    /// right after it starts, and Swift's `lazy` is not safe for that).
+    private var catalog: Catalog? {
+        catalogLock.lock()
+        defer { catalogLock.unlock() }
+        if let c = catalogRead { return c }
+        let d = try? Data(contentsOf: paths.data.appendingPathComponent("catalog.json"))
+        let c = d.flatMap { try? JSONDecoder().decode(Catalog.self, from: $0) }
+        catalogRead = .some(c)
+        return c
+    }
+    private let catalogLock = NSLock()
+    private var catalogRead: Catalog??
 
     /// The voice packs as bundled (used when the network is not available).
     public var bundledPackList: PackList { catalog?.packs ?? PackList(version: 1, voices: []) }

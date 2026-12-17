@@ -32,7 +32,25 @@ public final class FasihPaths: @unchecked Sendable {
     public static var overrideSupport: URL?
 
     /// The folder holding FasihData, Models and Text.
-    public lazy var resources: URL = {
+    public var resources: URL { once(\._resources, makeResources) }
+
+    // Computed once, under a lock: Swift's `lazy` is not safe when two threads read it first at the same time, as
+    // the speech extension's threads do right after it starts. The makers never read one another.
+    private let onceLock = NSLock()
+    private var _resources: URL?
+    private var _hasAppGroup: Bool?
+    private var _supportDirectory: URL?
+
+    private func once<T>(_ slot: ReferenceWritableKeyPath<FasihPaths, T?>, _ make: () -> T) -> T {
+        onceLock.lock()
+        defer { onceLock.unlock() }
+        if let v = self[keyPath: slot] { return v }
+        let v = make()
+        self[keyPath: slot] = v
+        return v
+    }
+
+    private func makeResources() -> URL {
         if let o = Self.overrideBundleData { return o }
         let main = Bundle.main
         if main.bundleURL.pathExtension == "appex", let r = main.resourceURL { return r }
@@ -42,18 +60,21 @@ public final class FasihPaths: @unchecked Sendable {
             return r
         }
         return main.resourceURL ?? main.bundleURL
-    }()
+    }
 
     public var data: URL { resources.appendingPathComponent("FasihData") }
     public var models: URL { resources.appendingPathComponent("Models") }
     public var text: URL { resources.appendingPathComponent("Text") }
 
     /// Whether the App Group is available (it is not when an app is re-signed without it).
-    public private(set) lazy var hasAppGroup: Bool =
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup) != nil
+    public var hasAppGroup: Bool {
+        once(\._hasAppGroup) { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup) != nil }
+    }
 
     /// `<group>/Library/Application Support/Fasih`.
-    public lazy var supportDirectory: URL = {
+    public var supportDirectory: URL { once(\._supportDirectory, makeSupportDirectory) }
+
+    private func makeSupportDirectory() -> URL {
         let fm = FileManager.default
         let base: URL
         if let o = Self.overrideSupport {
@@ -66,7 +87,7 @@ public final class FasihPaths: @unchecked Sendable {
         }
         if !Self.isExtension { createUnprotectedDirectory(base) }
         return base
-    }()
+    }
 
     /// Voices written for non-default quality settings: one folder per voice.
     public var builtVoices: URL { sub("Voices") }
