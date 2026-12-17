@@ -96,7 +96,11 @@ try speaker.speak(diacritizedArabic, speaker: info.speaker, rate: 50, pitch: 50,
 ## Where it is connected
 
 - `FasihEngine`: `NeuralVoiceProvider` (NeuralVoices.swift) and `SpeechEngine.speakNeural`, the routing above;
-  `NeuralProsodyRequest` maps the engine's prosody to the 0...100 scale. Other voices are untouched.
+  `NeuralProsodyRequest` maps the engine's prosody to the 0...100 scale. Other voices are untouched. Fasih 2.21 and
+  2.22: a voice is started (`NeuralVoiceProvider.start`) before a word is given to it; an English one that cannot start
+  has its text read by Fasih's own English voice and is tried again a minute later, and a main voice that cannot start
+  is replaced by an installed Arabic voice (Aseel first), each reported once (`SpeechEngine.report`). Louder than the
+  middle, a voice follows the RHVoice voices' volume curve (`NeuralProsody.volumeGain`, upstream PR #11).
 - `FasihKit`: `NeuralHost`, the provider of the app and of the speech extension (one model per language open, the
   vocoder setting `FasihSettings.neuralVocoder`, the placement in the iOS extension); `SynthesisHost` gives it to its
   engine; `SystemVoices` offers the voices to the system ("Mixer 1 Neural (Fasih)").
