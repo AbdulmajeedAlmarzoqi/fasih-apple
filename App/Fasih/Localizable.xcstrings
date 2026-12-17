@@ -1164,6 +1164,26 @@
         }
       }
     },
+    "Between Paragraphs": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بين الفقرات"
+          }
+        }
+      }
+    },
+    "Between Sentences": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بين الجمل"
+          }
+        }
+      }
+    },
     "Breathiness": {
       "localizations": {
         "ar": {
@@ -1194,22 +1214,22 @@
         }
       }
     },
-    "By Olga Yakovleva and contributors, with the English voice Bdl (CMU ARCTIC). LGPL. The WORLD vocoder is by Masanori Morise. BSD.": {
+    "By Olga Yakovleva and contributors, with the English voice Bdl (CMU ARCTIC). LGPL. The WORLD vocoder is by Masanori Morise, and the HTS speech parameter generation by the HTS Working Group. BSD.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "من تطوير Olga Yakovleva والمساهمين، ويتضمن الصوت الإنجليزي Bdl (من CMU ARCTIC). الترخيص: LGPL. ومُرمِّز WORLD الصوتي من تطوير Masanori Morise، بترخيص BSD."
+            "value": "من تطوير Olga Yakovleva والمساهمين، ويتضمن الصوت الإنجليزي Bdl (من CMU ARCTIC). الترخيص: LGPL. ومُرمِّز WORLD الصوتي من تطوير Masanori Morise، وتوليد معاملات الكلام HTS من مجموعة عمل HTS، بترخيص BSD."
           }
         }
       }
     },
-    "By Riad Assoum: reading of Arabic numbers, dates and currencies, and keeping the diacritics you type.": {
+    "By Riad Assoum: reading of Arabic numbers, dates and currencies, and keeping the diacritics you type. With num2words (LGPL-2.1 or later) and hijridate (MIT).": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "من تطوير رياض أَسُّوم (Riad Assoum): قراءة الأعداد والتواريخ والعملات العربية، والحفاظ على علامات التشكيل التي تكتبها."
+            "value": "من تطوير رياض أَسُّوم (Riad Assoum): قراءة الأعداد والتواريخ والعملات العربية، والحفاظ على علامات التشكيل التي تكتبها. ويستخدم num2words ‏(LGPL-2.1 أو أحدث) وhijridate ‏(MIT)."
           }
         }
       }
@@ -4277,6 +4297,16 @@
         }
       }
     },
+    "Pauses": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوقفات"
+          }
+        }
+      }
+    },
     "Personal Use Only": {
       "localizations": {
         "ar": {
@@ -7078,6 +7108,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "الصوت"
+          }
+        }
+      }
+    },
+    "Voice Default": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حسب الصوت"
+          }
+        }
+      }
+    },
+    "Voice Default keeps the pauses the voice makes when it speaks.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُبقي «حسب الصوت» على الوقفات التي يقفها الصوت أثناء الكلام."
           }
         }
       }
