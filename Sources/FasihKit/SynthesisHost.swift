@@ -1,9 +1,6 @@
 import FasihEngine
 import FasihText
 import Foundation
-import os
-
-let log = Logger(subsystem: "com.abdulmajeedalmarzoqi.fasih", category: "speech")
 
 /// The engine as one process uses it (the speech extension, or the app for its own speech).
 /// It is created on first use and created again when voices or quality settings change;
@@ -54,7 +51,8 @@ public final class SynthesisHost: @unchecked Sendable {
         let e = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: paths, pipeline: pipeline)
         // 2.2: the neural voices, spoken where their ids are chosen
         e?.neuralVoices = NeuralHost.shared
-        log.notice("engine created in \(Int(Date().timeIntervalSince(started) * 1000)) ms with \(e?.voices.count ?? 0) voices, footprint \(ProcessMemory.footprintMB) MB")
+        Diagnostics.always(.engine, "engine created in \(Int(Date().timeIntervalSince(started) * 1000)) ms with \(e?.voices.count ?? 0) voices, "
+            + "footprint \(ProcessMemory.footprintMB) MB")
         stateLock.lock()
         engine = e
         generation = gen
@@ -71,9 +69,9 @@ public final class SynthesisHost: @unchecked Sendable {
                 + "|" + settings.pipelineOptions.diacritizer.rawValue + "|" + (settings.neuralVocoder ?? "")
             if self.preloaded == key { return }
             let pipeline = self.textPipeline()
-            log.notice("preload: text pipeline, footprint \(ProcessMemory.footprintMB) MB")
+            Diagnostics.always(.engine, "preload: text pipeline, footprint \(ProcessMemory.footprintMB) MB")
             pipeline.preload(options: settings.pipelineOptions)
-            log.notice("preload: \(settings.pipelineOptions.diacritizer.rawValue) warmed, footprint \(ProcessMemory.footprintMB) MB")
+            Diagnostics.always(.engine, "preload: \(settings.pipelineOptions.diacritizer.rawValue) warmed, footprint \(ProcessMemory.footprintMB) MB")
             guard let engine = self.currentEngine(settings: settings) else { return }
             let primary = Self.resolve(voice ?? settings.voice, in: engine)
             let secondary = engine.secondaryVoice(settings.speakOptions(forSystem: true))
@@ -88,7 +86,8 @@ public final class SynthesisHost: @unchecked Sendable {
             NeuralHost.shared.keep(only: names)
             engine.warm(names)
             self.preloaded = key   // only once everything loaded: a preload that failed is tried again
-            log.notice("preload: voices warmed, footprint \(ProcessMemory.footprintMB) MB")
+            Diagnostics.always(.engine, "preload: \(names.map { Diagnostics.voice($0) }.joined(separator: ", ")) warmed, "
+                + "footprint \(ProcessMemory.footprintMB) MB")
         }
     }
 
@@ -108,13 +107,13 @@ public final class SynthesisHost: @unchecked Sendable {
             let started = DispatchTime.now().uptimeNanoseconds
             let diagnostics = Diagnostics.isOn
             guard !token.isCancelled else {
-                Diagnostics.log(if: diagnostics, "\(label): cancelled before the engine started, after \((started - asked) / 1_000_000) ms in the queue")
+                Diagnostics.log(if: diagnostics, .speech, "\(label): cancelled before the engine started, after \((started - asked) / 1_000_000) ms in the queue")
                 completion(false)
                 return
             }
             let settings = SettingsStore.shared.current
             guard let engine = self.currentEngine(settings: settings) else {
-                Diagnostics.error("\(label): the engine could not be created (\(ProcessMemory.summary))")
+                Diagnostics.error(.engine, "\(label): the engine could not be created (\(ProcessMemory.summary))")
                 completion(false)
                 return
             }
@@ -132,10 +131,12 @@ public final class SynthesisHost: @unchecked Sendable {
             engine.speak(sequence, primary: primary, options: options, sink: sink, cancel: token)
             if diagnostics {
                 let done = DispatchTime.now().uptimeNanoseconds
-                Diagnostics.log(if: true, "\(label): engine \(token.isCancelled ? "cancelled" : "done") with \(primary) "
-                    + "(Arabic \(options.arabicVoice ?? "-"), secondary \(options.secondaryVoice ?? "automatic")): "
+                Diagnostics.log(if: true, .speech, "\(label): engine \(token.isCancelled ? "cancelled" : "done") with \(Diagnostics.voice(primary)) "
+                    + "(Arabic \(Diagnostics.voice(options.arabicVoice)), secondary \(options.secondaryVoice.map { Diagnostics.voice($0) } ?? "automatic")): "
                     + "\((started - asked) / 1_000_000) ms in the queue, \((ready - started) / 1_000_000) ms to get ready, "
-                    + "\((done - ready) / 1_000_000) ms to speak; \(ProcessMemory.summary)")
+                    + "\((done - ready) / 1_000_000) ms to speak; \(ProcessMemory.summary)"
+                    // the extension's requests are described when they arrive; the app's own here
+                    + (sink is AudioQueue ? "" : "; \(Diagnostics.shape(of: sequence))"))
             }
             completion(!token.isCancelled)
         }
@@ -154,7 +155,7 @@ public final class SynthesisHost: @unchecked Sendable {
             self.stateLock.unlock()
             self.preloaded = nil
             NeuralHost.shared.close()
-            if had { Diagnostics.always("engine released (\(reason)): \(ProcessMemory.summary)") }
+            if had { Diagnostics.always(.engine, "engine released (\(reason)): \(ProcessMemory.summary)") }
         }
     }
 

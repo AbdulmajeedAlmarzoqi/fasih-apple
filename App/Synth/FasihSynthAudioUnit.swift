@@ -9,7 +9,6 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
     private var outputBus: AUAudioUnitBus!
     private var busses: AUAudioUnitBusArray!
-    private let log = Logger(subsystem: "com.abdulmajeedalmarzoqi.fasih", category: "synth")
 
     /// The request being spoken: its audio queue, and the request for reporting bookmarks.
     private struct Current {
@@ -25,18 +24,19 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
         outputBus = try AUAudioUnitBus(format: format)
         busses = AUAudioUnitBusArray(audioUnit: self, busType: .output, busses: [outputBus])
         _ = Self.processStarted
-        Diagnostics.log("audio unit created; \(ProcessMemory.summary)")
+        Diagnostics.log(.speech, "audio unit created; \(ProcessMemory.summary)")
         // Load the text pipeline, the engine and the voice about to speak now, so the first
         // utterance is not delayed.
         SynthesisHost.shared.preload(voice: UserDefaults.standard.string(forKey: "lastVoice"))
     }
 
-    /// Once per process (the system makes several audio units at once in it), always (no user
-    /// text): how often the system starts the extension again, after ending it for its memory,
-    /// says as much as a jetsam report.
+    /// Once per process (the system makes several audio units at once in it), always: how often
+    /// the system starts the extension again, after ending it for its memory, says as much as a
+    /// jetsam report.
     private static let processStarted: Void = {
-        Diagnostics.always("speech extension started: \(Diagnostics.versions); \(ProcessMemory.summary)")
-        Diagnostics.log("settings: \(Diagnostics.settingsSummary(SettingsStore.shared.current))")
+        Diagnostics.always(.system, "speech extension started: \(Diagnostics.versions); \(ProcessMemory.summary)")
+        Diagnostics.log(.system, "settings: \(Diagnostics.settingsSummary(SettingsStore.shared.current))")
+        Diagnostics.log(.voices, "voices: \(Diagnostics.voicesSummary())")
         Diagnostics.watchMemoryPressure { event in
             if event.contains(.critical) { SynthesisHost.shared.releaseEngine(reason: "critical memory pressure") }
         }
@@ -54,7 +54,7 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
     public override var speechVoices: [AVSpeechSynthesisProviderVoice] {
         get {
             let voices = SystemVoices.providerVoices()
-            log.notice("speechVoices -> \(voices.count)")
+            Diagnostics.always(.system, "the system asked for the voices: \(voices.count)")
             return voices
         }
         set {}
@@ -73,10 +73,10 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
         // the voice the system chose: one of Fasih's Arabic voices, or one of another language
         // (Bdl, Elise, a catalogue voice) chosen for its language in VoiceOver's rotor
         let name = SystemVoices.engineVoice(forIdentifier: request.voice.identifier) ?? SettingsStore.shared.current.voice
-        Diagnostics.log(if: queue.diagnostics, "request #\(nextID): voice \(request.voice.name) (\(request.voice.identifier)) -> \(name), "
-            + "rate \(String(format: "%.2f", sequence.rate)), pitch \(String(format: "%.2f", sequence.pitch)), "
-            + "volume \(String(format: "%.2f", sequence.volume)), language \(sequence.language ?? "-"), offline \(isRenderingOffline), "
-            + "max frames \(maximumFramesToRender); \(ProcessMemory.summary); SSML: \(Diagnostics.clip(request.ssmlRepresentation))")
+        // what was asked for, never what it says: the voice, the request's shape, the unit's set-up, memory
+        Diagnostics.log(if: queue.diagnostics, .speech, "request #\(nextID): voice \(Diagnostics.voice(name)) "
+            + "(\(request.voice.identifier)); \(Diagnostics.shape(of: sequence, ssml: request.ssmlRepresentation)); "
+            + "offline \(isRenderingOffline), max frames \(maximumFramesToRender); \(ProcessMemory.summary)")
         SynthesisHost.shared.speak(sequence, voice: name, forSystem: true, sink: queue) { _ in queue.finish() }
         if UserDefaults.standard.string(forKey: "lastVoice") != name {
             UserDefaults.standard.set(name, forKey: "lastVoice")
@@ -89,8 +89,8 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
             c = Current()
             return q
         }
-        if let q = cancelled, q.diagnostics, let summary = q.takeSummary("cancelled") {
-            Diagnostics.log(if: true, summary)
+        if let q = cancelled, q.diagnostics, q.claimSummary(), let summary = q.takeSummary("cancelled") {
+            Diagnostics.log(if: true, .speech, summary)
         }
         SynthesisHost.shared.cancel()
     }
@@ -135,8 +135,12 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
                 }
                 if queue.diagnostics {
                     queue.noteRender(asked: frames, given: n, waited: DispatchTime.now().uptimeNanoseconds - renderStart)
-                    if complete, let summary = queue.takeSummary(queue.isFinished ? "finished" : "replaced") {
-                        Diagnostics.log(if: true, summary)
+                    // the summary is made and written off this thread, once per request
+                    if complete, queue.claimSummary() {
+                        let how = queue.isFinished ? "finished" : "replaced"
+                        DispatchQueue.global(qos: .utility).async {
+                            if let summary = queue.takeSummary(how) { Diagnostics.log(if: true, .speech, summary) }
+                        }
                     }
                 }
                 // markers are known before their audio: report them with their position (the

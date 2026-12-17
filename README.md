@@ -94,11 +94,13 @@ swift test -c release --filter StressTests   # long texts and numbers, fast navi
 FASIH_CONVERT_BENCHMARK=1 swift test -c release --filter ConversionBenchmark   # speech per second, memory
 ```
 
-On a device, Settings > Diagnostics > Detailed Diagnostics makes the app and its speech extension
-write what they do (each request, its timing, memory, the system's memory warnings) to the
-device's log. `Tools/diagnostics/pull.sh [minutes]` pulls that log and the crash and memory
-(jetsam) reports that name Fasih from a connected iPhone or iPad, with no administrator rights
-(it needs libimobiledevice).
+On a device, Settings > Diagnostics > Record Diagnostics makes the app and its speech extension
+record what they do (each request's shape and timing, memory, engine events, downloads, errors;
+never the text read, file names or the names of the user's own voices: `Diagnostics`) in a file
+on the device, which the user can view, share and delete there, and in the device's log.
+`Tools/diagnostics/pull.sh [minutes]` pulls that log and the crash and memory (jetsam) reports
+that name Fasih from a connected iPhone or iPad, with no administrator rights (it needs
+libimobiledevice).
 
 The golden files in `Tests/Golden` come from Fasih's original Python, run outside NVDA by
 `Tools/reference/build_reference.sh` and `Tools/golden/make_goldens.sh`.

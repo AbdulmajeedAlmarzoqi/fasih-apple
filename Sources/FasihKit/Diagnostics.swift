@@ -1,65 +1,137 @@
+import FasihEngine
+import FasihNeural
 import Foundation
 import os
 
-/// Detailed diagnostics (Settings > Diagnostics): what the app and the speech extension do, written
-/// to the device's unified log so it can be pulled from the device afterwards
-/// (`Tools/diagnostics/pull.sh`) without the user doing anything more.
+/// Diagnostics (Settings > Diagnostics): what the app and the speech extension do, kept to find a problem precisely
+/// without revealing who the user is or what Fasih read.
 ///
-/// Messages are written at the notice level, the lowest the system keeps on disk ("Notice:
-/// persisted to disk, up to a storage limit"; debug and info messages stay in memory and are
-/// gone by the time the log is collected). Their text is public only while detailed diagnostics
-/// are on, since it may hold what VoiceOver read: the user turned them on for that, and they turn
-/// themselves off after a week (`FasihSettings.diagnosticsDuration`).
+/// While diagnostics are on, each event goes to a file on the device (`DiagnosticsFile`, which the user can view,
+/// share and delete in Settings) and to the device's unified log (`Tools/diagnostics/pull.sh`), at the notice level,
+/// the lowest the system keeps on disk. Events that are rare (the extension starting, memory warnings, the engine
+/// failing to load, errors) always go to the unified log.
 ///
-/// Events that are rare and need no text (memory warnings, the engine failing to load) are always
-/// logged, through `always`.
+/// Every message passes through `redact` first, and the callers log the shape of things instead of their content:
+///
+/// - Never logged: text that is read, diacritized or converted, SSML, dictionary entries, document and file names,
+///   paths outside Fasih's own folders, the names of voices the user trained or installed from a file ("user voice 1"
+///   instead), Apple Account or iCloud identifiers, the device's name, any persistent identifier, network addresses.
+/// - Logged: versions, the device model ("iPhone16,2"), the app's language, the process, memory, timings,
+///   cancellations, errors (their domain and code), built-in and store voice identifiers, the settings, engine events,
+///   downloads (the item, its size, how it ended), and a request's shape: its length, its share of Arabic, Latin,
+///   digits and other characters, its SSML elements, marks and languages, spelling, rate, pitch and volume.
 public enum Diagnostics {
     public static let subsystem = "com.abdulmajeedalmarzoqi.fasih"
-    static let logger = Logger(subsystem: subsystem, category: "diagnostics")
 
-    /// Whether detailed diagnostics are on (read from the shared settings, which are re-read only
-    /// when their file changed). Not for the render thread: read it once per request.
+    /// What an event is about: the unified log's category and the file's.
+    public enum Category: String, Sendable, CaseIterable {
+        case general, app, speech, engine, voices, downloads, memory, system, convert, sync
+    }
+
+    private static let loggers: [Category: Logger] = Dictionary(uniqueKeysWithValues: Category.allCases.map {
+        ($0, Logger(subsystem: subsystem, category: $0.rawValue))
+    })
+
+    /// Whether diagnostics are on (read from the shared settings, which are re-read only when their file changed).
+    /// Not for the render thread: read it once per request.
     public static var isOn: Bool { SettingsStore.shared.current.detailedDiagnostics }
 
-    /// A detailed message, written only while detailed diagnostics are on.
+    // MARK: - logging
+
+    /// An event, kept only while diagnostics are on.
     public static func log(_ message: @autoclosure () -> String) {
         guard isOn else { return }
-        let text = message()
-        logger.notice("\(text, privacy: .public)")
+        write(.general, message(), level: .default, toFile: true)
     }
 
-    /// The same, when the caller already knows whether diagnostics are on (the render thread).
+    public static func log(_ category: Category, _ message: @autoclosure () -> String) {
+        guard isOn else { return }
+        write(category, message(), level: .default, toFile: true)
+    }
+
+    /// The same, when the caller already knows whether diagnostics are on (a request, read once).
     public static func log(if on: Bool, _ message: @autoclosure () -> String) {
         guard on else { return }
-        let text = message()
-        logger.notice("\(text, privacy: .public)")
+        write(.general, message(), level: .default, toFile: true)
     }
 
-    /// An event worth keeping whatever the setting: no user text in it.
-    public static func always(_ message: String) {
-        logger.notice("\(message, privacy: .public)")
+    public static func log(if on: Bool, _ category: Category, _ message: @autoclosure () -> String) {
+        guard on else { return }
+        write(category, message(), level: .default, toFile: true)
+    }
+
+    /// A rare event, in the unified log whatever the setting (and in the file while diagnostics are on).
+    public static func always(_ message: String) { always(.general, message) }
+
+    public static func always(_ category: Category, _ message: String) {
+        write(category, message, level: .default, toFile: isOn)
     }
 
     /// An error, whatever the setting.
-    public static func error(_ message: String) {
-        logger.error("\(message, privacy: .public)")
+    public static func error(_ message: String) { error(.general, message) }
+
+    public static func error(_ category: Category, _ message: String) {
+        write(category, "error: " + message, level: .error, toFile: isOn)
     }
 
-    /// The app's version and build, and the system's, for the first line of a process's log.
+    private static func write(_ category: Category, _ message: String, level: OSLogType, toFile: Bool) {
+        let text = redact(message)
+        loggers[category]?.log(level: level, "\(text, privacy: .public)")
+        if toFile { DiagnosticsFile.shared.append(category: category.rawValue, message: text) }
+    }
+
+    // MARK: - what is said
+
+    /// The app's version and build, the system's, the device model and the process, for the first line of a process.
     public static var versions: String {
-        let info = Bundle.main.infoDictionary ?? [:]
-        let v = info["CFBundleShortVersionString"] as? String ?? "?"
-        let b = info["CFBundleVersion"] as? String ?? "?"
-        let os = ProcessInfo.processInfo.operatingSystemVersionString
-        return "Fasih \(v) (\(b)), \(os), \(Bundle.main.bundleIdentifier ?? "?") pid \(getpid())"
+        "Fasih \(appVersion) (\(appBuild)), \(systemVersion), \(modelIdentifier), "
+            + "\(FasihPaths.isExtension ? "speech extension" : "app") pid \(getpid())"
     }
 
-    /// The settings that change how the engine speaks, in one line.
+    public static var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?" }
+    public static var appBuild: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?" }
+
+    /// "iOS 27.3 (26D62)", "macOS 27.3 (26C62)".
+    public static var systemVersion: String {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        #if os(macOS)
+        let name = "macOS"
+        #else
+        let name = ProcessInfo.processInfo.isiOSAppOnMac ? "iOS app on macOS" : "iOS"
+        #endif
+        // the system's build, as "Version 27.3 (Build 24D60)" gives it (in Simulator, the simulated system's)
+        let text = ProcessInfo.processInfo.operatingSystemVersionString
+        let build = text.range(of: "(?<=Build )[A-Za-z0-9]+", options: .regularExpression).map { " (\(text[$0]))" } ?? ""
+        return "\(name) \(v.majorVersion).\(v.minorVersion)" + (v.patchVersion > 0 ? ".\(v.patchVersion)" : "") + build
+    }
+
+    /// The hardware model, such as "iPhone16,2" or "Mac15,9" (in Simulator, the simulated model): no name, no serial.
+    public static var modelIdentifier: String {
+        if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated + " (Simulator)" }
+        #if os(macOS)
+        return sysctlString("hw.model") ?? "Mac"
+        #else
+        var system = utsname()
+        uname(&system)
+        return withUnsafeBytes(of: system.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        #endif
+    }
+
+    private static func sysctlString(_ name: String) -> String? {
+        var size = 0
+        guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+        var buffer = [CChar](repeating: 0, count: size)
+        guard sysctlbyname(name, &buffer, &size, nil, 0) == 0 else { return nil }
+        return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+
+    /// The settings that change how the engine speaks, in one line (a voice the user made is "user voice N").
     public static func settingsSummary(_ s: FasihSettings) -> String {
-        "voice \(s.voice), secondary \(s.secondaryVoice ?? "automatic"), diacritizer \(s.diacritizer.rawValue), "
+        "voice \(voice(s.voice)), secondary \(s.secondaryVoice.map { voice($0) } ?? "automatic"), diacritizer \(s.diacritizer.rawValue), "
             + "mixed \(s.mixedPriority.rawValue), rate boost \(s.voiceOverRateBoost), pausal \(s.pausalEnding), "
             + "full case \(s.fullCaseEndings), proofreading \(s.proofreading), emojis \(s.readEmojis), trim \(s.trimLeadingSilence), "
-            + "reading switches \(readingSwitches(s)), "
+            + "reading switches \(readingSwitches(s)), app rate \(s.rate) pitch \(s.pitch) volume \(s.volume) boost \(s.rateBoost), "
+            + "vocoder \(s.neuralVocoder ?? "automatic"), "
             + "quality \(s.engineQuality.stamp.split(whereSeparator: \.isNewline).joined(separator: " "))"
     }
 
@@ -71,10 +143,23 @@ public enum Diagnostics {
             .map { $1 ? $0.uppercased() : String($0) }.joined()
     }
 
-    /// Text for the log, cut to a length the log keeps whole.
-    public static func clip(_ s: String, _ limit: Int = 1500) -> String {
-        s.count <= limit ? s : String(s.prefix(limit)) + "… (\(s.count) characters)"
+    /// The voices installed, by kind: built-in and published ones by identifier and version, the user's own as
+    /// "user voice N" with their language, quality and size; the number of dictionary entries.
+    public static func voicesSummary(userVoices mine: UserVoices? = nil) -> String {
+        let library = VoiceLibrary.shared
+        let packs = library.installedPacks
+        let store = packs.filter { !$0.dataUrl.isEmpty }.map { "\($0.id) \($0.version)" }
+        let user = (mine ?? userVoices).entries.map(\.detail)
+        let catalog = library.installedCatalogVoices.map { "\($0.languageID)-\($0.voiceID) \($0.version)" }
+        let neural = NeuralHost.shared.store.installedItems.map(\.id)
+        let languages = LanguagePacks.installed.map { "\($0.id) \($0.version)" }
+        func list(_ a: [String]) -> String { a.isEmpty ? "none" : a.joined(separator: ", ") }
+        return "built-in \(list(library.bundledVoices.map(\.id))); store \(list(store)); user \(list(user)); "
+            + "catalog \(list(catalog)); neural \(list(neural)); languages \(list(languages)); "
+            + "dictionary \(PronunciationDictionary.shared.entries.count) entries"
     }
+
+    // MARK: - memory
 
     private static var pressureSource: DispatchSourceMemoryPressure?
 
@@ -85,7 +170,7 @@ public enum Diagnostics {
         let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .global(qos: .utility))
         source.setEventHandler { [weak source] in
             guard let event = source?.data else { return }
-            always("memory pressure \(event.contains(.critical) ? "critical" : "warning"): \(ProcessMemory.summary)")
+            always(.memory, "memory pressure \(event.contains(.critical) ? "critical" : "warning"): \(ProcessMemory.summary)")
             onPressure?(event)
         }
         source.resume()

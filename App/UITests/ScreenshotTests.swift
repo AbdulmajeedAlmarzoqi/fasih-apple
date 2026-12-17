@@ -33,7 +33,7 @@ final class ScreenshotTests: XCTestCase {
     func shoot(language: String) {
         self.language = language
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US"]
+        app.launchArguments += ["-FasihSkipLaunchSheets", "YES", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US"]
         app.launch()
         sleep(2)
         for i in 0..<5 {

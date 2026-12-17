@@ -6,7 +6,7 @@ import XCTest
 final class AccessibilityActionsTests: XCTestCase {
     func testVisitRowsWithActions() throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-FasihAXDump", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments += ["-FasihSkipLaunchSheets", "YES", "-FasihAXDump", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         XCTAssertTrue(app.tab("Listen").waitForExistence(timeout: 10))
 

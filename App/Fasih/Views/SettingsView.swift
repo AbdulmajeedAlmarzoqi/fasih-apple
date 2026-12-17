@@ -25,6 +25,7 @@ struct SettingsView: View {
             DiagnosticsSettingsSection(settings: $model.settings)
             Section {
                 NavigationLink("Use Fasih with VoiceOver") { SetupGuideView() }
+                NavigationLink("What’s New") { WhatsNewPage() }
                 NavigationLink("Privacy Policy") { PrivacyPolicyView() }
                 NavigationLink("About Fasih") { AboutView() }
             }
@@ -345,29 +346,6 @@ struct VoiceNetworksSettingsSection: View {
         case .learned: String(localized: "Learned")
         case .notBetter: String(localized: "No Improvement")
         case .failed: String(localized: "Couldn’t Learn")
-        }
-    }
-}
-
-/// Detailed diagnostics: how Fasih speaks, written to the device's log to find a problem
-/// (`Diagnostics`). Off by default; it turns itself off after a week.
-struct DiagnosticsSettingsSection: View {
-    @Binding var settings: FasihSettings
-
-    var body: some View {
-        Section {
-            Toggle("Detailed Diagnostics", isOn: Binding(
-                get: { settings.detailedDiagnostics },
-                set: { on in
-                    settings.diagnosticsUntil = on ? Date().addingTimeInterval(FasihSettings.diagnosticsDuration) : nil
-                    // the settings, so the log says what the speech that follows was made with
-                    if on { Diagnostics.always("detailed diagnostics turned on: \(Diagnostics.versions)") }
-                }))
-        } header: {
-            Text("Diagnostics").headerStyle()
-        } footer: {
-            Text("Records in your device’s log how Fasih speaks, including the text it reads, to help find problems. It turns off by itself after a week.")
-                .footnoteStyle()
         }
     }
 }

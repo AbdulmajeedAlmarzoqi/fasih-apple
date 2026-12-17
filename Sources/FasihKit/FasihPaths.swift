@@ -103,6 +103,24 @@ public final class FasihPaths: @unchecked Sendable {
     public var engineData: URL { sub("Engine") }
     public var caches: URL { sub("Caches") }
 
+    /// Diagnostics (`DiagnosticsFile`): one file per process kind, written by the app and the speech extension. Unlike
+    /// the rest of the container, protected until the first unlock (nothing in it is needed to speak), and kept out of
+    /// backups. Made by the app; the extension only writes into the files the app made.
+    public lazy var diagnostics: URL = {
+        let u = supportDirectory.appendingPathComponent("Diagnostics", isDirectory: true)
+        guard !Self.isExtension else { return u }
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: u.path) { try? fm.createDirectory(at: u, withIntermediateDirectories: true) }
+        #if os(iOS)
+        try? fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: u.path)
+        #endif
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var url = u
+        try? url.setResourceValues(values)
+        return u
+    }()
+
     private let subLock = NSLock()
     private var subFolders: [String: URL] = [:]
 

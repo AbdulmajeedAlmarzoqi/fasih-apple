@@ -64,15 +64,26 @@ struct RootView: View {
     @SceneStorage("section") private var section: AppSection = .listen
     /// Voices to save as voice packs, asked for by a voice's Save Voice or several selected voices.
     @State private var saveRequest: [VoicePack]?
+    /// This window, for the launch sheets (shown in one window only).
+    @State private var window = UUID()
 
     var body: some View {
         @Bindable var updates = model.updates
         @Bindable var store = model.voiceStore
+        let launch = model.launch
         content
             .saveVoices($saveRequest)
             .sheet(isPresented: $updates.showResult) {
                 UpdateSheet()
             }
+            // the welcome, What's New and Help Improve Fasih, one at a time (`LaunchFlow`)
+            .sheet(item: Binding(get: { launch.host == window ? launch.sheet : nil },
+                                 set: { if $0 == nil { launch.finish() } }),
+                   onDismiss: { launch.dismissed() }) { sheet in
+                LaunchSheetView(sheet: sheet)
+            }
+            .onAppear { launch.claimHost(window) }
+            .onDisappear { launch.releaseHost(window) }
             // a voice just downloaded from the store: offered for the app to speak with (Fasih 2.2)
             .alert(store.offeredVoice.map { Text("Use “\($0.displayName)”?") } ?? Text(verbatim: ""),
                    isPresented: Binding(get: { store.offeredVoice.map { $0.name != model.settings.voice } ?? false },

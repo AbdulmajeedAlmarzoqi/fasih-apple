@@ -161,7 +161,7 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
         do {
             try speaker(for: info).voice.warmUp()
         } catch {
-            Diagnostics.error("neural voice \(voice) could not start: \(error)")
+            Diagnostics.error(.engine, "neural voice \(voice) could not start: \(Diagnostics.describe(error))")
         }
     }
 
@@ -172,7 +172,9 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
         let result = try s.speak(text, speaker: info.speaker, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
                                  outputRate: sampleRate, shouldStop: shouldStop, audio: audio)
         if !result.failures.isEmpty {
-            Diagnostics.error("neural voice \(voice): \(result.failures.count) of \(result.pieces) pieces failed: \(result.failures.first ?? "")")
+            // the kind of failure only (a case's values may hold the symbols being read)
+            let kind = result.failures.first.map { String($0.prefix { $0 != "(" && $0 != ":" }) } ?? "-"
+            Diagnostics.error(.engine, "neural voice \(voice): \(result.failures.count) of \(result.pieces) pieces failed (\(kind))")
         }
     }
 }

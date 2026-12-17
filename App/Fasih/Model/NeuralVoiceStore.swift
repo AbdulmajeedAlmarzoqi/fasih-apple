@@ -116,12 +116,15 @@ final class NeuralVoiceStore {
                 phases[item.id] = nil
                 downloads[item.id] = nil
                 changed()
+                Diagnostics.log(.downloads, "\(item.id): installed, \(item.size / 1_000_000) MB")
                 announce(String(localized: "\(item.title) is ready."))
             } catch {
                 downloads[item.id] = nil
                 if case Downloader.DownloadError.cancelled = error {
                     phases[item.id] = nil
+                    Diagnostics.log(.downloads, "\(item.id): cancelled")
                 } else {
+                    Diagnostics.log(.downloads, "\(item.id): failed, \(Diagnostics.failureCategory(error))")
                     let reason = Self.reason(error)
                     phases[item.id] = .failed(reason)
                     announce(String(localized: "\(item.title) couldn’t be downloaded. \(reason)"))
@@ -160,7 +163,7 @@ final class NeuralVoiceStore {
         do {
             try store.remove(item)
         } catch {
-            Diagnostics.error("\(item.id) could not be deleted: \(error.localizedDescription)")
+            Diagnostics.error(.voices, "\(item.id) could not be deleted: \(Diagnostics.describe(error))")
         }
         changed()
         if settings.voice.hasPrefix(NeuralVoiceInfo.prefix) && !host.isArabicVoice(settings.voice) { settings.voice = "Aseel" }

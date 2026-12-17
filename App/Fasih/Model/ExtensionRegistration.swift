@@ -40,11 +40,12 @@ enum ExtensionRegistration {
     /// Asks the system to read Fasih's voices again, and logs what it lists a moment later.
     @MainActor static func refresh(reason: String) {
         AVSpeechSynthesisProviderVoice.updateSpeechVoices()
-        Diagnostics.always("asked the system for Fasih's voices again (\(reason)): \(installation)")
+        // the install's path is redacted to the app's own folder ("<app bundle>/Fasih.app")
+        Diagnostics.always(.system, "asked the system for Fasih's voices again (\(reason)): \(installation)")
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
             let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.identifier.contains(SystemVoices.prefix) }
-            Diagnostics.always("the system lists \(voices.count) Fasih voices")
+            Diagnostics.always(.system, "the system lists \(voices.count) Fasih voices")
         }
     }
 }

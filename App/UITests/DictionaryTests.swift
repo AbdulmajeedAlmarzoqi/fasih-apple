@@ -5,7 +5,7 @@ import XCTest
 final class DictionaryTests: XCTestCase {
     func testAddEntryWithReturn() throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments += ["-FasihSkipLaunchSheets", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let tab = app.tab("Dictionary")
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
