@@ -215,7 +215,9 @@ struct HelpImproveView: View {
                 OnboardingButton(title: "Turn On Diagnostics") { onAnswer(true) }
                 Button("Not Now") { onAnswer(false) }
                     #if os(macOS)
-                    .buttonStyle(.link)
+                    // looks like a link, as in Apple's own setup screens, but is a button to VoiceOver
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.tint)
                     #else
                     .buttonStyle(.borderless)
                     .font(.headline)

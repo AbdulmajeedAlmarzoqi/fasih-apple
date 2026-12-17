@@ -68,6 +68,12 @@ struct FasihApp: App {
         }
         .defaultSize(width: 560, height: 760)
 
+        Window("Diagnostics", id: DiagnosticsWindow.id) {
+            DiagnosticsLogView()
+                .frame(minWidth: 520, idealWidth: 720, minHeight: 360, idealHeight: 560)
+        }
+        .defaultSize(width: 720, height: 560)
+
         Window("What’s New in Fasih", id: WhatsNewWindow.id) {
             WhatsNewWindowView()
                 .environment(model)

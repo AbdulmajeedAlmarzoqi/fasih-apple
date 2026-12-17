@@ -10,7 +10,9 @@ struct DiagnosticsSettingsSection: View {
     @State private var confirmDelete = false
     @State private var recorded = DiagnosticsFile.shared.size > 0
     #if os(macOS)
-    @State private var showLog = false
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
     #endif
 
     var body: some View {
@@ -23,7 +25,8 @@ struct DiagnosticsSettingsSection: View {
                     Text("Share Diagnostics")
                 }
                 #if os(macOS)
-                Button("View Diagnostics") { showLog = true }
+                // a window of its own: the Settings window is too small for a sheet holding the whole report
+                Button("View Diagnostics") { openWindow(id: DiagnosticsWindow.id) }
                 #else
                 NavigationLink("View Diagnostics") { DiagnosticsLogView() }
                 #endif
@@ -49,19 +52,6 @@ struct DiagnosticsSettingsSection: View {
             Text("The diagnostics recorded on this \(DeviceKind.current.name) will be deleted.")
         }
         .onAppear { recorded = DiagnosticsFile.shared.size > 0 }
-        #if os(macOS)
-        .sheet(isPresented: $showLog) {
-            NavigationStack {
-                DiagnosticsLogView()
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showLog = false }
-                        }
-                    }
-            }
-            .frame(minWidth: 640, idealWidth: 720, minHeight: 480, idealHeight: 560)
-        }
-        #endif
     }
 }
 
@@ -125,6 +115,11 @@ struct DiagnosticsReport: Transferable {
         try await text().write(to: url, atomically: true, encoding: .utf8)
         return url
     }
+}
+
+/// The Mac's View Diagnostics window.
+enum DiagnosticsWindow {
+    static let id = "diagnostics"
 }
 
 /// View Diagnostics: exactly what Share Diagnostics sends, to read before sharing.
