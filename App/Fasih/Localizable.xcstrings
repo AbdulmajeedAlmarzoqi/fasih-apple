@@ -723,6 +723,16 @@
         }
       }
     },
+    "About Diagnostics & Privacy": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حول التشخيص والخصوصية"
+          }
+        }
+      }
+    },
     "About Fasih": {
       "localizations": {
         "ar": {
@@ -983,6 +993,16 @@
         }
       }
     },
+    "Arabic Voices for VoiceOver": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات عربية للتعليق الصوتي"
+          }
+        }
+      }
+    },
     "Arabic voices for VoiceOver, built on the RHVoice engine: compact voices of statistical speech synthesis (HTS models and the WORLD vocoder), premium voices of real recordings joined unit by unit, and neural diacritization.": {
       "localizations": {
         "ar": {
@@ -1079,6 +1099,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تلقائي"
+          }
+        }
+      }
+    },
+    "Automatic Diacritization": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التشكيل التلقائي"
           }
         }
       }
@@ -1574,6 +1604,16 @@
         }
       }
     },
+    "Continue": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متابعة"
+          }
+        }
+      }
+    },
     "Conversion canceled.": {
       "localizations": {
         "ar": {
@@ -2026,6 +2066,26 @@
         }
       }
     },
+    "Delete Diagnostics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف بيانات التشخيص"
+          }
+        }
+      }
+    },
+    "Delete Diagnostics?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف بيانات التشخيص؟"
+          }
+        }
+      }
+    },
     "Delete Voice": {
       "localizations": {
         "ar": {
@@ -2102,16 +2162,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "يلغي تحديد الصوت."
-          }
-        }
-      }
-    },
-    "Detailed Diagnostics": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "التشخيص المفصّل"
           }
         }
       }
@@ -2226,6 +2276,36 @@
         }
       }
     },
+    "Diagnostics & Privacy": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التشخيص والخصوصية"
+          }
+        }
+      }
+    },
+    "Diagnostics are kept only on this %@ and never include what Fasih reads. They’re shared only if you choose.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُحفظ بيانات التشخيص على هذا الـ %@ فقط، ولا تتضمن أبدًا ما يقرؤه فصيح. ولا تُشارَك إلا إذا اخترت ذلك."
+          }
+        }
+      }
+    },
+    "Diagnostics stay on this %@ and never include what Fasih reads. They’re shared only if you choose.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبقى بيانات التشخيص على هذا الـ %@، ولا تتضمن أبدًا ما يقرؤه فصيح. ولا تُشارَك إلا إذا اخترت ذلك."
+          }
+        }
+      }
+    },
     "Dictionary": {
       "localizations": {
         "ar": {
@@ -2326,6 +2406,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "تم إلغاء التنزيل."
+          }
+        }
+      }
+    },
+    "Download premium and neural voices, and voices in other languages.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نزِّل أصواتًا ممتازة وعصبية، وأصواتًا بلغات أخرى."
+          }
+        }
+      }
+    },
+    "Download premium and neural voices, or train your own from your recordings.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نزِّل أصواتًا ممتازة وعصبية، أو درِّب صوتك الخاص من تسجيلاتك."
           }
         }
       }
@@ -2720,6 +2820,16 @@
         }
       }
     },
+    "Fasih Diagnostics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تشخيص فصيح"
+          }
+        }
+      }
+    },
     "Fasih does not collect, store on any server, sell or share any personal information. It has no accounts, no advertising, no analytics and no tracking.": {
       "localizations": {
         "ar": {
@@ -2916,6 +3026,16 @@
         }
       }
     },
+    "Help Improve Fasih": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المساعدة في تحسين فصيح"
+          }
+        }
+      }
+    },
     "Highest Pitch: %lld Hz": {
       "localizations": {
         "ar": {
@@ -3046,6 +3166,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "In Settings, choose Share Diagnostics to send them, or View Diagnostics to see exactly what is shared. You can delete them at any time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في الإعدادات، اختر «مشاركة بيانات التشخيص» لإرسالها، أو «عرض بيانات التشخيص» لرؤية ما ستتم مشاركته بالضبط. ويمكنك حذفها في أي وقت."
           }
         }
       }
@@ -3420,6 +3550,16 @@
         }
       }
     },
+    "Loading": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحميل"
+          }
+        }
+      }
+    },
     "Loading Sample…": {
       "localizations": {
         "ar": {
@@ -3586,6 +3726,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "المزيد"
+          }
+        }
+      }
+    },
+    "More Voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مزيد من الأصوات"
           }
         }
       }
@@ -3953,6 +4103,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "على جهازك"
+          }
+        }
+      }
+    },
+    "Only on this %@, for up to 14 days. Fasih never sends them anywhere on its own.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "على هذا الـ %@ فقط، لمدة أقصاها 14 يومًا. ولا يرسلها فصيح إلى أي مكان من تلقاء نفسه."
           }
         }
       }
@@ -4501,6 +4661,16 @@
         }
       }
     },
+    "Rawi + Barq adds diacritics as Fasih reads, so Arabic sounds natural.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يضيف «راوي + برق» التشكيل أثناء القراءة، فتبدو العربية طبيعية."
+          }
+        }
+      }
+    },
     "Rawi + Barq makes the fewest mistakes, and Barq is the fastest. Diacritics that you type are always kept.": {
       "localizations": {
         "ar": {
@@ -4621,6 +4791,16 @@
         }
       }
     },
+    "Record Diagnostics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسجيل بيانات التشخيص"
+          }
+        }
+      }
+    },
     "Recording Source": {
       "localizations": {
         "ar": {
@@ -4689,16 +4869,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "التسجيلات: %lld (المدة غير معروفة)"
-          }
-        }
-      }
-    },
-    "Records in your device’s log how Fasih speaks, including the text it reads, to help find problems. It turns off by itself after a week.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يسجّل في سجل جهازك طريقة نطق فصيح، ومنها النص الذي يقرؤه، للمساعدة في اكتشاف المشكلات. ويتوقف تلقائيًا بعد أسبوع."
           }
         }
       }
@@ -5001,6 +5171,16 @@
         }
       }
     },
+    "Save documents, books and text as audio files.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "احفظ المستندات والكتب والنصوص في ملفات صوتية."
+          }
+        }
+      }
+    },
     "Save Voice": {
       "localizations": {
         "ar": {
@@ -5191,12 +5371,32 @@
         }
       }
     },
+    "Share Diagnostics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة بيانات التشخيص"
+          }
+        }
+      }
+    },
     "Share…": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "مشاركة…"
+          }
+        }
+      }
+    },
+    "Sharing Diagnostics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة بيانات التشخيص"
           }
         }
       }
@@ -5871,7 +6071,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يبقى السجل على هذا الجهاز، ولا يغادره إلا إذا اخترت «مشاركة التشخيص»، ويمكنك عرضه أو حذفه في أي وقت."
+            "value": "يبقى السجل على هذا الجهاز، ولا يغادره إلا إذا اخترت «مشاركة بيانات التشخيص»، ويمكنك عرضه أو حذفه في أي وقت."
           }
         }
       }
@@ -5922,6 +6122,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "قاموس النطق الافتراضي، وأسماء الرموز التعبيرية والرموز، وتنقية النص، وتصميم مرشِّح الصوت (rhvoice-arabic، الترخيص: GPL-3.0)، والأصوات زيد وريم وعائشة وأصيل، ومجموعتا بيانات أصيل ولين اللتان نشروهما لمشروع BayanTTS."
+          }
+        }
+      }
+    },
+    "The diagnostics recorded on this %@ will be deleted.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيتم حذف بيانات التشخيص المسجّلة على هذا الـ %@."
           }
         }
       }
@@ -6056,6 +6266,16 @@
         }
       }
     },
+    "The notes for this version aren’t available.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملاحظات هذا الإصدار غير متوفرة."
+          }
+        }
+      }
+    },
     "The sample couldn’t be downloaded. Check your internet connection.": {
       "localizations": {
         "ar": {
@@ -6092,6 +6312,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "أعاد الخادم الخطأ %lld. حاول مرة أخرى لاحقًا."
+          }
+        }
+      }
+    },
+    "The text Fasih reads, diacritizes or converts, your dictionary, file names, the names of voices you train or add, your name, Apple Account, device name, location or network address.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النص الذي يقرؤه فصيح أو يشكّله أو يحوّله، وقاموسك، وأسماء الملفات، وأسماء الأصوات التي تدرّبها أو تضيفها، واسمك، وحساب Apple، واسم الجهاز، والموقع وعنوان الشبكة."
           }
         }
       }
@@ -6316,12 +6546,32 @@
         }
       }
     },
+    "This voice is too large to save as a file.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا الصوت أكبر من أن يُحفظ في ملف."
+          }
+        }
+      }
+    },
     "This voice speaks %@, a language Fasih doesn’t have.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "هذا الصوت يتحدث %@، وهي لغة غير موجودة في فصيح."
+          }
+        }
+      }
+    },
+    "This voice’s name can’t be used, so it can’t be installed.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكن استخدام اسم هذا الصوت، لذا لا يمكن تثبيته."
           }
         }
       }
@@ -6526,6 +6776,26 @@
         }
       }
     },
+    "Turn On Diagnostics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تشغيل التشخيص"
+          }
+        }
+      }
+    },
+    "Turn on diagnostics to help find and fix problems with Fasih’s voices and speech.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شغّل التشخيص للمساعدة في اكتشاف مشكلات أصوات فصيح ونطقه وإصلاحها."
+          }
+        }
+      }
+    },
     "Unavailable while a Fasih %@ voice is installed": {
       "localizations": {
         "ar": {
@@ -6656,6 +6926,22 @@
         }
       }
     },
+    "Use Fasih’s voices with VoiceOver and %@ across your %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Use Fasih’s voices with VoiceOver and %1$@ across your %2$@."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم أصوات فصيح مع التعليق الصوتي و«%@» في أنحاء %@."
+          }
+        }
+      }
+    },
     "Use Voice": {
       "localizations": {
         "ar": {
@@ -6706,6 +6992,26 @@
         }
       }
     },
+    "Version History": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجل الإصدارات"
+          }
+        }
+      }
+    },
+    "Versions of Fasih and the system, the device model, the app’s language, settings, installed voices, memory use, timings and errors, and the length and kind of text read, such as its share of Arabic letters.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إصدارا فصيح والنظام، وطراز الجهاز، ولغة التطبيق، والإعدادات، والأصوات المثبّتة، واستخدام الذاكرة، والتوقيتات والأخطاء، وطول النص المقروء ونوعه، مثل نسبة الحروف العربية فيه."
+          }
+        }
+      }
+    },
     "Version %@ · %@": {
       "localizations": {
         "ar": {
@@ -6722,6 +7028,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "منخفض جدًا"
+          }
+        }
+      }
+    },
+    "View Diagnostics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض بيانات التشخيص"
           }
         }
       }
@@ -6962,6 +7278,66 @@
         }
       }
     },
+    "Welcome to Fasih": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مرحبًا بك في فصيح"
+          }
+        }
+      }
+    },
+    "What Diagnostics Include": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما يتضمنه التشخيص"
+          }
+        }
+      }
+    },
+    "What Diagnostics Never Include": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما لا يتضمنه التشخيص أبدًا"
+          }
+        }
+      }
+    },
+    "What’s New": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما الجديد"
+          }
+        }
+      }
+    },
+    "What’s New in Fasih": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الجديد في فصيح"
+          }
+        }
+      }
+    },
+    "What’s New in Fasih %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الجديد في فصيح %@"
+          }
+        }
+      }
+    },
     "Wait for it to finish, or stop it, then resume this voice.": {
       "localizations": {
         "ar": {
@@ -7042,6 +7418,16 @@
         }
       }
     },
+    "Where Diagnostics Are Kept": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مكان حفظ بيانات التشخيص"
+          }
+        }
+      }
+    },
     "With Transcripts: %lld (%@)": {
       "localizations": {
         "en": {
@@ -7094,6 +7480,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "كتابة الصوت"
+          }
+        }
+      }
+    },
+    "You can change this in Settings.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنك تغيير ذلك في الإعدادات."
           }
         }
       }
