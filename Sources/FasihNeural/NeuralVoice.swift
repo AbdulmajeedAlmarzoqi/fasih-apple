@@ -43,8 +43,18 @@ public enum NeuralProsody {
         let pace = min(speed, maximumPace)
         let tempo = speed / pace
         let pitchMul = pow(2.0, Double(pitch - 50) / 120.0)
-        let gain = volume < 50 ? pow(Double(volume) / 50.0, 1.5) : 1.0 + Double(volume - 50) / 100.0
-        return (pace, tempo, pitchMul, max(0, gain))
+        return (pace, tempo, pitchMul, volumeGain(volume))
+    }
+
+    /// `volume_gain` (Fasih 2.22, PR #11 by a2hsh): Fasih's 0...100 volume as a linear gain, 1 at 50, on the curve
+    /// Fasih's RHVoice voices follow, so a neural voice stays level with them at every volume, not only at 50. Measured
+    /// upstream through the driver (integrated LUFS against volume 50 on Riad, Aseel, Samar Premium and Jenny): -12.1 dB
+    /// at 0, -8.0 at 10, -4.1 at 25, +3.5 at 75, +6.0 at 100, which is 0.25 + 0.015 × volume below 50 and volume / 50
+    /// above. (The app gives a neural voice only 50 and above: softer is applied to the finished sound on Apple's scale,
+    /// as for every voice.)
+    public static func volumeGain(_ volume: Int) -> Double {
+        let v = Double(min(100, max(0, volume)))
+        return v < 50 ? 0.25 + 0.015 * v : v / 50
     }
 }
 

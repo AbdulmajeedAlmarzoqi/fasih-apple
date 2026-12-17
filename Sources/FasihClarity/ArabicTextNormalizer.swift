@@ -169,7 +169,7 @@ public enum ArabicTextNormalizer {
 
     /// `_SYMBOLS`, in the Python's insertion order.
     static let symbols: [(String, String)] = [
-        ("&", "و"), ("@", "آت"), ("#", "رقم"), ("%", "بالمئة"), ("‰", "بالألف"),
+        ("&", "و"), ("@", "آت"), ("#", "رقم"), ("%", "بالمئة"), ("\u{066A}", "بالمئة"), ("‰", "بالألف"),
         ("+", "زائد"), ("=", "يساوي"), ("≠", "لا يساوي"), ("<", "أصغر من"),
         (">", "أكبر من"), ("≤", "أصغر أو يساوي"), ("≥", "أكبر أو يساوي"),
         ("±", "زائد أو ناقص"), ("×", "ضرب"), ("÷", "قسمة"), ("√", "جذر"),
@@ -869,14 +869,15 @@ public enum ArabicTextNormalizer {
         return "\(cardinal(num, gen: gen)) \(unit)"
     }
 
-    static let rxPercent = pyre(noDigitBefore + #"(\d+(?:\.\d+)?)\s*%"#)
+    /// 2.22: the Arabic percent sign (U+066A) too; it was left after the number and dropped by the engine.
+    static let rxPercent = pyre(noDigitBefore + #"(\d+(?:\.\d+)?)\s*[%\u066a]"#)
     static let rxPermille = pyre(noDigitBefore + #"(\d+(?:\.\d+)?)\s*‰"#)
 
     /// `_x_percent(t, opts)`
     static func xPercent(_ t: String, _ o: Options) -> String {
         guard o.percent else { return t }
         var t = t
-        if t.fastContains("%") {
+        if t.fastContains("%") || t.fastContains("\u{066A}") {
             t = rxPercent.sub(t) { m in cardinalDec(m.group(1)!) + " بالمئة" }
         }
         if t.fastContains("‰") {

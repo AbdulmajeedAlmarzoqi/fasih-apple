@@ -53,6 +53,8 @@ public final class SynthesisHost: @unchecked Sendable {
         e?.neuralVoices = NeuralHost.shared
         Diagnostics.always(.engine, "engine created in \(Int(Date().timeIntervalSince(started) * 1000)) ms with \(e?.voices.count ?? 0) voices, "
             + "footprint \(ProcessMemory.footprintMB) MB")
+        // 2.21, 2.22: a neural voice that cannot start, read by another voice
+        e?.report = { Diagnostics.error(.speech, $0) }
         stateLock.lock()
         engine = e
         generation = gen
@@ -72,14 +74,15 @@ public final class SynthesisHost: @unchecked Sendable {
             Diagnostics.always(.engine, "preload: text pipeline, footprint \(ProcessMemory.footprintMB) MB")
             pipeline.preload(options: settings.pipelineOptions)
             Diagnostics.always(.engine, "preload: \(settings.pipelineOptions.diacritizer.rawValue) warmed, footprint \(ProcessMemory.footprintMB) MB")
+            Self.reportNotices(pipeline)
             guard let engine = self.currentEngine(settings: settings) else { return }
-            let primary = Self.resolve(voice ?? settings.voice, in: engine)
+            let primary = voice.map { Self.resolve($0, in: engine) } ?? Self.resolveMain(settings.voice, in: engine)
             let secondary = engine.secondaryVoice(settings.speakOptions(forSystem: true))
             // the voice about to speak and the secondary voice; the app's Arabic voice only when the
             // voice about to speak is one of another language (it reads the Arabic then). Warming it
             // beside an Arabic voice loaded a second voice for nothing: two premium voices (VoiceOver's
             // and the app's) took the extension past its memory limit
-            let arabic = engine.isArabicVoice(primary) ? "" : Self.resolve(settings.voice, in: engine)
+            let arabic = engine.isArabicVoice(primary) ? "" : Self.resolveMain(settings.voice, in: engine)
             var names: [String] = []
             for v in [primary, arabic, secondary] where !v.isEmpty && !names.contains(v) { names.append(v) }
             // a neural voice opens only for the voices about to speak (the one used before is closed)
@@ -120,15 +123,16 @@ public final class SynthesisHost: @unchecked Sendable {
             // the user's dictionary, rebuilt when the app changed it
             let dict = PronunciationDictionary.shared
             self.textPipeline().setUserDictionary(dict.entries.map { ($0.original, $0.replacement) }, stamp: dict.stamp)
-            let primary = Self.resolve(voice ?? settings.voice, in: engine)
+            let primary = voice.map { Self.resolve($0, in: engine) } ?? Self.resolveMain(settings.voice, in: engine)
             var options = settings.speakOptions(forSystem: forSystem)
             if let secondaryVoice { options.secondaryVoice = secondaryVoice }
             // Arabic text in an utterance for a voice of another language goes to the user's voice
-            options.arabicVoice = Self.resolve(settings.voice, in: engine)
+            options.arabicVoice = Self.resolveMain(settings.voice, in: engine)
             // 2.2: the neural voices this request may speak with stay open; one the voice changed from is closed
             NeuralHost.shared.keep(only: [primary, options.arabicVoice ?? "", engine.secondaryVoice(options)])
             let ready = DispatchTime.now().uptimeNanoseconds
             engine.speak(sequence, primary: primary, options: options, sink: sink, cancel: token)
+            Self.reportNotices(engine.pipeline)
             if diagnostics {
                 let done = DispatchTime.now().uptimeNanoseconds
                 Diagnostics.log(if: true, .speech, "\(label): engine \(token.isCancelled ? "cancelled" : "done") with \(Diagnostics.voice(primary)) "
@@ -173,5 +177,22 @@ public final class SynthesisHost: @unchecked Sendable {
         if engine.voices.contains(where: { $0.name == name }) || engine.isNeuralVoice(name) { return name }
         let ar = engine.arabicVoices.map(\.name)
         return ["Aseel", "Riad", "Jamal"].first(where: ar.contains) ?? ar.first ?? name
+    }
+
+    /// The user's own voice (`FasihSettings.voice`), which reads Arabic: an Arabic voice the engine has, an Arabic neural
+    /// voice included, else as `resolve` falls back. 2.21: a voice of another language saved as Fasih's voice (an English
+    /// or French voice, an English neural voice) never reads Arabic.
+    static func resolveMain(_ name: String, in engine: SpeechEngine) -> String {
+        if engine.voices.contains(where: { $0.name == name && $0.isArabic })
+            || (engine.isNeuralVoice(name) && engine.isArabicVoice(name)) {
+            return name
+        }
+        let ar = engine.arabicVoices.map(\.name)
+        return ["Aseel", "Riad", "Jamal"].first(where: ar.contains) ?? ar.first ?? name
+    }
+
+    /// A change of diacritizer the user did not choose (2.22: Rawi not answering, Barq not loading), in the log once.
+    static func reportNotices(_ pipeline: ArabicPipeline) {
+        while let notice = pipeline.takeNotice() { Diagnostics.error(.speech, notice.logLine) }
     }
 }

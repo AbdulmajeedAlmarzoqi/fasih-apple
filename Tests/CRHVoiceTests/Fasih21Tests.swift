@@ -134,6 +134,10 @@ final class EngineDigestTests: XCTestCase {
         ("Elise", "Inférence, authentiquement, anticonstitutionnellement, et des mots inventés comme brouflard."),
         ("Bilingual", "ٱلْحَاسُوبُ فِي ٱلْ English يَعْنِي Computer، وَNVDA قَارِئُ شَاشَةٍ."),
         ("BdlGB", "London, schedule, car, tomato and aluminium, the British way."),
+        // Fasih 2.21 and 2.22: hamzat al-wasl after two prefix letters, and weekday names
+        ("Aseel", "وَبِٱلْكِتَابِ، فَبِٱللَّهِ، وَكَٱلْبَيْتِ، وَالِدٌ وَبَالِغٌ."),
+        ("Bdl", "Open Monday to Friday, closed on Saturdays and Sundays."),
+        ("Bilingual", "ٱلْمَوْعِدُ يَوْمَ Wednesday أَوْ Thursday."),
     ]
 
     /// The data with the voices the texts use: a bilingual voice (Aseel's model, language ArabicEnglish) and a

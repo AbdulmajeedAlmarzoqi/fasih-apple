@@ -36,10 +36,12 @@ public extension Segmentation {
     /// the sentence starts with a punctuation run standing on its own (": كان", "... السلام", or
     /// "». يا" after the text was cut at a sentence end). Such a run is removed at the start of a
     /// message and attached to the word before it elsewhere, so its pause is kept and every word
-    /// is spoken.
+    /// is spoken. 2.22: a message that is only punctuation is kept as it is; it was emptied, so nothing at all reached
+    /// the engine.
     static func engineTidy(_ input: String) -> String {
         if input.isEmpty { return input }
-        var text = removeLeadingPunct(input)
+        let rest = removeLeadingPunct(input)
+        var text = rest.pyStrip.isEmpty ? input : rest
         while true {
             let new = rxAlonePunct.sub(#"\1"#, text)
             if new == text { return text }
@@ -130,24 +132,40 @@ public extension Segmentation {
         return !isArabic(first)
     }
 
+    /// `_ends_latin` (2.22): the last letter is not Arabic.
+    static func endsLatin(_ text: String) -> Bool {
+        guard let last = text.unicodeScalars.last(where: \.pyIsAlpha) else { return false }
+        return !isArabic(last)
+    }
+
     /// `_attach_lone_numbers` (2.2, issue #3): a list item's number comes as its own piece ('1. ', then 'Open file.');
     /// a piece with no letters went to the Arabic voice, so English list items were read «واحد. Open file». A piece
     /// that is only a number is joined to the piece right after it when that one starts with Latin text. Left alone in
     /// character mode, when a command sits between them, when the next piece is Arabic, and when Arabic is chosen
-    /// first for mixed text. `text` gives a piece's text (nil: a command), `characterMode` the state a character mode
-    /// command sets (nil: another piece), `make` a text piece.
+    /// first for mixed text. 2.22: a number sent on its own after English text ('Page ', then '5') stays with that
+    /// text; it was read alone, in Arabic, in the middle of an English phrase (English text after it takes it first).
+    /// `text` gives a piece's text (nil: a command), `characterMode` the state a character mode command sets (nil:
+    /// another piece), `make` a text piece.
     static func attachLoneNumbers<T>(_ seq: [T], arabicFirst: Bool, text: (T) -> String?, characterMode: (T) -> Bool?,
                                      make: (String) -> T) -> [T] {
         if arabicFirst { return seq }
         var out: [T] = []
         var charMode = false
-        for var item in seq {
+        func glue(_ a: String, _ b: String) -> String {
+            a + ((a.unicodeScalars.last?.pyIsSpace ?? false) || (b.unicodeScalars.first?.pyIsSpace ?? false) ? "" : " ") + b
+        }
+        for (k, original) in seq.enumerated() {
+            var item = original
+            let next = k + 1 < seq.count ? text(seq[k + 1]) : nil
             if let on = characterMode(item) {
                 charMode = on
             } else if let t = text(item), !charMode, let last = out.last, let prev = text(last), isLoneNumber(prev), startsLatin(t) {
                 out.removeLast()
-                let glue = (prev.unicodeScalars.last?.pyIsSpace ?? false) || (t.unicodeScalars.first?.pyIsSpace ?? false) ? "" : " "
-                item = make(prev + glue + t)
+                item = make(glue(prev, t))
+            } else if let t = text(item), !charMode, let last = out.last, let prev = text(last), isLoneNumber(t), endsLatin(prev),
+                      !(next.map(startsLatin) ?? false) {
+                out.removeLast()
+                item = make(glue(prev, t))
             }
             out.append(item)
         }

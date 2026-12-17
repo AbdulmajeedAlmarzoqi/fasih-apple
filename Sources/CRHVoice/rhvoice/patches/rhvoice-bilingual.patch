@@ -1,5 +1,5 @@
 diff --git a/src/core/data_only_language.cpp b/src/core/data_only_language.cpp
-index f1d5aaa..f68bc4c 100644
+index f1d5aaa..4417bf6 100644
 --- a/src/core/data_only_language.cpp
 +++ b/src/core/data_only_language.cpp
 @@ -23,6 +23,7 @@
@@ -10,7 +10,7 @@ index f1d5aaa..f68bc4c 100644
  
  namespace RHVoice
  {
-@@ -118,6 +119,83 @@ namespace RHVoice
+@@ -118,6 +119,90 @@ namespace RHVoice
      catch(const io::open_error& e)
        {
        }
@@ -89,12 +89,19 @@ index f1d5aaa..f68bc4c 100644
 +    else if(!en_lex_fst->translate(chars.begin(),chars.end(),std::back_inserter(ph)) && en_lts)
 +      en_lts->apply(chars.begin(),chars.end(),std::back_inserter(ph));
 +    for(auto& p: ph)
-+      if(!p.empty() && p!="." && p!="pau") p=en_prefix+p;
++      if(!p.empty() && p!="." && p!="pau")
++        {
++          // Fasih 2.22: the dictionary gives some vowels secondary stress (friday is f r ay1 d ey2); the bilingual
++          // language knows stress 0 and 1 only, and a word with a 2 was left out, so every weekday went unsaid
++          if(p.size()>1 && p.back()=='2')
++            p.back()='1';
++          p=en_prefix+p;
++        }
 +    return ph;
    }
  
    bool data_only_language::try_compound(const std::vector<std::string>& input, std::vector<std::string>& output) const
-@@ -137,6 +215,13 @@ namespace RHVoice
+@@ -137,6 +222,13 @@ namespace RHVoice
    {
      std::vector<std::string> transcription;
      std::string name=word.get("name").as<std::string>();

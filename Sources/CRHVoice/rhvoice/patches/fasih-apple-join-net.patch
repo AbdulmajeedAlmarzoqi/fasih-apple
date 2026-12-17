@@ -1,18 +1,18 @@
 diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index 5294f4c..210b7a0 100644
+index d8aa974..38e321a 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
 @@ -1230,8 +1230,7 @@ namespace fasih_us
-           if(i+1<n&&T[i+1].phone>=0){ nph=T[i+1].phone; nh=T[i+1].half; }
+           if(i+1<n&&T[i+1].phone>=0){ S.nph=T[i+1].phone; S.nh=T[i+1].half; }
            for(size_t k=0;k<c;++k)
              {
 -              const float* z=jn->start_code(uint32_t(cand[i][k]));
 -              std::copy(z,z+NE,&S.el[k*NE]);
 +              jn->start_code(uint32_t(cand[i][k]),&S.el[k*NE]);
-               if(nph>=0) jn->predict(uint32_t(cand[i][k]),nph,nh,&S.er[k*NE]);
              }
          }
-@@ -1982,10 +1981,17 @@ namespace fasih_us
+     };
+@@ -1997,6 +1996,12 @@ namespace fasih_us
      uint64_t stamp(const voice& v){ return v.join_stamp(); }
    }
  
@@ -22,16 +22,23 @@ index 5294f4c..210b7a0 100644
 +    else std::copy(&zs[size_t(b)*NZ],&zs[size_t(b)*NZ]+NZ,z);
 +  }
 +
-   void join_net::predict(uint32_t a,int phone,int half,float* z) const
+   namespace
    {
-     float x[NZ+NP+1], h[NH];
--    std::copy(&ze[size_t(a)*NZ],&ze[size_t(a)*NZ]+NZ,x);
-+    if(ze_h){ const uint16_t* q=ze_h+size_t(a)*NZ; for(int k=0;k<NZ;++k) x[k]=half_to_float(q[k]); }
-+    else std::copy(&ze[size_t(a)*NZ],&ze[size_t(a)*NZ]+NZ,x);
-     const float* pv=(phone>=0&&phone<nphones)?&phone_vec[size_t(phone)*NP]:nullptr;
-     for(int k=0;k<NP;++k) x[NZ+k]=pv?pv[k]:0.0f;
-     x[NZ+NP]=half?1.0f:-1.0f;
-@@ -1994,6 +2000,36 @@ namespace fasih_us
+     // tanh as a ratio of two polynomials, within about a millionth of std::tanh and several times faster
+@@ -2040,7 +2045,11 @@ namespace fasih_us
+     const int ni=NZ+NP+1;
+     const int ph=(phone>=0&&phone<nphones)?phone:nphones;
+     const float* c=&pbias[(size_t(ph)*2+(half?1:0))*NH];
+-    const float* x=&ze[size_t(a)*NZ];
++    // fasih-apple: the unit's code from the mapped file (half floats), the very values upstream's load expands
++    float xh[NZ];
++    const float* x;
++    if(ze_h){ const uint16_t* q=ze_h+size_t(a)*NZ; for(int k=0;k<NZ;++k) xh[k]=half_to_float(q[k]); x=xh; }
++    else x=&ze[size_t(a)*NZ];
+     float h[NH];
+     for(int i=0;i<NH;++i)
+       {
+@@ -2060,6 +2069,37 @@ namespace fasih_us
  
    bool join_net::load(const voice& v,const std::string& file)
    {
@@ -61,6 +68,7 @@ index 5294f4c..210b7a0 100644
 +        ze.clear(); zs.clear(); ze.shrink_to_fit(); zs.shrink_to_fit();
 +        ze_h=(const uint16_t*)(m+pos); zs_h=ze_h+size_t(n)*NZ;
 +        scale=sc; acc_raw=a0; acc_net=a1;
++        prep();
 +        ok.store(true);
 +        return true;
 +      }
@@ -68,15 +76,15 @@ index 5294f4c..210b7a0 100644
      std::ifstream f=open_try(file,std::ios::binary);
      if(!f) return false;
      uint32_t hd[4]; uint64_t st=0; double sc=0, a0=0, a1=0;
-@@ -2152,6 +2188,7 @@ namespace fasih_us
+@@ -2219,6 +2259,7 @@ namespace fasih_us
            }
        }
      // 3. every unit's two codes
 +    ze_h=zs_h=nullptr; file_map.release();
      ze.resize(n*NZ); zs.resize(n*NZ);
      { float x[NI], h[NH]; for(size_t i=0;i<n;++i){ input(i,1,x); jnet::fwd(enc[1],x,h,&ze[i*NZ]); input(i,0,x); jnet::fwd(enc[0],x,h,&zs[i*NZ]); } }
-     // 4. held-out: the real successor ranked first among 8, by the net and by the plain mel distance (E of a to S of b)
-@@ -2220,6 +2257,17 @@ namespace fasih_us
+     prep();
+@@ -2289,6 +2330,17 @@ namespace fasih_us
      const bool on=file_exists(join_path(folder,"join.on"));
      net_on.store(on);
      if(on&&!net_started.exchange(true)) return true;
@@ -94,7 +102,7 @@ index 5294f4c..210b7a0 100644
      return false;
    }
  
-@@ -2230,12 +2278,15 @@ namespace fasih_us
+@@ -2299,12 +2351,15 @@ namespace fasih_us
      const std::string file=join_path(folder,"join.fasihnet");
      try
        {
@@ -116,7 +124,7 @@ index 5294f4c..210b7a0 100644
      catch(...) {}
    }
 diff --git a/src/core/us_engine_impl.cpp b/src/core/us_engine_impl.cpp
-index 3a9f5d5..7029b7a 100644
+index 373c315..b136966 100644
 --- a/src/core/us_engine_impl.cpp
 +++ b/src/core/us_engine_impl.cpp
 @@ -146,10 +146,9 @@ namespace RHVoice
@@ -133,7 +141,7 @@ index 3a9f5d5..7029b7a 100644
  
    bool us_engine_impl::vocoder_off() const
 diff --git a/src/include/core/us_core.hpp b/src/include/core/us_core.hpp
-index bccb83d..16360a9 100644
+index 31bd630..b965699 100644
 --- a/src/include/core/us_core.hpp
 +++ b/src/include/core/us_core.hpp
 @@ -73,7 +73,9 @@ namespace fasih_us
@@ -147,9 +155,9 @@ index bccb83d..16360a9 100644
      bool ready() const {return ok.load();}
      double scale{1.0};
      double acc_raw{0}, acc_net{0};      // held-out: real successor ranked first among 8, by plain mel distance / by the net
-@@ -83,7 +85,13 @@ namespace fasih_us
-   private:
-     mlp pred;
+@@ -85,7 +87,13 @@ namespace fasih_us
+     std::vector<float> pbias;           // per (phone, half): the predictor's first layer for everything but the unit's code
+     void prep();
      std::vector<float> phone_vec;       // phones x NP
 -    std::vector<float> ze, zs;          // per unit: code as the unit before a join, and after one
 +    std::vector<float> ze, zs;          // per unit: code as the unit before a join, and after one (as built)
@@ -162,7 +170,7 @@ index bccb83d..16360a9 100644
      int nphones{0};
      std::atomic<bool> ok{false};
    };
-@@ -229,14 +237,18 @@ namespace fasih_us
+@@ -231,14 +239,18 @@ namespace fasih_us
      bool join_ready() const {return net.ready();}
      // 2.2: may_build false only loads join.fasihnet (quick), so a network that was already learned is used from the
      // first sentence after it is switched on; true also learns it when it is missing (about a minute, once)

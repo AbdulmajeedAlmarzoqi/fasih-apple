@@ -1,0 +1,13 @@
+{"in": "Page \t5\tافتح", "out": ["Page 5", "افتح"]}
+{"in": "الصفحة \t5", "out": ["الصفحة ", "5"]}
+{"in": "Page\t5\t of 9", "out": ["Page", "5 of 9"]}
+{"in": "<char on>\t1\ta", "out": ["<char on>", "1", "a"]}
+{"in": "Item\t3", "out": ["Item 3"]}
+{"in": "Item \t٣", "out": ["Item ٣"]}
+{"in": "Total: \t1,250", "out": ["Total: 1,250"]}
+{"in": "Chapter \t5\t<char on>\tA", "out": ["Chapter 5", "<char on>", "A"]}
+{"in": "version\t2.5\tنسخة", "out": ["version 2.5", "نسخة"]}
+{"in": "Page\t5", "out": ["Page 5"]}
+{"in": "صفحة\t5\tمن\t9", "out": ["صفحة", "5", "من", "9"]}
+{"in": "Step 1\t2", "out": ["Step 1 2"]}
+{"in": "Open \t3\t<char off>\tfiles", "out": ["Open 3", "<char off>", "files"]}

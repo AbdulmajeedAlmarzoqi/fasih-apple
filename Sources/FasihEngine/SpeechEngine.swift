@@ -126,6 +126,15 @@ public final class SpeechEngine: @unchecked Sendable {
     }
     private var neural: NeuralVoiceProvider?
     private let neuralLock = NSLock()
+    /// When each neural voice last could not start (2.21: it is not tried again for a minute), and the voices whose
+    /// failure has been reported since they last worked. The engine's lock is held.
+    private var neuralFailedAt: [String: Date] = [:]
+    private var neuralFailureReported: Set<String> = []
+    /// Problems for the log, never with user text in them (FasihKit's host writes them to its diagnostics).
+    public var report: ((String) -> Void)?
+    /// `_prepare_lock` (2.21): one sentence is prepared at a time, also when one of a stopped utterance is still
+    /// finishing ahead.
+    private let prepareLock = NSLock()
     /// The ids of the neural voices: upstream's "neural:<model>:<speaker>".
     public static let neuralPrefix = "neural:"
 
@@ -229,10 +238,11 @@ public final class SpeechEngine: @unchecked Sendable {
     /// `_secondary_profile`: the chosen secondary voice, or automatically a voice in the
     /// interface language, then an English voice (the bundled Bdl first), then the first
     /// non-Arabic voice. "" when there is none at all.
-    public func secondaryVoice(_ options: SpeakOptions) -> String {
+    /// `neural`: false for Fasih's own voice in place of an English neural voice that cannot start (2.21).
+    public func secondaryVoice(_ options: SpeakOptions, neural: Bool = true) -> String {
         if let sv = options.secondaryVoice, let v = voices.first(where: { $0.name == sv }), !v.isArabic { return sv }
         // 2.2: an English neural voice chosen as the secondary voice
-        if let sv = options.secondaryVoice, let l = neuralLanguage(sv), Self.languageCode(l) != "ar" { return sv }
+        if neural, let sv = options.secondaryVoice, let l = neuralLanguage(sv), Self.languageCode(l) != "ar" { return sv }
         var others = voices.filter { !$0.isArabic }.map(\.name)
         others = others.filter { $0 == "Bdl" } + others.filter { $0 != "Bdl" }
         let ui = String(options.interfaceLanguage.lowercased().prefix(2))
@@ -261,6 +271,33 @@ public final class SpeechEngine: @unchecked Sendable {
             return p
         }
         return others.first { (voiceLanguage($0) ?? "").lowercased().prefix(2) == code.prefix(2) }
+    }
+
+    /// `_fallback_arabic_voice` (2.22): the installed Arabic voice that reads when the main voice, a neural voice, cannot
+    /// start: Aseel first. "" when there is none.
+    func fallbackArabicVoice() -> String {
+        let ar = arabicVoices.map(\.name)
+        return ar.contains("Aseel") ? "Aseel" : ar.first ?? ""
+    }
+
+    /// Whether a neural voice can speak now (upstream's `_neural_say` starting its host first): one that could not start
+    /// a moment ago is not tried again for a minute, and a failure is reported at most every ten minutes. The engine's
+    /// lock is held.
+    func neuralVoiceStarts(_ voice: String, _ provider: NeuralVoiceProvider) -> Bool {
+        let now = Date()
+        if let failed = neuralFailedAt[voice], now.timeIntervalSince(failed) < 60 { return false }
+        do {
+            try provider.start(voice)
+        } catch {
+            if neuralFailedAt[voice].map({ now.timeIntervalSince($0) > 600 }) ?? true {
+                report?("neural voice \(voice) could not start: \(error)")
+            }
+            neuralFailedAt[voice] = now
+            return false
+        }
+        neuralFailedAt[voice] = nil
+        neuralFailureReported.remove(voice)     // it works again: a later failure is reported again
+        return true
     }
 
     /// "en" for "en-US", "en_GB" or "EN"; "" for nil.
@@ -392,9 +429,38 @@ public final class SpeechEngine: @unchecked Sendable {
         }
         func say(_ voice: String, _ items: [SpeechItem], final: Bool) {
             if cancel.isCancelled { return }
-            if neuralLanguage(voice) != nil, let neural = neuralVoices {
+            if let language = neuralLanguage(voice), let neural = neuralVoices {
                 // 2.2: a neural voice's segment (`_neural_say`)
-                speakNeural(voice: voice, items: items, provider: neural, params: params, player: player)
+                if neuralVoiceStarts(voice, neural) {
+                    speakNeural(voice: voice, items: items, provider: neural, params: params, player: player)
+                    return
+                }
+                // 2.21: an English neural voice that cannot start (its text reader or model missing or damaged): its text
+                // is read by Fasih's own voice for it, rather than left out, with that voice's front end. 2.22: the main
+                // voice, a neural voice, cannot start: an installed Arabic voice reads instead of silence (Aseel first)
+                let english = Self.languageCode(language) != "ar"
+                let standIn = english ? secondaryVoice(options, neural: false) : fallbackArabicVoice()
+                guard !standIn.isEmpty, neuralLanguage(standIn) == nil else {
+                    player.refusalCue()
+                    for case .mark(let name) in items { _ = player.reachMark(name) }
+                    return
+                }
+                if !neuralFailureReported.contains(voice) {
+                    neuralFailureReported.insert(voice)
+                    report?("neural voice \(voice) could not start: \(standIn) reads instead")
+                }
+                var items = items
+                if english && (languages[standIn] ?? "").lowercased().hasPrefix("en") {
+                    let lang = (languages[standIn] ?? "").lowercased()
+                    let homographs = lang.contains("gb") ? nil : pipeline.englishHomographs
+                    // (a letter spelled for the neural voice is its English name, a word: read as words)
+                    items = items.compactMap { item in
+                        if case .characterMode = item { return nil }
+                        guard case .text(let t) = item else { return item }
+                        return .text(Segmentation.en(t, homographs: homographs, dayFirst: lang.contains("gb") || lang.hasPrefix("ar")))
+                    }
+                }
+                say(standIn, items, final: final)
                 return
             }
             var items = items
@@ -581,11 +647,18 @@ public final class SpeechEngine: @unchecked Sendable {
                 continue
             case .text(let text) where !charMode && (text.pyLen > 300 || Segmentation.sentences(text).count > 1):
                 // a long text is prepared and spoken sentence by sentence: speech starts after
-                // the first one, and a cancel stops the work at the next sentence
-                for piece in Segmentation.sentences(text) where !ArabicPipeline.isInvisibleOnly(piece) {
+                // the first one, and a cancel stops the work at the next sentence. 2.21: the next sentence is
+                // diacritized while this one is spoken, so the voice goes on to it without waiting for its harakat
+                let pieces = Segmentation.sentences(text).filter { !ArabicPipeline.isInvisibleOnly($0) }
+                var ahead: PreparedAhead?
+                for (n, piece) in pieces.enumerated() {
                     if cancel.isCancelled { return }
-                    let new = pipeline.process(piece, diacritize: true, options: pipelineOptions(),
-                                               isCancelled: { cancel.isCancelled })
+                    let o = pipelineOptions()
+                    let new = ahead?.result() ?? prepare(piece, options: o, cancel: cancel)
+                    ahead = nil
+                    if n + 1 < pieces.count && !cancel.isCancelled {
+                        ahead = PreparedAhead(pieces[n + 1]) { [self] next in self.prepare(next, options: o, cancel: cancel) }
+                    }
                     emitRuns(new)
                     if cancel.isCancelled { return }
                     flush(sentence: false)   // the full stop that ends it is our pause to make
@@ -644,7 +717,7 @@ public final class SpeechEngine: @unchecked Sendable {
                 continue
             case .text(let text):
                 // 2.2: a stop reaches the diacritizer for short text too, not only for long text
-                let new = pipeline.process(text, diacritize: true, options: pipelineOptions(), isCancelled: { cancel.isCancelled })
+                let new = prepare(text, options: pipelineOptions(), cancel: cancel)
                 if cancel.isCancelled { return }
                 emitRuns(Self.keepingEdges(of: text, new))
                 continue
@@ -672,6 +745,13 @@ public final class SpeechEngine: @unchecked Sendable {
         if let v = curVoice, hasText(curItems) || curItems.contains(where: { !$0.isText }) {
             say(v, curItems, final: true)
         }
+    }
+
+    /// `_prepare_piece`: a sentence through the text pipeline, one at a time (`prepareLock`).
+    func prepare(_ text: String, options: ArabicPipeline.Options, cancel: CancelToken) -> String {
+        prepareLock.lock()
+        defer { prepareLock.unlock() }
+        return pipeline.process(text, diacritize: true, options: options, isCancelled: { cancel.isCancelled })
     }
 
     // MARK: - numbers
@@ -1040,7 +1120,6 @@ final class Player {
     let cancel: CancelToken
     let output = OutputStage(gainDB: 6.0)
     private(set) var gate: SilenceGate
-    private var prev: [Int16]?
     let outputRate: Int
     private(set) var wroteAudio = false
     /// Frames given to the sink so far.
@@ -1079,7 +1158,6 @@ final class Player {
     /// `on_new_message`.
     func newMessage(final: Bool) {
         gate.newMessage(final: final)
-        prev = nil
         output.reset()
     }
 
@@ -1095,34 +1173,35 @@ final class Player {
         }
     }
 
-    /// `play`: one buffer from the engine; false stops the engine (cancelled).
+    /// `play`: one buffer from the engine; false stops the engine (cancelled). Fasih 2.22: the sound goes to the sink
+    /// as soon as it is made. Each buffer was kept back until the next one came (the add-on's player did so, for an
+    /// index mark to go with the sound before it); a premium voice makes its next buffer only once it has chosen the
+    /// next stretch of the sentence, so the voice said the first syllables, stopped while a buffer it already had
+    /// waited, and went on. A bookmark is placed by the frame it is reached at, so nothing needs keeping back, and the
+    /// samples are the same.
     func play(_ samples: [Int16]) -> Bool {
         if cancel.isCancelled { return false }
         let data = gate.process(samples)
         if data.isEmpty { return true }
-        if let p = prev { doPlay(p) }
-        prev = data
+        doPlay(data)
         return !cancel.isCancelled
     }
 
-    /// `on_index`: the audio before the bookmark, then the bookmark.
+    /// `on_index`: the silence held back before the bookmark, then the bookmark.
     func reachMark(_ name: String) -> Bool {
         if cancel.isCancelled { return false }
-        var data = prev ?? []
-        prev = nil
-        data += gate.releaseHeld()
+        let data = gate.releaseHeld()
         if !data.isEmpty { doPlay(data) }
         if !cancel.isCancelled { sink.mark(name) }
         return !cancel.isCancelled
     }
 
     /// A word the engine has reached: reported with the frame its sound starts at, which is
-    /// after the audio given so far and what is still held back (the buffer kept for the end of
-    /// the message, silence kept until a sound follows). Nothing is released for it, so words
-    /// never change how a message is played.
+    /// after the audio given so far and what is still held back (silence kept until a sound
+    /// follows). Nothing is released for it, so words never change how a message is played.
     func reachWord(_ text: String) -> Bool {
         if cancel.isCancelled { return false }
-        var pending = (prev?.count ?? 0) + gate.heldCount
+        var pending = gate.heldCount
         if let r = resampler { pending = Int(Double(pending) / r.ratio) }
         sink.word(text, atFrame: written + pending)
         return !cancel.isCancelled
@@ -1154,11 +1233,10 @@ final class Player {
         wroteAudio = true
     }
 
-    /// `on_done`: the rest of the message with what is kept of its final silence.
+    /// `on_done`: what is kept of the message's final silence, and the rest of the output stage.
     func done() {
         let tail = gate.tail()
-        if let p = prev { doPlay(p + tail) }
-        prev = nil
+        if !tail.isEmpty { doPlay(tail) }
         if !cancel.isCancelled {
             let rest = applyingGain(output.flush())
             if !rest.isEmpty {
@@ -1189,6 +1267,25 @@ final class MessageContext {
         return player.reachWord(String(decoding: message[position..<position + length], as: UTF8.self))
     }
     func done() { player.done() }
+}
+
+/// `_prepare_ahead` (2.21): a sentence prepared on a thread of its own while the one before it is spoken. `result()`
+/// waits for it; a stopped utterance leaves it to finish on its own.
+final class PreparedAhead: @unchecked Sendable {
+    private let done = DispatchSemaphore(value: 0)
+    private var value: String?
+
+    init(_ text: String, _ work: @escaping @Sendable (String) -> String) {
+        DispatchQueue.global(qos: .userInteractive).async { [self] in
+            value = work(text)
+            done.signal()
+        }
+    }
+
+    func result() -> String? {
+        done.wait()
+        return value
+    }
 }
 
 /// Linear resampler for voices whose rate is not 24 kHz (some catalogue voices are 16 kHz).

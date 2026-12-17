@@ -1,0 +1,34 @@
+{"in": "21st", "out": "twenty-first"}
+{"in": "12th", "out": "twelfth"}
+{"in": "the 2st thing", "out": "the two S T thing"}
+{"in": "at 10:45", "out": "at ten forty-five"}
+{"in": "3:05 pm", "out": "three oh five P M"}
+{"in": "9:00 a.m.", "out": "nine A M"}
+{"in": "at 15:00", "out": "at fifteen hundred"}
+{"in": "10:45:30", "out": "ten:forty-five:thirty"}
+{"in": "Mon, Dec 16, 2026", "out": "Monday, December sixteen, twenty twenty-six"}
+{"in": "Open Mon-Fri.", "out": "Open Monday to Friday."}
+{"in": "Fri, Sat and Sun", "out": "Friday, Saturday and Sunday"}
+{"in": "See you Fri. Bring food.", "out": "See you Friday. Bring food."}
+{"in": "Due 5 Jan.", "out": "Due five January."}
+{"in": "I sat in the sun", "out": "I sat in the sun"}
+{"in": "Jan Smith", "out": "Jan Smith"}
+{"in": "We wed in Jan.", "out": "We wed in Jan."}
+{"in": "The 1st, 2nd, 3rd and 4th places", "out": "The first, second, third and fourth places"}
+{"in": "On the 22nd of March 2025", "out": "On the twenty-second of March twenty twenty-five"}
+{"in": "101st Airborne, the 111th day, 1,001st", "out": "one hundred first Airborne, the one hundred eleventh day, one thousand first"}
+{"in": "Meet at 7:30 PM on Tue, 3 Feb", "out": "Meet at seven thirty P M on Tuesday, three February"}
+{"in": "Mon - Wed, Thurs and Sat", "out": "Monday to Wednesday, Thursday and Saturday"}
+{"in": "December 2026 and 16 December 2026", "out": "December twenty twenty-six and sixteen December twenty twenty-six"}
+{"in": "Tues. Sept 5", "out": "Tuesday September five"}
+{"in": "Weekdays: Mon, Tue, Wed, Thu, Fri", "out": "Weekdays: Mon, Tuesday, Wednesday, Thursday, Friday"}
+{"in": "12:00 is noon; 00:15 is late; 24:00 is not a time", "out": "twelve o'clock is noon; zero fifteen is late; twenty-four:zero is not a time"}
+{"in": "Version 3.10 and ratio 1:2", "out": "Version three point one zero and ratio one:two"}
+{"in": "the 1000000th visitor", "out": "the one thousand thousand T H visitor"}
+{"in": "Mon–Fri 9:00 am to 5:30 pm", "out": "Monday to Friday nine A M to five thirty P M"}
+{"in": "Sat. 1st Feb. 2025", "out": "Sat. first February twenty twenty-five"}
+{"in": "Thu 12 Dec", "out": "Thursday twelve December"}
+{"in": "Wed. in Dec.", "out": "Wed. in Dec."}
+{"in": "Sun, Mon or Tue", "out": "Sun, Mon or Tuesday"}
+{"in": "iPhone, diacritize, tashkeel, ONNX", "out": "i Phone, diacritize, tashkeel, ONNX"}
+{"in": "11st 12nd 13rd 21th", "out": "eleven S T twelve N D thirteen R D twenty-one T H"}

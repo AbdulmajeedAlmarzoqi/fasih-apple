@@ -61,6 +61,7 @@ public final class ArabicPipeline: @unchecked Sendable {
     private var rawi: RawiDiacritizer??
     private var barq: BarqDiacritizer??
     private var rawiBarq: RawiDiacritizer??
+    private var notices: [DiacritizerNotice] = []
     private var userStamp: AnyHashable?
     private let dataLock = NSLock()
     private var fixedStorage: [String: FixedWord]?
@@ -93,18 +94,25 @@ public final class ArabicPipeline: @unchecked Sendable {
     }
 
     /// The diacritizer for a choice, loaded on first use; Barq, and Rawi + Barq, fall back to
-    /// Rawi if they cannot load (`set_diacritizer`), and nil means none can (speech goes on
-    /// without).
+    /// Rawi if they cannot load (`set_diacritizer`; 2.22: noted, `takeNotice`), and nil means none can (speech goes on
+    /// without). 2.22: when Rawi does not answer, Barq diacritizes in its place (`RawiDiacritizer.standIn`); when it
+    /// cannot load at all, Barq is used for it.
     public func backend(_ kind: DiacritizerKind) -> DiacritizerBackend? {
         backendLock.lock()
         defer { backendLock.unlock() }
         if kind == .barq || kind == .rawiBarq {
-            if barq == nil { barq = .some(BarqDiacritizer(modelURL: models.appendingPathComponent("barq.tash"))) }
+            if barq == nil {
+                barq = .some(BarqDiacritizer(modelURL: models.appendingPathComponent("barq.tash")))
+                if case .some(nil) = barq { noteLocked(.barqUnavailable) }
+            }
             if kind == .barq, case .some(.some(let b)) = barq { return b }
         }
         if rawi == nil {
-            rawi = .some(RawiDiacritizer(modelURL: models.appendingPathComponent("rawi_fasih.bin"),
-                                         vocabURL: models.appendingPathComponent("rawi_vocab.json")))
+            let r = RawiDiacritizer(modelURL: models.appendingPathComponent("rawi_fasih.bin"),
+                                    vocabURL: models.appendingPathComponent("rawi_vocab.json"))
+            r?.fallback = { [weak self] in self?.barqLoaded() }
+            r?.onLastingFailure = { [weak self] in self?.note(.rawiStandIn) }
+            rawi = .some(r)
         }
         if kind == .rawiBarq {
             // `_load("rawi_barq")`: Rawi, with Barq as its partner; the same Rawi model as the
@@ -119,7 +127,44 @@ public final class ArabicPipeline: @unchecked Sendable {
             if case .some(.some(let h)) = rawiBarq { return h }
         }
         if case .some(.some(let r)) = rawi { return r }
+        // Rawi could not load: Barq diacritizes for it rather than nothing (it did not answer, as 2.22 puts it)
+        if let b = barqLoadedLocked() {
+            noteLocked(.rawiStandIn)
+            return b
+        }
         return nil
+    }
+
+    /// Barq, loaded if it was not (for Rawi's stand-in).
+    func barqLoaded() -> DiacritizerBackend? {
+        backendLock.lock()
+        defer { backendLock.unlock() }
+        return barqLoadedLocked()
+    }
+
+    private func barqLoadedLocked() -> DiacritizerBackend? {
+        if barq == nil { barq = .some(BarqDiacritizer(modelURL: models.appendingPathComponent("barq.tash"))) }
+        if case .some(.some(let b)) = barq { return b }
+        return nil
+    }
+
+    /// `ar_tashkeel.note` (2.22): a change of diacritizer the user did not choose, kept until it is taken.
+    func note(_ what: DiacritizerNotice) {
+        backendLock.lock()
+        noteLocked(what)
+        backendLock.unlock()
+    }
+
+    private func noteLocked(_ what: DiacritizerNotice) {
+        if !notices.contains(what) { notices.append(what) }
+    }
+
+    /// `take_notice` (2.22): the change of diacritizer to report once (the add-on says it before the next Arabic
+    /// speech; the app writes it to its log), or nil.
+    public func takeNotice() -> DiacritizerNotice? {
+        backendLock.lock()
+        defer { backendLock.unlock() }
+        return notices.isEmpty ? nil : notices.removeFirst()
     }
 
     /// `preload`: loads the diacritizer so the first utterance is not slow (and the pause
@@ -294,11 +339,17 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// `_URL` (2.2): a web address or an e-mail is one island with everything in it (? = # : and the rest), not cut at
     /// "=" with the rest read in Arabic; trailing sentence punctuation stays outside.
     static let url = "(?:[A-Za-z][A-Za-z0-9+.\\-]*://|www\\.)[^\\s<>\"'\u{0600}-\u{06FF}]*[^\\s<>\"'.,;:!?)\\]\u{0600}-\u{06FF}\u{060C}\u{061F}]"
-    static let island = re(url + "|" + "(?:\\d+(?:[.,:]\\d+)*[ \\t]*)?" + latWord + "(?:[ \\t]*[.,:;!?]?[ \\t]+(?=[A-Za-z\u{00C0}-\u{024F}0-9])(?:\\d+(?:[.,:]\\d+)*|" + latWord + "))*")
+    /// 2.22: the number in front of an island is ASCII digits only (an Arabic-Indic number before Latin text is read in
+    /// Arabic: the English voice has no rule for ١٢٣ and said nothing), and it only starts where a number starts: inside
+    /// a run such as 1,2,3,... every position was tried again, which took time growing with the square of the run.
+    static let island = re(url + "|" + "(?:(?<![0-9])(?<![0-9][.,:])[0-9]+(?:[.,:][0-9]+)*[ \\t]*)?" + latWord
+                           + "(?:[ \\t]*[.,:;!?]?[ \\t]+(?=[A-Za-z\u{00C0}-\u{024F}0-9])(?:[0-9]+(?:[.,:][0-9]+)*|" + latWord + "))*")
     static let romanOK = re("(?:X{0,2})(?:IX|IV|V?I{0,3})")
     static let arabicChar = re("[\u{0600}-\u{06FF}]")
     static let pua: UInt32 = 0xE000
-    static let numberRun = re("[0-9\u{0660}-\u{0669}]+(?:[.,:/][0-9\u{0660}-\u{0669}]+)*")
+    /// The numbers "secondary voice first" gives the other voice: ASCII digits only (2.22: Arabic-Indic numbers stay with
+    /// the Arabic voice).
+    static let numberRun = re("[0-9]+(?:[.,:/][0-9]+)*")
     static let puaRx = re("[\u{E000}-\u{F8FF}]")
 
     /// `_protect`: a Latin island (a run of Latin words with what is attached to them: Ctrl+C,
@@ -341,6 +392,9 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// "PM", and «الرسم 20 USD.» read the number in Arabic and the code in English. They are put in Arabic words
     /// before the Latin islands are taken out.
     static let clockAmPm = re("((?:\u{0627}\u{0644})?\u{0633}\u{0627}\u{0639}\u{0629}\\s*\\d{1,2}(?:[:.]\\d{2})?)\\s*([AaPp])\\.?\\s?[Mm]\\.?(?![A-Za-z])")
+    /// `_CLOCK_AMPM_AR` (2.22): a time in Arabic-Indic digits is Arabic text: its AM/PM is read in Arabic too (١٢:٣٠ PM),
+    /// with or without «الساعة».
+    static let clockAmPmArabicDigits = re("((?<![\u{0660}-\u{0669}])[\u{0660}-\u{0669}]{1,2}(?:[:.][\u{0660}-\u{0669}]{2})?)\\s*([AaPp])\\.?\\s?[Mm]\\.?(?![A-Za-z])")
     static let currencyCodes: [(String, String)] = [
         ("USD", "دولار"), ("EUR", "يورو"), ("GBP", "جنيه إسترليني"), ("SAR", "ريال"), ("AED", "درهم"), ("EGP", "جنيه مصري"),
         ("KWD", "دينار كويتي"), ("QAR", "ريال قطري"), ("JOD", "دينار أردني"), ("LBP", "ليرة لبنانية"), ("BHD", "دينار بحريني"),
@@ -353,10 +407,11 @@ public final class ArabicPipeline: @unchecked Sendable {
 
     /// `_arabic_attached` (2.2).
     static func arabicAttached(_ text: String) -> String {
-        let t = clockAmPm.sub(text) { m in
+        let ampm: (PyMatch) -> String = { m in
             m.group(1)! + ("Aa".unicodeScalars.contains(m.group(2)!.unicodeScalars.first!)
                            ? " \u{0635}\u{0628}\u{0627}\u{062D}\u{064B}\u{0627}" : " \u{0645}\u{0633}\u{0627}\u{0621}\u{064B}")
         }
+        let t = clockAmPmArabicDigits.sub(clockAmPm.sub(text, ampm), ampm)
         return amountCode.sub(t) { m in m.group(1)! + " " + currencyCodeNames[m.group(2)!]! }
     }
 

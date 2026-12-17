@@ -1,0 +1,13 @@
+Page 	5	افتح
+الصفحة 	5
+Page	5	 of 9
+<char on>	1	a
+Item	3
+Item 	٣
+Total: 	1,250
+Chapter 	5	<char on>	A
+version	2.5	نسخة
+Page	5
+صفحة	5	من	9
+Step 1	2
+Open 	3	<char off>	files

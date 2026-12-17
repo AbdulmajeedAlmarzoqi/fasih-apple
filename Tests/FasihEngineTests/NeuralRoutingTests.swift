@@ -29,9 +29,16 @@ final class NeuralRoutingTests: XCTestCase {
         var level: Int16 = 8000
         var endless = false
         var fails = false
+        /// Voices that cannot start (their model or text reader missing or damaged), and how often each was tried.
+        var cannotStart: Set<String> = []
+        var starts: [String] = []
 
         func language(of voice: String) -> String? { languages[voice] }
         func warm(_ voice: String) { warmed.append(voice) }
+        func start(_ voice: String) throws {
+            starts.append(voice)
+            if cannotStart.contains(voice) { throw NSError(domain: "FakeNeural", code: 2) }
+        }
 
         func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
                    shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
@@ -103,6 +110,25 @@ final class NeuralRoutingTests: XCTestCase {
         let order = spoken.messages.map { $0.hasPrefix("neural:") ? "n" : "b" }.joined()
         XCTAssertEqual(order, "nbn", "\(spoken.messages)")
         XCTAssertGreaterThan(spoken.sink.samples.count, 2 * fake.samplesPerCall)
+    }
+
+    /// A long text, piece by piece (`_sentences`; 2.21: each next piece prepared while the one before it is spoken):
+    /// every piece is the pipeline's own text for it, in order.
+    func testSentencesPreparedAhead() throws {
+        let fake = FakeNeural()
+        let sentences = ["ذهب الطالب إلى المدرسة في الصباح.", "قرأ المعلم قصة قصيرة على الطلاب.", "هل فهمتم القصة؟",
+                         "ثم عاد الجميع إلى بيوتهم.", "وكان الجو جميلا."]
+        let text = sentences.joined(separator: " ")
+        _ = speak(SpeechSequence(text: text), primary: "neural:fake:1", neural: fake)
+        var o = SpeakOptions().pipeline
+        o.loneAlifTanween = false
+        o.longRunBreaks = false
+        let pieces = Segmentation.sentences(text)
+        XCTAssertGreaterThan(pieces.count, 2)
+        let expected = pieces.map {
+            Self.engine.pipeline.process($0, diacritize: true, options: o, isCancelled: nil).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        XCTAssertEqual(fake.calls.map(\.text), expected)
     }
 
     /// The text is the pipeline's own: what `ArabicPipeline.process` gives for it, without the engine's tidying or the
@@ -236,6 +262,69 @@ final class NeuralRoutingTests: XCTestCase {
         let spoken = speak(ssml(#"مرحبا <mark name="m1"/>"#), primary: "neural:fake:0", neural: fake)
         XCTAssertEqual(spoken.sink.marks.map(\.1), ["m1"])
         XCTAssertEqual(spoken.sink.samples.count, 24000 * 40 / 1000)
+    }
+
+    // MARK: - a neural voice that cannot start (2.21, 2.22)
+
+    /// tests/test_neural_fallback.py (62c171d): the chosen English neural voice cannot start: its Latin text is read by
+    /// Fasih's own English voice, with its front end, instead of being left out; the neural voice is not tried again for
+    /// every piece (a minute later), and the failure is reported once.
+    func testAnEnglishNeuralVoiceThatCannotStart() throws {
+        let fake = FakeNeural()
+        fake.languages["neural:en-broken:0"] = "en_US"
+        fake.cannotStart = ["neural:en-broken:0"]
+        var o = SpeakOptions()
+        o.secondaryVoice = "neural:en-broken:0"
+        var reported: [String] = []
+        Self.engine.report = { reported.append($0) }
+        defer { Self.engine.report = nil }
+        for _ in 0..<2 {
+            let spoken = speak(SpeechSequence(text: "ذهب الطالب إلى المدرسة، وقال: Hello my friend, it's 9:30 AM."), primary: "Aseel",
+                               options: o, neural: fake)
+            XCTAssertTrue(fake.calls.isEmpty, "\(fake.calls)")
+            XCTAssertTrue(spoken.messages.contains { $0.hasPrefix("Bdl:") && $0.contains("Hello my friend") && $0.contains("nine thirty") },
+                          "\(spoken.messages)")
+            XCTAssertTrue(spoken.messages.contains { $0.hasPrefix("Aseel:") && Self.hasArabic($0) }, "\(spoken.messages)")
+        }
+        XCTAssertEqual(fake.starts, ["neural:en-broken:0"], "tried once, then not again for a minute")
+        XCTAssertEqual(reported.count, 2, "\(reported)")   // the start's error, and the stand-in, once
+        XCTAssertTrue(reported.allSatisfy { !$0.contains("Hello") && !$0.contains("الطالب") }, "no text in the log: \(reported)")
+    }
+
+    /// tests/test_neural_fallback.py (055a55c): the main voice, a neural voice, cannot start: an installed Arabic voice
+    /// (Aseel first) reads instead of silence, the marks are still reported, and the chosen voice stays the voice.
+    func testAMainNeuralVoiceThatCannotStart() throws {
+        let fake = FakeNeural()
+        fake.languages["neural:broken:0"] = "ar"
+        fake.cannotStart = ["neural:broken:0"]
+        var reported: [String] = []
+        Self.engine.report = { reported.append($0) }
+        defer { Self.engine.report = nil }
+        for k in 0..<2 {
+            let spoken = speak(ssml(#"ذهب الطالب إلى المدرسة. <mark name="m1"/>ثم عاد"#), primary: "neural:broken:0", neural: fake)
+            XCTAssertTrue(fake.calls.isEmpty)
+            XCTAssertTrue(spoken.messages.allSatisfy { $0.hasPrefix("Aseel:") } && !spoken.messages.isEmpty, "\(k): \(spoken.messages)")
+            XCTAssertTrue(spoken.messages.joined().contains("مَدْرَسَ") || spoken.messages.joined().contains("مدرس"), "\(spoken.messages)")
+            XCTAssertEqual(spoken.sink.marks.map(\.1), ["m1"])
+            XCTAssertGreaterThan(spoken.sink.samples.count, 24000)
+        }
+        XCTAssertEqual(reported.filter { $0.contains("Aseel reads instead") }.count, 1, "said once: \(reported)")
+        XCTAssertEqual(Self.engine.fallbackArabicVoice(), "Aseel")
+    }
+
+    /// 346d4fd, 2.21: a voice of another language saved as Fasih's voice (an English neural voice, Bdl) never reads
+    /// Arabic: the host gives the engine an Arabic voice for it.
+    func testTheMainVoiceIsArabic() throws {
+        let fake = FakeNeural()
+        let e = Self.engineWith(fake)
+        XCTAssertEqual(SynthesisHost.resolveMain("neural:en-fake:0", in: e), "Aseel")
+        XCTAssertEqual(SynthesisHost.resolveMain("Bdl", in: e), "Aseel")
+        XCTAssertEqual(SynthesisHost.resolveMain("Elise", in: e), "Aseel")
+        XCTAssertEqual(SynthesisHost.resolveMain("neural:fake:1", in: e), "neural:fake:1")
+        XCTAssertEqual(SynthesisHost.resolveMain("Riad", in: e), "Riad")
+        XCTAssertEqual(SynthesisHost.resolveMain("No Such Voice", in: e), "Aseel")
+        // a voice the system asks for by name is still spoken with
+        XCTAssertEqual(SynthesisHost.resolve("Bdl", in: e), "Bdl")
     }
 
     // MARK: - prosody

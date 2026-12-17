@@ -39,7 +39,7 @@
 {"in": "Python3 و C++ و C#", "out": "Python three و C++ و C#"}
 {"in": "USB-C و HDMI 2.1", "out": "USB-C و HDMI two point one"}
 {"in": "Wi-Fi 6 و Bluetooth 5.3", "out": "Wi-Fi six و Bluetooth five point three"}
-{"in": "الساعة 9:30 AM", "out": "الساعة nine:thirty AM"}
+{"in": "الساعة 9:30 AM", "out": "الساعة nine thirty A M"}
 {"in": "خصم 50% على كل شيء", "out": "خصم fifty percent على كل شيء"}
 {"in": "temperature 25 °C اليوم", "out": "temperature twenty-five degrees Celsius اليوم"}
 {"in": "رقم 007 وليس 7", "out": "رقم seven وليس seven"}
@@ -97,7 +97,7 @@
 {"in": "F1 و F12", "out": "F one و F twelve"}
 {"in": "pH 7", "out": "P H seven"}
 {"in": "km/h", "out": "K M/h"}
-{"in": "1st 2nd 3rd 4th", "out": "one S T two N D three R D four T H"}
+{"in": "1st 2nd 3rd 4th", "out": "first second third fourth"}
 {"in": "24/7", "out": "twenty-four/seven"}
 {"in": "9/11", "out": "nine/eleven"}
 {"in": "50/50", "out": "fifty/fifty"}

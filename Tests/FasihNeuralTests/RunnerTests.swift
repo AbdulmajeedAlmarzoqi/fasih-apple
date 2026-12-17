@@ -195,8 +195,17 @@ final class RunnerTests: XCTestCase {
         XCTAssertEqual(slow.pace, 0.5, accuracy: 1e-12)
         XCTAssertEqual(slow.tempo, 1)
         XCTAssertEqual(slow.pitchMultiplier, pow(2, 50.0 / 120), accuracy: 1e-12)
-        XCTAssertEqual(slow.gain, 0)
-        XCTAssertEqual(NeuralProsody.parameters(rate: 50, pitch: 50, volume: 100).gain, 1.5, accuracy: 1e-12)
+        XCTAssertEqual(slow.gain, 0.25, accuracy: 1e-12)    // 2.22: the RHVoice voices' curve, no longer silent at 0
+        XCTAssertEqual(NeuralProsody.parameters(rate: 50, pitch: 50, volume: 100).gain, 2.0, accuracy: 1e-12)
+        // tests/test_neural.py (a9dbbe7, PR #11): the RHVoice voices' volume curve
+        for (volume, db) in [(0, -12.04), (10, -7.96), (25, -4.08), (50, 0.0), (75, 3.52), (100, 6.02)] {
+            XCTAssertEqual(20 * log10(NeuralProsody.volumeGain(volume)), db, accuracy: 0.05, "volume \(volume)")
+        }
+        let gains = (0...100).map(NeuralProsody.volumeGain)
+        XCTAssertTrue(zip(gains, gains.dropFirst()).allSatisfy { $0 < $1 }, "rises with the volume")
+        XCTAssertEqual(NeuralProsody.volumeGain(-5), NeuralProsody.volumeGain(0))
+        XCTAssertEqual(NeuralProsody.volumeGain(150), NeuralProsody.volumeGain(100))
+        XCTAssertEqual(NeuralProsody.parameters(rate: 50, pitch: 50, volume: 10).gain, NeuralProsody.volumeGain(10))
     }
 
     func testVoiceIDs() {

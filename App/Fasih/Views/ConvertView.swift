@@ -27,6 +27,7 @@ struct ConvertView: View {
         Form {
             sourceSection
             voiceSection
+            pausesSection
             formatSection
             convertSection
             if let output = model.output { outputSection(output) }
@@ -141,6 +142,38 @@ struct ConvertView: View {
             Text("These settings apply only to converted audio.").footnoteStyle()
         }
         .disabled(model.isConverting)
+    }
+
+    // MARK: - pauses
+
+    /// Fasih 2.22: the silence between sentences and between paragraphs, from the voice's own pauses to 3 seconds.
+    private var pausesSection: some View {
+        @Bindable var model = model
+        return Section {
+            Picker("Between Sentences", selection: $model.pauses.sentence) {
+                ForEach(AudioConversion.Pauses.choices, id: \.self) { ms in
+                    Text(Self.pauseName(ms)).tag(ms)
+                }
+            }
+            Picker("Between Paragraphs", selection: $model.pauses.paragraph) {
+                ForEach(AudioConversion.Pauses.choices, id: \.self) { ms in
+                    Text(Self.pauseName(ms)).tag(ms)
+                }
+            }
+        } header: {
+            Text("Pauses").headerStyle()
+        } footer: {
+            Text("Voice Default keeps the pauses the voice makes when it speaks.").footnoteStyle()
+        }
+        .disabled(model.isConverting)
+    }
+
+    /// "Voice Default", or the silence in milliseconds or seconds, as the system writes durations.
+    static func pauseName(_ ms: Int?) -> String {
+        guard let ms else { return String(localized: "Voice Default") }
+        let value = ms < 1000 ? Measurement(value: Double(ms), unit: UnitDuration.milliseconds)
+                              : Measurement(value: Double(ms) / 1000, unit: UnitDuration.seconds)
+        return value.formatted(.measurement(width: .abbreviated, numberFormatStyle: .number.precision(.fractionLength(0...1))))
     }
 
     // MARK: - format

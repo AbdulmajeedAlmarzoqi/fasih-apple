@@ -81,6 +81,11 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
         self.name_native = name_native
     }
 
+    /// Whether the entry's id and name can name its folders (as Fasih 2.22's `_safe_id` keeps a catalogue id from
+    /// steering the install folder): the id names the folder a voice is installed in, the name the folder it is written
+    /// to (`VoicePackFile.isSafeID`, `isSafeName`).
+    public var hasSafeFolderNames: Bool { VoicePackFile.isSafeID(id) && VoicePackFile.isSafeName(name) }
+
     /// A language pack, not a voice.
     public var isLanguagePack: Bool { kind == "language" }
     /// A voice (an entry of an unknown kind, from a newer voice list, is neither).
@@ -248,7 +253,7 @@ public final class VoiceLibrary: @unchecked Sendable {
         guard let dirs = try? fm.contentsOfDirectory(at: paths.packs, includingPropertiesForKeys: nil) else { return [] }
         return dirs.compactMap { d in
             guard let data = try? Data(contentsOf: d.appendingPathComponent("pack.json")),
-                  let p = try? JSONDecoder().decode(VoicePack.self, from: data) else { return nil }
+                  let p = try? JSONDecoder().decode(VoicePack.self, from: data), p.hasSafeFolderNames else { return nil }
             // a compact voice's model, or a premium voice's rebuilt unit table
             let model = p.isPremium ? "data/units.bin" : "variants/base.data"
             return fm.fileExists(atPath: d.appendingPathComponent(model).path) ? p : nil
@@ -305,7 +310,9 @@ public final class VoiceLibrary: @unchecked Sendable {
         if VoiceWriter.isCurrent(output: out, quality: quality, packVersion: voice.version) { return out }
         do {
             let pack = voice.bundled ? Self.bundledAsPack(source(of: voice)) : source(of: voice)
-            try VoiceWriter.write(pack: pack, output: out, quality: quality, packVersion: voice.version)
+            let leftOut = try VoiceWriter.write(pack: pack, output: out, quality: quality, packVersion: voice.version)
+            // 2.22: a damaged patch is left out instead of corrupting the voice
+            for name in leftOut { Diagnostics.error(.voices, "voice \(Diagnostics.voice(voice.name)): \(name) is damaged and was left out") }
             paths.unprotect(out, recursive: true)
             return out
         } catch {

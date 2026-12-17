@@ -222,7 +222,14 @@ namespace RHVoice
     else if(!en_lex_fst->translate(chars.begin(),chars.end(),std::back_inserter(ph)) && en_lts)
       en_lts->apply(chars.begin(),chars.end(),std::back_inserter(ph));
     for(auto& p: ph)
-      if(!p.empty() && p!="." && p!="pau") p=en_prefix+p;
+      if(!p.empty() && p!="." && p!="pau")
+        {
+          // Fasih 2.22: the dictionary gives some vowels secondary stress (friday is f r ay1 d ey2); the bilingual
+          // language knows stress 0 and 1 only, and a word with a 2 was left out, so every weekday went unsaid
+          if(p.size()>1 && p.back()=='2')
+            p.back()='1';
+          p=en_prefix+p;
+        }
     return ph;
   }
 

@@ -97,7 +97,7 @@
 {"in": "F1 و F12", "out": [[false, "F one "], [true, "وَ "], [false, "F twelve"]]}
 {"in": "pH 7", "out": [[false, "P H seven"]]}
 {"in": "km/h", "out": [[false, "K M/h"]]}
-{"in": "1st 2nd 3rd 4th", "out": [[false, "one S T two N D three R D four T H"]]}
+{"in": "1st 2nd 3rd 4th", "out": [[false, "first second third fourth"]]}
 {"in": "24/7", "out": [[true, "أَرْبَعَةٌ وَعِشْرُونَ عَلَى سَبْعَة"]]}
 {"in": "9/11", "out": [[true, "تِسْعَةٌ عَلَى أَحَدَ عَشَر"]]}
 {"in": "50/50", "out": [[true, "خَمْسُونَ عَلَى خَمْسِين"]]}

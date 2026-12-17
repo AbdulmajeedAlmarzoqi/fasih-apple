@@ -190,7 +190,7 @@ for h in en_bilingual en_spell_vowelless en_bilingual_breaks en_letters split bi
   run "driver.$h.bilingual" $REF driver $h < "$C/bilingual.txt"
 done
 
-# --- Fasih 2.2 (upstream bd87202): Tests/Corpus/*_v22.txt ---
+# --- Fasih 2.2 (upstream bd87202; regenerated at d849ae6): Tests/Corpus/*_v22.txt ---
 V22=$C/arabic_v22.txt
 run pipeline_v22_rawi_barq $REF process --diacritizer rawi_barq < "$V22"
 run pipeline_v22_rawi      $REF process --diacritizer rawi < "$V22"
@@ -246,6 +246,30 @@ for h in attach_lone_numbers attach_lone_numbers_arabic_first; do
   run "driver.$h.sequences_v22" $REF driver $h < "$C/sequences_v22.txt"
 done
 run driver.fallback_ssml.v22 $REF driver fallback_ssml < "$C/ssml_v22.txt"
+
+# --- Fasih 2.21 and 2.22 (upstream d849ae6): Tests/Corpus/*_v222.txt ---
+# mixed text: Arabic-Indic numbers before Latin text and their AM/PM, a long run of numbers, the Arabic percent sign;
+# light case on hamza and hamzat al-wasl after two prefixes
+V222=$C/arabic_v222.txt
+run pipeline_v222_rawi           $REF process --diacritizer rawi < "$V222"
+run pipeline_v222_rawi_barq      $REF process --diacritizer rawi_barq < "$V222"
+run pipeline_v222_barq           $REF process --diacritizer shams < "$V222"
+run pipeline_v222_mixed_arabic    $REF process --opt mixed_priority=arabic < "$V222"
+run pipeline_v222_mixed_secondary $REF process --opt mixed_priority=secondary < "$V222"
+run ar_textnorm.normalize.v222 $REF call arabic.ar_textnorm.normalize < "$C/ar_textnorm_v222.txt"
+artn no_percent_v222 '{"percent": false}' < "$C/ar_textnorm_v222.txt"
+# the driver: a number sent alone after English text, and a message of only punctuation
+for h in attach_lone_numbers attach_lone_numbers_arabic_first; do
+  run "driver.$h.sequences_v222" $REF driver $h < "$C/sequences_v222.txt"
+done
+for h in engine_tidy say; do
+  run "driver.$h.punct_v222" $REF driver $h < "$C/punct_v222.txt"
+done
+# English: ordinals, clock times, short weekday and month names
+run en_prep.prepare.v222 $REF call en_prep.prepare < "$C/english_v222.txt"
+for h in en en_us en_bilingual; do
+  run "driver.$h.english_v222" $REF driver $h < "$C/english_v222.txt"
+done
 
 # --- the short-text rule off (FASIH_SHORT_TEXT_BARQ=0): Rawi and Rawi + Barq on short lines too ---
 export FASIH_SHORT_TEXT_BARQ=0

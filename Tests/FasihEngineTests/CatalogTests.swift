@@ -25,6 +25,31 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(pack("x", language: "ar").assumedLanguage, "ar")
     }
 
+    /// Fasih 2.22 (0fa80a8, `_safe_id`): a voice list cannot steer where a voice is installed. Every published entry of
+    /// the bundled list (offline) has a SHA-256 and names its folders safely; an id or name with a path in it is refused.
+    func testIdsCannotSteerTheInstallFolder() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Resources/FasihData/catalog.json")
+        struct Catalog: Decodable { var packs: VoiceLibrary.PackList }
+        let packs = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: url)).packs.voices
+        XCTAssertEqual(packs.count, 54)
+        XCTAssertTrue(packs.allSatisfy(\.hasSafeFolderNames), "\(packs.filter { !$0.hasSafeFolderNames }.map(\.id))")
+        XCTAssertTrue(packs.allSatisfy { ($0.dataSha256 ?? "").range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil })
+        for id in ["nour", "gilles-premium", "rawan-premium", "german", "voice-2"] {
+            XCTAssertTrue(pack(id, language: nil).hasSafeFolderNames, id)
+        }
+        for id in ["../../x", "a/b", "a\\b", "..", ".hidden", "", "a..b", "nour\u{0}", "ü", "Nour"] {
+            XCTAssertFalse(pack(id, language: nil).hasSafeFolderNames, id)
+        }
+        var named = pack("nour", language: nil)
+        for name in ["../Nour", "Nour/x", "..", ".Nour", " ", "a:b"] {
+            named.name = name
+            XCTAssertFalse(named.hasSafeFolderNames, name)
+        }
+        named.name = "Gilles Premium"
+        XCTAssertTrue(named.hasSafeFolderNames)
+    }
+
     /// The live list as Fasih 2.2 publishes it: voices, and language packs with an empty gender and their own kind.
     /// The bundled list (offline) keeps each voice's published language: English and French voices are not Arabic.
     func testTheBundledListKeepsEachVoicesLanguage() throws {
