@@ -35,10 +35,10 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(packs.count, 54)
         XCTAssertTrue(packs.allSatisfy(\.hasSafeFolderNames), "\(packs.filter { !$0.hasSafeFolderNames }.map(\.id))")
         XCTAssertTrue(packs.allSatisfy { ($0.dataSha256 ?? "").range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil })
-        for id in ["nour", "gilles-premium", "rawan-premium", "german", "v1.2_x"] {
+        for id in ["nour", "gilles-premium", "rawan-premium", "german", "voice-2"] {
             XCTAssertTrue(pack(id, language: nil).hasSafeFolderNames, id)
         }
-        for id in ["../../x", "a/b", "a\\b", "..", ".hidden", "", "a..b", "nour\u{0}", "ü"] {
+        for id in ["../../x", "a/b", "a\\b", "..", ".hidden", "", "a..b", "nour\u{0}", "ü", "Nour"] {
             XCTAssertFalse(pack(id, language: nil).hasSafeFolderNames, id)
         }
         var named = pack("nour", language: nil)
