@@ -1,5 +1,5 @@
 diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index 2922630..5294f4c 100644
+index 02309e2..d8aa974 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
 @@ -110,7 +110,7 @@ namespace fasih_us
@@ -439,7 +439,7 @@ index 2922630..5294f4c 100644
    }
  
    const int16_t* voice::samples(uint64_t pos) const {return pcm+pos;}
-@@ -1764,14 +1978,8 @@ namespace fasih_us
+@@ -1779,14 +1993,8 @@ namespace fasih_us
      const uint32_t MAGIC=0x314E4A46;   // "FJN1"
      const uint32_t VERSION=1;
  
@@ -455,9 +455,9 @@ index 2922630..5294f4c 100644
 +    uint64_t stamp(const voice& v){ return v.join_stamp(); }
    }
  
-   void join_net::predict(uint32_t a,int phone,int half,float* z) const
+   namespace
 diff --git a/src/include/core/us_core.hpp b/src/include/core/us_core.hpp
-index a3a0ff5..bccb83d 100644
+index 7ccd288..31bd630 100644
 --- a/src/include/core/us_core.hpp
 +++ b/src/include/core/us_core.hpp
 @@ -18,6 +18,21 @@ namespace fasih_us
@@ -491,7 +491,7 @@ index a3a0ff5..bccb83d 100644
  
    // 2.2: how a streamed piece meets its neighbours: open_start, it carries straight on from the previous piece (no
    // onset fade, no pause); open_end, the next piece carries straight on from it (no release, no fade)
-@@ -123,16 +138,27 @@ namespace fasih_us
+@@ -125,16 +140,27 @@ namespace fasih_us
    class voice
    {
    public:
@@ -523,7 +523,7 @@ index a3a0ff5..bccb83d 100644
      int16_t sample(uint64_t pos) const;
      // samples [a,b) (global positions inside recording utt) as floats in [-1,1)
      void read(uint32_t utt,uint64_t a,uint64_t b,float* out) const;
-@@ -165,6 +191,7 @@ namespace fasih_us
+@@ -167,6 +193,7 @@ namespace fasih_us
      ~voice();
    private:
      void load_units(const std::string& path);
@@ -531,7 +531,7 @@ index a3a0ff5..bccb83d 100644
      void load_audio(const std::string& path);
      void load_layout(const std::string& path);
      void load_context(const std::string& path);
-@@ -211,11 +238,14 @@ namespace fasih_us
+@@ -213,11 +240,14 @@ namespace fasih_us
      mutable std::atomic<bool> net_on{false}, net_started{false};
      mutable std::atomic<long long> net_checked{-100000};
      mutable std::mutex net_mutex;
@@ -549,7 +549,7 @@ index a3a0ff5..bccb83d 100644
      std::vector<std::pair<uint64_t,uint32_t>> utts;
    public:
      std::vector<float> utt_pace, utt_lf0;   // log phones per second, log median F0
-@@ -228,10 +258,22 @@ namespace fasih_us
+@@ -230,10 +260,22 @@ namespace fasih_us
      std::vector<ctxdef> ctxdefs;
      int f_name{-1}, f_prev{-1}, f_next{-1};
      int k_prev{-1}, k_next{-1}, pau_prev{-1}, pau_next{-1};
@@ -576,7 +576,7 @@ index a3a0ff5..bccb83d 100644
      weights w;
      // audio: memory-mapped or read into memory
      mapped_file audio_file;
-@@ -243,7 +285,7 @@ namespace fasih_us
+@@ -245,7 +287,7 @@ namespace fasih_us
      uint32_t opa_frame{480}, opa_la{0};
      struct opa_utt{uint64_t off; uint32_t frames, samples; uint64_t first_off;};
      int opa_version{1};

@@ -84,6 +84,8 @@ namespace fasih_us
     void build(const class voice& v,const std::string& file,const std::function<bool(double)>& progress={});
   private:
     mlp pred;
+    std::vector<float> pbias;           // per (phone, half): the predictor's first layer for everything but the unit's code
+    void prep();
     std::vector<float> phone_vec;       // phones x NP
     std::vector<float> ze, zs;          // per unit: code as the unit before a join, and after one (as built)
     // fasih-apple: join.fasihnet mapped read-only, its codes (half floats) used where they lie, instead of 96 bytes a

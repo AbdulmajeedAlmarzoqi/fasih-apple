@@ -1,6 +1,6 @@
 # CRHVoice
 
-Fasih's speech engine: RHVoice with Fasih's engine patches (the WORLD vocoder and the rest, at Fasih 2.2) and, from
+Fasih's speech engine: RHVoice with Fasih's engine patches (the WORLD vocoder and the rest, at Fasih 2.22) and, from
 Fasih 2.0, its unit-selection engine for premium voices, built as a static C/C++ target with no audio output, no network code and no compiled-in data
 or config paths. Swift code does `import CRHVoice` and uses RHVoice's C API (`include/RHVoice.h`); a premium voice
 is an ordinary RHVoice voice behind it.
@@ -19,8 +19,8 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `rhvoice/src/core/world` | WORLD (Masanori Morise, BSD: `LICENSE-WORLD.txt`) from Fasih's `engine/world`, placed in `src/core/world` as Fasih's BUILD-NOTES.md says |
 | `rhvoice/src/third-party/utf8`, `rhvoice/src/third-party/rapidxml` | utfcpp and RapidXml (Boost Software License / MIT) from the same RHVoice commit |
 | `boost/boost` | The 440 Boost 1.79 headers the engine includes (only `boost/algorithm/string.hpp`, from `voice.cpp`, and what it pulls in), from RHVoice's boost submodules at the commits that RHVoice commit records. Boost Software License: `boost/LICENSE_1_0.txt` |
-| `rhvoice/patches/rhvoice-portability.patch`, `rhvoice-world-vocoder.patch`, `rhvoice-language-features.patch`, `rhvoice-skip-bad-words.patch`, `rhvoice-bilingual.patch`, `rhvoice-question-intonation.patch`, `rhvoice-compounds.patch` | Fasih 2.2 ([riadassoum/Fasih](https://github.com/riadassoum/Fasih) at `bd87202`, GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), applied in `unit/build_engine.sh`'s order (vendor.sh stops when that order changes) and kept for reference |
-| `rhvoice/src/core/us_core.cpp`, `us_engine_impl.cpp`, `rhvoice/src/include/core/us_*.hpp` | Fasih 2.2's unit-selection engine (`unit/src` at `bd87202`, Riad Assoum, GPL-2.0-or-later), placed as Fasih's `unit/build_engine.sh` places it |
+| `rhvoice/patches/rhvoice-portability.patch`, `rhvoice-world-vocoder.patch`, `rhvoice-language-features.patch`, `rhvoice-skip-bad-words.patch`, `rhvoice-bilingual.patch`, `rhvoice-question-intonation.patch`, `rhvoice-compounds.patch` | Fasih 2.22 ([riadassoum/Fasih](https://github.com/riadassoum/Fasih) at `d849ae6`, GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), applied in `unit/build_engine.sh`'s order (vendor.sh stops when that order changes) and kept for reference |
+| `rhvoice/src/core/us_core.cpp`, `us_engine_impl.cpp`, `rhvoice/src/include/core/us_*.hpp` | Fasih 2.22's unit-selection engine (`unit/src` at `d849ae6`, Riad Assoum, GPL-2.0-or-later), placed as Fasih's `unit/build_engine.sh` places it |
 | `rhvoice/src/core/miniz` | miniz (MIT) from Fasih's `unit/src/miniz` |
 | `rhvoice/src/third-party/sonic` | sonic (Bill Cox, Apache-2.0: `COPYING`) at RHVoice's submodule commit `ba331411f17702e01f6c2d7016eefebaa695871f`; it changes premium voices' rate and pitch |
 | `rhvoice/patches/fasih-apple-msd-bounds.patch` | This project's fix to `src/hts_engine/HTS_pstream.c`, applied after Fasih's patches (see below) |
@@ -61,7 +61,9 @@ them:
   `lseq.fst`) reads words in Latin letters with that English dictionary, giving English phones prefixed with `e`, so
   a bilingual voice (language ArabicEnglish) reads Arabic and English in one breath. 2.2: accented Latin letters (café)
   and typographic apostrophes count as Latin, accents are looked up as their base letters, and a word the English
-  dictionary gives nothing for is read with the language's own rules.
+  dictionary gives nothing for is read with the language's own rules. 2.22: a vowel the dictionary gives secondary
+  stress (friday: f r ay1 d ey2) is read with stress 1, which the language knows; such a word was left out, so the
+  bilingual voices said no weekday.
 - `rhvoice-question-intonation.patch` (Fasih 2.1): a voice without a pitch key still gets its language's pitch edits
   (`pitch-mod.dt`: a rise at the end of a question), around each utterance's own mean pitch.
 - Premium voices: `fasih-apple-unit-pool.patch` wires Fasih's unit-selection engine into RHVoice's engine pool.
@@ -77,6 +79,16 @@ them:
   it carries straight on; pitch by PSOLA, period by period (grains of exactly one period on each side), which keeps
   the speaker's timbre (sonic then changes only the speed), with a rise or fall at the end of a phrase
   (`plan_pitch`); and the join network (below). The pitch network of 696b099 was removed again in 0a43f75.
+  Fasih 2.21 and 2.22 (`d849ae6`): the pieces of a phrase after its first grow step by step (about twice the one
+  before, 12 to 40 half-phones) and the first piece looks 4 half-phones past its end instead of 10, so the first sound
+  of a long sentence comes as soon as with a compact voice (the units chosen then differ a little, as Fasih's do);
+  the engine times its own pieces and starts the sound only once what is ready covers the next piece's time, with a
+  margin, so a slower device waits a moment at the start instead of stopping after the first syllables (the samples
+  are the same); and a voice network's search tries the unit that carries straight on first, stops once a path plus a
+  join's base costs more than the best found, works out a prediction only for the units the search reaches, with the
+  part that depends on the next sound computed once per sound and tanh as a ratio of polynomials (the same units are
+  chosen). Measured on macOS with Khaled Premium and the test texts of `PremiumLatencyTests`: the same audio, sample
+  for sample, with only the last two changes; a sentence with its network on is chosen in 151 ms instead of 195.
 - `fasih-apple-mapped-units.patch` (premium voices): the unit-selection engine read `units.bin` into memory and built
   from it, at every load, the unit table (120 bytes a unit), its candidate indexes with a copy of each unit's context,
   the pitch marks (16 bits a mark in `marks.bin`, 32 in memory) and the recordings' packet offsets. For Bassam Premium
@@ -107,7 +119,8 @@ them:
   Fasih's load expands the codes into floats, 96 bytes a unit (about 51 MB for Khaled Premium, 100 for Bassam),
   written in memory: this patch maps the file read-only instead and converts a code with `half_to_float` where it is
   used (`start_code`, `predict`), the very values Fasih's load makes, so the same units are chosen (`JoinNetworkTests`
-  compares both loads; `FASIH_JOIN_NET_FLOATS=1` gives Fasih's). Fasih learns a missing network in the background of
+  compares both loads; `FASIH_JOIN_NET_FLOATS=1` gives Fasih's). 2.22's predictor (`prep`, the part of its first layer
+  that depends on the next sound, worked out at load) is prepared by both loads. Fasih learns a missing network in the background of
   the speaking process (a minute or more, about 200 MB): this engine never does, in the speech extension or the app's
   engine; it only loads one, and loads again when `join.fasihnet` appears or changes while the switch is on. The app
   learns it with `fasih_join_net_learn` (port/FasihLearn.h; `JoinNetwork.learn` in FasihKit), which runs Fasih's

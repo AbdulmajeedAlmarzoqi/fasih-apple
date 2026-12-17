@@ -242,6 +242,15 @@ namespace RHVoice
     // phrase by phrase: a pause cuts the search anyway, so each phrase is spoken as soon as it is ready
     std::size_t c0=0;
     bool ok=true;
+    // 2.22: the sound starts once what is ready covers the time the next piece will take to choose. The engine times its
+    // own pieces (choosing, joining and smoothing, per half-phone looked at), so on a fast computer the first piece is
+    // played at once, and on a slower one the first pieces wait for each other instead of the voice saying a syllable
+    // or two, stopping while it chooses the next piece, and going on. FASIH_SLOW=n makes every piece take n times as
+    // long (to try this on a fast computer).
+    bool started=false;
+    std::vector<float> waiting;          // sound kept until the start
+    double spent_ms=0, looked=0;         // time spent on the pieces so far, and the half-phones they looked at
+    static const double SLOW=std::getenv("FASIH_SLOW")?std::atof(std::getenv("FASIH_SLOW")):0;
     std::vector<int> timed(labs.size(),0);
     while(ok&&c0<T.size())
       {
@@ -264,7 +273,11 @@ namespace RHVoice
               const bool first=cuts.size()==1;
               if(!db->is_closure[t.phone]&&!(first&&!db->is_stop.empty()&&db->is_stop[t.phone])) continue;
               if(k-last<minlen) continue;
-              cuts.push_back(k); last=k; minlen=40;
+              // 2.2: the pieces after the first grow step by step (about twice the one before, up to 40 half-phones),
+              // so each is chosen while the one before is still playing: with a single long second piece, a long
+              // sentence waited for that whole piece before its second block of sound, and a slower computer heard
+              // a stop at the start of the sentence
+              cuts.push_back(k); minlen=std::min<std::size_t>(40,std::max<std::size_t>(12,2*(k-last))); last=k;
             }
         }
         cuts.push_back(c1);
@@ -278,7 +291,9 @@ namespace RHVoice
         for(std::size_t ci=0;ok&&ci+1<cuts.size();++ci)
           {
             std::size_t a0=cuts[ci], a1=cuts[ci+1];
-            std::size_t la=std::min<std::size_t>(c1,a1+(ci+2<cuts.size()?10:0));
+            // 2.2: the first piece looks 4 half-phones past its end (the others 10): it is cut at a silent closure, and
+            // the piece after it carries on from it, so the shorter look only makes the first sound come sooner
+            std::size_t la=std::min<std::size_t>(c1,a1+(ci+2<cuts.size()?(ci==0?4:10):0));
             std::vector<fasih_us::target> sub(T.begin()+a0,T.begin()+la);
             auto tp0=std::chrono::steady_clock::now();
             fasih_us::select_result sel=fasih_us::select_units(*db,sub,-1,spoken);
@@ -379,7 +394,36 @@ namespace RHVoice
                 out.swap(both);
                 if(more&&out.size()>HOLD){ held.assign(out.end()-HOLD,out.end()); out.resize(out.size()-HOLD); }
               }
-            ok=pass(out.data(),out.size(),a1>=T.size());
+            {
+              const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-tp0).count();
+              if(SLOW>1) std::this_thread::sleep_for(std::chrono::duration<double,std::milli>(ms*(SLOW-1)));
+              spent_ms+=ms*(SLOW>1?SLOW:1); looked+=double(la-a0);
+            }
+            if(!started)
+              {
+                waiting.insert(waiting.end(),out.begin(),out.end());
+                const bool last=a1>=T.size();
+                // the half-phones the next piece will look at: the rest of this phrase's cuts, or a first piece of the next
+                std::size_t next=12;
+                if(more){ std::size_t b1=cuts[ci+2]; next=std::min<std::size_t>(c1,b1+(ci+3<cuts.size()?10:0))-a1; }
+                const double next_ms=looked>0?spent_ms/looked*double(next):0;
+                // the silence before the first sound is not played (the driver cuts it), so it does not count
+                std::size_t quiet=0;
+                while(quiet<waiting.size()&&std::fabs(waiting[quiet])<0.002f) ++quiet;
+                const double ready_ms=double(waiting.size()-quiet)*1000.0/double(db->sample_rate())/speed;
+                // a margin for pieces that take longer per half-phone than the ones timed so far (measured: up to about
+                // twice as long after the short first piece alone, less once more has been timed)
+                const double margin=ci==0?2.0:1.5;
+                if(last||ready_ms>=margin*next_ms+30) started=true;
+                if(output->is_stopped()) ok=false;
+                else if(started)
+                  {
+                    if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"start after %.0f ms of sound (next piece about %.0f ms)\n",ready_ms,next_ms);
+                    ok=pass(waiting.data(),waiting.size(),last);
+                    std::vector<float>().swap(waiting);
+                  }
+              }
+            else ok=pass(out.data(),out.size(),a1>=T.size());
           }
         c0=c1;
       }

@@ -1207,7 +1207,7 @@ namespace fasih_us
     const int NE=join_net::NZ;
     static const double jweight=std::getenv("FASIH_JOIN_NET_WEIGHT")?std::atof(std::getenv("FASIH_JOIN_NET_WEIGHT")):1.0;
     const double jscale=jn?jn->scale*jweight:1.0;
-    struct step_feats {std::vector<float> l,r,el,er; std::vector<float> lf0l,lf0r,pace,reg; std::vector<uint32_t> utt; std::vector<uint8_t> half,stop,creakl,creakr;};
+    struct step_feats {std::vector<float> l,r,el,er; std::vector<float> lf0l,lf0r,pace,reg; std::vector<uint32_t> utt; std::vector<uint8_t> half,stop,creakl,creakr,has_er; int nph{-1}, nh{0};};
     std::vector<step_feats> F(n);
     auto unpack=[&](size_t i){
       step_feats& S=F[i]; size_t c=cand[i].size();
@@ -1224,14 +1224,13 @@ namespace fasih_us
         }
       if(jn)
         {
-          // the start code of each candidate, and what each candidate predicts for the next step's sound
-          S.el.resize(c*NE); S.er.resize(c*NE);
-          int nph=-1, nh=0;
-          if(i+1<n&&T[i+1].phone>=0){ nph=T[i+1].phone; nh=T[i+1].half; }
+          // the start code of each candidate; what a candidate predicts for the next step's sound is worked out only
+          // when the search reaches it as the unit before a join (2.2: most candidates never are)
+          S.el.resize(c*NE); S.er.resize(c*NE); S.has_er.assign(c,0);
+          if(i+1<n&&T[i+1].phone>=0){ S.nph=T[i+1].phone; S.nh=T[i+1].half; }
           for(size_t k=0;k<c;++k)
             {
               jn->start_code(uint32_t(cand[i][k]),&S.el[k*NE]);
-              if(nph>=0) jn->predict(uint32_t(cand[i][k]),nph,nh,&S.er[k*NE]);
             }
         }
     };
@@ -1270,7 +1269,7 @@ namespace fasih_us
         if(T[i].phone<0) continue;
         if(prev>=0&&size_t(prev)==i-1)
           {
-            const step_feats& P=F[prev]; const step_feats& Q=F[i];
+            step_feats& P=F[prev]; const step_feats& Q=F[i];
             order.resize(cand[prev].size());
             for(size_t a=0;a<order.size();++a) order[a]=a;
             std::sort(order.begin(),order.end(),[&](int x,int y){return cost[prev][x]<cost[prev][y];});
@@ -1281,10 +1280,25 @@ namespace fasih_us
                 const float* yl=&Q.l[b*jd];
                 // inside a stop: expensive (two bursts or none); entering a stop's closure: as cheap as a mid-phone join
                 const double base=(Q.half[b]==1)?(Q.stop[b]?w.join_base_stop:w.join_base_mid):(Q.stop[b]?w.join_base_mid:w.join_base_edge);
+                // 2.2: the one candidate that carries straight on (the recording's own previous unit) costs no join, so it
+                // is tried first; every other join costs at least its base, so the scan stops as soon as a path plus that
+                // base is already dearer than the best found. Same choice as the full search, far fewer joins measured
+                // (most of all with a voice network, whose part of each join costs the most to work out)
+                int cont=-1;
+                {
+                  if(cand[i][b]>0)
+                    {
+                      const uint32_t want=cand[i][b]-1;
+                      auto it=std::lower_bound(cand[prev].begin(),cand[prev].end(),want);
+                      if(it!=cand[prev].end()&&*it==want&&contiguous(U,want,cand[i][b])){ cont=int(it-cand[prev].begin()); best=cost[prev][cont]; arg=cont; }
+                    }
+                }
+                const double floor_j=std::max(0.0,base*w.join);
                 for(int a: order)
                   {
                     double ca=cost[prev][a];
-                    if(ca>=best) break;
+                    if(ca+floor_j>=best) break;
+                    if(a==cont) continue;
                     double j;
                     if(contiguous(U,cand[prev][a],cand[i][b])) j=0;
                     else
@@ -1297,6 +1311,7 @@ namespace fasih_us
                         }
                         if(jn)
                           {
+                            if(!P.has_er[a]){ jn->predict(uint32_t(cand[prev][a]),P.nph,P.nh,&P.er[a*NE]); P.has_er[a]=1; }
                             const float* ea=&P.er[a*NE]; const float* eb=&Q.el[b*NE];
                             float dn=0; for(int k=0;k<NE;++k){ float e=ea[k]-eb[k]; dn+=e*e; }
                             j+=jscale*dn;
@@ -1987,15 +2002,69 @@ namespace fasih_us
     else std::copy(&zs[size_t(b)*NZ],&zs[size_t(b)*NZ]+NZ,z);
   }
 
+  namespace
+  {
+    // tanh as a ratio of two polynomials, within about a millionth of std::tanh and several times faster
+    inline float quick_tanh(float x)
+    {
+      x=std::min(7.90531110763549805f,std::max(-7.90531110763549805f,x));
+      const float x2=x*x;
+      float p=-2.76076847742355e-16f;
+      p=p*x2+2.00018790482477e-13f; p=p*x2-8.60467152213735e-11f; p=p*x2+5.12229709037114e-08f;
+      p=p*x2+1.48572235717979e-05f; p=p*x2+6.37261928875436e-04f; p=p*x2+4.89352455891786e-03f;
+      float q=1.19825839466702e-06f;
+      q=q*x2+1.18534705686654e-04f; q=q*x2+2.26843463243900e-03f; q=q*x2+4.89352518554385e-03f;
+      return x*p/q;
+    }
+  }
+
+  // the part of the predictor's first layer that depends only on the next sound is worked out once per sound, so a
+  // prediction only has to weigh the unit's own code
+  void join_net::prep()
+  {
+    const int ni=NZ+NP+1, nk=std::max(nphones,0)+1;   // the last row is for an unknown sound
+    pbias.assign(size_t(nk)*2*NH,0.0f);
+    for(int ph=0;ph<nk;++ph)
+      for(int hf=0;hf<2;++hf)
+        {
+          const float* pv=(ph<nphones)?&phone_vec[size_t(ph)*NP]:nullptr;
+          float* o=&pbias[(size_t(ph)*2+hf)*NH];
+          for(int i=0;i<NH;++i)
+            {
+              const float* w=&pred.w1[size_t(i)*ni];
+              float a=pred.b1[i];
+              for(int k=0;k<NP;++k) a+=w[NZ+k]*(pv?pv[k]:0.0f);
+              a+=w[NZ+NP]*(hf?1.0f:-1.0f);
+              o[i]=a;
+            }
+        }
+  }
+
   void join_net::predict(uint32_t a,int phone,int half,float* z) const
   {
-    float x[NZ+NP+1], h[NH];
-    if(ze_h){ const uint16_t* q=ze_h+size_t(a)*NZ; for(int k=0;k<NZ;++k) x[k]=half_to_float(q[k]); }
-    else std::copy(&ze[size_t(a)*NZ],&ze[size_t(a)*NZ]+NZ,x);
-    const float* pv=(phone>=0&&phone<nphones)?&phone_vec[size_t(phone)*NP]:nullptr;
-    for(int k=0;k<NP;++k) x[NZ+k]=pv?pv[k]:0.0f;
-    x[NZ+NP]=half?1.0f:-1.0f;
-    jnet::fwd(pred,x,h,z);
+    const int ni=NZ+NP+1;
+    const int ph=(phone>=0&&phone<nphones)?phone:nphones;
+    const float* c=&pbias[(size_t(ph)*2+(half?1:0))*NH];
+    // fasih-apple: the unit's code from the mapped file (half floats), the very values upstream's load expands
+    float xh[NZ];
+    const float* x;
+    if(ze_h){ const uint16_t* q=ze_h+size_t(a)*NZ; for(int k=0;k<NZ;++k) xh[k]=half_to_float(q[k]); x=xh; }
+    else x=&ze[size_t(a)*NZ];
+    float h[NH];
+    for(int i=0;i<NH;++i)
+      {
+        const float* w=&pred.w1[size_t(i)*ni];
+        float s=c[i];
+        for(int j=0;j<NZ;++j) s+=w[j]*x[j];
+        h[i]=quick_tanh(s);
+      }
+    for(int o=0;o<NZ;++o)
+      {
+        const float* w=&pred.w2[size_t(o)*NH];
+        float s=pred.b2[o];
+        for(int i=0;i<NH;++i) s+=w[i]*h[i];
+        z[o]=s;
+      }
   }
 
   bool join_net::load(const voice& v,const std::string& file)
@@ -2026,6 +2095,7 @@ namespace fasih_us
         ze.clear(); zs.clear(); ze.shrink_to_fit(); zs.shrink_to_fit();
         ze_h=(const uint16_t*)(m+pos); zs_h=ze_h+size_t(n)*NZ;
         scale=sc; acc_raw=a0; acc_net=a1;
+        prep();
         ok.store(true);
         return true;
       }
@@ -2047,6 +2117,7 @@ namespace fasih_us
     if(!f) return false;
     for(float x: pred.w1) if(!std::isfinite(x)) return false;
     scale=sc; acc_raw=a0; acc_net=a1;
+    prep();
     ok.store(true);
     return true;
   }
@@ -2191,6 +2262,7 @@ namespace fasih_us
     ze_h=zs_h=nullptr; file_map.release();
     ze.resize(n*NZ); zs.resize(n*NZ);
     { float x[NI], h[NH]; for(size_t i=0;i<n;++i){ input(i,1,x); jnet::fwd(enc[1],x,h,&ze[i*NZ]); input(i,0,x); jnet::fwd(enc[0],x,h,&zs[i*NZ]); } }
+    prep();
     // 4. held-out: the real successor ranked first among 8, by the net and by the plain mel distance (E of a to S of b)
     const weights& w=v.get_weights();
     const int jd=v.jdim();
@@ -2246,6 +2318,7 @@ namespace fasih_us
       }
     catch(...) {}
     said(1.0);
+    prep();
     ok.store(true);
   }
 
