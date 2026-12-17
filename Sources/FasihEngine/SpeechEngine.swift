@@ -1040,7 +1040,6 @@ final class Player {
     let cancel: CancelToken
     let output = OutputStage(gainDB: 6.0)
     private(set) var gate: SilenceGate
-    private var prev: [Int16]?
     let outputRate: Int
     private(set) var wroteAudio = false
     /// Frames given to the sink so far.
@@ -1079,7 +1078,6 @@ final class Player {
     /// `on_new_message`.
     func newMessage(final: Bool) {
         gate.newMessage(final: final)
-        prev = nil
         output.reset()
     }
 
@@ -1095,34 +1093,35 @@ final class Player {
         }
     }
 
-    /// `play`: one buffer from the engine; false stops the engine (cancelled).
+    /// `play`: one buffer from the engine; false stops the engine (cancelled). Fasih 2.22: the sound goes to the sink
+    /// as soon as it is made. Each buffer was kept back until the next one came (the add-on's player did so, for an
+    /// index mark to go with the sound before it); a premium voice makes its next buffer only once it has chosen the
+    /// next stretch of the sentence, so the voice said the first syllables, stopped while a buffer it already had
+    /// waited, and went on. A bookmark is placed by the frame it is reached at, so nothing needs keeping back, and the
+    /// samples are the same.
     func play(_ samples: [Int16]) -> Bool {
         if cancel.isCancelled { return false }
         let data = gate.process(samples)
         if data.isEmpty { return true }
-        if let p = prev { doPlay(p) }
-        prev = data
+        doPlay(data)
         return !cancel.isCancelled
     }
 
-    /// `on_index`: the audio before the bookmark, then the bookmark.
+    /// `on_index`: the silence held back before the bookmark, then the bookmark.
     func reachMark(_ name: String) -> Bool {
         if cancel.isCancelled { return false }
-        var data = prev ?? []
-        prev = nil
-        data += gate.releaseHeld()
+        let data = gate.releaseHeld()
         if !data.isEmpty { doPlay(data) }
         if !cancel.isCancelled { sink.mark(name) }
         return !cancel.isCancelled
     }
 
     /// A word the engine has reached: reported with the frame its sound starts at, which is
-    /// after the audio given so far and what is still held back (the buffer kept for the end of
-    /// the message, silence kept until a sound follows). Nothing is released for it, so words
-    /// never change how a message is played.
+    /// after the audio given so far and what is still held back (silence kept until a sound
+    /// follows). Nothing is released for it, so words never change how a message is played.
     func reachWord(_ text: String) -> Bool {
         if cancel.isCancelled { return false }
-        var pending = (prev?.count ?? 0) + gate.heldCount
+        var pending = gate.heldCount
         if let r = resampler { pending = Int(Double(pending) / r.ratio) }
         sink.word(text, atFrame: written + pending)
         return !cancel.isCancelled
@@ -1154,11 +1153,10 @@ final class Player {
         wroteAudio = true
     }
 
-    /// `on_done`: the rest of the message with what is kept of its final silence.
+    /// `on_done`: what is kept of the message's final silence, and the rest of the output stage.
     func done() {
         let tail = gate.tail()
-        if let p = prev { doPlay(p + tail) }
-        prev = nil
+        if !tail.isEmpty { doPlay(tail) }
         if !cancel.isCancelled {
             let rest = applyingGain(output.flush())
             if !rest.isEmpty {
