@@ -99,7 +99,12 @@ final class VoiceNetworks {
         #if os(iOS)
         // learning goes on for a while if the app is put aside; it stops cleanly (nothing written) if iOS ends it
         backgroundTasks[id] = UIApplication.shared.beginBackgroundTask(withName: "Voice Network") { [weak self] in
-            Task { @MainActor in self?.tokens[id]?.cancel() }
+            // the time is up: stop learning and end the task now, before iOS ends the app (the learning loop sees
+            // the cancel and returns without writing anything)
+            token.cancel()
+            MainActor.assumeIsolated {
+                if let t = self?.backgroundTasks.removeValue(forKey: id) { UIApplication.shared.endBackgroundTask(t) }
+            }
         }
         #endif
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "Learning a voice network")
