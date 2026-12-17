@@ -12,11 +12,19 @@ public protocol NeuralVoiceProvider: AnyObject {
     /// Loads a voice before its first words (its model and vocoder read from storage).
     func warm(_ voice: String)
 
+    /// Opens a voice before a word is given to it (2.21): throws when it cannot start (its model, vocoder or text
+    /// reader missing or damaged), so another voice reads the text instead of it being left out.
+    func start(_ voice: String) throws
+
     /// Speaks `text` (Fasih's diacritized Arabic for an Arabic voice; text as written for an English one) at
     /// `sampleRate`, with Fasih's 0...100 rate, pitch and volume (50: the voice's own) and rate boost, giving the sound
     /// to `audio` as it is made. Returns when it is done, or soon after `shouldStop` returns true.
     func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
                shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws
+}
+
+public extension NeuralVoiceProvider {
+    func start(_ voice: String) throws {}
 }
 
 /// The prosody a neural voice is given for an utterance: the engine's (RHVoice's) values mapped to Fasih's 0...100

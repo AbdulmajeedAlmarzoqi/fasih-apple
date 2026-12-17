@@ -126,6 +126,12 @@ public final class SpeechEngine: @unchecked Sendable {
     }
     private var neural: NeuralVoiceProvider?
     private let neuralLock = NSLock()
+    /// When each neural voice last could not start (2.21: it is not tried again for a minute), and the voices whose
+    /// failure has been reported since they last worked. The engine's lock is held.
+    private var neuralFailedAt: [String: Date] = [:]
+    private var neuralFailureReported: Set<String> = []
+    /// Problems for the log, never with user text in them (FasihKit's host writes them to its diagnostics).
+    public var report: ((String) -> Void)?
     /// The ids of the neural voices: upstream's "neural:<model>:<speaker>".
     public static let neuralPrefix = "neural:"
 
@@ -229,10 +235,11 @@ public final class SpeechEngine: @unchecked Sendable {
     /// `_secondary_profile`: the chosen secondary voice, or automatically a voice in the
     /// interface language, then an English voice (the bundled Bdl first), then the first
     /// non-Arabic voice. "" when there is none at all.
-    public func secondaryVoice(_ options: SpeakOptions) -> String {
+    /// `neural`: false for Fasih's own voice in place of an English neural voice that cannot start (2.21).
+    public func secondaryVoice(_ options: SpeakOptions, neural: Bool = true) -> String {
         if let sv = options.secondaryVoice, let v = voices.first(where: { $0.name == sv }), !v.isArabic { return sv }
         // 2.2: an English neural voice chosen as the secondary voice
-        if let sv = options.secondaryVoice, let l = neuralLanguage(sv), Self.languageCode(l) != "ar" { return sv }
+        if neural, let sv = options.secondaryVoice, let l = neuralLanguage(sv), Self.languageCode(l) != "ar" { return sv }
         var others = voices.filter { !$0.isArabic }.map(\.name)
         others = others.filter { $0 == "Bdl" } + others.filter { $0 != "Bdl" }
         let ui = String(options.interfaceLanguage.lowercased().prefix(2))
@@ -261,6 +268,33 @@ public final class SpeechEngine: @unchecked Sendable {
             return p
         }
         return others.first { (voiceLanguage($0) ?? "").lowercased().prefix(2) == code.prefix(2) }
+    }
+
+    /// `_fallback_arabic_voice` (2.22): the installed Arabic voice that reads when the main voice, a neural voice, cannot
+    /// start: Aseel first. "" when there is none.
+    func fallbackArabicVoice() -> String {
+        let ar = arabicVoices.map(\.name)
+        return ar.contains("Aseel") ? "Aseel" : ar.first ?? ""
+    }
+
+    /// Whether a neural voice can speak now (upstream's `_neural_say` starting its host first): one that could not start
+    /// a moment ago is not tried again for a minute, and a failure is reported at most every ten minutes. The engine's
+    /// lock is held.
+    func neuralVoiceStarts(_ voice: String, _ provider: NeuralVoiceProvider) -> Bool {
+        let now = Date()
+        if let failed = neuralFailedAt[voice], now.timeIntervalSince(failed) < 60 { return false }
+        do {
+            try provider.start(voice)
+        } catch {
+            if neuralFailedAt[voice].map({ now.timeIntervalSince($0) > 600 }) ?? true {
+                report?("neural voice \(voice) could not start: \(error)")
+            }
+            neuralFailedAt[voice] = now
+            return false
+        }
+        neuralFailedAt[voice] = nil
+        neuralFailureReported.remove(voice)     // it works again: a later failure is reported again
+        return true
     }
 
     /// "en" for "en-US", "en_GB" or "EN"; "" for nil.
@@ -392,9 +426,38 @@ public final class SpeechEngine: @unchecked Sendable {
         }
         func say(_ voice: String, _ items: [SpeechItem], final: Bool) {
             if cancel.isCancelled { return }
-            if neuralLanguage(voice) != nil, let neural = neuralVoices {
+            if let language = neuralLanguage(voice), let neural = neuralVoices {
                 // 2.2: a neural voice's segment (`_neural_say`)
-                speakNeural(voice: voice, items: items, provider: neural, params: params, player: player)
+                if neuralVoiceStarts(voice, neural) {
+                    speakNeural(voice: voice, items: items, provider: neural, params: params, player: player)
+                    return
+                }
+                // 2.21: an English neural voice that cannot start (its text reader or model missing or damaged): its text
+                // is read by Fasih's own voice for it, rather than left out, with that voice's front end. 2.22: the main
+                // voice, a neural voice, cannot start: an installed Arabic voice reads instead of silence (Aseel first)
+                let english = Self.languageCode(language) != "ar"
+                let standIn = english ? secondaryVoice(options, neural: false) : fallbackArabicVoice()
+                guard !standIn.isEmpty, neuralLanguage(standIn) == nil else {
+                    player.refusalCue()
+                    for case .mark(let name) in items { _ = player.reachMark(name) }
+                    return
+                }
+                if !neuralFailureReported.contains(voice) {
+                    neuralFailureReported.insert(voice)
+                    report?("neural voice \(voice) could not start: \(standIn) reads instead")
+                }
+                var items = items
+                if english && (languages[standIn] ?? "").lowercased().hasPrefix("en") {
+                    let lang = (languages[standIn] ?? "").lowercased()
+                    let homographs = lang.contains("gb") ? nil : pipeline.englishHomographs
+                    // (a letter spelled for the neural voice is its English name, a word: read as words)
+                    items = items.compactMap { item in
+                        if case .characterMode = item { return nil }
+                        guard case .text(let t) = item else { return item }
+                        return .text(Segmentation.en(t, homographs: homographs, dayFirst: lang.contains("gb") || lang.hasPrefix("ar")))
+                    }
+                }
+                say(standIn, items, final: final)
                 return
             }
             var items = items

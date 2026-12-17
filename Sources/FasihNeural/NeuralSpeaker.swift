@@ -67,6 +67,11 @@ public final class NeuralSpeaker: @unchecked Sendable {
                                 sampleRate: vocoder.sampleRate ?? 22050)
     }
 
+    /// Throws when the voice cannot read text (2.21): an English model's text reader, eSpeak NG, does not start.
+    public func checkReady() throws {
+        if model.isEnglish && !ESpeak.start() { throw NeuralError.noPhonemizer }
+    }
+
     /// The model's token ids for a piece of text (upstream's `token_ids` or `ipa_ids`).
     public func tokenIDs(_ text: String) throws -> [Int64] {
         model.isEnglish ? try englishIDs(text) : NeuralArabic.tokenIDs(text)

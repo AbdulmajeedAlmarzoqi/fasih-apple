@@ -165,6 +165,12 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
         }
     }
 
+    /// Opens the voice (its model and vocoder, and an English model's text reader), or throws.
+    public func start(_ voice: String) throws {
+        guard let info = self.voice(voice) else { throw NeuralError.notInstalled(voice) }
+        try speaker(for: info).checkReady()
+    }
+
     public func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
                       shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
         guard let info = self.voice(voice) else { throw NeuralError.notInstalled(voice) }
