@@ -81,6 +81,18 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
         self.name_native = name_native
     }
 
+    /// Whether the entry's id and name can name its folders (Fasih 2.22's `_safe_id`): the id names the folder a voice
+    /// is installed in, the name the folder it is written to. An id with anything but letters, digits, dot, dash and
+    /// underscore, or two dots in a row, and a name with a path in it, are refused, so a voice list cannot steer where a
+    /// voice is installed or what is removed.
+    public var hasSafeFolderNames: Bool {
+        let idOK = !id.isEmpty && !id.hasPrefix(".") && !id.contains("..")
+            && id.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "._-".unicodeScalars.contains($0)) }
+        let nameOK = !name.trimmingCharacters(in: .whitespaces).isEmpty && !name.hasPrefix(".") && !name.contains("..")
+            && !name.unicodeScalars.contains { "/\\:\u{0}".unicodeScalars.contains($0) || CharacterSet.controlCharacters.contains($0) }
+        return idOK && nameOK
+    }
+
     /// A language pack, not a voice.
     public var isLanguagePack: Bool { kind == "language" }
     /// A voice (an entry of an unknown kind, from a newer voice list, is neither).
@@ -248,7 +260,7 @@ public final class VoiceLibrary: @unchecked Sendable {
         guard let dirs = try? fm.contentsOfDirectory(at: paths.packs, includingPropertiesForKeys: nil) else { return [] }
         return dirs.compactMap { d in
             guard let data = try? Data(contentsOf: d.appendingPathComponent("pack.json")),
-                  let p = try? JSONDecoder().decode(VoicePack.self, from: data) else { return nil }
+                  let p = try? JSONDecoder().decode(VoicePack.self, from: data), p.hasSafeFolderNames else { return nil }
             // a compact voice's model, or a premium voice's rebuilt unit table
             let model = p.isPremium ? "data/units.bin" : "variants/base.data"
             return fm.fileExists(atPath: d.appendingPathComponent(model).path) ? p : nil

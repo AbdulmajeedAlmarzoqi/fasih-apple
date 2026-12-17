@@ -73,8 +73,9 @@ final class VoiceStore {
     }
 
     /// Fasih's voice list, split into its voices and its language packs; entries of a kind this version does not
-    /// know (a newer list) are left out.
+    /// know (a newer list), and entries whose id or name could steer where they are installed (2.22), are left out.
     private func setCatalog(_ entries: [VoicePack]) {
+        let entries = entries.filter(\.hasSafeFolderNames)
         packs = entries.filter(\.isVoice)
         languagePacks = entries.filter(\.isLanguagePack)
     }
