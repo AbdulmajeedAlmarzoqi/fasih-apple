@@ -426,9 +426,14 @@ public enum PreviewTime {
         Duration.seconds(whole(seconds)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(locale))
     }
 
-    /// The time left, rounded so that it and the time played add up to the length shown.
+    /// The length as the player shows and says it: whole seconds, rounded as Convert to Audio's Duration is.
+    public static func total(_ duration: TimeInterval) -> TimeInterval {
+        duration.isFinite ? max(0, duration.rounded()) : 0
+    }
+
+    /// The time left: with the time played (whole seconds, rounded down), it adds up to the length shown.
     public static func remaining(_ position: TimeInterval, of duration: TimeInterval) -> TimeInterval {
-        max(0, whole(duration) - whole(position))
+        max(0, total(duration) - whole(position))
     }
 
     /// "0.75×", "1×", "1.5×".

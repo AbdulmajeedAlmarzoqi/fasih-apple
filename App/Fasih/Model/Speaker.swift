@@ -28,6 +28,7 @@ final class Speaker {
     /// Whether that sample is still being downloaded.
     private(set) var sampleLoading = false
     @ObservationIgnored private var configurationObserver: NSObjectProtocol?
+    @ObservationIgnored private var otherAudioObserver: NSObjectProtocol?
 
     init() {
         engine.attach(player)
@@ -46,9 +47,24 @@ final class Speaker {
             // the engine has stopped itself; what was queued will not be played
             MainActor.assumeIsolated { self?.engineReconfigured() }
         }
+        // Convert to Audio's player starts: speech and samples stop (one thing plays at a time)
+        otherAudioObserver = NotificationCenter.default.addObserver(forName: .fasihAudioWillPlay, object: nil, queue: .main) {
+            [weak self] note in
+            let other = !(note.object is Speaker)
+            MainActor.assumeIsolated {
+                guard other, let self, self.isSpeaking || self.sampleVoice != nil || self.samplePlayer != nil else { return }
+                self.stop()
+            }
+        }
+    }
+
+    /// Tells the rest of the app that this is about to play.
+    private func willPlay() {
+        NotificationCenter.default.post(name: .fasihAudioWillPlay, object: self)
     }
 
     private func start() {
+        willPlay()
         #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
@@ -143,6 +159,7 @@ final class Speaker {
     /// Plays a recorded sample (a voice pack's Listen button).
     func play(file: URL) {
         stop()
+        willPlay()
         #if os(iOS)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try? AVAudioSession.sharedInstance().setActive(true)

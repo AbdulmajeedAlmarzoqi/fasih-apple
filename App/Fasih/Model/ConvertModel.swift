@@ -59,6 +59,8 @@ final class ConvertModel {
     private(set) var progress: AudioConversion.Progress?
     private(set) var output: Output?
     var problem: Problem?
+    /// The converted file's player (the Audio File section).
+    let preview = AudioPreview()
 
     @ObservationIgnored private var job: Job?
     @ObservationIgnored private var lastAnnounced = (step: 0, date: Date.distantPast)
@@ -67,6 +69,7 @@ final class ConvertModel {
 
     private init() {
         activity.onExpire = { [weak self] in self?.cancel() }
+        preview.host = PreviewAudioHost.shared
     }
 
     // MARK: - settings
@@ -314,8 +317,9 @@ final class ConvertModel {
         }
     }
 
-    /// Removes the last file made (once saved or shared, or when another conversion starts).
+    /// Removes the last file made (once saved or shared, or when another conversion starts), its player stopped first.
     func discardOutput() {
+        preview.unload()
         if let output { try? FileManager.default.removeItem(at: output.url.deletingLastPathComponent()) }
         output = nil
     }
