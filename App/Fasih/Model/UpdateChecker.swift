@@ -34,7 +34,8 @@ final class UpdateChecker {
             Task { await store.updateLanguagePacks() }
         }
         packUpdates = model.voiceStore.updatesAvailable
-        model.settings.lastUpdateCheck = Date()
+        // a check that couldn't reach the list isn't a check: the next launch tries again instead of a day later
+        if model.voiceStore.catalogError == nil { model.settings.lastUpdateCheck = Date() }
         if !packUpdates.isEmpty {
             if manual {
                 message = nil
