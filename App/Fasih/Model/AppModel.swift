@@ -109,7 +109,13 @@ final class AppModel {
         }
         // the diagnostics files: made for the speech extension to write into, and kept to their last 14 days
         let diagnosticsOn = settings.detailedDiagnostics
-        DispatchQueue.global(qos: .utility).async { DiagnosticsFile.shared.prepare(create: diagnosticsOn) }
+        DispatchQueue.global(qos: .utility).async {
+            DiagnosticsFile.shared.prepare(create: diagnosticsOn)
+            #if os(iOS)
+            // 2.2 (10, 11) made one for the speech extension in the App Group, where it may not write: never used
+            try? FileManager.default.removeItem(at: DiagnosticsFile.shared.url(for: .extension))
+            #endif
+        }
         Diagnostics.log(.app, "app started: \(Diagnostics.versions), language \(Bundle.main.preferredLocalizations.first ?? "-"); "
             + "\(ProcessMemory.summary)")
         Diagnostics.log(.app, "settings: \(Diagnostics.settingsSummary(settings))")

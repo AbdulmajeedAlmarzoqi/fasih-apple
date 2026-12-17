@@ -17,6 +17,10 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
     }
     private let current = OSAllocatedUnfairLock(initialState: Current())
     private var nextID: UInt64 = 0
+    /// The answer to the app's request for this extension's diagnostics (`DiagnosticsExchange`), and until when it is
+    /// given (uptime, nanoseconds): only by the instance the app made to ask, for a few seconds (the system may read
+    /// the state itself between the request and the app's read); the system's own hosts only ever get the unit's state.
+    private let diagnosticsReply = OSAllocatedUnfairLock<(lines: [String], until: UInt64)?>(initialState: nil)
 
     public override init(componentDescription: AudioComponentDescription,
                          options: AudioComponentInstantiationOptions = []) throws {
@@ -40,7 +44,45 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
         Diagnostics.watchMemoryPressure { event in
             if event.contains(.critical) { SynthesisHost.shared.releaseEngine(reason: "critical memory pressure") }
         }
+        // lines past 14 days dropped from this extension's diagnostics (on iOS, its own file)
+        DispatchQueue.global(qos: .utility).async { DiagnosticsFile.shared.prepare(create: false) }
     }()
+
+    /// The unit's state, and on iOS the app's way to this extension's diagnostics, which the sandbox keeps out of the
+    /// App Group: the app sets a request (read, or delete) and reads the answer back (`DiagnosticsExchange`). Read on
+    /// the extension's connection, never on the render thread.
+    public override var fullState: [String: Any]? {
+        get {
+            let now = DispatchTime.now().uptimeNanoseconds
+            if let lines = diagnosticsReply.withLock({ reply -> [String]? in
+                guard let r = reply, now < r.until else {
+                    reply = nil
+                    return nil
+                }
+                return r.lines
+            }) {
+                return DiagnosticsExchange.reply(super.fullState, lines: lines)
+            }
+            return super.fullState
+        }
+        set {
+            guard let request = DiagnosticsExchange.request(in: newValue) else {
+                diagnosticsReply.withLock { $0 = nil }
+                super.fullState = newValue
+                return
+            }
+            let lines: [String]
+            switch request {
+            case .read:
+                lines = DiagnosticsFile.shared.lines()
+            case .delete:
+                DiagnosticsFile.shared.clear()
+                lines = []
+            }
+            let until = DispatchTime.now().uptimeNanoseconds + 10_000_000_000
+            diagnosticsReply.withLock { $0 = (lines, until) }
+        }
+    }
 
     public override var outputBusses: AUAudioUnitBusArray { busses }
 

@@ -39,6 +39,10 @@ struct DiagnosticsSettingsSection: View {
             Button("Delete", role: .destructive) {
                 DiagnosticsFile.shared.clear()
                 recorded = false
+                #if os(iOS)
+                // the speech extension's, in its own container
+                Task.detached(priority: .userInitiated) { _ = await ExtensionDiagnostics.ask(.delete) }
+                #endif
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -87,20 +91,29 @@ enum DiagnosticsSwitch {
 struct DiagnosticsReport: Transferable {
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .plainText) { _ in
-            SentTransferredFile(try await Task.detached(priority: .userInitiated) { try DiagnosticsReport.write() }.value)
+            SentTransferredFile(try await Task.detached(priority: .userInitiated) { try await DiagnosticsReport.write() }.value)
         }
         .suggestedFileName("Fasih Diagnostics.txt")
     }
 
-    /// The report's text now.
-    static func text() -> String {
-        Diagnostics.report(lines: DiagnosticsFile.shared.lines(),
-                           appLanguage: Bundle.main.preferredLocalizations.first ?? "en",
-                           deviceLanguage: Locale.preferredLanguages.first ?? "-")
+    /// The report's text now: the app's events and the speech extension's, in time order. On iPhone and iPad the
+    /// extension is asked for its own (`ExtensionDiagnostics`); if it can't be, the report says so.
+    static func text() async -> String {
+        var lists = [DiagnosticsFile.shared.lines()]
+        var notes: [String] = []
+        #if os(iOS)
+        switch await ExtensionDiagnostics.ask(.read) {
+        case .lines(let lines): lists.append(lines)
+        case .failed(let reason): notes.append("Speech extension: its events could not be read (\(reason)).")
+        }
+        #endif
+        return Diagnostics.report(lines: DiagnosticsFile.merge(lists),
+                                  appLanguage: Bundle.main.preferredLocalizations.first ?? "en",
+                                  deviceLanguage: Locale.preferredLanguages.first ?? "-", notes: notes)
     }
 
     /// Writes the report into a new temporary folder (the reports shared before are removed).
-    static func write() throws -> URL {
+    static func write() async throws -> URL {
         let fm = FileManager.default
         let tmp = fm.temporaryDirectory
         for old in (try? fm.contentsOfDirectory(atPath: tmp.path)) ?? [] where old.hasPrefix("diagnostics-") {
@@ -109,7 +122,7 @@ struct DiagnosticsReport: Transferable {
         let folder = tmp.appendingPathComponent("diagnostics-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("Fasih Diagnostics.txt")
-        try text().write(to: url, atomically: true, encoding: .utf8)
+        try await text().write(to: url, atomically: true, encoding: .utf8)
         return url
     }
 }
@@ -151,7 +164,7 @@ struct DiagnosticsLogView: View {
             }
         }
         .task {
-            let text = await Task.detached(priority: .userInitiated) { DiagnosticsReport.text() }.value
+            let text = await Task.detached(priority: .userInitiated) { await DiagnosticsReport.text() }.value
             lines = text.components(separatedBy: "\n")
         }
     }

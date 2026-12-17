@@ -1,35 +1,56 @@
 import Foundation
 
 /// The diagnostics kept on the device while diagnostics are on: one line per event, in one file per process kind
-/// (`app.log`, `extension.log`) in the App Group's Diagnostics folder, so the app can read what the speech extension
-/// wrote. Nothing in it is user content (`Diagnostics` redacts every message), and it leaves the device only when the
-/// user shares it.
+/// (`app.log`, `extension.log`). Nothing in it is user content (`Diagnostics` redacts every message), and it leaves the
+/// device only when the user shares it.
+///
+/// - The app's file is in the App Group's Diagnostics folder.
+/// - The speech extension's: on Mac beside it, in the App Group; on iPhone and iPad in the extension's own Caches, since
+///   the sandbox refuses it any write in the App Group (`deny file-write-data`, even into a file the app made). The app
+///   asks the extension for its lines through the audio unit's state (`DiagnosticsExchange`).
 ///
 /// A line is `<time, UTC, ISO 8601>\t<process>\t<category>\t<message>`.
 ///
 /// - Writes happen on a utility queue of their own: a caller never waits for the disk.
 /// - Each write appends under an exclusive `flock` (several speech extension processes may write at once on Mac),
 ///   with `O_APPEND`.
-/// - A file is capped (`maxBytes`): past the cap it is cut down to its newest `keepBytes`, whole lines, in place
-///   (truncated and written again, not renamed: on iOS the extension may only write into files the app made). Lines
-///   older than `maxAge` are dropped then, and whenever the app starts or the file is read.
-/// - Deleting empties the files instead of removing them, for the same reason.
+/// - A file is capped (`maxBytes`): past the cap it is cut down to its newest `keepBytes`, whole lines, in place.
+///   Lines older than `maxAge` are dropped then, whenever the app or the extension starts, and when the file is read.
+/// - Deleting empties the files instead of removing them (another process may have one open).
 public final class DiagnosticsFile: @unchecked Sendable {
     public enum Process: String, Sendable, CaseIterable {
         case app
         case `extension`
     }
 
-    public static let shared = DiagnosticsFile(folder: FasihPaths.shared.diagnostics,
-                                               process: FasihPaths.isExtension ? .extension : .app)
+    public static let shared: DiagnosticsFile = {
+        #if os(iOS)
+        if FasihPaths.isExtension {
+            return DiagnosticsFile(folder: extensionFolder, process: .extension, mayCreate: true, files: [.extension])
+        }
+        // the app's file only: the extension's is in its own container
+        return DiagnosticsFile(folder: FasihPaths.shared.diagnostics, process: .app, files: [.app])
+        #else
+        return DiagnosticsFile(folder: FasihPaths.shared.diagnostics, process: FasihPaths.isExtension ? .extension : .app)
+        #endif
+    }()
+
+    /// The iOS speech extension's folder: Diagnostics in its own Caches (kept out of backups by the system).
+    static var extensionFolder: URL {
+        let fm = FileManager.default
+        return (fm.urls(for: .cachesDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory)
+            .appendingPathComponent("Diagnostics", isDirectory: true)
+    }
 
     public let folder: URL
     public let process: Process
     public let maxBytes: Int
     public let keepBytes: Int
     public let maxAge: TimeInterval
-    /// Whether this process may make its file (the app; and the extension on Mac, where the App Group is writable).
+    /// Whether this process may make its file.
     private let mayCreate: Bool
+    /// The files this instance prepares, reads and empties.
+    public let files: [Process]
 
     private let queue = DispatchQueue(label: "com.abdulmajeedalmarzoqi.fasih.diagnostics", qos: .utility)
     private var fd: Int32 = -1
@@ -45,9 +66,10 @@ public final class DiagnosticsFile: @unchecked Sendable {
 
     /// 2 MB per file at most, cut down to 1 MB; 14 days.
     public init(folder: URL, process: Process, maxBytes: Int = 2_000_000, keepBytes: Int = 1_000_000,
-                maxAge: TimeInterval = 14 * 24 * 3600, mayCreate: Bool? = nil) {
+                maxAge: TimeInterval = 14 * 24 * 3600, mayCreate: Bool? = nil, files: [Process] = Process.allCases) {
         self.folder = folder
         self.process = process
+        self.files = files
         self.maxBytes = maxBytes
         self.keepBytes = min(keepBytes, maxBytes)
         self.maxAge = maxAge
@@ -197,12 +219,12 @@ public final class DiagnosticsFile: @unchecked Sendable {
 
     // MARK: - the app's side
 
-    /// The app at launch, and when diagnostics are turned on: drops lines past `maxAge` from both files, and (`create`)
-    /// makes the folder and the files (the iOS extension can only write into a file that exists).
+    /// When the app or the extension starts, and when diagnostics are turned on: drops lines past `maxAge` from the
+    /// files, and (`create`) makes the folder and the files.
     public func prepare(create: Bool = true, now: Date = Date()) {
         queue.sync {
             if create { prepareFolder() }
-            for p in Process.allCases {
+            for p in files {
                 let f = open(url(for: p).path, O_RDWR | O_CLOEXEC | (create ? O_CREAT : 0), 0o600)
                 guard f >= 0 else { continue }
                 flock(f, LOCK_EX)
@@ -225,13 +247,11 @@ public final class DiagnosticsFile: @unchecked Sendable {
         return date < now.addingTimeInterval(-maxAge)
     }
 
-    /// Every line kept, of both processes, in time order (lines past `maxAge` left out).
+    /// Every line kept in the files, in time order (lines past `maxAge` left out).
     public func lines(now: Date = Date()) -> [String] {
         queue.sync {
-            var all: [(Date, Int, String)] = []
-            var n = 0
-            let oldest = now.addingTimeInterval(-maxAge)
-            for p in Process.allCases {
+            var lists: [[String]] = []
+            for p in files {
                 let f = open(url(for: p).path, O_RDONLY | O_CLOEXEC)
                 guard f >= 0 else { continue }
                 flock(f, LOCK_SH)
@@ -239,21 +259,30 @@ public final class DiagnosticsFile: @unchecked Sendable {
                 flock(f, LOCK_UN)
                 close(f)
                 guard let data else { continue }
-                for raw in data.split(separator: 0x0A, omittingEmptySubsequences: true) {
-                    guard let date = Self.date(ofLine: Data(raw)), date >= oldest,
-                          let text = String(data: Data(raw), encoding: .utf8) else { continue }
-                    all.append((date, n, text))
-                    n += 1
-                }
+                lists.append(data.split(separator: 0x0A, omittingEmptySubsequences: true)
+                    .compactMap { String(data: Data($0), encoding: .utf8) })
             }
-            return all.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map(\.2)
+            return Self.merge(lists, since: now.addingTimeInterval(-maxAge))
         }
     }
 
-    /// Empties both files (they stay, for the extension to write into).
+    /// Lines of several files (or of the iOS speech extension's reply) in time order: lines of the same time keep their
+    /// order; lines without a time, or older than `since`, are left out.
+    public static func merge(_ lists: [[String]], since: Date = .distantPast) -> [String] {
+        var all: [(Date, Int, String)] = []
+        for list in lists {
+            for line in list {
+                guard let date = date(ofLine: Data(line.utf8)), date >= since else { continue }
+                all.append((date, all.count, line))
+            }
+        }
+        return all.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map(\.2)
+    }
+
+    /// Empties the files (they stay: another process may have one open).
     public func clear() {
         queue.sync {
-            for p in Process.allCases {
+            for p in files {
                 let f = open(url(for: p).path, O_WRONLY | O_CLOEXEC)
                 guard f >= 0 else { continue }
                 flock(f, LOCK_EX)
@@ -264,9 +293,9 @@ public final class DiagnosticsFile: @unchecked Sendable {
         }
     }
 
-    /// The size of both files, in bytes.
+    /// The size of the files, in bytes.
     public var size: Int {
-        Process.allCases.reduce(0) { total, p in
+        files.reduce(0) { total, p in
             total + ((try? FileManager.default.attributesOfItem(atPath: url(for: p).path)[.size] as? Int) ?? 0)
         }
     }
@@ -275,8 +304,9 @@ public final class DiagnosticsFile: @unchecked Sendable {
 extension Diagnostics {
     /// What Share Diagnostics sends and View Diagnostics shows: a header (versions, device model, languages, settings,
     /// voices), then every line kept, oldest first. English, for whoever reads it to find the problem.
+    /// `notes`: what the report could not include, such as the speech extension's events when it could not be asked.
     public static func report(lines: [String], appLanguage: String, deviceLanguage: String, now: Date = Date(),
-                              settings: FasihSettings = SettingsStore.shared.current) -> String {
+                              settings: FasihSettings = SettingsStore.shared.current, notes: [String] = []) -> String {
         let time = Date.ISO8601FormatStyle.iso8601
         var header = [
             "Fasih Diagnostics",
@@ -287,6 +317,7 @@ extension Diagnostics {
             "Settings: \(settingsSummary(settings))",
             "Voices: \(voicesSummary(userVoices: userVoicesWithSizes()))",
         ]
+        header += notes
         header = header.map { redact($0) }
         header.append("This file has no text that Fasih read, no file names and no personal information. "
                       + "Times are UTC. Lines: time, process, category, event.")
@@ -295,4 +326,47 @@ extension Diagnostics {
 
     /// A language without its region or script ("ar-SA" → "ar"): the region says where someone is.
     static func baseLanguage(_ tag: String) -> String { String(tag.prefix { $0 != "-" && $0 != "_" }) }
+}
+
+/// The iOS app asking its speech extension for the extension's diagnostics, through the audio unit's state: the app
+/// makes an instance of the extension's unit (out of process), sets its `fullState` with a request, and reads
+/// `fullState` back with the answer. Only that instance answers, for a few seconds after the request; every other host
+/// gets the unit's own state.
+public enum DiagnosticsExchange {
+    public static let requestKey = "fasih.diagnostics.request"
+    public static let replyKey = "fasih.diagnostics"
+
+    public enum Request: String, Sendable {
+        /// The extension's lines.
+        case read
+        /// Empty the extension's file.
+        case delete
+    }
+
+    /// A state carrying a request: the unit's own state (its type, subtype, manufacturer...) with the request added.
+    public static func state(_ base: [String: Any]?, asking request: Request) -> [String: Any] {
+        var state = base ?? [:]
+        state[requestKey] = request.rawValue
+        state.removeValue(forKey: replyKey)
+        return state
+    }
+
+    /// The request a state carries, if any.
+    public static func request(in state: [String: Any]?) -> Request? {
+        (state?[requestKey] as? String).flatMap(Request.init(rawValue:))
+    }
+
+    /// The answer: the unit's own state with the extension's lines (empty after `delete`) as one text.
+    public static func reply(_ base: [String: Any]?, lines: [String]) -> [String: Any] {
+        var state = base ?? [:]
+        state.removeValue(forKey: requestKey)
+        state[replyKey] = lines.joined(separator: "\n")
+        return state
+    }
+
+    /// The lines of an answer; nil when the state is not one.
+    public static func lines(in state: [String: Any]?) -> [String]? {
+        guard let text = state?[replyKey] as? String else { return nil }
+        return text.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
+    }
 }
