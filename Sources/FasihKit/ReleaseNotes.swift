@@ -169,7 +169,8 @@ public struct ReleaseNotes: Codable, Equatable, Sendable {
         case badResponse(Int)
     }
 
-    /// The body of a version's release, from GitHub's API: no account, no cookies, nothing stored, a short timeout.
+    /// The body of a version's release, from GitHub's API: no account, no cookies, nothing stored, a short timeout; the
+    /// request says only that it is Fasih ("User-Agent: Fasih") and which version it asks for.
     public static func fetchBody(version: String, timeout: TimeInterval = 8) async throws -> String {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = timeout
@@ -183,6 +184,8 @@ public struct ReleaseNotes: Codable, Equatable, Sendable {
         request.setValue("Fasih", forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
+        // not the device's languages, which the system would otherwise send: the notes hold both languages
+        request.setValue("en", forHTTPHeaderField: "Accept-Language")
         let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 404 { throw FetchError.notFound }

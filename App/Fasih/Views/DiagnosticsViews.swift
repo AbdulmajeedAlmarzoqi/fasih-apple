@@ -66,6 +66,8 @@ struct DiagnosticsSettingsSection: View {
 enum DiagnosticsSwitch {
     static func set(_ on: Bool, settings: inout FasihSettings) {
         guard on != settings.detailedDiagnostics else { return }
+        // a choice made: Help Improve Fasih does not ask again
+        UserDefaults.standard.set(true, forKey: LaunchFlow.helpImproveKey)
         if on {
             settings.detailedDiagnostics = true
             // saved now, so what follows is recorded; the files made for the speech extension to write into
