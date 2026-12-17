@@ -16,6 +16,8 @@ final class Speaker {
     private let player = AVAudioPlayerNode()
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
     private var token: CancelToken?
+    /// The current utterance's audio, closed when it is stopped.
+    private var sink: PlayerSink?
     private var utterance = 0
     private var samplePlayer: AVAudioPlayer?
     private let sampleDelegate = SampleDelegate()
@@ -75,6 +77,7 @@ final class Speaker {
         let id = utterance
         isSpeaking = true
         let sink = PlayerSink(player: player, format: format)
+        self.sink = sink
         token = SynthesisHost.shared.speak(sequence, voice: voice, secondaryVoice: secondary, forSystem: false, sink: sink) { [weak self] _ in
             sink.whenPlayed {
                 Task { @MainActor in self?.finish(id) }
@@ -120,6 +123,10 @@ final class Speaker {
     func stop() {
         token?.cancel()
         token = nil
+        // before the player stops: audio the engine still writes after the cancel is dropped, never played at the
+        // start of the next utterance
+        sink?.close()
+        sink = nil
         watchdog?.cancel()
         watchdog = nil
         SynthesisHost.shared.cancel()
@@ -219,6 +226,10 @@ final class PlayerSink: SpeechSink, @unchecked Sendable {
     private var onPlayed: (() -> Void)?
     private var frames: AVAudioFramePosition = 0
     private var start: AVAudioFramePosition?
+    /// Held while a buffer is scheduled and while the sink is closed (never with `lock`, which the player's completion
+    /// handlers take).
+    private let scheduling = NSLock()
+    private var closed = false
 
     init(player: AVAudioPlayerNode, format: AVAudioFormat) {
         self.player = player
@@ -238,12 +249,24 @@ final class PlayerSink: SpeechSink, @unchecked Sendable {
         for i in samples.indices { out[i] = Float(samples[i]) / 32768 }
         var position: AVAudioFramePosition = 0
         if let t = player.lastRenderTime, let pt = player.playerTime(forNodeTime: t) { position = pt.sampleTime }
+        // scheduled while `scheduling` is held: `close` either comes first (the audio is dropped) or after (the
+        // player's stop then clears it)
+        scheduling.lock()
+        defer { scheduling.unlock() }
+        guard !closed else { return }
         lock.lock()
         pending += 1
         frames += AVAudioFramePosition(samples.count)
         if start == nil { start = position }
         lock.unlock()
         player.scheduleBuffer(buf, completionCallbackType: .dataPlayedBack) { [weak self] _ in self?.played() }
+    }
+
+    /// The utterance was stopped: nothing more is scheduled.
+    func close() {
+        scheduling.lock()
+        closed = true
+        scheduling.unlock()
     }
 
     func mark(_ name: String) {}
