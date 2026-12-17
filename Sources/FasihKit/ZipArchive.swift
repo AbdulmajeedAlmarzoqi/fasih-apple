@@ -51,6 +51,10 @@ public struct ZipArchive {
         UInt64(u32(d, o)) | UInt64(u32(d, o + 4)) << 32
     }
 
+    /// The largest entry read into memory (the biggest voice file, a premium voice's recordings, is about 300 MB, and
+    /// is written in pieces, never read whole).
+    static let largestEntry = 2 << 30
+
     private static func readDirectory(_ d: Data) throws -> [Entry] {
         guard d.count >= 22 else { throw ZipError.notAZip }
         // the end-of-central-directory record is within the last 64 KB + 22 bytes
@@ -67,20 +71,25 @@ public struct ZipArchive {
         // ZIP64 (archives over 4 GB or 65,535 entries, such as a corpus of recordings): the locator just before the
         // record points to the ZIP64 end record, which holds the real entry count and directory offset
         if eocd >= 20, u32(d, eocd - 20) == 0x07064b50 {
-            let z = Int(u64(d, eocd - 20 + 8))
-            guard z >= 0, z + 56 <= d.count, u32(d, z) == 0x06064b50 else { throw ZipError.damaged("ZIP64 end record") }
-            count = Int(u64(d, z + 32))
-            p = Int(u64(d, z + 48))
+            // every value read from the file is checked before any arithmetic with it: a damaged archive throws, never traps
+            guard let z = Int(exactly: u64(d, eocd - 20 + 8)), z <= d.count - 56, u32(d, z) == 0x06064b50,
+                  let n = Int(exactly: u64(d, z + 32)), let o = Int(exactly: u64(d, z + 48)) else {
+                throw ZipError.damaged("ZIP64 end record")
+            }
+            count = n
+            p = o
         }
+        // each directory entry takes at least 46 bytes
+        guard count <= d.count / 46 else { throw ZipError.damaged("central directory") }
         var out: [Entry] = []
         for _ in 0..<count {
-            guard p + 46 <= d.count, u32(d, p) == 0x02014b50 else { throw ZipError.damaged("central directory") }
+            guard p >= 0, p <= d.count - 46, u32(d, p) == 0x02014b50 else { throw ZipError.damaged("central directory") }
             let method = u16(d, p + 10)
             let crc = u32(d, p + 16)
             var csize = Int(u32(d, p + 20)), size = Int(u32(d, p + 24))
             let nlen = Int(u16(d, p + 28)), xlen = Int(u16(d, p + 30)), clen = Int(u16(d, p + 32))
             var local = Int(u32(d, p + 42))
-            guard p + 46 + nlen + xlen <= d.count else { throw ZipError.damaged("name") }
+            guard nlen + xlen <= d.count - 46 - p else { throw ZipError.damaged("name") }
             let nameData = d.subdata(in: (d.startIndex + p + 46)..<(d.startIndex + p + 46 + nlen))
             let name = String(data: nameData, encoding: .utf8) ?? String(decoding: nameData, as: UTF8.self)
             // ZIP64 extra field (0x0001): the 64-bit values of the fields set to 0xFFFFFFFF, in this order
@@ -91,9 +100,15 @@ public struct ZipArchive {
                     let id = u16(d, x), len = Int(u16(d, x + 2))
                     if id == 0x0001 {
                         var f = x + 4
-                        if size == 0xFFFFFFFF, f + 8 <= x + 4 + len { size = Int(u64(d, f)); f += 8 }
-                        if csize == 0xFFFFFFFF, f + 8 <= x + 4 + len { csize = Int(u64(d, f)); f += 8 }
-                        if local == 0xFFFFFFFF, f + 8 <= x + 4 + len { local = Int(u64(d, f)) }
+                        let limit = min(x + 4 + len, end)   // the field, within the entry's extra data
+                        func value() throws -> Int {
+                            guard let v = Int(exactly: u64(d, f)) else { throw ZipError.damaged(name) }
+                            f += 8
+                            return v
+                        }
+                        if size == 0xFFFFFFFF, f + 8 <= limit { size = try value() }
+                        if csize == 0xFFFFFFFF, f + 8 <= limit { csize = try value() }
+                        if local == 0xFFFFFFFF, f + 8 <= limit { local = try value() }
                         break
                     }
                     x += 4 + len
@@ -105,13 +120,24 @@ public struct ZipArchive {
         return out
     }
 
+    /// Where an entry's data starts, every offset and size checked against the archive's length before it is used.
+    private func dataStart(of entry: Entry) throws -> Int {
+        let d = data
+        let p = entry.localHeaderOffset
+        guard p >= 0, p <= d.count - 30, Self.u32(d, p) == 0x04034b50 else { throw ZipError.damaged(entry.path) }
+        let start = p + 30 + Int(Self.u16(d, p + 26)) + Int(Self.u16(d, p + 28))
+        guard entry.compressedSize >= 0, start <= d.count, entry.compressedSize <= d.count - start else {
+            throw ZipError.damaged(entry.path)
+        }
+        return start
+    }
+
     /// The bytes of one entry.
     public func contents(of entry: Entry) throws -> Data {
         let d = data
-        let p = entry.localHeaderOffset
-        guard p + 30 <= d.count, Self.u32(d, p) == 0x04034b50 else { throw ZipError.damaged(entry.path) }
-        let start = p + 30 + Int(Self.u16(d, p + 26)) + Int(Self.u16(d, p + 28))
-        guard start + entry.compressedSize <= d.count else { throw ZipError.damaged(entry.path) }
+        let start = try dataStart(of: entry)
+        // read into memory: a size beyond any voice's is a damaged or hostile archive, not an allocation to attempt
+        guard entry.size >= 0, entry.size <= Self.largestEntry else { throw ZipError.damaged(entry.path) }
         let raw = d.subdata(in: (d.startIndex + start)..<(d.startIndex + start + entry.compressedSize))
         let out: Data
         switch entry.method {
@@ -144,10 +170,7 @@ public struct ZipArchive {
     func write(_ entry: Entry, to file: URL) throws {
         guard entry.method == 0 else { return try contents(of: entry).write(to: file) }
         let d = data
-        let p = entry.localHeaderOffset
-        guard p + 30 <= d.count, Self.u32(d, p) == 0x04034b50 else { throw ZipError.damaged(entry.path) }
-        let start = p + 30 + Int(Self.u16(d, p + 26)) + Int(Self.u16(d, p + 28))
-        guard start + entry.compressedSize <= d.count else { throw ZipError.damaged(entry.path) }
+        let start = try dataStart(of: entry)
         FileManager.default.createFile(atPath: file.path, contents: nil)
         let handle = try FileHandle(forWritingTo: file)
         defer { try? handle.close() }
