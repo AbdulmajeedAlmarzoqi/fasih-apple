@@ -8,6 +8,10 @@ import XCTest
 final class DiagnosticsTests: XCTestCase {
     private let noVoices = Diagnostics.UserVoices(packs: [])
 
+    /// The engine tests' folders: the settings summary looks at the installed voices, and must not be the first to set
+    /// where they are (the real App Group, for the tests that follow).
+    override class func setUp() { EngineTests.setUp() }
+
     private func pack(_ id: String, name: String, nameAr: String = "", dataUrl: String, quality: String? = nil,
                       language: String? = nil) -> VoicePack {
         VoicePack(id: id, name: name, name_ar: nameAr, gender: "male", description: "", version: "1.0", dataUrl: dataUrl,
@@ -132,6 +136,18 @@ final class DiagnosticsTests: XCTestCase {
         XCTAssertFalse(decoded.detailedDiagnostics)
         let round = try JSONDecoder().decode(FasihSettings.self, from: JSONEncoder().encode(s))
         XCTAssertTrue(round.diagnosticsOn)
+    }
+
+    /// What Share Diagnostics sends: a header (no region of the languages), then the lines as kept.
+    func testTheReport() {
+        let line = "2026-12-17T10:00:00.000Z\tapp\tapp\tapp started"
+        let report = Diagnostics.report(lines: [line], appLanguage: "ar", deviceLanguage: "ar-SA", settings: FasihSettings())
+        XCTAssertTrue(report.hasPrefix("Fasih Diagnostics\n"), report)
+        XCTAssertTrue(report.contains("Diagnostics: off, 1 events"), report)
+        XCTAssertTrue(report.contains(", language ar\n"), report)
+        XCTAssertFalse(report.contains("ar-SA"), report)
+        XCTAssertTrue(report.contains("Settings: voice Aseel"), report)
+        XCTAssertTrue(report.hasSuffix(line + "\n"), report)
     }
 
     // MARK: - the file

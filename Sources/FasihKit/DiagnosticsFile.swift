@@ -36,6 +36,10 @@ public final class DiagnosticsFile: @unchecked Sendable {
     private var openedInode: UInt64 = 0
     /// When opening failed: not tried again before this (the app makes the file when diagnostics are turned on).
     private var retryAfter: Date = .distantPast
+    /// After a refusal (the sandbox, or data protection before the first unlock), the wait doubles, up to 10 minutes:
+    /// each refused attempt is reported by the system.
+    private var refusedWait: TimeInterval = 30
+    private var reportedRefusal = false
     private let formatter: Date.ISO8601FormatStyle = .iso8601.year().month().day().time(includingFractionalSeconds: true)
         .timeZone(separator: .omitted)
 
@@ -113,9 +117,21 @@ public final class DiagnosticsFile: @unchecked Sendable {
         let flags = O_RDWR | O_APPEND | O_CLOEXEC | (mayCreate ? O_CREAT : 0)
         let f = open(path, flags, 0o600)
         guard f >= 0 else {
-            retryAfter = Date().addingTimeInterval(30)
+            let error = errno
+            if error == EPERM || error == EACCES {
+                retryAfter = Date().addingTimeInterval(refusedWait)
+                refusedWait = min(refusedWait * 2, 600)
+                if !reportedRefusal {
+                    reportedRefusal = true
+                    Diagnostics.always(.system, "diagnostics file not writable by the \(process.rawValue) (errno \(error)); "
+                        + "its events are in the system log only")
+                }
+            } else {
+                retryAfter = Date().addingTimeInterval(30)
+            }
             return false
         }
+        refusedWait = 30
         var opened = stat()
         fstat(f, &opened)
         fd = f

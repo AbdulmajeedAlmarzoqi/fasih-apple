@@ -19,8 +19,7 @@ struct DiagnosticsSettingsSection: View {
                 get: { settings.detailedDiagnostics },
                 set: { DiagnosticsSwitch.set($0, settings: &settings) }))
             if settings.detailedDiagnostics || recorded {
-                ShareLink(item: DiagnosticsReport(), preview: SharePreview(Text("Fasih Diagnostics"),
-                                                                           image: Image(systemName: "doc.text"))) {
+                ShareLink(item: DiagnosticsReport(), preview: SharePreview(Text("Fasih Diagnostics"))) {
                     Text("Share Diagnostics")
                 }
                 #if os(macOS)
@@ -98,9 +97,14 @@ struct DiagnosticsReport: Transferable {
                            deviceLanguage: Locale.preferredLanguages.first ?? "-")
     }
 
-    /// Writes the report into a new temporary folder.
+    /// Writes the report into a new temporary folder (the reports shared before are removed).
     static func write() throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("diagnostics-\(UUID().uuidString)")
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory
+        for old in (try? fm.contentsOfDirectory(atPath: tmp.path)) ?? [] where old.hasPrefix("diagnostics-") {
+            try? fm.removeItem(at: tmp.appendingPathComponent(old))
+        }
+        let folder = tmp.appendingPathComponent("diagnostics-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("Fasih Diagnostics.txt")
         try text().write(to: url, atomically: true, encoding: .utf8)
@@ -121,6 +125,8 @@ struct DiagnosticsLogView: View {
                             Text(verbatim: lines[i])
                                 .font(.caption.monospaced())
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                // the fields apart, as they are seen
+                                .accessibilityLabel(Text(verbatim: lines[i].replacingOccurrences(of: "\t", with: ", ")))
                         }
                     }
                     .textSelection(.enabled)
@@ -139,8 +145,7 @@ struct DiagnosticsLogView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                ShareLink(item: DiagnosticsReport(), preview: SharePreview(Text("Fasih Diagnostics"),
-                                                                           image: Image(systemName: "doc.text")))
+                ShareLink(item: DiagnosticsReport(), preview: SharePreview(Text("Fasih Diagnostics")))
             }
         }
         .task {

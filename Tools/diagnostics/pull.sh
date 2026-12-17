@@ -3,8 +3,9 @@
 #  - the device's log for the last N minutes (libimobiledevice's `idevicesyslog archive`: `log collect`
 #    needs root), and from it Fasih's own messages and the system's about Fasih's processes;
 #  - the crash and memory (jetsam) reports that name Fasih (devicectl).
-# Turn on Settings > Diagnostics > Detailed Diagnostics in Fasih first (or launch it with
-# -FasihDiagnostics YES), so the app and its speech extension write what they do to the log.
+# Turn on Settings > Diagnostics > Record Diagnostics in Fasih first (or launch it with
+# -FasihDiagnostics YES), so the app and its speech extension write what they do to the log
+# (never the text read: Sources/FasihKit/Diagnostics.swift).
 #
 # usage: Tools/diagnostics/pull.sh [minutes=30] [device-udid]
 #        FASIH_DIAG_OUT=folder to choose where the files go (default: a new folder in $TMPDIR)

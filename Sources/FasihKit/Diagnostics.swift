@@ -99,7 +99,9 @@ public enum Diagnostics {
         #else
         let name = ProcessInfo.processInfo.isiOSAppOnMac ? "iOS app on macOS" : "iOS"
         #endif
-        let build = sysctlString("kern.osversion").map { " (\($0))" } ?? ""
+        // the system's build, as "Version 27.3 (Build 24D60)" gives it (in Simulator, the simulated system's)
+        let text = ProcessInfo.processInfo.operatingSystemVersionString
+        let build = text.range(of: "(?<=Build )[A-Za-z0-9]+", options: .regularExpression).map { " (\(text[$0]))" } ?? ""
         return "\(name) \(v.majorVersion).\(v.minorVersion)" + (v.patchVersion > 0 ? ".\(v.patchVersion)" : "") + build
     }
 

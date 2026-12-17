@@ -134,7 +134,9 @@ public final class SynthesisHost: @unchecked Sendable {
                 Diagnostics.log(if: true, .speech, "\(label): engine \(token.isCancelled ? "cancelled" : "done") with \(Diagnostics.voice(primary)) "
                     + "(Arabic \(Diagnostics.voice(options.arabicVoice)), secondary \(options.secondaryVoice.map { Diagnostics.voice($0) } ?? "automatic")): "
                     + "\((started - asked) / 1_000_000) ms in the queue, \((ready - started) / 1_000_000) ms to get ready, "
-                    + "\((done - ready) / 1_000_000) ms to speak; \(ProcessMemory.summary)")
+                    + "\((done - ready) / 1_000_000) ms to speak; \(ProcessMemory.summary)"
+                    // the extension's requests are described when they arrive; the app's own here
+                    + (sink is AudioQueue ? "" : "; \(Diagnostics.shape(of: sequence))"))
             }
             completion(!token.isCancelled)
         }
