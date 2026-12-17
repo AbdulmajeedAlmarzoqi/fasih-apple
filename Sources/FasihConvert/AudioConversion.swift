@@ -163,6 +163,8 @@ public final class AudioConversion: @unchecked Sendable {
         var doneWeight = 0
         var firstWritten: (date: Date, weight: Int)?
         let ratePerSecond = Double(writer.sampleRate)
+        // when this loop last looked at the workers: it looks every quarter second while it waits
+        var lastLook = Date()
         for i in 0..<pieces.count {
             cond.lock()
             while results[i] == nil && failure == nil && !stopped {
@@ -171,6 +173,12 @@ public final class AudioConversion: @unchecked Sendable {
                     break
                 }
                 let now = Date()
+                // a longer gap: the app was suspended (iOS) or the Mac slept, and the voices with it. They didn't
+                // stop: their time starts again now, so a conversion goes on when the app is opened again
+                if now.timeIntervalSince(lastLook) > 5 {
+                    for w in activity.keys { activity[w]?.last = now }
+                }
+                lastLook = now
                 if let stalled = activity.values.first(where: { now.timeIntervalSince($0.last) > stallTimeout }) {
                     failure = ConversionError.voiceStopped(piece: stalled.piece + 1)
                     break
