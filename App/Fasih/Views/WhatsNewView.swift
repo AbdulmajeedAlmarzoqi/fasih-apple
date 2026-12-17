@@ -9,7 +9,7 @@ struct WhatsNewView: View {
     var onContinue: (() -> Void)?
 
     var body: some View {
-        OnboardingScaffold {
+        OnboardingScaffold(isSheet: onContinue != nil) {
             VStack(alignment: .leading, spacing: 32) {
                 OnboardingTitle(text: Text("What’s New in Fasih \(model.version)"))
                 switch model.state {

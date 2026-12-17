@@ -4,17 +4,19 @@ import SwiftUI
 /// The layout of Apple's welcome and What's New sheets: a large title and content that scrolls, the buttons fixed at
 /// the bottom, at a readable width on iPad and Mac.
 struct OnboardingScaffold<Content: View, Buttons: View>: View {
+    /// A sheet, with its buttons under the content; else a page pushed in a navigation stack, with none.
+    var isSheet = true
     @ViewBuilder var content: Content
     @ViewBuilder var buttons: Buttons
 
     #if os(macOS)
-    private let top: CGFloat = 40
+    private var top: CGFloat { isSheet ? 40 : 24 }
     #else
-    private let top: CGFloat = 56
+    private var top: CGFloat { isSheet ? 56 : 16 }
     #endif
 
     var body: some View {
-        ScrollView {
+        let scroll = ScrollView {
             content
                 .frame(maxWidth: 520)
                 .padding(.horizontal, 28)
@@ -23,14 +25,33 @@ struct OnboardingScaffold<Content: View, Buttons: View>: View {
                 .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 14) { buttons }
-                .frame(maxWidth: 520)
-                .padding(.horizontal, 28)
-                .padding(.top, 12)
-                .padding(.bottom, 20)
-                .frame(maxWidth: .infinity)
-                .background(.bar)
+        if isSheet {
+            scroll.modifier(BottomBar {
+                VStack(spacing: 14) { buttons }
+                    .frame(maxWidth: 520)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 12)
+                    .padding(.bottom, 20)
+                    .frame(maxWidth: .infinity)
+            })
+        } else {
+            scroll
+        }
+    }
+}
+
+/// The buttons under the content: on the sheet's own background, with the system's scroll edge effect when content
+/// passes under them (iOS and macOS 26), else on a bar.
+private struct BottomBar<Bar: View>: ViewModifier {
+    let bar: Bar
+
+    init(@ViewBuilder _ bar: () -> Bar) { self.bar = bar() }
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, macOS 26, *) {
+            content.safeAreaBar(edge: .bottom, spacing: 0) { bar }
+        } else {
+            content.safeAreaInset(edge: .bottom, spacing: 0) { bar.background(.bar) }
         }
     }
 }
@@ -177,9 +198,9 @@ struct HelpImproveView: View {
                         Text("Turn on diagnostics to help find and fix problems with Fasih’s voices and speech.")
                         Text("Diagnostics stay on this \(DeviceKind.current.name) and never include what Fasih reads. They’re shared only if you choose.")
                         Text("You can change this in Settings.")
+                            .foregroundStyle(.secondary)
                     }
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     NavigationLink("About Diagnostics & Privacy") { DiagnosticsPrivacyView() }
                         #if os(macOS)
@@ -214,7 +235,7 @@ struct DiagnosticsPrivacyView: View {
                 part("What Diagnostics Never Include",
                      Text("The text Fasih reads, diacritizes or converts, your dictionary, file names, the names of voices you train or add, your name, Apple Account, device name, location or network address."))
                 part("Where Diagnostics Are Kept",
-                     Text("Only on this \(DeviceKind.current.name), for up to 14 days. Fasih never sends them anywhere."))
+                     Text("Only on this \(DeviceKind.current.name), for up to 14 days. Fasih never sends them anywhere on its own."))
                 part("Sharing Diagnostics",
                      Text("In Settings, choose Share Diagnostics to send them, or View Diagnostics to see exactly what is shared. You can delete them at any time."))
             }
@@ -234,7 +255,6 @@ struct DiagnosticsPrivacyView: View {
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
             body
-                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
