@@ -22,10 +22,17 @@ struct PrivacyPolicyView: View {
             } header: {
                 Text("iCloud").headerStyle()
             }
+            Section {
+                Bulleted("If you turn on Diagnostics, Fasih keeps a record of how speech performs on this device, such as timings, memory use, and errors. It never includes what Fasih reads, or the names of your files and voices.")
+                Bulleted("The record stays on this device. It leaves only if you choose Share Diagnostics, and you can view or delete it at any time.")
+            } header: {
+                Text("Diagnostics").headerStyle()
+            }
         } secondary: {
             Section {
                 Bulleted("Fasih connects to the internet only to download the voices and languages you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, to download the neural voices you choose from Hugging Face, and to play, when you ask, the sample published with a voice.")
                 Bulleted("It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.")
+                Bulleted("After an update, Fasih gets the notes for the new version from GitHub to show what’s new.")
                 Bulleted("These requests contain no personal information. The servers that host these files may keep standard connection logs, such as IP addresses, under their own privacy policies.")
             } header: {
                 Text("Network Use").headerStyle()
@@ -38,7 +45,7 @@ struct PrivacyPolicyView: View {
             } header: {
                 Text("More").headerStyle()
             } footer: {
-                Text("Last updated: December 14, 2026")
+                Text("Last updated: December 17, 2026")
                     .footnoteStyle()
             }
         }

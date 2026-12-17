@@ -803,6 +803,16 @@
         }
       }
     },
+    "After an update, Fasih gets the notes for the new version from GitHub to show what’s new.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بعد التحديث، يجلب فصيح ملاحظات الإصدار الجديد من GitHub ليعرض ما الجديد."
+          }
+        }
+      }
+    },
     "After training, submit the voice for review and inclusion in the Voice Store. Requires the creator, English description, recording source, and license.": {
       "localizations": {
         "ar": {
@@ -2936,6 +2946,16 @@
         }
       }
     },
+    "If you turn on Diagnostics, Fasih keeps a record of how speech performs on this device, such as timings, memory use, and errors. It never includes what Fasih reads, or the names of your files and voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إذا شغّلت التشخيص، يحتفظ فصيح بسجل لأداء النطق على هذا الجهاز، مثل التوقيتات واستخدام الذاكرة والأخطاء. ولا يتضمن السجل أبدًا ما يقرؤه فصيح، ولا أسماء ملفاتك وأصواتك."
+          }
+        }
+      }
+    },
     "If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Sync is off by default, and Fasih’s developer can’t access this data.": {
       "localizations": {
         "ar": {
@@ -3280,12 +3300,12 @@
         }
       }
     },
-    "Last updated: December 14, 2026": {
+    "Last updated: December 17, 2026": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "آخر تحديث: ١٤ ديسمبر ٢٠٢٦"
+            "value": "آخر تحديث: ١٧ ديسمبر ٢٠٢٦"
           }
         }
       }
@@ -5842,6 +5862,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "أداة التشكيل راوي (الإصدار 3) من TigreGotico، بعد تحسينها لفصيح. الترخيص: Apache-2.0."
+          }
+        }
+      }
+    },
+    "The record stays on this device. It leaves only if you choose Share Diagnostics, and you can view or delete it at any time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يبقى السجل على هذا الجهاز، ولا يغادره إلا إذا اخترت «مشاركة التشخيص»، ويمكنك عرضه أو حذفه في أي وقت."
           }
         }
       }
