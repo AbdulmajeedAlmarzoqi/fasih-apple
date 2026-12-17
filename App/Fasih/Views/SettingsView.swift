@@ -25,6 +25,7 @@ struct SettingsView: View {
             DiagnosticsSettingsSection(settings: $model.settings)
             Section {
                 NavigationLink("Use Fasih with VoiceOver") { SetupGuideView() }
+                NavigationLink("What’s New") { WhatsNewPage() }
                 NavigationLink("Privacy Policy") { PrivacyPolicyView() }
                 NavigationLink("About Fasih") { AboutView() }
             }

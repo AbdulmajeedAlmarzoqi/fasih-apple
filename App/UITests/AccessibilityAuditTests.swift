@@ -8,7 +8,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     func launch(language: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US"]
+        app.launchArguments += ["-FasihSkipLaunchSheets", "YES", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US"]
         app.launch()
         return app
     }

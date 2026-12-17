@@ -4,7 +4,7 @@ import XCTest
 final class SpeakButtonTests: XCTestCase {
     func testSpeakButtonReturnsAfterSpeech() throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments += ["-FasihSkipLaunchSheets", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let speak = app.buttons["Speak"].firstMatch
         XCTAssertTrue(speak.waitForExistence(timeout: 10))

@@ -49,7 +49,7 @@ final class SystemSettingsLabelsTests: XCTestCase {
 
     func walk(language: String) {
         let app = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US"]
+        app.launchArguments += ["-FasihSkipLaunchSheets", "YES", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US"]
         app.terminate()
         app.launch()
         sleep(2)

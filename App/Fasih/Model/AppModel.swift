@@ -25,6 +25,9 @@ enum MenuCommand: Equatable {
 
 @MainActor @Observable
 final class AppModel {
+    /// The welcome, What's New and Help Improve Fasih: made first, so it reads what an earlier install left before
+    /// anything else in this launch writes.
+    let launch = LaunchFlow()
     let speaker = Speaker()
     let voiceStore = VoiceStore()
     let updates = UpdateChecker()

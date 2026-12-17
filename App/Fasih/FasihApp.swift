@@ -22,6 +22,10 @@ struct FasihApp: App {
                     // development check of the system voices (debug builds only)
                     if SelfTest.requested { await SelfTest.run(); return }
                     #endif
+                    // the welcome, What's New, Help Improve Fasih; the daily voice update check waits for them, so its
+                    // announcement is not spoken over them
+                    await model.launch.start()
+                    while !model.launch.isDone { try? await Task.sleep(for: .seconds(1)) }
                     await model.updates.checkAutomatically(model: model)
                 }
         }
@@ -63,6 +67,12 @@ struct FasihApp: App {
             .frame(minWidth: 480, minHeight: 520)
         }
         .defaultSize(width: 560, height: 760)
+
+        Window("What’s New in Fasih", id: WhatsNewWindow.id) {
+            WhatsNewWindowView()
+                .environment(model)
+        }
+        .windowResizability(.contentSize)
 
         Window("Set Up Fasih", id: GuideWindow.id) {
             SetupGuideView()
@@ -118,6 +128,7 @@ struct FasihCommands: Commands {
         CommandGroup(replacing: .help) {
             Button("Use Fasih with VoiceOver") { openWindow(id: GuideWindow.id) }
                 .keyboardShortcut("?", modifiers: .command)
+            Button("What’s New in Fasih") { openWindow(id: WhatsNewWindow.id) }
             Button("Privacy Policy") { openWindow(id: GuideWindow.privacyID) }
         }
         #endif
