@@ -223,10 +223,16 @@ public enum SSMLReader {
         return v.isFinite ? min(max(v, 0), 4) : base
     }
 
+    /// The longest pause a `<break>` makes: any app can send SSML to a system voice, and a pause of an hour (or "nan",
+    /// "inf", 1e30 s) would have stopped the speech extension or filled its memory with silence. SSML 1.1 itself
+    /// expects breaks of seconds; Apple's voices also keep them short.
+    static let longestBreak = 10_000
+
     static func breakMilliseconds(_ attrs: [String: String]) -> Int {
         if let t = attrs["time"]?.trimmingCharacters(in: .whitespaces).lowercased() {
-            if t.hasSuffix("ms"), let v = Double(t.dropLast(2)) { return max(0, Int(v)) }
-            if t.hasSuffix("s"), let v = Double(t.dropLast()) { return max(0, Int(v * 1000)) }
+            func clamped(_ ms: Double) -> Int { ms.isFinite ? Int(min(max(ms, 0), Double(longestBreak))) : 0 }
+            if t.hasSuffix("ms"), let v = Double(t.dropLast(2)) { return clamped(v) }
+            if t.hasSuffix("s"), let v = Double(t.dropLast()) { return clamped(v * 1000) }
         }
         switch attrs["strength"] ?? "medium" {
         case "none": return 0

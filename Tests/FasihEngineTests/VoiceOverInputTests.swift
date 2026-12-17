@@ -1,4 +1,4 @@
-import FasihEngine
+@testable import FasihEngine
 import FasihKit
 import FasihText
 import Foundation
@@ -214,5 +214,20 @@ final class VoiceOverInputTests: XCTestCase {
         for ssml in ["1,234", "١٬٢٣٤"] {
             XCTAssertTrue(try said(ssml).contains("أَلْف وَمِئَتَان وَأَرْبَعَةٌ وَثَلَاثُون"), ssml)
         }
+    }
+}
+
+/// Any app can send SSML to a system voice: a `<break>` time that isn't a sensible length never stops the extension.
+final class SSMLBreakLimitTests: XCTestCase {
+    func testBreakTimesAreFiniteAndBounded() {
+        func ms(_ t: String) -> Int { SSMLReader.breakMilliseconds(["time": t]) }
+        XCTAssertEqual(ms("250ms"), 250)
+        XCTAssertEqual(ms("1.5s"), 1500)
+        XCTAssertEqual(ms("-3s"), 0)
+        XCTAssertEqual(ms("nanms"), 0)
+        XCTAssertEqual(ms("infs"), 0)
+        XCTAssertEqual(ms("99999999999999999999s"), SSMLReader.longestBreak)
+        XCTAssertEqual(ms("3600s"), SSMLReader.longestBreak)
+        XCTAssertEqual(SSMLReader.breakMilliseconds(["strength": "strong"]), 700)
     }
 }
