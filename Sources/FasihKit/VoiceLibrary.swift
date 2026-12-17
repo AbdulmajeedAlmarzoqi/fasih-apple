@@ -305,7 +305,9 @@ public final class VoiceLibrary: @unchecked Sendable {
         if VoiceWriter.isCurrent(output: out, quality: quality, packVersion: voice.version) { return out }
         do {
             let pack = voice.bundled ? Self.bundledAsPack(source(of: voice)) : source(of: voice)
-            try VoiceWriter.write(pack: pack, output: out, quality: quality, packVersion: voice.version)
+            let leftOut = try VoiceWriter.write(pack: pack, output: out, quality: quality, packVersion: voice.version)
+            // 2.22: a damaged patch is left out instead of corrupting the voice
+            for name in leftOut { Diagnostics.error("voice \(voice.name): \(name) is damaged and was left out") }
             paths.unprotect(out, recursive: true)
             return out
         } catch {
