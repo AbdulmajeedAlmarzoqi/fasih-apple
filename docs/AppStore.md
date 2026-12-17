@@ -85,12 +85,12 @@ The name and subtitle are searched already, so their words are left out.
   Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices, three new languages and more natural reading of Arabic.
 
   • Train your own Fasih voice on Mac from your recordings, as a compact or premium voice
-  • Convert to Audio saves a document, book or pasted text as an MP3, M4A, WAV or Opus file
+  • Convert to Audio saves a document, book or pasted text as an MP3, M4A, WAV or Opus file, with the pauses you choose
   • Download optional Arabic neural voices by nipponjo, for noncommercial use only
   • Sync the voices you train or install with your other devices using iCloud
   • Fasih can now read German, Norwegian and Turkish, and downloads each language with its voices
   • Voice Networks help premium voices join their recordings more naturally
-  • Premium voices keep their natural timbre when you change the pitch, and questions rise at the end
+  • Premium voices start speaking sooner, keep their natural timbre when you change the pitch, and questions rise at the end
   • Proofreading reads diacritics exactly as written, for lessons, poetry and the Qur’an
   • New settings choose how numbers, dates, times, prices, abbreviations and honorifics are read
   • Short text, such as a word on its own or a menu item, is diacritized more accurately
@@ -98,18 +98,20 @@ The name and subtitle are searched already, so their words are left out.
   • Improved reading of prices, fractions, digits in other forms, web addresses and mixed Arabic and English text
   • Voice downloads are verified, and a failed download explains why
   • If the voice can’t read a sentence, Fasih tries again and continues instead of stopping
+  • Optional diagnostics help find and fix problems. They never include what Fasih reads and stay on your device unless you share them
+  • Fixes an issue where installing a voice from a file with a non-Latin name could remove other voices
 
 - Arabic:
 
   يقدّم فصيح 2.2 تدريب الأصوات على Mac، والتحويل إلى صوت، وأصواتًا عصبية اختيارية، وثلاث لغات جديدة، وقراءة أكثر طبيعية للعربية.
 
   • درِّب صوتًا خاصًا بك في فصيح على Mac من تسجيلاتك، صوتًا مدمجًا أو ممتازًا
-  • يحفظ «التحويل إلى صوت» المستند أو الكتاب أو النص الملصق في ملف MP3 أو M4A أو WAV أو Opus
+  • يحفظ «التحويل إلى صوت» المستند أو الكتاب أو النص الملصق في ملف MP3 أو M4A أو WAV أو Opus، بالوقفات التي تختارها
   • نزِّل أصواتًا عربية عصبية اختيارية من nipponjo، للاستخدام غير التجاري فقط
   • زامِن الأصوات التي تدرّبها أو تثبّتها مع أجهزتك الأخرى باستخدام iCloud
   • أصبح فصيح يقرأ الألمانية والنرويجية والتركية، وينزّل كل لغة مع أصواتها
   • تساعد «شبكات الأصوات» الأصوات الممتازة على وصل تسجيلاتها بطريقة أكثر طبيعية
-  • تحتفظ الأصوات الممتازة بنبرتها الطبيعية عند تغيير طبقة الصوت، ويرتفع الصوت في آخر السؤال
+  • تبدأ الأصوات الممتازة النطق أسرع، وتحتفظ بنبرتها الطبيعية عند تغيير طبقة الصوت، ويرتفع الصوت في آخر السؤال
   • يقرأ «تدقيق التشكيل» الحركات كما كُتبت تمامًا، للدروس والشعر والقرآن الكريم
   • إعدادات جديدة لاختيار طريقة قراءة الأعداد والتواريخ والأوقات والأسعار والاختصارات وصيغ الصلاة والترضّي
   • تشكيل أدق للنصوص القصيرة، مثل الكلمة المنفردة أو عنصر القائمة
@@ -117,6 +119,8 @@ The name and subtitle are searched already, so their words are left out.
   • قراءة أفضل للأسعار والكسور والأرقام بأشكالها المختلفة وعناوين الويب والنصوص التي تمزج العربية بالإنجليزية
   • يُتحقَّق من الأصوات المنزّلة، ويوضّح فصيح سبب تعذّر التنزيل
   • إذا تعذّر على الصوت قراءة جملة، يعيد فصيح المحاولة ويواصل القراءة بدل التوقف
+  • تشخيص اختياري يساعد في اكتشاف المشكلات وإصلاحها، ولا يتضمن أبدًا ما يقرؤه فصيح، ويبقى على جهازك ما لم تشاركه
+  • يعالج مشكلة قد يؤدي فيها تثبيت صوت من ملف باسم غير لاتيني إلى إزالة أصوات أخرى
 
 ## What's New in 2.1.1
 

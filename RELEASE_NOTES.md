@@ -1,8 +1,8 @@
 # Release Notes
 
-## Fasih 2.2 (10)
+## Fasih 2.2 (11)
 
-Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices, German, Norwegian and Turkish, and more natural reading of Arabic. It includes the improvements of Fasih 2.2 for NVDA.
+Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices, German, Norwegian and Turkish, and more natural reading of Arabic. It includes the improvements of Fasih 2.22 for NVDA.
 
 ### Voices
 
@@ -10,16 +10,19 @@ Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices
 - Sync the voices you train or install with your other devices using iCloud
 - Neural voices: download optional Arabic neural voices by nipponjo. Neural voices are for noncommercial use only
 - Voice Networks: a premium voice can learn from its own recordings to join them more naturally
+- Premium voices start speaking sooner and no longer pause after the first syllables
 - Premium voices keep their natural timbre when you change the pitch
 - Questions rise at the end and statements fall, even with premium voices
 - Premium voices sound smoother, with fewer audible joins
+- If a neural voice can’t start, an Arabic voice reads instead
 - After you download an Arabic voice, Fasih offers to use it
 
 ### Convert to Audio
 
 - Save a document, book or pasted text as an MP3, M4A, WAV or Opus file, with the voice, rate and pitch you choose
+- Choose the pause between sentences and between paragraphs
 - Supports text, Word, OpenDocument, RTF, EPUB, FictionBook, HTML, Markdown and PDF files
-- Converting continues while you use other apps
+- Converting continues while you use other apps, and after your device sleeps
 
 ### Languages
 
@@ -31,30 +34,39 @@ Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices
 - Proofreading reads diacritics exactly as written, for lessons, poetry and the Qur’an in the Uthmani script
 - New settings choose how numbers, dates, times, prices, abbreviations and honorifics are read
 - A word on its own, a menu item or a short line is diacritized more accurately
+- If Rawi doesn’t respond, Barq adds the diacritics, so text is never read without them
 - Diacritics you type are always kept
+- Words such as ووالله and وبالكتاب are read correctly, along with the rest of their line
+- The ending of words such as بناءً and خطأً is read
 - Prices are read with their minor unit, such as dollars and cents
-- Fractions such as ½, and digits in other forms, such as fullwidth, superscript and circled digits, are read as numbers
+- The Arabic percent sign (٪), fractions such as ½, and digits in other forms are read as numbers
 - Dual nouns written after the number 2, as in messaging apps, are read correctly
 - Zero is read as صفر everywhere
-- Footnote marks are read apart from their word
-- Spelled letters keep the diacritic written on them
-- Each pronunciation dictionary entry applies once, to the text as written. A dictionary that can’t be read is reported
+- Footnote marks are read apart from their word, and spelled letters keep their diacritic
+- Each pronunciation dictionary entry applies once, to the text as written
 
 ### English and French
 
+- Ordinals, clock times, and short weekday and month names are read in full
+- Weekday names are read whole by English and bilingual voices
 - Web addresses are read whole, and phrases such as “iPhone 15 Pro” stay in English within Arabic text
-- American English reads dates month first
-- Numbered list items in English are read in English
-- Version numbers and keycap emojis are read naturally
-- Improved reading of prices in English and French
+- American English reads dates month first, and numbered list items in English are read in English
+- Version numbers, keycap emojis and prices are read naturally
 - French no longer adds a liaison before an aspirated h
+
+### Welcome and Diagnostics
+
+- A short welcome introduces Fasih, and What’s New appears after each update
+- Optional diagnostics help find and fix problems. They never include what Fasih reads, stay on your device, and are shared only if you choose
 
 ### Performance and Reliability
 
-- Voice downloads are verified with SHA-256, and damaged voice files are refused before installing
+- Voice downloads are verified with SHA-256, and damaged files are refused before installing
 - A failed download explains why
-- If the voice can’t read a sentence, Fasih tries again without its symbols, then plays a short tone and continues
+- If the voice can’t read a sentence, Fasih tries again and continues instead of stopping
 - Voice update checks no longer interrupt you with a window
+- Fixes an issue where installing a voice from a file with a non-Latin name could remove other voices
+- Improves stability with damaged files and unusual speech requests
 
 ## Fasih 2.1.1 (9)
 
