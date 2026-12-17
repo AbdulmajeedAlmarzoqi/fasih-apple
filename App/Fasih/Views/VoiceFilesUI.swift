@@ -20,6 +20,7 @@ extension VoicePackFile.Problem {
         case .noVoice: String(localized: "No voice was found in this file (it has no voice.info).")
         case .unknownLanguage(let name): String(localized: "This voice speaks \(name), a language Fasih doesn’t have.")
         case .incomplete: String(localized: "This voice is incomplete: it has neither a voice model nor recordings.")
+        case .invalidName: String(localized: "This voice’s name can’t be used, so it can’t be installed.")
         }
     }
 }

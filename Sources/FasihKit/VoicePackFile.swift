@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Fasih 2.1's voice files (the add-on's Install a voice from a file, and Save): a voice pack, as
@@ -19,6 +20,37 @@ public enum VoicePackFile {
         case unknownLanguage(String)
         /// A voice of neither kind: no unit table and recordings, no model.
         case incomplete
+        /// A voice whose name can't be a folder name (empty, "." or "..", or with a path separator).
+        case invalidName
+    }
+
+    /// Whether `id` is safe as a voice pack's folder name: lower-case Latin letters, digits and dashes, as Fasih's
+    /// voices and its trainer name them. A pack id from a file or a catalogue is never used as a path otherwise.
+    public static func isSafeID(_ id: String) -> Bool {
+        guard let first = id.unicodeScalars.first, id.unicodeScalars.count <= 64 else { return false }
+        func allowed(_ c: Unicode.Scalar) -> Bool { ("a"..."z").contains(c) || ("0"..."9").contains(c) }
+        return allowed(first) && id.unicodeScalars.allSatisfy { allowed($0) || $0 == "-" }
+    }
+
+    /// Whether a voice's name is safe as one folder name (RHVoice's voices are read from folders named after them):
+    /// not empty, not "." or "..", no path separator or control character. Arabic names are fine.
+    public static func isSafeName(_ name: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, trimmed == name, !name.hasPrefix("."), name.count <= 100 else { return false }
+        return !name.unicodeScalars.contains { $0 == "/" || $0 == "\\" || $0 == ":" || CharacterSet.controlCharacters.contains($0) }
+    }
+
+    /// The id a voice from a file is installed under: the one it gives, if safe, else one made from its name; a name
+    /// with no Latin letters or digits (سالم) gets one made from a digest of the name, the same every time, so
+    /// installing the voice again replaces it. Never a bundled voice's id.
+    static func packID(given: String?, name: String, bundled: Set<String>) -> String {
+        var id = given.map { $0.lowercased() }.flatMap { isSafeID($0) ? $0 : nil } ?? Self.id(from: name)
+        if !isSafeID(id) {
+            let digest = SHA256.hash(data: Data(name.utf8)).prefix(5).map { String(format: "%02x", $0) }.joined()
+            id = "voice-" + digest
+        }
+        if bundled.contains(id) { id += "-file" }
+        return id
     }
 
     /// What a file holds, read without unpacking it.
@@ -93,9 +125,12 @@ public enum VoicePackFile {
         // 2.2: a voice of a language Fasih reads with a language pack (German, Norwegian, Turkish) is installed with it
         guard VoiceLibrary.voiceLanguages.contains(where: { $0.caseInsensitiveCompare(languageName) == .orderedSame }),
               let code = VoiceLibrary.code(forLanguageName: languageName) else { throw Problem.unknownLanguage(languageName) }
-        let name = info["name"] ?? text("name") ?? url.deletingPathExtension().lastPathComponent
+        let given = [info["name"], text("name")].compactMap { $0?.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+        let name = given ?? url.deletingPathExtension().lastPathComponent
+        guard isSafeName(name) else { throw Problem.invalidName }
         let size = zip.entries.filter { $0.path.hasPrefix(root) }.reduce(0) { $0 + $1.size }
-        let pack = VoicePack(id: text("id") ?? id(from: name), name: name, name_ar: text("name_ar") ?? name,
+        let bundled = Set(VoiceLibrary.shared.bundledVoices.map(\.id))
+        let pack = VoicePack(id: packID(given: text("id"), name: name, bundled: bundled), name: name, name_ar: text("name_ar") ?? name,
                              gender: text("gender") ?? info["gender"] ?? "male", description: text("description") ?? "",
                              version: text("version") ?? "1.0", dataUrl: "", dataMd5: "", size: size, language: code,
                              description_ar: text("description_ar"), quality: premium ? "premium" : "compact")

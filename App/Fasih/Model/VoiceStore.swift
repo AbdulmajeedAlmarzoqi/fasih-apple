@@ -448,9 +448,22 @@ final class VoiceStore {
         try installUnpacked(pack, quality: quality) { try archive.extract(to: $0) }
     }
 
+    /// Moves a finished folder into place, replacing what is there in one step: the old voice stays until the new one
+    /// is complete, and is never lost if the move fails.
+    nonisolated static func putInPlace(_ staging: URL, at dest: URL) throws {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: dest.path) {
+            _ = try fm.replaceItemAt(dest, withItemAt: staging, backupItemName: nil, options: [.usingNewMetadataOnly])
+        } else {
+            try fm.moveItem(at: staging, to: dest)
+        }
+    }
+
     /// Installs a pack that `unpack` writes into a staging folder in a pack's layout (data/,
     /// variants/): a download, or a voice read from a file.
     nonisolated static func installUnpacked(_ pack: VoicePack, quality: VoiceQuality, unpack: (URL) throws -> Void) throws {
+        // its id and name become folder names: never one outside the voices' folders, nor the folder itself
+        guard VoicePackFile.isSafeID(pack.id), VoicePackFile.isSafeName(pack.name) else { throw VoicePackFile.Problem.invalidName }
         let fm = FileManager.default
         let paths = FasihPaths.shared
         let staging = paths.packs.appendingPathComponent(".\(pack.id).new")
@@ -483,8 +496,7 @@ final class VoiceStore {
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         try enc.encode(p).write(to: staging.appendingPathComponent("pack.json"))
         let dest = paths.packs.appendingPathComponent(pack.id)
-        if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
-        try fm.moveItem(at: staging, to: dest)
+        try putInPlace(staging, at: dest)
         paths.unprotect(dest, recursive: true)
         // the voice file RHVoice reads, for the quality settings in use (a compact voice)
         try? fm.removeItem(at: paths.builtVoices.appendingPathComponent(pack.name))
@@ -526,8 +538,12 @@ final class VoiceStore {
 
     func remove(_ pack: VoicePack, settings: inout FasihSettings, announcing: Bool = true) {
         let paths = FasihPaths.shared
-        try? FileManager.default.removeItem(at: paths.packs.appendingPathComponent(pack.id))
-        try? FileManager.default.removeItem(at: paths.builtVoices.appendingPathComponent(pack.name))
+        if VoicePackFile.isSafeID(pack.id) {
+            try? FileManager.default.removeItem(at: paths.packs.appendingPathComponent(pack.id))
+        }
+        if VoicePackFile.isSafeName(pack.name) {
+            try? FileManager.default.removeItem(at: paths.builtVoices.appendingPathComponent(pack.name))
+        }
         if settings.voice == pack.name { settings.voice = "Aseel" }
         if settings.secondaryVoice == pack.name { settings.secondaryVoice = nil }
         refreshInstalled()
@@ -542,12 +558,18 @@ final class VoiceStore {
 
     /// A language's voices that are not downloaded (a downloaded one is among the user's voices).
     func available(in lang: CatalogLanguage) -> [CatalogVoice] {
-        lang.voices.filter { !installedCatalog.contains(catalogKey(lang, $0)) }
+        lang.voices.filter { !installedCatalog.contains(catalogKey(lang, $0)) && isSafeCatalogKey(lang, $0) }
+    }
+
+    /// Whether a catalogue voice's key, which names its folder, is safe as one (the catalogue is another server's).
+    func isSafeCatalogKey(_ lang: CatalogLanguage, _ voice: CatalogVoice) -> Bool {
+        VoicePackFile.isSafeName(lang.id) && VoicePackFile.isSafeName(voice.id)
     }
 
     func install(_ voice: CatalogVoice, of lang: CatalogLanguage) {
         let key = catalogKey(lang, voice)
-        guard let dataURL = URL(string: voice.dataUrl), let langURL = URL(string: lang.dataUrl) else { return }
+        guard isSafeCatalogKey(lang, voice),
+              let dataURL = URL(string: voice.dataUrl), let langURL = URL(string: lang.dataUrl) else { return }
         let progress = DownloadProgress(Downloader.Progress())
         phases[key] = .downloading(progress)
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("rhvoice-\(key)-\(UUID().uuidString)")
@@ -574,8 +596,7 @@ final class VoiceStore {
                                                 voiceName: voice.name, version: voice.version.string,
                                                 languageVersion: lang.version.string)
                     try JSONEncoder().encode(info).write(to: staging.appendingPathComponent("info.json"))
-                    if FileManager.default.fileExists(atPath: dest.path) { try FileManager.default.removeItem(at: dest) }
-                    try FileManager.default.moveItem(at: staging, to: dest)
+                    try VoiceStore.putInPlace(staging, at: dest)
                     paths.unprotect(dest, recursive: true)
                 }.value
                 phases[key] = nil
@@ -598,7 +619,9 @@ final class VoiceStore {
     }
 
     func remove(_ voice: CatalogVoiceInfo, settings: inout FasihSettings, announcing: Bool = true) {
-        try? FileManager.default.removeItem(at: FasihPaths.shared.catalogVoices.appendingPathComponent(voice.key))
+        if VoicePackFile.isSafeName(voice.key) {
+            try? FileManager.default.removeItem(at: FasihPaths.shared.catalogVoices.appendingPathComponent(voice.key))
+        }
         if settings.secondaryVoice == voice.voiceName { settings.secondaryVoice = nil }
         refreshInstalled()
         revision += 1

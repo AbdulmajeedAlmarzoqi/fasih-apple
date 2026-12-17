@@ -110,8 +110,12 @@ public enum LanguagePacks {
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         try enc.encode(entry).write(to: staging.appendingPathComponent("pack.json"))
         let dest = folder(for: name)
-        if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
-        try fm.moveItem(at: staging, to: dest)
+        // in one step: the installed language stays until the new one is complete
+        if fm.fileExists(atPath: dest.path) {
+            _ = try fm.replaceItemAt(dest, withItemAt: staging, backupItemName: nil, options: [.usingNewMetadataOnly])
+        } else {
+            try fm.moveItem(at: staging, to: dest)
+        }
         paths.unprotect(dest, recursive: true)
     }
 

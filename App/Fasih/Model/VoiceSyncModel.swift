@@ -87,7 +87,8 @@ final class VoiceSyncModel {
 
     /// A voice deleted from all devices: its removal goes to iCloud, and its entry and pack are deleted there.
     func deletedEverywhere(_ voices: [RemovableVoice]) {
-        let keys = voices.map(Self.key)
+        // only keys iCloud can hold: a voice with any other key was never synced
+        let keys = voices.map(Self.key).filter(VoiceSync.isSafe)
         synced.subtract(keys)
         guard let folder else { return }
         Task.detached(priority: .userInitiated) {
