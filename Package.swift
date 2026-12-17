@@ -86,8 +86,9 @@ let package = Package(
         // engines at once. Only the app links it, not the speech extension.
         // CFasihAudio: the Opus encoder's set-up (opus_encoder_ctl is variadic, which Swift cannot call).
         .target(name: "CFasihAudio", dependencies: ["COpus"], path: "Sources/CFasihAudio"),
-        // NeuralRenderer.swift: conversions with a neural voice (FasihNeural).
-        .target(name: "FasihConvert", dependencies: ["FasihKit", "FasihEngine", "FasihText", "CShine", "CFasihAudio", "FasihNeural"],
+        // NeuralRenderer.swift: conversions with a neural voice (FasihNeural). Preview/: the converted file's player (its Ogg
+        // Opus files decoded by COpus).
+        .target(name: "FasihConvert", dependencies: ["FasihKit", "FasihEngine", "FasihText", "CShine", "CFasihAudio", "COpus", "FasihNeural"],
                 path: "Sources/FasihConvert"),
         .testTarget(name: "FasihConvertTests", dependencies: ["FasihConvert", "FasihKit", "FasihEngine", "FasihText", "COpus", "FasihNeural"],
                     path: "Tests/FasihConvertTests", exclude: ["Fixtures"]),

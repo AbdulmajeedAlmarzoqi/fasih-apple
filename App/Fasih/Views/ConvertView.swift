@@ -9,6 +9,7 @@ struct ConvertView: View {
     /// Text to convert, from Listen.
     var initialText: String?
     @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
     private let model = ConvertModel.shared
     @State private var importing = false
     /// Whether Listen's text was taken (once: the screen appears again after a sheet or a pushed screen).
@@ -65,6 +66,28 @@ struct ConvertView: View {
         .onChange(of: model.isConverting) { _, converting in
             focus = converting ? .progress : (model.output != nil ? .result : .convert)
         }
+        // the converted file's player: loaded with the file; on Mac released when the window closes, on iPhone and iPad
+        // it plays on when the screen is left (as converting does), with its controls in Control Center and on the
+        // Lock Screen; its position is updated only while it is on screen with the app in front
+        .task(id: model.output?.url) {
+            if let output = model.output { model.preview.load(output.url, title: output.title) }
+        }
+        .onAppear { model.preview.isVisible = scenePhase == .active }
+        .onDisappear {
+            model.preview.isVisible = false
+            #if os(macOS)
+            model.preview.unload()
+            #endif
+        }
+        .onChange(of: scenePhase) { _, phase in
+            model.preview.isVisible = phase == .active
+        }
+        #if os(iOS)
+        // VoiceOver's two-finger double tap plays and pauses the converted file anywhere on the screen
+        .accessibilityAction(.magicTap) {
+            if model.preview.status == .ready { model.preview.togglePlayback() }
+        }
+        #endif
     }
 
     // MARK: - text
@@ -249,6 +272,8 @@ struct ConvertView: View {
                 .accessibilityFocused($focus, equals: .result)
             LabeledContent("Duration", value: ConvertModel.duration(output.duration))
             LabeledContent("Size", value: Format.bytes(output.size))
+            // listen before saving or sharing
+            AudioPreviewView(preview: model.preview)
             Button("Save…", systemImage: "square.and.arrow.down") { save(output) }
             ShareLink(item: output.url) {
                 Label("Share…", systemImage: "square.and.arrow.up")
