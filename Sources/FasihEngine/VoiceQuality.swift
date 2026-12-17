@@ -31,6 +31,21 @@ public struct VoiceQuality: Codable, Equatable, Sendable {
 
     public init() {}
 
+    // Each setting read on its own, a missing or unreadable one at its default: settings written by another version
+    // (a setting added, or a value it doesn't know) keep the rest instead of losing them all.
+    private enum CodingKeys: String, CodingKey { case clarity, breathiness, sharpening, consonantRepair, modulationPostfilter }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = VoiceQuality()
+        clarity = (try? c.decodeIfPresent(Int.self, forKey: .clarity)).flatMap { $0 } ?? d.clarity
+        breathiness = (try? c.decodeIfPresent(Breathiness.self, forKey: .breathiness)).flatMap { $0 } ?? d.breathiness
+        sharpening = (try? c.decodeIfPresent(Bool.self, forKey: .sharpening)).flatMap { $0 } ?? d.sharpening
+        consonantRepair = (try? c.decodeIfPresent(Bool.self, forKey: .consonantRepair)).flatMap { $0 } ?? d.consonantRepair
+        modulationPostfilter = (try? c.decodeIfPresent(Bool.self, forKey: .modulationPostfilter)).flatMap { $0 }
+            ?? d.modulationPostfilter
+    }
+
     /// The add-on's `_stamp`: what a written voice was written for.
     public var stamp: String {
         String(format: "clarity=%d\nbreathiness=%@\nsharpening=%d\nrepair=%d\nms=%d\n", clarity, breathiness.rawValue,

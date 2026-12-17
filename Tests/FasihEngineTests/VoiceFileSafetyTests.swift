@@ -1,4 +1,5 @@
 @testable import FasihKit
+import FasihEngine
 import Foundation
 import XCTest
 
@@ -39,5 +40,19 @@ final class VoiceFileSafetyTests: XCTestCase {
     func testABundledIDIsNeverTaken() {
         XCTAssertEqual(VoicePackFile.packID(given: "aseel", name: "Aseel", bundled: bundled), "aseel-file")
         XCTAssertEqual(VoicePackFile.packID(given: nil, name: "Riad", bundled: bundled), "riad-file")
+    }
+}
+
+/// Voice quality settings written by another version keep what they can.
+final class VoiceQualityDecodingTests: XCTestCase {
+    func testUnknownOrMissingFieldsKeepTheRest() throws {
+        let json = #"{"clarity": 70, "breathiness": "b99", "modulationPostfilter": false, "newSetting": 3}"#
+        let q = try JSONDecoder().decode(VoiceQuality.self, from: Data(json.utf8))
+        XCTAssertEqual(q.clarity, 70)
+        XCTAssertEqual(q.breathiness, .natural, "an unknown value falls back to the default")
+        XCTAssertFalse(q.modulationPostfilter)
+        XCTAssertFalse(q.consonantRepair)
+        let back = try JSONDecoder().decode(VoiceQuality.self, from: JSONEncoder().encode(q))
+        XCTAssertEqual(back, q)
     }
 }
