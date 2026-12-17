@@ -135,5 +135,5 @@
 {"in": "mms 5 mſ", "out": "mms 5 mſ"}
 {"in": "Ctrl", "out": "Control"}
 {"in": "100%", "out": "100 percent"}
-{"in": "It's 9:30 AM.", "out": "It's 9:30 AM."}
+{"in": "It's 9:30 AM.", "out": "It's nine thirty A M"}
 {"in": "Q&A at 3pm.", "out": "Q and A at 3pm."}

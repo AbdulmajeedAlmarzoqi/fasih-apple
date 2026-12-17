@@ -123,6 +123,18 @@ final class ArabicTextNormalizerTests: XCTestCase {
         }
     }
 
+    /// Fasih 2.22 (98e13b4): the Arabic percent sign (٪) is read, after a number and alone, as % is
+    /// (Tests/Corpus/ar_textnorm_v222.txt, and with the percent switch off).
+    func testGoldenVersion222() throws {
+        try checkNormalize("ar_textnorm.normalize.v222")
+        try checkNormalize("ar_textnorm.normalize.opt_no_percent_v222", Options(overrides: ["percent": false]))
+        // tests/test_arabic.py
+        for (src, want) in [("نسبة 50٪ من", "نسبة خمسون بالمئة من"), ("نسبة ٥٠٪ من", "نسبة خمسون بالمئة من"),
+                            ("نسبة 50% من", "نسبة خمسون بالمئة من")] {
+            XCTAssertEqual(ArabicTextNormalizer.normalize(src), want, src)
+        }
+    }
+
     /// Fasih's tests/test_arabic.py (0e0bdce): the Arabic reading switches, each one off reads the text as written.
     func testReadingSwitches() {
         let cases: [(String, [String: Bool], String)] = [

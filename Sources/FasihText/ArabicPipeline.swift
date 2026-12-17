@@ -294,11 +294,17 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// `_URL` (2.2): a web address or an e-mail is one island with everything in it (? = # : and the rest), not cut at
     /// "=" with the rest read in Arabic; trailing sentence punctuation stays outside.
     static let url = "(?:[A-Za-z][A-Za-z0-9+.\\-]*://|www\\.)[^\\s<>\"'\u{0600}-\u{06FF}]*[^\\s<>\"'.,;:!?)\\]\u{0600}-\u{06FF}\u{060C}\u{061F}]"
-    static let island = re(url + "|" + "(?:\\d+(?:[.,:]\\d+)*[ \\t]*)?" + latWord + "(?:[ \\t]*[.,:;!?]?[ \\t]+(?=[A-Za-z\u{00C0}-\u{024F}0-9])(?:\\d+(?:[.,:]\\d+)*|" + latWord + "))*")
+    /// 2.22: the number in front of an island is ASCII digits only (an Arabic-Indic number before Latin text is read in
+    /// Arabic: the English voice has no rule for ١٢٣ and said nothing), and it only starts where a number starts: inside
+    /// a run such as 1,2,3,... every position was tried again, which took time growing with the square of the run.
+    static let island = re(url + "|" + "(?:(?<![0-9])(?<![0-9][.,:])[0-9]+(?:[.,:][0-9]+)*[ \\t]*)?" + latWord
+                           + "(?:[ \\t]*[.,:;!?]?[ \\t]+(?=[A-Za-z\u{00C0}-\u{024F}0-9])(?:[0-9]+(?:[.,:][0-9]+)*|" + latWord + "))*")
     static let romanOK = re("(?:X{0,2})(?:IX|IV|V?I{0,3})")
     static let arabicChar = re("[\u{0600}-\u{06FF}]")
     static let pua: UInt32 = 0xE000
-    static let numberRun = re("[0-9\u{0660}-\u{0669}]+(?:[.,:/][0-9\u{0660}-\u{0669}]+)*")
+    /// The numbers "secondary voice first" gives the other voice: ASCII digits only (2.22: Arabic-Indic numbers stay with
+    /// the Arabic voice).
+    static let numberRun = re("[0-9]+(?:[.,:/][0-9]+)*")
     static let puaRx = re("[\u{E000}-\u{F8FF}]")
 
     /// `_protect`: a Latin island (a run of Latin words with what is attached to them: Ctrl+C,
@@ -341,6 +347,9 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// "PM", and «الرسم 20 USD.» read the number in Arabic and the code in English. They are put in Arabic words
     /// before the Latin islands are taken out.
     static let clockAmPm = re("((?:\u{0627}\u{0644})?\u{0633}\u{0627}\u{0639}\u{0629}\\s*\\d{1,2}(?:[:.]\\d{2})?)\\s*([AaPp])\\.?\\s?[Mm]\\.?(?![A-Za-z])")
+    /// `_CLOCK_AMPM_AR` (2.22): a time in Arabic-Indic digits is Arabic text: its AM/PM is read in Arabic too (١٢:٣٠ PM),
+    /// with or without «الساعة».
+    static let clockAmPmArabicDigits = re("((?<![\u{0660}-\u{0669}])[\u{0660}-\u{0669}]{1,2}(?:[:.][\u{0660}-\u{0669}]{2})?)\\s*([AaPp])\\.?\\s?[Mm]\\.?(?![A-Za-z])")
     static let currencyCodes: [(String, String)] = [
         ("USD", "دولار"), ("EUR", "يورو"), ("GBP", "جنيه إسترليني"), ("SAR", "ريال"), ("AED", "درهم"), ("EGP", "جنيه مصري"),
         ("KWD", "دينار كويتي"), ("QAR", "ريال قطري"), ("JOD", "دينار أردني"), ("LBP", "ليرة لبنانية"), ("BHD", "دينار بحريني"),
@@ -353,10 +362,11 @@ public final class ArabicPipeline: @unchecked Sendable {
 
     /// `_arabic_attached` (2.2).
     static func arabicAttached(_ text: String) -> String {
-        let t = clockAmPm.sub(text) { m in
+        let ampm: (PyMatch) -> String = { m in
             m.group(1)! + ("Aa".unicodeScalars.contains(m.group(2)!.unicodeScalars.first!)
                            ? " \u{0635}\u{0628}\u{0627}\u{062D}\u{064B}\u{0627}" : " \u{0645}\u{0633}\u{0627}\u{0621}\u{064B}")
         }
+        let t = clockAmPmArabicDigits.sub(clockAmPm.sub(text, ampm), ampm)
         return amountCode.sub(t) { m in m.group(1)! + " " + currencyCodeNames[m.group(2)!]! }
     }
 

@@ -271,6 +271,28 @@ public enum EnPrep {
     // dates: 2026-12-04, 04/12/2026, 12/04/2026 (American)
     static let rxIsoDate = re(#"\b(\d{4})-(\d{1,2})-(\d{1,2})\b"#)
     static let rxSlashDate = re(#"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})\b"#)
+    // 2.22: ordinals, clock times, short weekday and month names in dates, a year after a month
+    static let rxOrdinal = re(#"\b(\d{1,3}(?:,\d{3})|\d{1,6})(st|nd|rd|th|ST|ND|RD|TH)\b"#)
+    static let rxClock = re(#"(?<![\d:.])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])(?:\s?([AaPp])\.?\s?[Mm]\.?(?![A-Za-z]))?"#)
+    /// `dot`: an abbreviation's full stop, kept where it ends a sentence.
+    static let abbreviationDot = #"(?:\.(?=,|\s*\d|\s+[a-z]))?"#
+    static let shortMonth = "(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)"
+    static let shortMonths: [String: String] = {
+        var full = Dictionary(uniqueKeysWithValues: zip("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".pySplit, months))
+        full["Sept"] = "September"
+        return full
+    }()
+    static let shortDays: [String: String] = ["Mon": "Monday", "Tue": "Tuesday", "Tues": "Tuesday", "Wed": "Wednesday",
+                                              "Thu": "Thursday", "Thur": "Thursday", "Thurs": "Thursday", "Fri": "Friday",
+                                              "Sat": "Saturday", "Sun": "Sunday"]
+    static let shortDay = "(Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat|Sun)"
+    static let rxMonthBeforeNumber = re(#"\b"# + shortMonth + #"\.?(?=\s+\d)"#)
+    static let rxMonthAfterNumber = re(#"(?<=\d)(\s+)"# + shortMonth + #"\b"# + abbreviationDot)
+    static let rxDayInDate = re(#"\b"# + shortDay + #"\.?(?=,?\s*(?:\d|(?:"# + months.joined(separator: "|") + #")\b))"#)
+    static let rxDayRange = re(#"\b"# + shortDay + #"\.?(\s*(?:-|\u2013|to|through)\s*)"# + shortDay + #"\b"# + abbreviationDot)
+    static let rxDayAlone = re(#"\b(Tues?|Thu(?:rs?)?|Fri)\b"# + abbreviationDot)
+    static let rxDayInList = re(#"(day(?:,| and| or|, and|, or)\s+)(Mon|Wed|Sat|Sun)\b"# + abbreviationDot)
+    static let rxYearAfterMonth = re(#"\b("# + months.joined(separator: "|") + #")(\s+\d{1,2}(?:st|nd|rd|th)?,?|,)?\s+(1[1-9]\d\d|20\d\d)\b(?![\d:.,]\d)"#)
     // decades and years
     static let rxDecade = re(#"\b(1[1-9]\d0|20[0-9]0)s\b"#)
     static let rxShortDecade = re(#"(?:'|\b)([2-9]0)s\b"#)
@@ -370,6 +392,41 @@ public enum EnPrep {
             let (d, mo) = (dayFirst && b > 12 && 12 >= a) || (!dayFirst && a <= 12) ? (b, a) : (a, b)
             return try date(d, mo, y) ?? m.value
         })
+        try check()
+        // 2.22: ordinals (1st, 22nd, 103rd) when the ending fits the number; a bilingual voice said "one st"
+        t = rxOrdinal.sub(t, guarded { m in
+            let n = pyInt(m.group(1)!.pyReplace(",", "")), suffix = m.group(2)!.pyLower
+            let want = (10...20).contains(n % 100) ? "th" : ([1: "st", 2: "nd", 3: "rd"][n % 10] ?? "th")
+            return try suffix == want && n < 1_000_000 ? ordinal(n) : m.value
+        })
+        try check()
+        // 2.22: clock times (10:45, 3:05 pm, 9:00 a.m.); a bilingual voice read them in pieces
+        t = rxClock.sub(t, guarded { m in
+            let h = pyInt(m.group(1)!), mi = pyInt(m.group(2)!), ap = m.group(3)
+            let said: String
+            if mi == 0 {
+                said = try words(h) + (ap == nil && h <= 12 ? " o'clock" : ap == nil ? " hundred" : "")
+            } else {
+                said = try words(h) + " " + (mi < 10 ? "oh " + ones[mi] : words(mi))
+            }
+            return said + (ap.map { " " + $0.py(nil, 1).pyUpper + " M" } ?? "")
+        })
+        try check()
+        // 2.22: short weekday and month names in dates (Mon, 5 Jan; Fri. Dec 18; Mon-Fri): the dictionary said "mohn"
+        // and "deck"
+        t = rxMonthBeforeNumber.sub(t) { m in shortMonths[m.group(1)!]! }
+        t = rxMonthAfterNumber.sub(t) { m in m.group(1)! + shortMonths[m.group(2)!]! }
+        t = rxDayInDate.sub(t) { m in shortDays[m.group(1)!]! }
+        t = rxDayRange.sub(t) { m in
+            let between = m.group(2)!
+            return shortDays[m.group(1)!]! + (["-", "\u{2013}"].contains(between.pyStrip) ? " to " : between) + shortDays[m.group(3)!]!
+        }
+        t = rxDayAlone.sub(t) { m in shortDays[m.group(1)!]! }
+        for _ in 0..<2 {      // Mon, Wed and Sat in a list of days
+            t = rxDayInList.sub(t) { m in m.group(1)! + shortDays[m.group(2)!]! }
+        }
+        // a year after a month (December 2026, December 16, 2026, 16 December 2026) is said as a year
+        t = rxYearAfterMonth.sub(t, guarded { m in try m.group(1)! + (m.group(2) ?? "") + " " + year(pyInt(m.group(3)!)) })
         try check()
         // decades and years
         t = rxDecade.sub(t, guarded { m in try decade(pyInt(m.group(1)!)) })
