@@ -415,8 +415,10 @@ final class VoiceStore {
             if case .unsafePath = e { return String(localized: "The file contains items that aren’t part of a voice.") }
             return String(localized: "The file is damaged. Try downloading it again.")
         }
-        // 2.2: a language pack that is not the language it should be, or whose dictionaries can't be read
-        if error is LanguagePacks.Failure || error is FSTMap.Failure {
+        // 2.2: a language pack that is not the language it should be, or whose dictionaries can't be read; a voice's
+        // unit table or model that can't be read (their own messages are for the log, in English)
+        if error is LanguagePacks.Failure || error is FSTMap.Failure || error is UnitTable.UnitTableError
+            || error is VoiceWriter.WriteError {
             return String(localized: "The file is damaged. Try downloading it again.")
         }
         if let e = error as? URLError {
@@ -429,6 +431,8 @@ final class VoiceStore {
                 return String(localized: "The download didn’t finish. Try again later.")
             }
         }
+        if error is ZipWriter.WriteError { return String(localized: "This voice is too large to save as a file.") }
+        if let problem = error as? VoicePackFile.Problem { return problem.message }
         let ns = error as NSError
         if (ns.domain == NSCocoaErrorDomain && ns.code == NSFileWriteOutOfSpaceError)
             || (ns.domain == NSPOSIXErrorDomain && ns.code == Int(ENOSPC)) {
