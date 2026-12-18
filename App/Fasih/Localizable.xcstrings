@@ -1027,6 +1027,16 @@
         }
       }
     },
+    "Arabic Phonon voices read without Fasih’s diacritizer. Diacritics you write and those in your dictionary are still read.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تقرأ أصوات فونون العربية دون مُشكِّل فصيح، وتُقرأ الحركات التي تكتبها والواردة في قاموس النطق كما هي."
+          }
+        }
+      }
+    },
     "Arabic and English": {
       "localizations": {
         "ar": {
@@ -1980,6 +1990,16 @@
         }
       }
     },
+    "Couldn’t Load “%@”": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تحميل «%@»"
+          }
+        }
+      }
+    },
     "Couldn’t read the recordings. %@": {
       "localizations": {
         "ar": {
@@ -2686,6 +2706,16 @@
         }
       }
     },
+    "Downloads the voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ينزّل الأصوات."
+          }
+        }
+      }
+    },
     "Duration": {
       "localizations": {
         "ar": {
@@ -2722,6 +2752,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "المدة: غير معروفة"
+          }
+        }
+      }
+    },
+    "Each Phonon voice is matched to Fasih’s voices in loudness, speed, and tone.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُطابَق أصوات فونون مع أصوات فصيح في ارتفاع الصوت والسرعة والنبرة."
           }
         }
       }
@@ -3026,12 +3066,12 @@
         }
       }
     },
-    "Fasih connects to the internet only to download the voices and languages you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, to download the neural voices you choose from Hugging Face, and to play, when you ask, the sample published with a voice.": {
+    "Fasih connects to the internet only to download the voices and languages you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, to download the neural voices you choose from Hugging Face and the Phonon voices you choose from this app’s releases on GitHub, and to play, when you ask, the sample published with a voice.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا يتصل فصيح بالإنترنت إلا لتنزيل الأصوات واللغات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ومن فهرس أصوات RHVoice، ولتنزيل الأصوات العصبية التي تختارها من Hugging Face، ولتشغيل العينة المنشورة مع الصوت حين تطلبها."
+            "value": "لا يتصل فصيح بالإنترنت إلا لتنزيل الأصوات واللغات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ومن فهرس أصوات RHVoice، ولتنزيل الأصوات العصبية التي تختارها من Hugging Face وأصوات فونون التي تختارها من إصدارات هذا التطبيق على GitHub، ولتشغيل العيّنة المنشورة مع الصوت حين تطلبها."
           }
         }
       }
@@ -3298,6 +3338,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "أعلى طبقة: %lld هرتز"
+          }
+        }
+      }
+    },
+    "How much each reading may differ from the last. At 0, a sentence is read the same way every time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مقدار اختلاف كل قراءة عن سابقتها. عند 0 تُقرأ الجملة بالطريقة نفسها في كل مرة."
           }
         }
       }
@@ -3602,6 +3652,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ويبحث أيضًا، مرة يوميًا أو عند طلبك، عن إصدارات أحدث من الأصوات التي نزّلتها، ويمكنك إيقاف ذلك من الإعدادات."
+          }
+        }
+      }
+    },
+    "Its Phonon voices will be removed. You can download them again at any time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستُزال أصوات فونون هذه. يمكنك تنزيلها مرة أخرى في أي وقت."
           }
         }
       }
@@ -3997,12 +4057,32 @@
         }
       }
     },
+    "Measure Voices Again": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة قياس الأصوات"
+          }
+        }
+      }
+    },
     "Measuring Recordings": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "قياس التسجيلات"
+          }
+        }
+      }
+    },
+    "Measuring Voices…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ قياس الأصوات…"
           }
         }
       }
@@ -4034,6 +4114,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "النموذج"
+          }
+        }
+      }
+    },
+    "Model’s Own": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنوّع النموذج"
           }
         }
       }
@@ -4627,6 +4717,16 @@
         }
       }
     },
+    "Optional downloads by Gradium, not part of Fasih: the Phonon model, its voices, and its voice catalog, converted to Core ML. For noncommercial use only.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيلات اختيارية من Gradium ليست جزءًا من فصيح: نموذج فونون وأصواته وفهرس أصواته، بعد تحويلها إلى Core ML. للاستخدام غير التجاري فقط."
+          }
+        }
+      }
+    },
     "Open…": {
       "localizations": {
         "ar": {
@@ -4653,6 +4753,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ينتج Opus أصغر الملفات، لكن بعض المشغلات لا تدعمه."
+          }
+        }
+      }
+    },
+    "Other Languages": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لغات أخرى"
           }
         }
       }
@@ -4713,6 +4823,103 @@
           "stringUnit": {
             "state": "translated",
             "value": "للاستخدام الشخصي فقط"
+          }
+        }
+      }
+    },
+    "Phonon": {
+      "comment": "A Phonon voice: one of Gradium's optional voices",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فونون"
+          }
+        }
+      }
+    },
+    "Phonon Voices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات فونون"
+          }
+        }
+      }
+    },
+    "Phonon voices are deleted with their model in the Voice Store.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُحذف أصوات فونون مع نموذجها من متجر الأصوات."
+          }
+        }
+      }
+    },
+    "Phonon voices are optional voices by Gradium. They’re for noncommercial use only.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات فونون أصوات اختيارية من Gradium، وهي للاستخدام غير التجاري فقط."
+          }
+        }
+      }
+    },
+    "Phonon voices are ready: %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصوات فونون جاهزة: %@."
+          }
+        }
+      }
+    },
+    "Phonon voices couldn’t be downloaded: %@. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Phonon voices couldn’t be downloaded: %1$@. %2$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تنزيل أصوات فونون: %@. %@"
+          }
+        }
+      }
+    },
+    "Phonon voices deleted: %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حُذفت أصوات فونون: %@."
+          }
+        }
+      }
+    },
+    "Phonon voices in other languages read text in their language as secondary voices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تقرأ أصوات فونون باللغات الأخرى النصوص المكتوبة بلغاتها بوصفها أصواتًا ثانوية."
+          }
+        }
+      }
+    },
+    "Phonon voices need a Mac with Apple silicon.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تتطلب أصوات فونون جهاز Mac مزوّدًا بشريحة Apple."
           }
         }
       }
@@ -4793,6 +5000,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يشغّل جملة بالشبكة ثم دونها."
+          }
+        }
+      }
+    },
+    "Pocket TTS and the Mimi codec, on which Gradium’s Phonon builds.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket TTS ومرمِّز Mimi، اللذان بُني عليهما فونون من Gradium."
           }
         }
       }
@@ -4947,6 +5164,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Preparing for This Device…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التجهيز لهذا الجهاز…"
           }
         }
       }
@@ -5697,6 +5924,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تم الحفظ"
+          }
+        }
+      }
+    },
+    "Say Final Vowel": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نطق الحركة الأخيرة"
           }
         }
       }
@@ -6586,6 +6823,16 @@
         }
       }
     },
+    "The Phonon packs for NVDA, from which Fasih’s Phonon models were converted. His Arabic work showed that Phonon reads diacritics.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حزم فونون لـNVDA، التي حُوِّلت منها نماذج فونون في فصيح. وقد أظهر عمله على العربية أن فونون يقرأ الحركات."
+          }
+        }
+      }
+    },
     "The RHVoice voice catalog couldn’t be loaded. Check your internet connection and try again.": {
       "localizations": {
         "ar": {
@@ -6902,6 +7149,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا يحتوي النص على ما يمكن قراءته بصوت عالٍ."
+          }
+        }
+      }
+    },
+    "The text was read with “%@” instead.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قُرئ النص بصوت «%@» بدلًا منه."
           }
         }
       }
@@ -7578,6 +7835,16 @@
         }
       }
     },
+    "Use Phonon’s Own Diacritics": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام تشكيل فونون"
+          }
+        }
+      }
+    },
     "Use “%@”?": {
       "localizations": {
         "ar": {
@@ -7594,6 +7861,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "مستخدم في هذا التطبيق"
+          }
+        }
+      }
+    },
+    "Variation": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التنوّع"
           }
         }
       }
@@ -8041,6 +8318,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "عند تشغيل «اكتشاف اللغات» في التعليق الصوتي، يقرأ التعليق الصوتي كل لغة بالصوت المختار لها، ومنها أصوات فصيح. وعند إيقافه يقرأ فصيح اللغات الأخرى بالصوت الثانوي."
+          }
+        }
+      }
+    },
+    "When Fasih keeps a sentence’s final vowel, Phonon voices say it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عندما يُبقي فصيح الحركة الأخيرة من الجملة، تنطقها أصوات فونون."
           }
         }
       }
