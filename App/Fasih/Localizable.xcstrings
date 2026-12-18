@@ -187,6 +187,70 @@
         }
       }
     },
+    "%lld Characters": {
+      "localizations": {
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld حرف"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "حرف واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "حرفان"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld أحرف"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld حرفًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld حرف"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Character"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Characters"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Fasih voices are ready to use.": {
       "localizations": {
         "ar": {
@@ -2912,6 +2976,16 @@
         }
       }
     },
+    "Fasih voices read longer sentences in parts, split at a comma or a space, in this app and in VoiceOver. With No Limit, each sentence is read whole, but speech may take longer to start.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تقرأ أصوات فصيح الجمل الأطول على أجزاء تُقسَم عند فاصلة أو مسافة، في هذا التطبيق وفي التعليق الصوتي. ومع «بلا حد» تُقرأ كل جملة كاملة، لكن قد يتأخر بدء الكلام."
+          }
+        }
+      }
+    },
     "Fasih can read with %@ in this app. You can change this in Voices.": {
       "localizations": {
         "ar": {
@@ -3913,6 +3987,16 @@
         }
       }
     },
+    "Maximum Sentence Length": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أقصى طول للجملة"
+          }
+        }
+      }
+    },
     "Measuring Recordings": {
       "localizations": {
         "ar": {
@@ -4249,6 +4333,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا يوجد اتصال بالإنترنت."
+          }
+        }
+      }
+    },
+    "No Limit": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بلا حد"
           }
         }
       }
