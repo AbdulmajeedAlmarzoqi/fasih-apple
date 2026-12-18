@@ -2,14 +2,19 @@ import CPhonon
 import Foundation
 
 /// The sound chain of one Phonon voice (CPhonon, the port of upstream's phonon_host.c): pitch, speed, silence, tone,
-/// level and the hold-back, applied to each frame the model makes. It learns the voice's pace and this device's speed
+/// level and the hold-back, applied to each frame the model makes; the speed by Sonic, as Fasih's own voices. It learns the voice's pace and this device's speed
 /// from one request to the next. Not safe to use from two threads at once.
 public final class PhononChain: @unchecked Sendable {
     private let chain: OpaquePointer
     private var clock: ClockBox?
 
-    public init() {
+    /// `upstream`: the chain as upstream's, for the tests that compare it with upstream sample for sample. Otherwise (the
+    /// app) Fasih's: the speed changed by Sonic, as Fasih's own voices change theirs (WSOLA's fixed slices are heard as a
+    /// choppy voice, more so at VoiceOver's faster rates), and the early stop only after 1.5 s of silence (upstream's
+    /// 0.4 s cut sentences at a comma, where Phonon pauses 0.5-0.7 s). See chain.c.
+    public init(upstream: Bool = false) {
         chain = fp_chain_new()
+        fp_chain_use_upstream(chain, upstream ? 1 : 0)
     }
 
     deinit {
