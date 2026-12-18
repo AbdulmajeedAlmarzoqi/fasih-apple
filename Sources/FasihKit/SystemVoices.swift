@@ -106,8 +106,8 @@ public enum SystemVoices {
         let ar = Locale.preferredLanguages.first?.hasPrefix("ar") ?? false
         let library = VoiceLibrary.shared
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-        // 2.2: a voice whose language pack is missing cannot speak, and RHVoice's voices of a language a Fasih language
-        // pack in use has the name of are left out (VoiceLibrary.isShadowed)
+        // 2.2: a voice whose language pack is missing cannot speak, and RHVoice's voices of a language an installed Fasih
+        // voice has the name of are left out (VoiceLibrary.isShadowed)
         let fasih = (library.arabicVoices + library.allVoices.filter { !$0.isArabic }).filter(library.isAvailable)
         var out = fasih.map { v in
             let name = ar ? "\(v.nameArabic) (فصيح)" : "\(v.name) (Fasih)"

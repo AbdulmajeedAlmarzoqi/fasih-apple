@@ -274,6 +274,60 @@ final class LanguagePackTests: XCTestCase {
         XCTAssertTrue(library.isAvailable(try XCTUnwrap(library.allVoices.first { $0.id == "test-turkish" })))
     }
 
+    /// Fasih 2.23 (1a7d557, tests/test_more_langs.py): a Fasih Turkish voice keeps RHVoice's Turkish language and voices
+    /// out even without Fasih's language pack (the two Turkish languages share a name, and one side's voices read with
+    /// the other's language cannot be understood); the Fasih voice itself speaks once its pack is installed.
+    func testAFasihTurkishVoiceWithoutItsPackStillKeepsRHVoicesTurkishOut() throws {
+        let library = VoiceLibrary.shared
+        let quality = VoiceQuality()
+        func given() -> [String] { library.resourcePaths(quality: quality, write: false) }
+        let emelData = paths.catalogVoices.appendingPathComponent("turkish-emel/data").path
+        let emelLanguage = paths.catalogVoices.appendingPathComponent("turkish-emel/langdata").path
+        try installVoice("test-arabic", language: "Arabic")
+        try installCatalogVoice(language: "Turkish", voice: "Emel")
+        try installVoice("test-turkish", language: "Turkish")
+        XCTAssertFalse(LanguagePacks.isInstalled("Turkish"))
+        let emel = try XCTUnwrap(library.installedCatalogVoices.first { $0.voiceName == "Emel" })
+        XCTAssertTrue(library.isShadowed(emel))
+        XCTAssertEqual(library.availableCatalogVoices.map(\.voiceName), [])
+        XCTAssertFalse(given().contains(emelData) || given().contains(emelLanguage), "RHVoice's language and voice left out")
+        XCTAssertFalse(given().contains { $0.hasSuffix("/Languages/Turkish/data") }, "Fasih's language is not installed")
+        XCTAssertEqual(library.languagePacksInUse, [])
+        XCTAssertTrue(library.allVoices.contains { $0.id == "test-arabic" })
+        XCTAssertFalse(library.isAvailable(try XCTUnwrap(library.allVoices.first { $0.id == "test-turkish" })))
+        XCTAssertFalse(SystemVoices.providerVoices().contains { $0.identifier == SystemVoices.identifier(for: emel) })
+        // its pack installed: Fasih's Turkish is given, RHVoice's stays out
+        try installPack("Turkish")
+        XCTAssertTrue(given().contains { $0.hasSuffix("/Languages/Turkish/data") })
+        XCTAssertFalse(given().contains(emelData) || given().contains(emelLanguage))
+        // the Fasih voice deleted, the pack left: RHVoice's Turkish speaks again
+        try fm.removeItem(at: paths.packs.appendingPathComponent("test-turkish"))
+        XCTAssertFalse(library.isShadowed(emel))
+        XCTAssertTrue(given().contains(emelData) && given().contains(emelLanguage))
+        XCTAssertFalse(given().contains { $0.hasSuffix("/Languages/Turkish/data") })
+    }
+
+    /// Fasih 2.23: a language's name is compared in any case, the catalogue's and the Fasih voice's alike.
+    func testLanguageNamesAreComparedInAnyCase() throws {
+        let library = VoiceLibrary.shared
+        try installCatalogVoice(language: "Turkish", voice: "Emel")
+        let upper = CatalogVoiceInfo(languageID: "TURKISH", languageName: "TURKISH", voiceID: "emel", voiceName: "Emel",
+                                     version: "4.0", languageVersion: "1.8")
+        XCTAssertFalse(library.isShadowed(upper))
+        // a Fasih voice whose list entry gives its language in another case ("turkish", "TR")
+        for language in ["turkish", "TR"] {
+            let d = paths.packs.appendingPathComponent("test-turkish")
+            try installVoice("test-turkish", language: "Turkish")
+            var p = try JSONDecoder().decode(VoicePack.self, from: Data(contentsOf: d.appendingPathComponent("pack.json")))
+            p.language = language
+            try JSONEncoder().encode(p).write(to: d.appendingPathComponent("pack.json"))
+            XCTAssertTrue(library.isShadowed(upper), language)
+            XCTAssertEqual(library.availableCatalogVoices.map(\.voiceName), [], language)
+            try fm.removeItem(at: d)
+        }
+        XCTAssertFalse(library.isShadowed(upper))
+    }
+
     // MARK: - voices from files, and the system's languages
 
     /// A German voice from a file is accepted (its pack is installed with it); a language Fasih has no data for is not.
