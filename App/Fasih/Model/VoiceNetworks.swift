@@ -402,7 +402,8 @@ final class VoiceNetworks {
 
     nonisolated static func markChanged(_ key: String, at date: Date = Date()) {
         var raw = UserDefaults.standard.dictionary(forKey: changedKey) as? [String: Double] ?? [:]
-        raw[key] = date.timeIntervalSince1970
+        // whole seconds, as iCloud's copy keeps it (`VoiceSync.wholeSeconds`)
+        raw[key] = VoiceSync.wholeSeconds(date).timeIntervalSince1970
         UserDefaults.standard.set(raw, forKey: changedKey)
     }
 

@@ -16,6 +16,7 @@ final class VoiceSyncModel {
     private static let enabledKey = "iCloudVoiceSync"
     private static let excludedKey = "iCloudVoiceSyncExcluded"
     private static let excludedNetworksKey = "iCloudVoiceSyncExcludedNetworks"
+    private static let legacyRemovedKey = "iCloudVoiceSyncLegacyNetworksRemoved"
 
     enum State: Equatable {
         case off
@@ -57,6 +58,13 @@ final class VoiceSyncModel {
     private var excludedNetworks: Set<String> {
         get { Set(UserDefaults.standard.stringArray(forKey: Self.excludedNetworksKey) ?? []) }
         set { UserDefaults.standard.set(newValue.sorted(), forKey: Self.excludedNetworksKey) }
+    }
+
+    /// Version 1 networks this device has deleted from iCloud (Fasih 2.23's are version 2): not deleted again, so a
+    /// device with an earlier Fasih that uploads its copy again doesn't make the two write over each other.
+    private var legacyNetworksRemoved: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: Self.legacyRemovedKey) ?? []) }
+        set { UserDefaults.standard.set(newValue.sorted(), forKey: Self.legacyRemovedKey) }
     }
 
     func attach(_ model: AppModel) {
@@ -368,19 +376,26 @@ final class VoiceSyncModel {
     /// Voice Networks: a network learned on one device goes to iCloud, the voice on another device takes it (once it is
     /// checked against that copy of the voice), and each voice's switch follows the latest change, wherever it was made.
     /// A network deleted from all devices is deleted here (unless it was learned here again since); one removed from this
-    /// device only is left out here until the voice learns it again.
+    /// device only is left out here until the voice learns it again. Only networks of the engine's version are synced
+    /// (each version has a name of its own in iCloud): one learned by an earlier Fasih is never downloaded, and its
+    /// copy in iCloud is deleted once this version's is there.
     private func reconcileNetworks(_ listed: [Listed], folder: VoiceSync.Folder) async {
         guard let model else { return }
         let premium = model.voiceStore.installed.values.filter(\.isPremium).map(\.id)
-        let files = listed.filter { $0.folder == "Networks" && $0.url.pathExtension == "fasihnet" }
+        // each network file with its key and version (from its name)
+        let files = listed.filter { $0.folder == "Networks" }
+            .compactMap { l in VoiceSync.networkFile(l.url.lastPathComponent).map { (listed: l, key: $0.key, version: $0.version) } }
         let switches = listed.filter { $0.folder == "Networks" && $0.url.pathExtension == "json" }
         let removalFiles = listed.filter { $0.folder == "RemovedNetworks" && $0.url.pathExtension == "json" }
-        let fileByKey = Dictionary(files.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let fileByKey = Dictionary(files.filter { $0.version == JoinNetwork.version }.map { ($0.key, $0.listed) },
+                                   uniquingKeysWith: { a, _ in a })
+        let legacy = Set(files.filter { $0.version < JoinNetwork.version }.map(\.key))
         // removals not on this device yet: their voices are left alone until they are here
         let pending = Set(removalFiles.filter { !$0.current }.map(\.key))
         // switches changed in iCloud and not downloaded yet: waited for, not written over
         let pendingSwitches = Set(switches.filter { !$0.current }.map(\.key))
-        syncedNetworks = Set(fileByKey.keys)
+        // in iCloud in any version: deleting it here asks "this device or all devices"
+        syncedNetworks = Set(fileByKey.keys).union(legacy)
         guard !premium.isEmpty else { return }
         let changed = VoiceNetworks.changedDates()
         let excluded = excludedNetworks
@@ -404,7 +419,8 @@ final class VoiceSyncModel {
             return (local, remote, removals)
         }.value
         let plan = VoiceSync.networkPlan(local: read.local, remoteFiles: Set(fileByKey.keys), remoteSwitches: read.remote,
-                                         removals: read.removals, excluded: excluded, pendingSwitches: pendingSwitches)
+                                         removals: read.removals, excluded: excluded, pendingSwitches: pendingSwitches,
+                                         remoteLegacy: legacy, legacyRemoved: legacyNetworksRemoved)
         syncedNetworks.formUnion(plan.uploadNetwork)
         syncedNetworks.subtract(read.removals.map(\.key).filter { !plan.clearRemovals.contains($0) })
         guard !plan.isEmpty else { return }
@@ -434,13 +450,18 @@ final class VoiceSyncModel {
                     let incoming = data.appendingPathComponent(JoinNetwork.fileName + ".icloud")
                     try? FileManager.default.removeItem(at: incoming)
                     try folder.copyNetwork(key, to: incoming)
-                    let dest = data.appendingPathComponent(JoinNetwork.fileName)
-                    _ = try? FileManager.default.removeItem(at: dest)
-                    try FileManager.default.moveItem(at: incoming, to: dest)
-                    // a network learned for another version of the voice is not this copy's: removed again
-                    if !JoinNetwork.isValid(in: data) { try? FileManager.default.removeItem(at: dest) }
+                    // it takes the place of this device's file (none, or one out of date) only if it fits this copy of
+                    // the voice (one learned for another version of the voice does not, and is deleted)
+                    JoinNetwork.install(incoming, in: data)
                 }
+                // this version's network is in iCloud now: the version 1 copy goes (after the upload above)
+                for key in plan.removeLegacy { try folder.removeLegacyNetwork(key) }
             }.value
+            // deleted once: not again, whatever a device with an earlier Fasih uploads later
+            if !plan.removeLegacy.isEmpty {
+                legacyNetworksRemoved = legacyNetworksRemoved.union(plan.removeLegacy)
+                Diagnostics.log(.sync, "version 1 networks deleted from iCloud: \(plan.removeLegacy.count)")
+            }
         } catch {
             state = .failed(error.localizedDescription)
         }
