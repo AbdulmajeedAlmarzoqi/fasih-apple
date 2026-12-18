@@ -220,6 +220,28 @@ public final class PhononStore: @unchecked Sendable {
         return voices().first { $0.id == id }
     }
 
+    /// What `voices()` depends on, read cheaply: each model's folder and its bundle.json (which file it is, when it last
+    /// changed, its size) and the catalogue entries saved (`voices.json`). An install or an update puts a new folder in
+    /// place, a removal takes one away, compiling adds `.mlmodelc` folders to it: each changes this. Calibrations do not
+    /// (they are read on their own). Upstream 2.23 likewise reads its install state again only when its manifest
+    /// changed: listing the models reads every bundle.json and looks at every file it lists.
+    public func installStamp() -> [String] {
+        func mark(_ path: String) -> String {
+            var st = stat()
+            guard stat(path, &st) == 0 else { return "-" }
+            return "\(st.st_ino) \(st.st_mtimespec.tv_sec).\(st.st_mtimespec.tv_nsec) \(st.st_size)"
+        }
+        var out = ["voices.json " + mark(detailsURL.path)]
+        let keys = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
+        for key in keys where !key.hasPrefix(".") && !key.contains(":") {
+            let dir = directory(ofModel: key)
+            var isDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: dir.path, isDirectory: &isDir), isDir.boolValue else { continue }
+            out.append(key + " " + mark(dir.path) + " " + mark(dir.appendingPathComponent("bundle.json").path))
+        }
+        return out
+    }
+
     /// Compiles a model's Core ML packages for this device (the app only: it writes `.mlmodelc` beside them), by
     /// loading it once. On the Neural Engine, the device's own compilation is done too (the first load's 7 s).
     public func compile(model key: String, computeUnit: PhononComputeUnit = .cpu) throws {

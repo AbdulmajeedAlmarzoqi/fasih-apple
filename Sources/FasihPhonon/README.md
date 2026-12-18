@@ -66,6 +66,7 @@ store.calibrations.removeAll(write: { data, url in FasihPaths.shared.writeUnprot
 // Lists
 store.installedModels()            // [PhononInstalledModel]: key, languages, voices, built, isCompiled
 PhononHost.shared.voices           // [PhononVoiceInfo] that can speak: id, model, name, nameArabic, language, gender, region
+                                   // (the store looked at every 3 s, its files read again only when installStamp() changed)
 PhononHost.shared.arabicVoices     // main voices (FasihSettings.voice = id)
 PhononHost.shared.otherVoices      // secondary voices (FasihSettings.secondaryVoice = id)
 store.diskSize(ofModel: key)

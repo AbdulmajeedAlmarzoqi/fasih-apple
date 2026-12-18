@@ -4,7 +4,9 @@ import Foundation
 
 /// Fasih 2.23's Phonon voices as one process speaks them (the app, or the speech extension): the engine's provider for
 /// voices whose id starts with "phonon:", as upstream's `Engine` (phonon.py) is the driver's. The installed voices are
-/// looked at again every few seconds, so an installation or a removal in the app reaches the speech extension.
+/// looked at again every few seconds, so an installation or a removal in the app reaches the speech extension; they are
+/// read again only when what is installed changed (`PhononStore.installStamp`), not before a sentence after a pause, and
+/// a model whose files changed is closed.
 ///
 /// One model in memory per role, as upstream keeps them: the Arabic voice's (a main voice) and the secondary voice's (a
 /// voice of another language, which reads Latin text, or a passage marked as its language); in the speech extension on
@@ -36,6 +38,10 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     private let lock = NSLock()
     private var listed: [PhononVoiceInfo] = []
     private var listedAt = Date.distantPast
+    /// The store's `installStamp()` when the voices were listed: listed again only when it changed.
+    private var listedStamp: [String]?
+    /// `listLifetime` (tests: 0, the store looked at every time).
+    var listLifetime = PhononHost.listLifetime
     /// The open models by role: the main (Arabic) voice's and the secondary voice's.
     private var speakers: [Role: (model: String, speaker: PhononSpeaker)] = [:]
     private var calibrating: Set<String> = []
@@ -44,7 +50,8 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
 
     enum Role: Hashable { case main, secondary }
 
-    /// How long the list of installed voices is kept before the store is looked at again (upstream: 3 s).
+    /// How long the list of installed voices is kept before the store is looked at again (upstream: 3 s); it is then
+    /// listed again only when what is installed changed (`PhononStore.installStamp`).
     static let listLifetime: TimeInterval = 3
 
     /// `reading`: the settings a voice reads with (`FasihSettings`' Phonon settings), asked at every text.
@@ -75,7 +82,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     public var voices: [PhononVoiceInfo] {
         lock.lock()
         defer { lock.unlock() }
-        if Date().timeIntervalSince(listedAt) > Self.listLifetime { relist() }
+        if Date().timeIntervalSince(listedAt) > listLifetime { relistIfChanged() }
         return listed
     }
 
@@ -96,13 +103,49 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
         lock.unlock()
     }
 
+    /// How many times the installed voices were listed (diagnostics and tests).
+    public var listings: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return listCount
+    }
+    private var listCount = 0
+
+    /// Lock held. 2.23: the store's files are read again only when what is installed changed, not before every
+    /// sentence after a pause (as upstream's install state, cached since 2.23).
+    private func relistIfChanged() {
+        let stamp = store.installStamp()
+        if stamp == listedStamp {
+            listedAt = Date()
+            return
+        }
+        relist(stamp: stamp)
+    }
+
     /// Lock held.
-    private func relist() {
+    private func relist(stamp: [String]? = nil) {
+        // the stamp first: a change made while the store is read is seen at the next look
+        let before = listedStamp
+        listedStamp = stamp ?? store.installStamp()
         listed = PhononModel.isSupported ? store.voices() : []
         listedAt = Date()
-        // a model whose files were removed (or changed) is closed
+        listCount += 1
+        // a model whose files were removed, or changed (an update put another in place), is closed
         let models = Set(listed.map(\.model))
-        for (role, s) in speakers where !models.contains(s.model) { speakers[role] = nil }
+        let was = Self.modelMarks(before), now = Self.modelMarks(listedStamp)
+        for (role, s) in speakers where !models.contains(s.model) || (before != nil && was[s.model] != now[s.model]) {
+            speakers[role] = nil
+        }
+    }
+
+    /// Each model's part of an install stamp, by key.
+    private static func modelMarks(_ stamp: [String]?) -> [String: String] {
+        var out: [String: String] = [:]
+        for line in stamp ?? [] {
+            guard let space = line.firstIndex(of: " ") else { continue }
+            out[String(line[..<space])] = String(line[space...])
+        }
+        return out
     }
 
     // MARK: - open models

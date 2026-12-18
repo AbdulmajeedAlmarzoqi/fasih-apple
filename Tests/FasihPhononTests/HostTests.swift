@@ -1,5 +1,5 @@
 import FasihEngine
-import FasihKit
+@testable import FasihKit
 import FasihPhonon
 import FasihText
 import Foundation
@@ -45,6 +45,14 @@ final class HostTests: XCTestCase {
         }
         let byLanguage = Dictionary(grouping: voices, by: \.language).mapValues(\.count)
         print("PHONON-VOICES \(voices.count) voices: \(byLanguage.sorted { $0.key < $1.key })")
+        // what the host looks at every 3 s (the stamp), and what it reads when that changed (the list)
+        func ms(_ body: () -> Void) -> Double {
+            let t0 = Date()
+            for _ in 0..<20 { body() }
+            return Date().timeIntervalSince(t0) * 1000 / 20
+        }
+        print(String(format: "PHONON-LIST %d models: listing %.2f ms, stamp %.3f ms", store.installedModels().count,
+                     ms { _ = store.voices() }, ms { _ = store.installStamp() }))
         // the default voice of a model is not offered
         XCTAssertFalse(voices.contains { $0.name.lowercased() == "default" })
         XCTAssertTrue(host.secondaryVoices().allSatisfy { $0.language != "ar" })
@@ -171,6 +179,27 @@ final class HostTests: XCTestCase {
         SettingsStore.shared.save(FasihSettings())
         try say(Self.host(store))
         XCTAssertEqual(phonon().count, before + 4, "diagnostics off: nothing")
+    }
+
+    /// A model whose files changed (an update put another in place) is closed when the host next looks at the store,
+    /// so the next sentence opens the new one; one whose files did not change stays open.
+    func testAModelWhoseFilesChangedIsClosed() throws {
+        let store = try Bundles.store(compiling: "ar")
+        let host = Self.host(store)
+        host.listLifetime = 0
+        try host.start("phonon:ar:Bilal")
+        XCTAssertEqual(host.openModels, ["ar"])
+        let listed = host.listings
+        _ = host.voices
+        XCTAssertEqual(host.openModels, ["ar"], "nothing changed")
+        XCTAssertEqual(host.listings, listed)
+        let manifest = store.directory(ofModel: "ar").appendingPathComponent("bundle.json")
+        try Data(contentsOf: manifest).write(to: manifest, options: .atomic)
+        _ = host.voices
+        XCTAssertEqual(host.openModels, [], "its files changed: closed")
+        XCTAssertEqual(host.listings, listed + 1)
+        try host.start("phonon:ar:Bilal")
+        XCTAssertEqual(host.openModels, ["ar"])
     }
 
     /// A stop is heard at the next frame: the call returns at once.
