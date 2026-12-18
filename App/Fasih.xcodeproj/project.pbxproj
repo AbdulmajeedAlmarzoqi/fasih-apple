@@ -25,6 +25,7 @@
 		143454D08EED55607FFC4B3E /* FasihKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7CE120186008188390DC1FC9 /* FasihKit */; };
 		1A25AC18520B2E98510727B2 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802AF672E47913ADA7B8224D /* UpdateChecker.swift */; };
 		1CE114A9A4A41CD1C0AF192D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CF63E4BE6B5234D188791955 /* Assets.xcassets */; };
+		1E02003EE323CEBD15AEBB23 /* PhononVoicesUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BDDFE5BE7314A886B958D68 /* PhononVoicesUI.swift */; };
 		203EB46B0E6EA698C6C96CF3 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7676793D8EC51441B94EDF02 /* AppModel.swift */; };
 		2284550B633C9647B3DB869B /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB6743A907F078746382DF88 /* Accelerate.framework */; };
 		2339DE7D65A1C60815F45A8E /* NeuralVoiceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67FC4F519739CABB3D795923 /* NeuralVoiceStore.swift */; };
@@ -90,6 +91,7 @@
 		9C65CB4B167CA05517279F11 /* VoiceLanguages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 939BCA673CAE6D4F11D2D79D /* VoiceLanguages.swift */; };
 		9CF24FBC8F7A3E92B90CA313 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 05E7270656D7BAF3EC0A652B /* Localizable.xcstrings */; };
 		A014E765BB6D17703351DF98 /* DeviceInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63147522A932CDDA7CF30CC /* DeviceInfo.swift */; };
+		A10F4936C886CFF30FDD908C /* PhononVoicesUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BDDFE5BE7314A886B958D68 /* PhononVoicesUI.swift */; };
 		A4523926D9976C3579AF19B7 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91B96C59477863E6060E3605 /* WelcomeView.swift */; };
 		A78D80478BC151FAC7DA6D89 /* VoiceDescriptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30EEC050C2C81D5A755E6DAA /* VoiceDescriptions.swift */; };
 		A8CB64CEF21223A5A398D066 /* VoiceStoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7743AEA9990BF2E6A114F983 /* VoiceStoreView.swift */; };
@@ -112,6 +114,7 @@
 		C67303963DD0E5CD55831562 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = DBBFAB0F4F539D496078D758 /* PrivacyInfo.xcprivacy */; };
 		C6751070F91943090B9DF159 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2099196E8574DABE67766B95 /* SettingsView.swift */; };
 		C6C58328681369080C6367FD /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED1410717D6CF2F898426F7 /* AboutView.swift */; };
+		C7FB6D00BB09ABFA87042DF1 /* PhononVoiceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE652791A70E76BC860FDC4A /* PhononVoiceStore.swift */; };
 		C96DC4E082E32216C0CBEDA7 /* WhatsNewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B52A729DC42EFD543BCBD82 /* WhatsNewView.swift */; };
 		CA1C7FDDC4A69794AA06FEA9 /* DictionaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37750A0E639D6E5964EB5978 /* DictionaryView.swift */; };
 		D1C339B3EAD1D16424CD5B40 /* AudioUnitFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58BDC28CA1872C0712304987 /* AudioUnitFactory.swift */; };
@@ -122,6 +125,7 @@
 		E1182434048F1297A82CCD3A /* DiagnosticsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31CD1A1A669D1FB8BC00BC0D /* DiagnosticsViews.swift */; };
 		E321C34FA2886E640577E95F /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7676793D8EC51441B94EDF02 /* AppModel.swift */; };
 		E40FA6014138E24747CF514B /* Speaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7963C86A9424E2ED6AC180 /* Speaker.swift */; };
+		E5F9C40FF40698D1C75C335F /* PhononVoiceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE652791A70E76BC860FDC4A /* PhononVoiceStore.swift */; };
 		E647D35F3A3299F4B206073D /* ListenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4DAE2D716CA805D7B915FC /* ListenView.swift */; };
 		E711EB622B542C38D918EF32 /* DiacritizeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FB91554F88C780FE32EB9A /* DiacritizeView.swift */; };
 		E8B398DF987392E122867365 /* ConvertView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 049136BD565FCDEB53CF3323 /* ConvertView.swift */; };
@@ -212,6 +216,7 @@
 		4233BD0D7FBFB7D6BE4D0B5B /* SystemSettingsLabelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSettingsLabelsTests.swift; sourceTree = "<group>"; };
 		4421FBF0DA09807E17E8CE76 /* AudioPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPreviewView.swift; sourceTree = "<group>"; };
 		4B52A729DC42EFD543BCBD82 /* WhatsNewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNewView.swift; sourceTree = "<group>"; };
+		4BDDFE5BE7314A886B958D68 /* PhononVoicesUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhononVoicesUI.swift; sourceTree = "<group>"; };
 		4E7963C86A9424E2ED6AC180 /* Speaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Speaker.swift; sourceTree = "<group>"; };
 		51BEFA34F75B6EE866FCD9D2 /* PrivacyPolicyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyPolicyView.swift; sourceTree = "<group>"; };
 		527F8C5396987FC9CA7FAA54 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -241,6 +246,7 @@
 		ABCBF7A047CF3C5EDFF748E5 /* PreviewAudioHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewAudioHost.swift; sourceTree = "<group>"; };
 		B14D88954084698021B1F56F /* ConversionActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversionActivity.swift; sourceTree = "<group>"; };
 		B3D87804D8DE1CABA26DF4F3 /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
+		BE652791A70E76BC860FDC4A /* PhononVoiceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhononVoiceStore.swift; sourceTree = "<group>"; };
 		BF9EAC6693C68EBFC5771965 /* ExtensionDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionDiagnostics.swift; sourceTree = "<group>"; };
 		C1321565A0132A0CEEA314A7 /* SpeakButtonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakButtonTests.swift; sourceTree = "<group>"; };
 		C33F1B69913C5FBC04C34235 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
@@ -382,6 +388,7 @@
 				808CD02F345C6E7AF54D15F9 /* ExtensionRegistration.swift */,
 				CF9F843E7A42F3F24870C78B /* LaunchFlow.swift */,
 				67FC4F519739CABB3D795923 /* NeuralVoiceStore.swift */,
+				BE652791A70E76BC860FDC4A /* PhononVoiceStore.swift */,
 				ABCBF7A047CF3C5EDFF748E5 /* PreviewAudioHost.swift */,
 				3BF387E12F8CA8E172996F91 /* SelfTest.swift */,
 				4E7963C86A9424E2ED6AC180 /* Speaker.swift */,
@@ -422,6 +429,7 @@
 				1D4DAE2D716CA805D7B915FC /* ListenView.swift */,
 				F4C83061045163A061496546 /* MacVoicesView.swift */,
 				C89DBD639B2C4465B7017BC1 /* NeuralVoicesUI.swift */,
+				4BDDFE5BE7314A886B958D68 /* PhononVoicesUI.swift */,
 				51BEFA34F75B6EE866FCD9D2 /* PrivacyPolicyView.swift */,
 				9E9DAC8F30A968D512A91345 /* RootView.swift */,
 				2099196E8574DABE67766B95 /* SettingsView.swift */,
@@ -741,6 +749,8 @@
 				EF08DC5DE0463D3724456E22 /* MacVoicesView.swift in Sources */,
 				4675D4C923063B2476E1C66F /* NeuralVoiceStore.swift in Sources */,
 				2A9AD1AB8C0BE1BB578EF226 /* NeuralVoicesUI.swift in Sources */,
+				E5F9C40FF40698D1C75C335F /* PhononVoiceStore.swift in Sources */,
+				A10F4936C886CFF30FDD908C /* PhononVoicesUI.swift in Sources */,
 				85620056B967E0F88DEE2E85 /* PreviewAudioHost.swift in Sources */,
 				0B00CEF2E53FE60C05D12243 /* PrivacyPolicyView.swift in Sources */,
 				C1E090091D0AD0BD770684D6 /* RootView.swift in Sources */,
@@ -792,6 +802,8 @@
 				5E7BE5A4594A2FFDA9684453 /* MacVoicesView.swift in Sources */,
 				2339DE7D65A1C60815F45A8E /* NeuralVoiceStore.swift in Sources */,
 				BA746889647B604E8FC162FF /* NeuralVoicesUI.swift in Sources */,
+				C7FB6D00BB09ABFA87042DF1 /* PhononVoiceStore.swift in Sources */,
+				1E02003EE323CEBD15AEBB23 /* PhononVoicesUI.swift in Sources */,
 				AF89F9F23ACD4A0A80B299A9 /* PreviewAudioHost.swift in Sources */,
 				378A90FFE4DE5495D1149131 /* PrivacyPolicyView.swift in Sources */,
 				233A50FEA05446568F37BCD5 /* RootView.swift in Sources */,

@@ -24,6 +24,8 @@ final class VoiceStore {
         case queued
         case downloading(DownloadProgress)
         case installing
+        /// Compiled for this device after it is installed (2.23: a Phonon model, for its Core ML and Neural Engine).
+        case preparing
         case failed(String)
     }
 
@@ -65,6 +67,8 @@ final class VoiceStore {
     private var languageDownloads: [String: Downloader] = [:]
     /// Fasih 2.2's neural voices: their models and vocoders, downloaded from the store.
     let neural = NeuralVoiceStore()
+    /// Fasih 2.23's Phonon voices: Gradium's models, downloaded from the store.
+    let phonon = PhononVoiceStore()
 
     init() {
         Self.removeUnfinishedInstalls()
@@ -177,7 +181,7 @@ final class VoiceStore {
     /// A download or install of this voice (or its update) is under way.
     func isBusy(_ id: String) -> Bool {
         switch phases[id] {
-        case .queued, .downloading, .installing: true
+        case .queued, .downloading, .installing, .preparing: true
         default: false
         }
     }

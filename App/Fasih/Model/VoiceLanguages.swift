@@ -1,6 +1,7 @@
 import FasihEngine
 import FasihKit
 import FasihNeural
+import FasihPhonon
 import Foundation
 
 /// A language of the user's voices or of the voice store, as the Voices tab lists them: the
@@ -37,14 +38,16 @@ struct VoiceLanguage: Hashable, Identifiable {
     }
 }
 
-/// The voices the user has in one language: Fasih's (bundled or downloaded), the neural ones (2.2) and RHVoice's.
+/// The voices the user has in one language: Fasih's (bundled or downloaded), the neural ones (2.2), the Phonon ones (2.23)
+/// and RHVoice's.
 struct InstalledLanguage: Identifiable {
     let language: VoiceLanguage
     var voices: [FasihVoice] = []
     var neuralVoices: [NeuralVoiceInfo] = []
+    var phononVoices: [PhononVoiceInfo] = []
     var catalogVoices: [CatalogVoiceInfo] = []
     var id: String { language.id }
-    var count: Int { voices.count + neuralVoices.count + catalogVoices.count }
+    var count: Int { voices.count + neuralVoices.count + phononVoices.count + catalogVoices.count }
 }
 
 /// The voices of one language not on this device yet: Fasih's packs and RHVoice's voices.
@@ -75,6 +78,11 @@ extension VoiceStore {
         for v in neural.voices {
             let l = VoiceLanguage(code: v.language, name: v.language)
             groups[l.id, default: InstalledLanguage(language: l)].neuralVoices.append(v)
+        }
+        // 2.23: the Arabic Phonon voices with the Arabic voices; the others (secondary voices) under their language
+        for v in phonon.voices {
+            let l = VoiceLanguage(code: v.language, name: v.language)
+            groups[l.id, default: InstalledLanguage(language: l)].phononVoices.append(v)
         }
         for c in catalogVoices {
             let l = VoiceLanguage(code: code(of: c), name: c.languageName)

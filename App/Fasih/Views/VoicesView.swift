@@ -75,6 +75,7 @@ struct VoicesView: View {
         let languages = groups.filter { $0.language.matches(query) }
         let voices = groups.flatMap(\.voices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }
         let neural = groups.flatMap(\.neuralVoices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }
+        let phonon = groups.flatMap(\.phononVoices).filter { $0.matches(query) }
         let catalog = groups.flatMap(\.catalogVoices).filter { SearchText.matches(query, $0.voiceName) }
         if !languages.isEmpty {
             Section {
@@ -89,13 +90,16 @@ struct VoicesView: View {
                 Text("Languages").headerStyle()
             }
         }
-        if !voices.isEmpty || !neural.isEmpty || !catalog.isEmpty {
+        if !voices.isEmpty || !neural.isEmpty || !phonon.isEmpty || !catalog.isEmpty {
             Section {
                 ForEach(voices, id: \.installedRowID) { voice in
                     InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) } onInfo: { details = .fasih(voice.id) }
                 }
                 ForEach(neural) { voice in
                     NeuralVoiceRow(voice: voice) { details = .neural(voice.id) }
+                }
+                ForEach(phonon) { voice in
+                    PhononVoiceRow(voice: voice) { details = .phonon(voice.id) }
                 }
                 ForEach(catalog, id: \.key) { voice in
                     InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) } onInfo: { details = .catalog(voice.key) }
@@ -104,7 +108,7 @@ struct VoicesView: View {
                 Text("Voices").headerStyle()
             }
         }
-        if languages.isEmpty && voices.isEmpty && neural.isEmpty && catalog.isEmpty {
+        if languages.isEmpty && voices.isEmpty && neural.isEmpty && phonon.isEmpty && catalog.isEmpty {
             ContentUnavailableView.search(text: search).listRowBackground(Color.clear)
         }
     }
@@ -114,6 +118,7 @@ struct VoicesView: View {
         return groups.filter { $0.language.matches(query) }.count
             + groups.flatMap(\.voices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }.count
             + groups.flatMap(\.neuralVoices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }.count
+            + groups.flatMap(\.phononVoices).filter { $0.matches(query) }.count
             + groups.flatMap(\.catalogVoices).filter { SearchText.matches(query, $0.voiceName) }.count
     }
 }
@@ -175,9 +180,12 @@ struct InstalledLanguageView: View {
                             InstalledVoiceRow(voice: voice, onRemove: { confirmRemove = .pack($0) },
                                               onInfo: { details = .fasih(voice.id) }, showsTip: voice.id == tipped)
                         }
-                        // 2.2: the neural voices, deleted with their model in the Voice Store
+                        // 2.2: the neural voices, deleted with their model in the Voice Store; 2.23: the Phonon voices too
                         ForEach(group.neuralVoices) { voice in
                             NeuralVoiceRow(voice: voice) { details = .neural(voice.id) }
+                        }
+                        ForEach(group.phononVoices) { voice in
+                            PhononVoiceRow(voice: voice) { details = .phonon(voice.id) }
                         }
                         ForEach(group.catalogVoices, id: \.key) { voice in
                             InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) } onInfo: { details = .catalog(voice.key) }
@@ -686,6 +694,9 @@ struct DownloadProgressView: View {
         case .installing:
             Label { Text("Installing…") } icon: { ProgressView().controlSize(.mini) }
                 .font(.caption).foregroundStyle(.fasihSecondary)
+        case .preparing:
+            Label { Text("Preparing for This Device…") } icon: { ProgressView().controlSize(.mini) }
+                .font(.caption).foregroundStyle(.fasihSecondary)
         case .queued:
             Label("Waiting to Download", systemImage: "clock")
                 .font(.caption).foregroundStyle(.fasihSecondary)
@@ -725,6 +736,8 @@ struct DownloadProgressView: View {
             return Format.spoken(parts)
         case .installing:
             return String(localized: "Installing…")
+        case .preparing:
+            return String(localized: "Preparing for This Device…")
         case .queued:
             return String(localized: "Waiting to Download")
         case .failed(let message):
