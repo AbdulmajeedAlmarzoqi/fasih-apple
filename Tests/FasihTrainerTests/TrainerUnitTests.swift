@@ -215,6 +215,19 @@ final class TrainerUnitTests: XCTestCase {
         XCTAssertNotNil(TrainingRun.availableSpace(home))
     }
 
+    /// 2.23 (ascii_path.py) gives Windows' label maker 8.3 paths, as it read an Arabic user name as question marks. Here
+    /// the labeller runs in the app and is given UTF-8 paths, which macOS opens whatever their letters: a training under
+    /// a folder with an Arabic name is labelled.
+    func testLabelsUnderAnArabicFolderName() throws {
+        let root = TrainingRoot(try folder().appendingPathComponent("رياض أسوم/تدريب", isDirectory: true))
+        try TrainingRoot.makeDirectory(root.corpus)
+        try CorpusLine.write([CorpusLine(id: "u00001", seconds: 1.5, text: "ذَهَبَ الوَلَدُ إلى المَدْرَسَةِ."),
+                              CorpusLine(id: "u00002", seconds: 1.2, text: "عادَ إلى البَيْتِ.")], to: root.textTSV)
+        try Labels.make(root, .arabic)
+        XCTAssertEqual(try root.readIDs(), ["u00001", "u00002"])
+        XCTAssertEqual(TrainingRoot.count(root.lab0, ".lab"), 2)
+    }
+
     func testNpyHeaderAsNumpy() {
         // np.save of an int32 array of shape (675, 4): a 118-byte header, data at byte 128
         let h = Npy.header(descr: "<i4", shape: [675, 4])
