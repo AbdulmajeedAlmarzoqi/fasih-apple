@@ -69,8 +69,9 @@ Settings (`FasihSettings`, decoded with their defaults when absent): `phononOwnD
 diacritizer), `phononFinalVowels` (true: say a sentence's final haraka when Fasih keeps it), `phononVariation` (-1:
 the model's own; 0...100).
 
-Convert to Audio: a `PhononHost(store:computeUnit: .neuralEngine, calibrates: true)` of its own as the engine's
-`phononVoices` (as `PieceRenderer` sets `neuralVoices`), or `PhononSpeaker.speak` directly.
+Convert to Audio (FasihConvert's `ConversionPhononVoices`): a `PhononHost(store:computeUnit: .neuralEngine)` of its
+own as every worker's engine's `phononVoices`, each model speaking for one worker at a time (the Neural Engine is one
+device), a voice never measured measured before it first speaks so the whole file sounds alike.
 
 ## Intel Macs
 

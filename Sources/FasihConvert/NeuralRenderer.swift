@@ -7,8 +7,8 @@ import Foundation
 /// Convert to Audio with a neural voice (Fasih 2.2's "neural:<model>:<speaker>", `NeuralStore.voices()`), as upstream's
 /// driver speaks one: the text goes through Fasih's Arabic pipeline (diacritized), its Arabic runs are spoken by the
 /// neural voice, and its Latin runs by the secondary voice: an English neural voice when that is the one chosen, else
-/// Fasih's own voice for other languages (through a Fasih engine, as `EngineRendererFactory` speaks). Everything is at
-/// 24 kHz, the neural sound resampled.
+/// Fasih's own voice for other languages or a Phonon voice (2.23; through a Fasih engine, as `EngineRendererFactory`
+/// speaks). Everything is at 24 kHz, the neural sound resampled.
 public final class NeuralRendererFactory: PieceRendererFactory, @unchecked Sendable {
     public let sampleRate = 24000
     public let voice: ConversionVoice
@@ -27,9 +27,10 @@ public final class NeuralRendererFactory: PieceRendererFactory, @unchecked Senda
 
     /// `voice.voice` is a neural voice's id; `vocoder` the vocoder chosen (nil: the first installed, Vocos 22 kHz before
     /// 44 kHz). Throws `ConversionError.voiceUnavailable` when the voice or a vocoder is not installed. Reads the voice
-    /// library: call it off the main thread.
+    /// library: call it off the main thread. `phonon`: the Phonon voices for a Phonon secondary voice (tests); nil: the
+    /// app's.
     public init(voice: ConversionVoice, settings: FasihSettings, store: NeuralStore = NeuralStore(folder: FasihPaths.shared.neuralVoices),
-                vocoder: String? = nil) throws {
+                vocoder: String? = nil, phonon: ConversionPhononVoices? = nil) throws {
         guard let id = NeuralVoiceInfo.parse(voice.voice), let info = store.voice(NeuralVoiceInfo.id(model: id.model, speaker: id.speaker)),
               let voc = store.vocoder(preferring: vocoder) else {
             throw ConversionError.voiceUnavailable
@@ -45,11 +46,11 @@ public final class NeuralRendererFactory: PieceRendererFactory, @unchecked Senda
         } else {
             english = nil
         }
-        // Latin text with Fasih's own voices: the engine reads it with the secondary voice whatever Arabic voice it
-        // starts with (the first installed one, as the add-on's fallback)
+        // Latin text with Fasih's own voices or a Phonon voice: the engine reads it with the secondary voice whatever
+        // Arabic voice it starts with (the first installed one, as the add-on's fallback)
         latin = EngineRendererFactory(voice: ConversionVoice(voice: "", secondaryVoice: english == nil ? voice.secondaryVoice : nil,
                                                             rate: voice.rate, pitch: voice.pitch, volume: voice.volume,
-                                                            rateBoost: voice.rateBoost), settings: settings)
+                                                            rateBoost: voice.rateBoost), settings: settings, phonon: phonon)
         pipelineOptions = settings.speakOptions(forSystem: false).pipeline
         pieceLimit = settings.pieceLimit
         pipeline = SynthesisHost.shared.textPipeline()
@@ -58,8 +59,9 @@ public final class NeuralRendererFactory: PieceRendererFactory, @unchecked Senda
     }
 
     /// A neural renderer's weights are mapped from the files and shared; it holds its working memory (up to about
-    /// 60 MB with FastPitch) and a Fasih engine for Latin text, so it counts as a compact voice's engine.
-    public var maximumWorkers: Int { ConversionWorkers.recommended(premium: false) }
+    /// 60 MB with FastPitch) and a Fasih engine for Latin text, so it counts as a compact voice's engine. A Phonon
+    /// secondary voice's model is shared by every worker (2.23): its memory counts once.
+    public var maximumWorkers: Int { ConversionWorkers.recommended(premium: false, phononModels: latin.phononModels.count) }
 
     public func makeRenderer() throws -> PieceRenderer {
         do {

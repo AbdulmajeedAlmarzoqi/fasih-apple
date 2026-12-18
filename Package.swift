@@ -94,11 +94,13 @@ let package = Package(
         // engines at once. Only the app links it, not the speech extension.
         // CFasihAudio: the Opus encoder's set-up (opus_encoder_ctl is variadic, which Swift cannot call).
         .target(name: "CFasihAudio", dependencies: ["COpus"], path: "Sources/CFasihAudio"),
-        // NeuralRenderer.swift: conversions with a neural voice (FasihNeural). Preview/: the converted file's player (its Ogg
-        // Opus files decoded by COpus).
-        .target(name: "FasihConvert", dependencies: ["FasihKit", "FasihEngine", "FasihText", "CShine", "CFasihAudio", "COpus", "FasihNeural"],
+        // NeuralRenderer.swift: conversions with a neural voice (FasihNeural). ConversionPhonon.swift: with Phonon voices
+        // (FasihPhonon). Preview/: the converted file's player (its Ogg Opus files decoded by COpus).
+        .target(name: "FasihConvert", dependencies: ["FasihKit", "FasihEngine", "FasihText", "CShine", "CFasihAudio", "COpus", "FasihNeural",
+                                                     "FasihPhonon"],
                 path: "Sources/FasihConvert"),
-        .testTarget(name: "FasihConvertTests", dependencies: ["FasihConvert", "FasihKit", "FasihEngine", "FasihText", "COpus", "FasihNeural"],
+        .testTarget(name: "FasihConvertTests", dependencies: ["FasihConvert", "FasihKit", "FasihEngine", "FasihText", "COpus", "FasihNeural",
+                                                             "FasihPhonon"],
                     path: "Tests/FasihConvertTests", exclude: ["Fixtures"]),
 
         // Neural voices (Fasih 2.2): nipponjo's MixerTTS / FastPitch acoustic models and Vocos vocoders, downloaded
