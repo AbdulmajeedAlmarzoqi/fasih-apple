@@ -2,3 +2,5 @@
 {"in": "Fiyatı 1.250 lira. Gerçekten.", "out": "Fiyatı bin iki yüz elli lira, Gerçekten."}
 {"in": "3. sınıf öğrencileri geldi.", "out": "üçüncü sınıf öğrencileri geldi."}
 {"in": "Değer 1.5 metre.", "out": "Değer bir.beş metre."}
+{"in": "Elma, armut vb. Meyveler alındı. Sonra gitti.", "out": "Elma, armut ve benzeri Meyveler alındı, Sonra gitti."}
+{"in": "Dr. Ahmet geldi. Örn. Bu bir örnektir.", "out": "doktor Ahmet geldi, Örn. Bu bir örnektir."}

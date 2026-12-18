@@ -93,12 +93,48 @@ final class TrainerUnitTests: XCTestCase {
         XCTAssertEqual(BiPrep.trainingText("لِلْEnglish teachers"), "لِلْ English teachers")
         XCTAssertEqual(BiPrep.trainingText("كتبتُ الرسالةَ في Word ثم أرسلتها!"), "كتبتُ ٱلرسالةَ فِي Word ثم أرسلتها!")
         XCTAssertEqual(TrainingText.sentence("Hello there. How are you? Fine!", .english), "Hello there, How are you, Fine!")
-        XCTAssertEqual(TrainingText.sentence("One. Two... three", .english), "One, Two, three")
+        // 2.23 (sentence_ends.py): a stop before a lowercase word is not a sentence end
+        XCTAssertEqual(TrainingText.sentence("One. Two... three", .english), "One, Two... three")
         XCTAssertEqual(TrainingText.sentence("Bonjour. Comment ça va ? Très bien.", .french), "Bonjour, Comment ça va , Très bien.")
         XCTAssertEqual(TrainingText.sentence("Il a 3 chats.", .french), "Il a trois chats.")
         XCTAssertEqual(TrainingText.sentence("ذَهَبَ الوَلَدُ إلى المَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.", .arabic), "ذَهَبَ ٱلوَلَدُ إلى ٱلمَدرَسَةِ، ثُمَّ عادَ، نَعَم.")
         XCTAssertEqual(TrainingText.sentence("قالَ: اِسْتَمِعْ! هذا مُهِمٌّ", .arabic), "قالَ: اِسْتَمِعْ، هذا مُهِمٌّ")
         XCTAssertEqual(TrainingText.alignedSentence("ذَهَبَ الوَلَدُ إلى المَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.", .arabic), "ذَهَبَ ٱلوَلَدُ إلى ٱلمَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.")
+    }
+
+    /// scripts/sentence_ends.py (2.23), which make_ssml.py and full_labels.py share: the original's results for the same
+    /// lines (abbreviations, initials, digits on both sides, what may start a sentence, and casefold's lengths).
+    func testSentenceEndsAsTheOriginal() {
+        func same(_ a: String, _ b: String, _ m: String) {
+            XCTAssertTrue(a.unicodeScalars.elementsEqual(b.unicodeScalars), "\(m): got «\(a)», want «\(b)»")
+        }
+        for (line, want) in [
+            ("Hello there. How are you? Fine!", "Hello there, How are you, Fine!"),
+            ("Mr. Smith arrived at 5 p.m. today. He left.", "Mr. Smith arrived at 5 p.m. today, He left."),
+            ("He met J. Smith. Then he left.", "He met J. Smith, Then he left."),
+            ("See Fig. 3. It shows e.g. Data. Done.", "See Fig. 3, It shows e.g. Data, Done."),
+            ("It was 5. 6 is next.", "It was 5. 6 is next."),
+            ("Vol. II. The end.", "Vol. II, The end."),
+            ("straße. Wir", "straße, Wir"), ("STRASSE. Das", "STRASSE, Das"), ("ß. A", "ß, A"), ("İ. A", "İ, A"),
+            ("Hello. \"Quote\" here. (Bracket) too. «Guillemets» yes.", "Hello, \"Quote\" here, (Bracket) too, «Guillemets» yes."),
+            ("He said: no. No way. Etc. And so on.", "He said: no. No way, Etc. And so on."),
+            ("A.B.C. Next one.", "A.B.C. Next one."), ("Done.  Two spaces.", "Done,  Two spaces."), ("End!? Next.", "End, Next."),
+        ] {
+            same(SentenceEnds.endsToCommas(line), want, line)
+            same(TrainingText.sentence(line, .english), want, line)
+        }
+        for (line, want) in [
+            ("ذَهَبَ الوَلَدُ إلى المَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.", "ذَهَبَ ٱلوَلَدُ إلى ٱلمَدرَسَةِ، ثُمَّ عادَ، نَعَم."),
+            ("قالَ: اِسْتَمِعْ! هذا مُهِمٌّ", "قالَ: اِسْتَمِعْ، هذا مُهِمٌّ"),
+            ("قال د. أحمد. ثم ذهب.", "قال د. أحمد، ثم ذهب."),
+            ("العدد ٣. ٤ بعده.", "العدد ٣. ٤ بعده."),
+            ("اقرأ الفقرة 5. 6 بعدها.", "اقرأ ٱلفقرة 5. 6 بعدها."),
+            ("انتهى. Hello there.", "انتهى، Hello there."),
+            ("انتهى۔ بعد", "انتهى، بعد"), ("سؤال؟ «جواب»", "سؤال، «جواب»"), ("جملة. ،ثم", "جملة، ،ثم"),
+        ] {
+            same(TrainingText.sentence(line, .arabic), want, line)
+        }
+        same(TrainingText.sentence("M. Dupont est là. Il parle.", .french), "Monsieur Dupont est là, Il parle.", "French")
     }
 
     func testNpyHeaderAsNumpy() {

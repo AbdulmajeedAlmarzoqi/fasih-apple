@@ -37,10 +37,6 @@ public enum TrainingLanguage: String, CaseIterable, Codable, Sendable {
 
 /// The text of each recording as the labeller reads it (the original's scripts/make_ssml.py and full_labels.py).
 public enum TrainingText {
-    /// `ends_to_commas`: a sentence end, a stop followed by a space and more text.
-    private static let latinEnds = PyRegex(#"[.!?]+(?=\s+\S)"#)
-    private static let arabicEnds = PyRegex("[.!?\u{061F}\u{06D4}]+(?=\\s+\\S)")
-
     /// make_ssml.py: one recording is one sentence, so a sentence end inside the line becomes a comma (the pause stays).
     /// 2.23: only a sentence end, and after the language's own front end, so an ordinal (3. Oktober), a thousands dot
     /// (1.250) or a decimal (1.5) is labelled as the reader says it.
@@ -48,11 +44,11 @@ public enum TrainingText {
         let t = text.trimmingCharacters(in: .whitespaces)
         switch language {
         case .arabicEnglish: return BiPrep.trainingText(t)
-        case .english: return latinEnds.sub(",", t)
-        case .french: return latinEnds.sub(",", FrPrep.prepare(t))
+        case .english: return SentenceEnds.endsToCommas(t)
+        case .french: return SentenceEnds.endsToCommas(FrPrep.prepare(t))
         // 2.2: German, Norwegian and Turkish as French: their own front end, then the commas
-        case .german, .norwegian, .turkish: return latinEnds.sub(",", language.prepareOther(t))
-        case .arabic: return ArPrep.markWasl(arabicEnds.sub("\u{060C}", t))
+        case .german, .norwegian, .turkish: return SentenceEnds.endsToCommas(language.prepareOther(t))
+        case .arabic: return ArPrep.markWasl(SentenceEnds.endsToCommas(t, comma: "\u{060C}"))
         }
     }
 
@@ -74,6 +70,43 @@ public enum TrainingText {
     public static func ssml(_ sentences: [String], _ language: TrainingLanguage) -> String {
         "<speak xml:lang=\"\(language.ssmlCode)\">\n" + sentences.map { "<s>" + escape($0) + "</s>\n" }.joined() + "</speak>\n"
     }
+}
+
+/// The original's scripts/sentence_ends.py (2.23), which make_ssml.py and full_labels.py share: a sentence end inside a
+/// training line becomes a comma. A stop is a sentence end only when what follows starts a sentence (a capital letter,
+/// an Arabic letter, a quote or a bracket) and, for a full stop, when it does not end an abbreviation (Mr., Dr., p.m.,
+/// e.g.) or sit between digits.
+enum SentenceEnds {
+    static let abbreviations: Set<String> = [
+        "mr", "mrs", "ms", "dr", "st", "prof", "jr", "sr", "vs", "etc", "no", "mt", "ave", "inc", "ltd", "co",
+        "fig", "vol", "dept", "gen", "sen", "rep", "gov", "capt", "lt", "col", "sgt", "rev", "hr", "min", "approx",
+        "bzw", "ca", "usw", "nr", "str", "dkk", "nok", "kr", "vb", "örn",
+    ]
+    /// `_STOP`: stops before a space and what starts a sentence (`_NEXT`).
+    private static let stop = PyRegex("([.!?\u{061F}\u{06D4}]+)(?=\\s+[A-Z\u{00C0}-\u{00DE}\u{0130}\u{0621}-\u{064A}\u{0622}-\u{06D3}\"'(\u{00AB}\u{201C}\u{2018}\u{060C}])")
+    private static let lastWord = PyRegex(#"([^\s.]+)$"#)
+    private static let initials = PyRegex(#"(?:^|\s)(?:\w\.)+\w$"#)
+
+    /// `ends_to_commas`.
+    static func endsToCommas(_ t: String, comma: String = ",") -> String {
+        stop.sub(t) { m in
+            let stops = m.group(1) ?? ""
+            if stops.unicodeScalars.allSatisfy({ $0 == "." }) {
+                let before = m.before
+                let w = casefold(lastWord.search(before)?.group(1) ?? "")
+                // Mr. Smith, p.m. Then, J. Smith: an abbreviation, not an end
+                if abbreviations.contains(w) || initials.search(before) != nil || (w.pyLen == 1 && w.pyIsAlpha) { return stops }
+                if before.unicodeScalars.last?.pyIsDigit == true && m.after.pyLStrip.unicodeScalars.first?.pyIsDigit == true {
+                    return stops
+                }
+            }
+            return comma
+        }
+    }
+
+    /// `str.casefold()`: Foundation's case folding, which gives every abbreviation, length and letter test above the
+    /// same answer as Python's (they differ only in mappings between letters, Cherokee for one).
+    static func casefold(_ s: String) -> String { s.folding(options: .caseInsensitive, locale: nil) }
 }
 
 /// The training part of the original's scripts/bi_prep.py (Fasih's bilingual Arabic + English voices).

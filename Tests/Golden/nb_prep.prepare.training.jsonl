@@ -9,7 +9,7 @@
 {"in": "f.eks.", "out": "for eksempel"}
 {"in": "5 %", "out": "fem prosent"}
 {"in": "Den 17.05.2026 er nasjonaldagen.", "out": "Den syttende mai to tusen og tjueseks er nasjonaldagen."}
-{"in": "Den 1.1. og den 31.12.1999 og 32.1.2000.", "out": "Den en.en, og den trettiførste desember nitten nittini og trettito.en.to tusen."}
+{"in": "Den 1.1. og den 31.12.1999 og 32.1.2000.", "out": "Den en.en. og den trettiførste desember nitten nittini og trettito.en.to tusen."}
 {"in": "Den 3. mars, den 21. juni og den 30. desember.", "out": "Den tredje mars, den tjueførste juni og den trettiende desember."}
 {"in": "Klokka 08:00 og kl. 9.05 og kl. 23.59 og 25.00 og 12.75.", "out": "Klokka åtte  og klokka ni fem og klokka tjuetre femtini og tjuefem.null og tolv.syttifem."}
 {"in": "Prisen er 1 299,50 kr eller 15 NOK eller 3 kr.", "out": "Prisen er tusen to hundre og nittini kroner og femti øre eller femten kroner eller tre kroner."}

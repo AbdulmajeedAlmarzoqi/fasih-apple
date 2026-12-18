@@ -18,8 +18,8 @@ final class OtherLanguagesTrainerTests: XCTestCase {
     }
 
     /// make_ssml.py's text, made from the original with Tools/golden/make_goldens.sh (training mode, 2.23: the stripped
-    /// line through the language's prepare, then a sentence end inside it a comma), with 2.23's ordinals, thousands and
-    /// decimals beside sentence ends (*.v223).
+    /// line through the language's prepare, then a sentence end inside it a comma, by sentence_ends.py), with 2.23's
+    /// ordinals, thousands, decimals and abbreviations beside sentence ends (*.v223).
     func testTrainingTextAsTheOriginal() throws {
         for (code, language) in [("de", TrainingLanguage.german), ("nb", .norwegian), ("tr", .turkish)] {
             for golden in ["", ".v223"] {
@@ -43,6 +43,11 @@ final class OtherLanguagesTrainerTests: XCTestCase {
         XCTAssertEqual(TrainingText.sentence("Am 3. Oktober kommt er.", .german), "Am dritten Oktober kommt er.")
         XCTAssertEqual(TrainingText.sentence("Das kostet 1.250 Euro. Wirklich.", .german),
                        "Das kostet ein tausend zwei hundert fünfzig Euro, Wirklich.")
+        // 2.23 (932ab75): a decimal with a point is read, a thousands dot stays one, and an abbreviation is no sentence end
+        XCTAssertEqual(TrainingText.sentence("Das wiegt 1.5 kg.", .german), "Das wiegt eins Komma fünf Kilogramm.")
+        XCTAssertEqual(TrainingText.sentence("Das kostet 1.250 Euro.", .german), "Das kostet ein tausend zwei hundert fünfzig Euro.")
+        XCTAssertEqual(TrainingText.sentence("Mr. Smith arrived at 5 p.m. today. He left.", .english),
+                       "Mr. Smith arrived at 5 p.m. today, He left.")
     }
 
     func testLanguagesAsTheOriginal() {
