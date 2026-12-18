@@ -3,10 +3,11 @@ import Foundation
 /// Fasih's voice-quality settings (Clarity, Breathiness, Sharpening, Consonant repair,
 /// Modulation postfilter) and how they reach the engine. As in the add-on, they are not
 /// engine parameters: each voice ships a base model (`variants/base.data`) and binary
-/// patches (`b6.patch`, `b12.patch`, `b20.patch`, `sharp.patch`, `repair.patch`); the voice
-/// file RHVoice loads is written from them, Clarity becomes the postfilter `beta` in
-/// `voice.params`, and the modulation postfilter is on when `ms_gain.txt` sits next to
-/// `voice.data` (port of `_write_voice` / `_apply_quality` in `patch_driver.py`).
+/// patches (`sharp.patch`, `repair.patch`); the voice file RHVoice loads is written from
+/// them, Breathiness is made from the base model (2.23; a pack may still carry `b6.patch`,
+/// `b12.patch`, `b20.patch`), Clarity becomes the postfilter `beta` in `voice.params`, and
+/// the modulation postfilter is on when `ms_gain.txt` sits next to `voice.data` (port of
+/// `_write_voice` / `_apply_quality` in `patch_driver.py`).
 public struct VoiceQuality: Codable, Equatable, Sendable {
     public enum Breathiness: String, Codable, CaseIterable, Sendable {
         /// Natural (recommended)
@@ -17,6 +18,16 @@ public struct VoiceQuality: Codable, Equatable, Sendable {
         case low = "b12"
         /// Very low
         case veryLow = "b20"
+
+        /// Fasih 2.23's `BREATHINESS_DB`: how far the aperiodicity is lowered (nil: not at all).
+        public var decibels: Double? {
+            switch self {
+            case .natural: return nil
+            case .less: return -6
+            case .low: return -12
+            case .veryLow: return -20
+            }
+        }
     }
 
     /// Clarity (postfilter strength), 0...100, default 50.
@@ -93,7 +104,14 @@ public enum VoiceWriter {
         let base = variants.appendingPathComponent("base.data")
         guard fm.fileExists(atPath: base.path) else { throw WriteError.missingBase(base) }
         var patches: [String] = []
-        if quality.breathiness != .natural { patches.append(quality.breathiness.rawValue + ".patch") }
+        // 2.23: Breathiness is made from the base model, the very bytes its patch held, unless the pack carries its own
+        // patch (it keeps its name here, so a voice written from the patch before is current)
+        var breathinessDB: Double?
+        if quality.breathiness != .natural {
+            let name = quality.breathiness.rawValue + ".patch"
+            patches.append(name)
+            if !fm.fileExists(atPath: variants.appendingPathComponent(name).path) { breathinessDB = quality.breathiness.decibels }
+        }
         if quality.sharpening { patches.append("sharp.patch") }
         if quality.consonantRepair { patches.append("repair.patch") }  // last: it also covers spectra Sharpening changed
         let d24 = output.appendingPathComponent("24000")
@@ -102,6 +120,9 @@ public enum VoiceWriter {
         var leftOut: [String] = []
         if (try? String(contentsOf: modelStamp, encoding: .utf8)) != wanted || !fm.fileExists(atPath: model.path) {
             var data = try Data(contentsOf: base)
+            if let db = breathinessDB, !breathiness(&data, decibels: db) {
+                leftOut.append(quality.breathiness.rawValue + ".patch")   // not a voice this understands: written without it
+            }
             for name in patches {
                 let url = variants.appendingPathComponent(name)
                 guard let patch = try? Data(contentsOf: url) else { continue }
@@ -135,6 +156,55 @@ public enum VoiceWriter {
         let stamp = quality.stamp + (packVersion.map { "pack=\($0)\n" } ?? "")
         try Data(stamp.utf8).write(to: output.appendingPathComponent("quality.txt"), options: .atomic)
         return leftOut
+    }
+
+    /// `_breathiness` (Fasih 2.23, 5459068): the Breathiness setting made from the base model. Every aperiodicity
+    /// model's static values 1 to the last are lowered by `decibels` and kept at or below 0, as the voice was trained
+    /// (RHV_BAP_OFFSET_DB): exactly what the b6, b12 and b20 patches held for Aseel, Elise and Riad, byte for byte, so
+    /// the app no longer carries those nine patches. Each value is worked out as upstream's Python does: the float32
+    /// plus the decibels in double precision, rounded to float32 once. False, and `model` unchanged, when the file is
+    /// not a voice this understands.
+    static func breathiness(_ model: inout Data, decibels db: Double) -> Bool {
+        let marker = Data("[DATA]\n".utf8)
+        guard let dataMark = model.range(of: marker) else { return false }
+        let head = String(decoding: model[model.startIndex..<dataMark.lowerBound], as: UTF8.self)
+        // the first "<key>:<digits>" (and "-<digits>" when two are wanted) in the header, as re.search finds it
+        func numbers(after key: String, count: Int) -> [Int]? {
+            var rest = head[...]
+            while let r = rest.range(of: key) {
+                rest = rest[r.upperBound...]
+                var values: [Int] = [], s = rest[...]
+                for k in 0..<count {
+                    if k > 0 { guard s.first == "-" else { break }; s = s.dropFirst() }
+                    let digits = s.prefix { $0.isASCII && $0.isNumber }
+                    guard !digits.isEmpty, digits.count < 16, let v = Int(digits) else { break }
+                    values.append(v)
+                    s = s.dropFirst(digits.count)
+                }
+                if values.count == count { return values }
+            }
+            return nil
+        }
+        guard let d = numbers(after: "VECTOR_LENGTH[BAP]:", count: 1)?.first, d > 0,
+              let pdf = numbers(after: "STREAM_PDF[BAP]:", count: 2) else { return false }
+        let base = dataMark.upperBound - model.startIndex
+        let a = base + pdf[0] + 4 * 5, e = base + pdf[1] + 1    // after the five state counts
+        guard e > a, (e - a) % 4 == 0, e <= model.count else { return false }
+        let n = (e - a) / 4
+        guard n % (6 * d) == 0 else { return false }
+        model.withUnsafeMutableBytes { raw in
+            let p = raw.baseAddress!.advanced(by: a)
+            for k in stride(from: 0, to: n, by: 6 * d) {
+                for j in (k + 1)..<(k + d) {
+                    let at = p.advanced(by: 4 * j)
+                    let v = Float(bitPattern: UInt32(littleEndian: at.loadUnaligned(as: UInt32.self)))
+                    let x = Double(v) + db
+                    let w: Float = x < 0 ? Float(x) : 0
+                    at.storeBytes(of: w.bitPattern.littleEndian, as: UInt32.self)
+                }
+            }
+        }
+        return true
     }
 
     /// `_patch_edits` (Fasih 2.22): the edits of an FPAT patch ("FPAT", uint32 count, then count x (uint64 offset,
