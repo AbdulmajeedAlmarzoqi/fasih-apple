@@ -11,7 +11,7 @@ FASIH=$(cd "${2:?Fasih repository}" && pwd)
 WORK=${3:-$HERE/../../.build-rhvoice-work}
 mkdir -p "$WORK"; WORK=$(cd "$WORK" && pwd)
 BASE=$(tr -d '[:space:]' < "$FASIH/engine/RHVOICE_BASE_COMMIT")
-# Fasih 2.2's engine patches, in unit/build_engine.sh's order (each is made against the ones before it):
+# Fasih's engine patches (2.2 and 2.23), in unit/build_engine.sh's order (each is made against the ones before it):
 #   portability          tclap's copy constructors for newer compilers (tclap only serves RHVoice's tools)
 #   world-vocoder        the WORLD vocoder and the modulation-spectrum postfilter
 #   language-features    ext_<property> phoneme features for data-only languages
@@ -19,9 +19,11 @@ BASE=$(tr -d '[:space:]' < "$FASIH/engine/RHVOICE_BASE_COMMIT")
 #   bilingual            Latin words read with the language's en/ dictionary (ArabicEnglish)
 #   question-intonation  a voice without a pitch key still gets its language's question rise
 #   compounds            compound.txt: unknown words cut into words of the lexicon (German, Norwegian)
+#   fast-vocoder         (2.23) the WORLD vocoder's envelope vectorized, its tables and FFT twiddles made once
+#   fast-labels          (2.23) a sound's label written straight into a string, not value by value through a stream
 ENGINE_PATCHES=(rhvoice-portability.patch rhvoice-world-vocoder.patch rhvoice-language-features.patch
                 rhvoice-skip-bad-words.patch rhvoice-bilingual.patch rhvoice-question-intonation.patch
-                rhvoice-compounds.patch)
+                rhvoice-compounds.patch rhvoice-fast-vocoder.patch rhvoice-fast-labels.patch)
 UPSTREAM_ORDER=$(sed -n 's/^PATCHES="\(.*\)"$/\1/p' "$FASIH/unit/build_engine.sh")
 if [ "$UPSTREAM_ORDER" != "${ENGINE_PATCHES[*]}" ]; then
   echo "unit/build_engine.sh applies \"$UPSTREAM_ORDER\", not \"${ENGINE_PATCHES[*]}\": update vendor.sh" >&2; exit 1
@@ -40,7 +42,8 @@ OWN_PATCHES=(fasih-apple-msd-bounds.patch fasih-apple-unit-pool.patch fasih-appl
 # and to the unit-selection engine once placed:
 #   mapped-units    the unit table, its indexes, pitch marks and packet offsets mapped from units.map
 #   join-net        the join network mapped from join.fasihnet, and never learned in the speaking process
-UNIT_PATCHES=(fasih-apple-mapped-units.patch fasih-apple-join-net.patch)
+#   kept-candidates each sound's candidates, kept for the search, hold no more memory than they take
+UNIT_PATCHES=(fasih-apple-mapped-units.patch fasih-apple-join-net.patch fasih-apple-kept-candidates.patch)
 for p in "${OWN_PATCHES[@]}" "${UNIT_PATCHES[@]}"; do cp "$HERE/rhvoice/patches/$p" "$WORK/$p"; done
 VERSION=1.19.2   # getVersionFromGit("RHVOICE" "1.19.2") in RHVoice's CMakeLists.txt at $BASE
 

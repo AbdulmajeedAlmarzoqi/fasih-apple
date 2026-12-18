@@ -1,3 +1,4 @@
+#include <atomic>
 #include <chrono>
 #include <thread>
 #include <cstdio>
@@ -96,9 +97,18 @@ namespace RHVoice
     return path::isfile(path::join(info.get_data_path(),"units.bin"));
   }
 
+  // 2.23: engines alive; when the last one goes (the engine is closed), the background learning threads are stopped
+  static std::atomic<int> g_engines{0};
+
   us_engine_impl::us_engine_impl(const voice_info& info_):
     hts_engine_impl("unit",info_)
   {
+    ++g_engines;
+  }
+
+  us_engine_impl::~us_engine_impl()
+  {
+    if(--g_engines==0) fasih_us::voice::stop_background_nets();
   }
 
   hts_engine_impl::pointer us_engine_impl::do_create() const
@@ -160,7 +170,9 @@ namespace RHVoice
 
   void us_engine_impl::do_synthesize()
   {
+    const double t_msg=fasih_us::prof_ms();
     start_net_if_wanted();       // 2.2: the switch can change while the voice is loaded
+    const double t_net=fasih_us::prof_ms();
     const auto& utt=input->lbegin()->get_segment().get_relation().get_utterance();
     const std::string& ut=utt.get_utt_type();
     char type=(ut.find('q')!=std::string::npos&&ut!="whq")?'q':(ut=="e"?'e':'s');
@@ -172,11 +184,17 @@ namespace RHVoice
     std::size_t nlab=0;
     for(auto it=input->lbegin();it!=input->lend();++it) ++nlab;
     std::size_t i=0;
+    double ms_name=0, ms_parse=0;
     for(auto it=input->lbegin();it!=input->lend();++it,++i)
       {
         first_target.push_back(T.size());
         fasih_us::target l,r;
-        if(db->parse_label(it->get_name(),type,l,r)){T.push_back(l);T.push_back(r);}
+        const double tn0=fasih_us::prof_ms();
+        const std::string& lname=it->get_name();
+        const double tn1=fasih_us::prof_ms();
+        const bool parsed=db->parse_label(lname,type,l,r);
+        ms_name+=tn1-tn0; ms_parse+=fasih_us::prof_ms()-tn1;
+        if(parsed){T.push_back(l);T.push_back(r);}
         else
           {
             l.phone=-1;
@@ -242,6 +260,7 @@ namespace RHVoice
     // phrase by phrase: a pause cuts the search anyway, so each phrase is spoken as soon as it is ready
     std::size_t c0=0;
     bool ok=true;
+    if(std::FILE* po=fasih_us::prof_out()) std::fprintf(po,"premium: %zu half-phones, ready to choose %.0f ms into the message (network check %.0f ms, labels %.0f ms: making them %.0f ms, reading them %.0f ms)\n",T.size(),fasih_us::prof_ms()-t_msg,t_net-t_msg,fasih_us::prof_ms()-t_net,ms_name,ms_parse);
     // 2.22: the sound starts once what is ready covers the time the next piece will take to choose. The engine times its
     // own pieces (choosing, joining and smoothing, per half-phone looked at), so on a fast computer the first piece is
     // played at once, and on a slower one the first pieces wait for each other instead of the voice saying a syllable
@@ -305,6 +324,7 @@ namespace RHVoice
             for(auto id: sel.units) if(id>=0) spoken=id;
             const bool more=ci+2<cuts.size();
             std::vector<float> out; std::vector<size_t> jn, nat;
+            double pitch_plan_ms=0;
             if(std::getenv("FASIH_JOINLOG")) fasih_us::natural_boundaries=&nat;
             // spectrum frames only with the vocoder; a voice that also has its recordings uses them otherwise (2.2)
             const bool use_mel=db->has_mel()&&(voc||!db->has_audio());
@@ -328,17 +348,25 @@ namespace RHVoice
                     for(std::size_t z=c1;z<T.size();++z) if(T[z].phone>=0){ last_phrase=false; break; }
                     const char end=more?0:(last_phrase?sentence_end:'c');
                     fasih_us::prosody pr;
+                    const auto tpp=std::chrono::steady_clock::now();
                     fasih_us::plan_pitch(*db,sel,ci>0?prev_spoken:-1,end,pitch_setting,pr);
+                    pitch_plan_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-tpp).count();
                     fasih_us::concatenate(*db,sel,out,1.0,&jn,sm,&pr);
                   }
                 else fasih_us::concatenate(*db,sel,out,1.0,&jn,sm);
               }
-            if(std::getenv("FASIH_PROFILE")){ auto tp2=std::chrono::steady_clock::now(); std::fprintf(stderr,"piece %zu units: select %.1f ms, join %.1f ms\n",a1-a0,std::chrono::duration<double,std::milli>(tp1-tp0).count(),std::chrono::duration<double,std::milli>(tp2-tp1).count()); }
+            auto tp2=std::chrono::steady_clock::now();
             // neural smoothing (can be switched off without restarting: a file named "off" in the vocoder folder)
             if(!use_mel&&voc&&!vocoder_off())
               {
                 std::vector<float> y;
                 try { voc->process(out,jn,spoken_audio,y,db->get_weights().vocoder>=2||(std::getenv("FASIH_VOCODER_JOINS")&&std::string(std::getenv("FASIH_VOCODER_JOINS"))=="1")); out.swap(y); } catch(...) {}
+              }
+            if(std::FILE* po=fasih_us::prof_out())
+              {
+                const auto tp3=std::chrono::steady_clock::now();
+                auto ms=[](auto a,auto b){ return std::chrono::duration<double,std::milli>(b-a).count(); };
+                std::fprintf(po,"piece %zu units, %.0f ms into the message: select %.1f ms, joining %.1f ms (of which intonation plan %.1f ms), neural smoothing %.1f ms%s\n",a1-a0,fasih_us::prof_ms()-t_msg,ms(tp0,tp1),ms(tp1,tp2),pitch_plan_ms,ms(tp2,tp3),psola_pitch?", PSOLA on":", PSOLA off");
               }
             spoken_audio.insert(spoken_audio.end(),out.begin(),out.end());
             if(spoken_audio.size()>8192) spoken_audio.erase(spoken_audio.begin(),spoken_audio.end()-8192);
@@ -418,7 +446,7 @@ namespace RHVoice
                 if(output->is_stopped()) ok=false;
                 else if(started)
                   {
-                    if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"start after %.0f ms of sound (next piece about %.0f ms)\n",ready_ms,next_ms);
+                    if(std::FILE* po=fasih_us::prof_out()) std::fprintf(po,"engine passes its first sound %.0f ms into the message, with %.0f ms of sound ready (next piece about %.0f ms)\n",fasih_us::prof_ms()-t_msg,ready_ms,next_ms);
                     ok=pass(waiting.data(),waiting.size(),last);
                     std::vector<float>().swap(waiting);
                   }

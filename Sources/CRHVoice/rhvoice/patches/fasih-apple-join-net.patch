@@ -1,8 +1,8 @@
 diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index a3dae6e..31815fe 100644
+index 9264e4f..c6ca26d 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
-@@ -1315,8 +1315,7 @@ namespace fasih_us
+@@ -1397,8 +1397,7 @@ namespace fasih_us
            if(i+1<n&&T[i+1].phone>=0){ S.nph=T[i+1].phone; S.nh=T[i+1].half; }
            for(size_t k=0;k<c;++k)
              {
@@ -12,7 +12,7 @@ index a3dae6e..31815fe 100644
              }
          }
      };
-@@ -2082,6 +2081,12 @@ namespace fasih_us
+@@ -2197,6 +2196,12 @@ namespace fasih_us
      uint64_t stamp(const voice& v){ return v.join_stamp(); }
    }
  
@@ -25,7 +25,7 @@ index a3dae6e..31815fe 100644
    namespace
    {
      // tanh as a ratio of two polynomials, within about a millionth of std::tanh and several times faster
-@@ -2125,7 +2130,11 @@ namespace fasih_us
+@@ -2240,7 +2245,11 @@ namespace fasih_us
      const int ni=NZ+NP+1;
      const int ph=(phone>=0&&phone<nphones)?phone:nphones;
      const float* c=&pbias[(size_t(ph)*2+(half?1:0))*NH];
@@ -38,7 +38,7 @@ index a3dae6e..31815fe 100644
      float h[NH];
      for(int i=0;i<NH;++i)
        {
-@@ -2145,6 +2154,37 @@ namespace fasih_us
+@@ -2260,6 +2269,37 @@ namespace fasih_us
  
    bool join_net::load(const voice& v,const std::string& file)
    {
@@ -76,7 +76,7 @@ index a3dae6e..31815fe 100644
      std::ifstream f=open_try(file,std::ios::binary);
      if(!f) return false;
      uint32_t hd[4]; uint64_t st=0; double sc=0, a0=0, a1=0;
-@@ -2304,6 +2344,7 @@ namespace fasih_us
+@@ -2419,6 +2459,7 @@ namespace fasih_us
            }
        }
      // 3. every unit's two codes
@@ -84,7 +84,7 @@ index a3dae6e..31815fe 100644
      ze.resize(n*NZ); zs.resize(n*NZ);
      { float x[NI], h[NH]; for(size_t i=0;i<n;++i){ input(i,1,x); jnet::fwd(enc[1],x,h,&ze[i*NZ]); input(i,0,x); jnet::fwd(enc[0],x,h,&zs[i*NZ]); } }
      prep();
-@@ -2374,6 +2415,17 @@ namespace fasih_us
+@@ -2489,6 +2530,17 @@ namespace fasih_us
      const bool on=file_exists(join_path(folder,"join.on"));
      net_on.store(on);
      if(on&&!net_started.exchange(true)) return true;
@@ -102,7 +102,7 @@ index a3dae6e..31815fe 100644
      return false;
    }
  
-@@ -2384,12 +2436,15 @@ namespace fasih_us
+@@ -2524,12 +2576,15 @@ namespace fasih_us
      const std::string file=join_path(folder,"join.fasihnet");
      try
        {
@@ -116,7 +116,7 @@ index a3dae6e..31815fe 100644
 +          if(::stat(file.c_str(),&st)==0) net_file_seen.store((long long)(st.st_size)*1000003LL+(long long)(st.st_mtime));
 +        }
  #endif
--        net.build(*this,file);
+-        net.build(*this,file,[](double){ return !g_net_stop.load(); });
 +        if(net.load(*this,file)) { if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"join net: loaded (%.1f%% vs %.1f%%)\n",100*net.acc_net,100*net.acc_raw); return; }
 +        // fasih-apple: never learned here (may_build is not used): the app learns it (port/FasihLearn.h)
 +        (void)may_build;
@@ -124,10 +124,10 @@ index a3dae6e..31815fe 100644
      catch(...) {}
    }
 diff --git a/src/core/us_engine_impl.cpp b/src/core/us_engine_impl.cpp
-index 373c315..b136966 100644
+index f8f6f3f..a36748f 100644
 --- a/src/core/us_engine_impl.cpp
 +++ b/src/core/us_engine_impl.cpp
-@@ -146,10 +146,9 @@ namespace RHVoice
+@@ -156,10 +156,9 @@ namespace RHVoice
      if(!db||!db->update_net_switch()) return;
      // 2.2: a network already learned (the Voice networks window learns it) is loaded here, so the sentence being
      // said already uses it; only a missing one is learned in the background
@@ -135,16 +135,16 @@ index 373c315..b136966 100644
 +    // learns it (port/FasihLearn.h) and writes join.fasihnet; until then units are chosen with the plain join cost
      db->train_join_net(false);
 -    if(db->join_ready()) return;
--    try { std::shared_ptr<const fasih_us::voice> d=db; std::thread([d]{ d->train_join_net(true); }).detach(); }
+-    try { fasih_us::voice::start_background_net(db); }
 -    catch(...) {}
    }
  
    bool us_engine_impl::vocoder_off() const
 diff --git a/src/include/core/us_core.hpp b/src/include/core/us_core.hpp
-index 3248089..56c0a42 100644
+index 0f2b552..92a4f6a 100644
 --- a/src/include/core/us_core.hpp
 +++ b/src/include/core/us_core.hpp
-@@ -73,7 +73,9 @@ namespace fasih_us
+@@ -79,7 +79,9 @@ namespace fasih_us
      struct mlp { int ni{0},nh{0},no{0}; std::vector<float> w1,b1,w2,b2; };
      // ready to use: the predictor's guess for what follows unit a when the next sound is (phone, half)
      void predict(uint32_t a,int phone,int half,float* z) const;
@@ -155,7 +155,7 @@ index 3248089..56c0a42 100644
      bool ready() const {return ok.load();}
      double scale{1.0};
      double acc_raw{0}, acc_net{0};      // held-out: real successor ranked first among 8, by plain mel distance / by the net
-@@ -85,7 +87,13 @@ namespace fasih_us
+@@ -91,7 +93,13 @@ namespace fasih_us
      std::vector<float> pbias;           // per (phone, half): the predictor's first layer for everything but the unit's code
      void prep();
      std::vector<float> phone_vec;       // phones x NP
@@ -170,13 +170,16 @@ index 3248089..56c0a42 100644
      int nphones{0};
      std::atomic<bool> ok{false};
    };
-@@ -235,14 +243,18 @@ namespace fasih_us
+@@ -241,17 +249,21 @@ namespace fasih_us
      bool join_ready() const {return net.ready();}
      // 2.2: may_build false only loads join.fasihnet (quick), so a network that was already learned is used from the
      // first sentence after it is switched on; true also learns it when it is missing (about a minute, once)
 +    // fasih-apple: only ever loads: the engine never learns a network (minutes of work, and about 200 MB, which the
 +    // speech extension does not have); the app learns it (port/FasihLearn.h, join_net::build) and writes join.fasihnet
      void train_join_net(bool may_build=true) const;
+     // 2.23: learning in the background on a thread of its own, which stop_background_nets() stops and waits for
+     static void start_background_net(std::shared_ptr<const voice> v);
+     static void stop_background_nets();
      // reads the switch (at most every 2 s); true when the network should now be loaded or built (once)
 +    // fasih-apple: and again, while the switch is on and nothing is loaded, when join.fasihnet appears or changes
      bool update_net_switch() const;      // loads join.fasihnet, or builds it (about a minute, once)

@@ -223,7 +223,8 @@ static int grow(void **p, int64_t *cap, int64_t need, size_t es) {
 // MARK: WSOLA (2.2): 30 ms Hann frames at 50% overlap, each taken within +-8 ms of its place where it best continues
 // the previous one
 
-static void ws_start(Wsola *ws, double tempo, int rate) {
+/// 0 when out of memory (2.23: every allocation is checked, as neural_host's are).
+static int ws_start(Wsola *ws, double tempo, int rate) {
     ws->tempo = tempo;
     ws->N = (int)(rate * 0.030) & ~1;
     ws->Hs = ws->N / 2;
@@ -232,11 +233,18 @@ static void ws_start(Wsola *ws, double tempo, int rate) {
     free(ws->ola);
     ws->win = malloc(sizeof(float) * ws->N);
     ws->ola = calloc(ws->N, sizeof(float));
+    if (!ws->win || !ws->ola) {
+        free(ws->win);
+        free(ws->ola);
+        ws->win = ws->ola = NULL;
+        return 0;
+    }
     for (int i = 0; i < ws->N; i++) ws->win[i] = 0.5f - 0.5f * cosf(2.0f * 3.14159265f * i / ws->N);
     ws->in_len = 0;
     ws->in_base = 0;
     ws->k = 0;
     ws->prev = -1;
+    return 1;
 }
 
 static int ws_push(Wsola *ws, const float *x, int64_t n) {
@@ -714,6 +722,11 @@ int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t n, const fn_params *
     if (stats) memset(stats, 0, sizeof *stats);
     if (stats) stats->first_audio_seconds = -1;
     if (n <= 0 || n > 100000) return fail(v, "request", "no ids, or too many");
+    // 2.23: a value that is not a number (NaN, infinity) is refused, as neural_host refuses it: a NaN gain was full-scale
+    // noise
+    if (!p || !isfinite(p->pace) || !isfinite(p->pitch_mul) || !isfinite(p->pitch_add) || !isfinite(p->denoise) ||
+        !isfinite(p->gain) || !isfinite(p->tempo) || p->pace <= 0 || p->tempo <= 0 || p->gain < 0)
+        return fail(v, "request", "a value that is not a number, or out of range");
     v->audio = audio;
     v->ctx = ctx;
     v->stop_req = 0;
@@ -732,7 +745,10 @@ int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t n, const fn_params *
     int64_t T = melt.dims[2];
     v->tempo_now = (p->tempo > 1.01f && p->tempo < 4.0f) ? p->tempo : 1.0;
     lim_start(&v->lim, (int)(v->hop * 86.13 + 0.5));
-    if (v->tempo_now != 1.0) ws_start(&v->ws, v->tempo_now, (int)(v->hop * 86.13 + 0.5));
+    if (v->tempo_now != 1.0 && !ws_start(&v->ws, v->tempo_now, (int)(v->hop * 86.13 + 0.5))) {
+        nn_release(&melt);
+        return fail(v, "tempo", "out of memory");
+    }
     int out_rate = p->out_rate > 0 && p->out_rate != v->sample_rate ? p->out_rate : 0;
     if (out_rate && (!v->rs || v->out_rate != out_rate)) {
         fn_resampler_free(v->rs);

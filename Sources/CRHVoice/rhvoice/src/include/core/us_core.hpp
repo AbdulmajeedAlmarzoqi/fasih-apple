@@ -11,9 +11,15 @@
 #include <mutex>
 #include <list>
 #include <atomic>
+#include <cstdio>
 
 namespace fasih_us
 {
+  // 2.23: where the engine's timings go: stderr with FASIH_PROFILE, or appended to the file FASIH_PROFILE_FILE names
+  // (set by the driver when Fasih-config holds a file named "profile"); nullptr when neither is set
+  std::FILE* prof_out();
+  double prof_ms();     // milliseconds on a steady clock, for timings that span calls
+
   constexpr int JD_MAX=14;
   constexpr int NC_MAX=24;
   float half_to_float(uint16_t h);
@@ -246,6 +252,9 @@ namespace fasih_us
     // fasih-apple: only ever loads: the engine never learns a network (minutes of work, and about 200 MB, which the
     // speech extension does not have); the app learns it (port/FasihLearn.h, join_net::build) and writes join.fasihnet
     void train_join_net(bool may_build=true) const;
+    // 2.23: learning in the background on a thread of its own, which stop_background_nets() stops and waits for
+    static void start_background_net(std::shared_ptr<const voice> v);
+    static void stop_background_nets();
     // reads the switch (at most every 2 s); true when the network should now be loaded or built (once)
     // fasih-apple: and again, while the switch is on and nothing is loaded, when join.fasihnet appears or changes
     bool update_net_switch() const;      // loads join.fasihnet, or builds it (about a minute, once)

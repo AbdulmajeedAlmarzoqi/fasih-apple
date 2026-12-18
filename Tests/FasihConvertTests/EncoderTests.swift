@@ -1,4 +1,5 @@
 import AVFoundation
+import CFasihAudio
 import COpus
 @testable import FasihConvert
 import Foundation
@@ -363,6 +364,22 @@ final class EncoderTests: XCTestCase {
             w.abandon()
             XCTAssertNoThrow(try FileManager.default.removeItem(at: url))
         }
+    }
+
+    /// Fasih 2.23 (19dcccb): the encoder's call refuses no encoder, no buffers or no room with OPUS_BAD_ARG instead of
+    /// crashing, and a frame of no samples too.
+    func testEncoderGuardsItsArguments() throws {
+        var err: Int32 = 0
+        let enc = try XCTUnwrap(fa_opus_open(Int32(Self.rate), 32000, &err))
+        defer { fa_opus_close(enc) }
+        let pcm = [Int16](repeating: 0, count: 480)
+        var out = [UInt8](repeating: 0, count: 1500)
+        XCTAssertEqual(fa_opus_encode(nil, pcm, 480, &out, 1500), OPUS_BAD_ARG)
+        XCTAssertEqual(fa_opus_encode(enc, nil, 480, &out, 1500), OPUS_BAD_ARG)
+        XCTAssertEqual(fa_opus_encode(enc, pcm, 480, nil, 1500), OPUS_BAD_ARG)
+        XCTAssertEqual(fa_opus_encode(enc, pcm, 480, &out, 0), OPUS_BAD_ARG)
+        XCTAssertEqual(fa_opus_encode(enc, pcm, 0, &out, 1500), OPUS_BAD_ARG)
+        XCTAssertGreaterThan(fa_opus_encode(enc, pcm, 480, &out, 1500), 0)   // 20 ms at 24 kHz
     }
 
     func testBitrateChoices() {

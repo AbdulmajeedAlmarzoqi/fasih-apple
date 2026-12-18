@@ -168,6 +168,32 @@ final class VoiceTests: XCTestCase {
         XCTAssertGreaterThan(blocks, 1)
     }
 
+    /// Fasih 2.23 (19dcccb): a request with a value that is not a number, or out of range, is refused before anything
+    /// runs (a NaN gain was full-scale noise), and the voice then speaks as before.
+    func testValuesThatAreNotNumbersAreRefused() throws {
+        let sp = try speaker("mixer80", "vocos22")
+        let ids = try sp.tokenIDs(Self.sentence)
+        let good = sp.parameters(speaker: 1)
+        var before: [Int16] = []
+        try sp.voice.speak(ids: ids, parameters: good) { before += $0 }
+        let bad: [(String, (inout NeuralParameters) -> Void)] = [
+            ("NaN gain", { $0.gain = .nan }), ("infinite pace", { $0.pace = .infinity }), ("NaN pitch", { $0.pitchMultiplier = .nan }),
+            ("NaN pitch offset", { $0.pitchOffset = .nan }), ("NaN denoise", { $0.denoise = .nan }), ("NaN tempo", { $0.tempo = .nan }),
+            ("negative gain", { $0.gain = -1 }), ("no pace", { $0.pace = 0 }), ("no tempo", { $0.tempo = 0 }),
+        ]
+        for (what, change) in bad {
+            var p = good
+            change(&p)
+            var heard = 0
+            XCTAssertThrowsError(try sp.voice.speak(ids: ids, parameters: p) { heard += $0.count }, what)
+            XCTAssertEqual(heard, 0, what)
+        }
+        var after: [Int16] = []
+        try sp.voice.speak(ids: ids, parameters: good) { after += $0 }
+        XCTAssertFalse(after.isEmpty)
+        XCTAssertEqual(after, before)
+    }
+
     func testPreparedWeightsAreMappedNotCopied() throws {
         let sp = try speaker("mixer128", "vocos22")
         let w = sp.voice.weights

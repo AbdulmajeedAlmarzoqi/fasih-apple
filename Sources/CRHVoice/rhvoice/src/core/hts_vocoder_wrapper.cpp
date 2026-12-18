@@ -186,7 +186,30 @@ namespace RHVoice
 
   namespace
   {
-    void fft(std::vector<std::complex<double>>& a, bool inverse)
+    // Fasih: the twiddle factors of every stage, made once per window with the very same recurrence (w*=wl from 1
+    // at the start of each block, so the same numbers to the last bit) instead of again for every block of every
+    // coefficient, and multiplied without the library's NaN checks (the same result for finite numbers)
+    struct twiddles
+    {
+      std::vector<std::complex<double>> w;    // stage len starts at offset len/2-1
+      explicit twiddles(std::size_t n, bool inverse)
+      {
+        w.reserve(n);
+        for(std::size_t len=2; len<=n; len<<=1)
+          {
+            const double ang=2*M_PI/static_cast<double>(len)*(inverse?1:-1);
+            const std::complex<double> wl(std::cos(ang), std::sin(ang));
+            std::complex<double> x(1);
+            for(std::size_t j=0; j<len/2; ++j)
+              {
+                w.push_back(x);
+                x*=wl;
+              }
+          }
+      }
+    };
+
+    void fft(std::vector<std::complex<double>>& a, const twiddles& tw, bool inverse)
     {
       const std::size_t n=a.size();
       for(std::size_t i=1, j=0; i<n; ++i)
@@ -198,21 +221,22 @@ namespace RHVoice
           if(i<j)
             std::swap(a[i], a[j]);
         }
+      double* p=reinterpret_cast<double*>(a.data());
       for(std::size_t len=2; len<=n; len<<=1)
         {
-          const double ang=2*M_PI/static_cast<double>(len)*(inverse?1:-1);
-          const std::complex<double> wl(std::cos(ang), std::sin(ang));
+          const std::complex<double>* w=tw.w.data()+(len/2-1);
+          const std::size_t h=len/2;
           for(std::size_t i=0; i<n; i+=len)
-            {
-              std::complex<double> w(1);
-              for(std::size_t j=0; j<len/2; ++j)
-                {
-                  const auto u=a[i+j], v=a[i+j+len/2]*w;
-                  a[i+j]=u+v;
-                  a[i+j+len/2]=u-v;
-                  w*=wl;
-                }
-            }
+            for(std::size_t j=0; j<h; ++j)
+              {
+                double* u=p+2*(i+j);
+                double* v=p+2*(i+j+h);
+                const double wr=w[j].real(), wi=w[j].imag();
+                const double vr=v[0]*wr-v[1]*wi, vi=v[0]*wi+v[1]*wr;
+                const double ur=u[0], ui=u[1];
+                u[0]=ur+vr; u[1]=ui+vi;
+                v[0]=ur-vr; v[1]=ui-vi;
+              }
         }
       if(inverse)
         for(auto& x: a)
@@ -244,6 +268,7 @@ namespace RHVoice
     while(n<T+2*pad)
       n<<=1;
     std::vector<std::complex<double>> a(n);
+    const twiddles tw_f(n, false), tw_i(n, true);
     const auto& g0=ms_gain[0];
     for(std::size_t d=0; d<D; ++d)
       {
@@ -259,7 +284,7 @@ namespace RHVoice
             if(t>=static_cast<long>(T)) t=2*(static_cast<long>(T)-1)-t;
             a[i]=ms_spec[t][d]-mean;
           }
-        fft(a, false);
+        fft(a, tw_f, false);
         const auto& g=ms_gain[d];
         for(std::size_t b=1; b<=n/2; ++b)
           {
@@ -278,7 +303,7 @@ namespace RHVoice
             if(b!=n-b)
               a[n-b]*=gain;
           }
-        fft(a, true);
+        fft(a, tw_i, true);
         for(std::size_t t=0; t<T; ++t)
           ms_spec[t][d]=a[t+pad].real()+mean;
       }
@@ -353,6 +378,24 @@ namespace RHVoice
         for(int m=0; m<nspec; ++m)
           world_cos[k*nspec+m]=std::cos(m*ww);
       }
+    // the same table bin-major, so a frame's envelope is summed over many bins at once (SIMD); each bin still adds
+    // its terms in the same order, so the result is the same to the last bit
+    world_cos_t.assign(nb*nspec, 0.0);
+    for(int k=0; k<nb; ++k)
+      for(int m=0; m<nspec; ++m)
+        world_cos_t[m*nb+k]=world_cos[k*nspec+m];
+    world_la.assign(nb, 0.0);
+    world_d.assign(nb, 0.0);
+    // the turn-down of lows in unvoiced frames, once instead of in every frame
+    world_soft.assign(nb, 1.0);
+    for(int k=0; k<nb; ++k)
+      {
+        const double hz=k*static_cast<double>(fs)/world_fft;
+        if(hz>=1200.0) break;
+        const double x=hz/1200.0;
+        const double db=-18.0*(1.0-x)*(1.0-x);
+        world_soft[k]=std::pow(10.0, db/10.0);
+      }
     // band centres (Hz) of the 7-band set used by our voices; generic split otherwise
     std::vector<double> cent;
     if(nbap==7)
@@ -403,21 +446,32 @@ namespace RHVoice
     std::vector<double> c(f.spec.begin(), f.spec.end());
     const double beta=engine->condition.beta;
     wf->sp.assign(nb, 0.0);
-    std::vector<double> la(nb, 0.0);
+    double* la=world_la.data();
+    double* dd=world_d.data();
+    const double* ct=world_cos_t.data();
     double e0=0, e1=0;
-    for(int k=0; k<nb; ++k)
+    // Fasih: summed over bins in the inner loop (vectorized), each bin's terms in the original order
+    std::fill(la, la+nb, 0.0);
+    for(int m=0; m<nspec; ++m)
       {
-        double a=0;
-        for(int m=0; m<nspec; ++m) a+=c[m]*world_cos[k*nspec+m];
-        la[k]=a; e0+=std::exp(2*a);
+        const double cm=c[m];
+        const double* row=ct+static_cast<std::size_t>(m)*nb;
+        for(int k=0; k<nb; ++k) la[k]+=cm*row[k];
       }
+    for(int k=0; k<nb; ++k)
+      e0+=std::exp(2*la[k]);
     if(beta!=0)
       {
+        std::fill(dd, dd+nb, 0.0);
+        for(int m=2; m<nspec; ++m)
+          {
+            const double bc=beta*c[m];
+            const double* row=ct+static_cast<std::size_t>(m)*nb;
+            for(int k=0; k<nb; ++k) dd[k]+=bc*row[k];
+          }
         for(int k=0; k<nb; ++k)
           {
-            double d=0;
-            for(int m=2; m<nspec; ++m) d+=beta*c[m]*world_cos[k*nspec+m];
-            la[k]+=d; e1+=std::exp(2*la[k]);
+            la[k]+=dd[k]; e1+=std::exp(2*la[k]);
           }
         const double g=0.5*std::log(e0/e1);
         for(int k=0; k<nb; ++k) la[k]+=g;
@@ -429,27 +483,25 @@ namespace RHVoice
         // Voiceless sounds have little energy below about 1 kHz. Where the model gives an
         // unvoiced frame a vowel-like envelope (edges of ق ط ش next to a vowel), that low
         // energy is heard as a breathy cough, so it is turned down smoothly: -18 dB at 0 Hz,
-        // -6 dB at 500 Hz, nothing above 1200 Hz.
-        for(int k=0; k<nb; ++k)
-          {
-            const double hz=k*static_cast<double>(HTS_Engine_get_sampling_frequency(engine))/world_fft;
-            if(hz>=1200.0) break;
-            const double x=hz/1200.0;
-            const double db=-18.0*(1.0-x)*(1.0-x);
-            wf->sp[k]*=std::pow(10.0, db/10.0);
-          }
+        // -6 dB at 500 Hz, nothing above 1200 Hz (world_soft, made once in world_init).
+        for(int k=0; k<nb && world_soft[k]!=1.0; ++k)
+          wf->sp[k]*=world_soft[k];
       }
     // aperiodicity (amplitude): bap arrives as linear power weights
     wf->ap.assign(nb, 1.0);
     if(f.voiced)
       {
         const int nbap=f.bap.size();
+        double bdb[64];
+        const int nb_db=nbap<64?nbap:64;
+        for(int i=0; i<nb_db; ++i)
+          bdb[i]=10.0*std::log10(std::max(f.bap[i], 1e-10));    // each band once, not once per bin
         for(int k=0; k<nb; ++k)
           {
             const int i=static_cast<int>(world_bapw[2*k]);
             const double t=world_bapw[2*k+1];
-            const double lo=10.0*std::log10(std::max(f.bap[i], 1e-10));
-            const double hi=(i+1<nbap)?10.0*std::log10(std::max(f.bap[i+1], 1e-10)):lo;
+            const double lo=i<nb_db?bdb[i]:10.0*std::log10(std::max(f.bap[i], 1e-10));
+            const double hi=(i+1<nbap)?((i+1)<nb_db?bdb[i+1]:10.0*std::log10(std::max(f.bap[i+1], 1e-10))):lo;
             const double db=(1-t)*lo+t*hi;
             double a=std::pow(10.0, db/20.0);
             if(a<0.001) a=0.001;

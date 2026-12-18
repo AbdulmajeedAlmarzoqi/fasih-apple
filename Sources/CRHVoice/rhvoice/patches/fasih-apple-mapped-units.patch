@@ -1,8 +1,8 @@
 diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index 790e0c2..a3dae6e 100644
+index e778c48..9264e4f 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
-@@ -110,7 +110,7 @@ namespace fasih_us
+@@ -133,7 +133,7 @@ namespace fasih_us
    }
    float half_to_float(uint16_t h){ return halves().t[h]; }
  
@@ -11,7 +11,7 @@ index 790e0c2..a3dae6e 100644
    {
      return a>=0&&b==a+1&&size_t(b)<U.size()&&U[a].utt==U[b].utt&&U[a].end==U[b].start;
    }
-@@ -155,7 +155,21 @@ namespace fasih_us
+@@ -178,7 +178,21 @@ namespace fasih_us
      p=nullptr; size=0; fh=mh=nullptr;
    }
  
@@ -34,7 +34,7 @@ index 790e0c2..a3dae6e 100644
    {
      folder=dir;
      for(int i=0;i<NC_MAX;++i) w.ctx[i]=0;
-@@ -165,7 +179,10 @@ namespace fasih_us
+@@ -188,7 +202,10 @@ namespace fasih_us
        while(std::getline(f,l)){ if(!l.empty()&&l.back()=='\r') l.pop_back(); if(l.empty()) continue; phone_ids[l]=phones.size(); phones.push_back(l);}
      }
      load_context(join_path(dir,"context.txt"));
@@ -46,7 +46,7 @@ index 790e0c2..a3dae6e 100644
      bool mel=file_exists(join_path(dir,"mel.bin"));
  #ifdef FASIH_US_OPUS
      opus=file_exists(join_path(dir,"audio.opa"));
-@@ -179,12 +196,14 @@ namespace fasih_us
+@@ -202,12 +219,14 @@ namespace fasih_us
      for(auto& x: utts) n_samples=std::max<uint64_t>(n_samples,x.first+x.second);
      if(pcm&&n_samples>map_size/2) throw std::runtime_error("fasih_us: audio.pcm is shorter than units.bin says");
      if(file_exists(join_path(dir,"weights.txt"))) load_weights(join_path(dir,"weights.txt"));
@@ -62,7 +62,7 @@ index 790e0c2..a3dae6e 100644
      {
        std::ifstream af(join_path(dir,"avoid.txt")); std::string l;
        while(std::getline(af,l))
-@@ -195,9 +214,10 @@ namespace fasih_us
+@@ -218,9 +237,10 @@ namespace fasih_us
            if(!std::isfinite(a0)||!std::isfinite(a1)||a0<0||a1<=a0||a0*sr>double(utts[ut].second)) continue;
            a1=std::min(a1,double(utts[ut].second)/sr);
            const uint64_t b=utts[ut].first+uint64_t(a0*sr), e=utts[ut].first+uint64_t(a1*sr);
@@ -74,7 +74,7 @@ index 790e0c2..a3dae6e 100644
      build_index();
      {
        // 2.2: the speaker's average log F0, the centre the join network's pitch inputs work around
-@@ -205,6 +225,7 @@ namespace fasih_us
+@@ -228,6 +248,7 @@ namespace fasih_us
        for(const auto& x: u){ if(x.lf0l>0){sum+=x.lf0l;++cnt;} if(x.lf0r>0){sum+=x.lf0r;++cnt;} }
        mean_lf0=cnt?float(sum/cnt):std::log(120.0f);
      }
@@ -82,7 +82,7 @@ index 790e0c2..a3dae6e 100644
    }
  
    voice::~voice()
-@@ -362,7 +383,7 @@ namespace fasih_us
+@@ -385,7 +406,7 @@ namespace fasih_us
        else r=s|((e+112)<<23)|(m<<13);
        float x; std::memcpy(&x,&r,4); return x;
      };
@@ -91,7 +91,7 @@ index 790e0c2..a3dae6e 100644
      std::vector<uint16_t> hb(jd+1);
      if(uver==3)
        {
-@@ -373,7 +394,7 @@ namespace fasih_us
+@@ -396,7 +417,7 @@ namespace fasih_us
          std::vector<std::array<uint16_t,JD_MAX+1>> left(nu);
          for(uint32_t i=0;i<nu;++i)
            {
@@ -100,16 +100,16 @@ index 790e0c2..a3dae6e 100644
              uint16_t p; uint8_t h,pad; uint32_t ut,a,b;
              std::memcpy(&p,&rec[0],2); h=rec[2]; pad=rec[3]; std::memcpy(&ut,&rec[4],4); std::memcpy(&a,&rec[8],4); std::memcpy(&b,&rec[12],4);
              if(ut>=nutt||a>b||b>utts[ut].second||h>1) throw std::runtime_error("fasih_us: units.bin: a unit outside its recording");
-@@ -385,7 +406,7 @@ namespace fasih_us
+@@ -408,7 +429,7 @@ namespace fasih_us
            }
          for(uint32_t i=0;i<nu;++i)
            {
 -            unit& x=u[i];
 +            unit& x=u_mem[i];
              bool shared=(mask[i>>3]>>(i&7))&1;
-             if(shared) for(uint32_t k=0;k<=jd;++k) hb[k]=left[i+1][k];
-             else f.read((char*)hb.data(),2*(jd+1));
-@@ -393,7 +414,7 @@ namespace fasih_us
+             // 2.23: the last unit has no next unit to share its edge with: a damaged file is refused, not read past its end
+             if(shared&&i+1>=nu) throw std::runtime_error("fasih_us: units.bin: the last unit shares an edge");
+@@ -418,7 +439,7 @@ namespace fasih_us
            }
        }
      else
@@ -118,7 +118,7 @@ index 790e0c2..a3dae6e 100644
        {
          uint16_t p; uint8_t h,pad; uint32_t ut,a,b;
          f.read((char*)&p,2); f.read((char*)&h,1); f.read((char*)&pad,1); f.read((char*)&ut,4); f.read((char*)&a,4); f.read((char*)&b,4);
-@@ -406,6 +427,7 @@ namespace fasih_us
+@@ -431,6 +452,7 @@ namespace fasih_us
          f.read((char*)hb.data(),2*(jd+1)); for(uint32_t i=0;i<jd;++i) x.jr[i]=hb[i]; x.lf0r=h2f(hb[jd]);
        }
      if(!f) throw std::runtime_error("fasih_us: truncated units.bin");
@@ -126,8 +126,8 @@ index 790e0c2..a3dae6e 100644
    }
  
    void voice::load_audio(const std::string& path)
-@@ -432,15 +454,25 @@ namespace fasih_us
-     for(auto& x: utts) n_samples=std::max<uint64_t>(n_samples,x.first+x.second);
+@@ -472,15 +494,25 @@ namespace fasih_us
+       }
      if(opa_version==2)
        {
 -        // packet offsets from the 16-bit sizes, once
@@ -159,7 +159,7 @@ index 790e0c2..a3dae6e 100644
            }
        }
    }
-@@ -562,22 +594,23 @@ namespace fasih_us
+@@ -604,22 +636,23 @@ namespace fasih_us
      if(std::memcmp(magic,"FSPM0002",8)!=0) throw std::runtime_error("bad marks");
      uint32_t n; f.read((char*)&n,4);
      if(n!=utts.size()) throw std::runtime_error("marks do not match");
@@ -188,7 +188,7 @@ index 790e0c2..a3dae6e 100644
    }
  
    void voice::load_models(const std::string& path)
-@@ -683,6 +716,8 @@ namespace fasih_us
+@@ -725,6 +758,8 @@ namespace fasih_us
        for(size_t i=0;i<u.size();i+=7) if(u[i].lf0l>0&&u[i].lf0r>0) f.push_back(0.5f*(u[i].lf0l+u[i].lf0r));
        if(!f.empty()){ std::nth_element(f.begin(),f.begin()+f.size()/10,f.end()); creak_lf0=f[f.size()/10]; }
      }
@@ -197,7 +197,7 @@ index 790e0c2..a3dae6e 100644
      for(uint32_t i=0;i<u.size();++i)
        {
          const unit& x=u[i];
-@@ -696,12 +731,12 @@ namespace fasih_us
+@@ -738,12 +773,12 @@ namespace fasih_us
              // ctx holds the vocabulary id; map back to the phone id
              for(auto& kv: ctxdefs[kfeat].vals) if(kv.second==x.ctx[kfeat]){ auto it=phone_ids.find(kv.first); nb=(it==phone_ids.end())?-1:it->second; break;}
            }
@@ -213,7 +213,7 @@ index 790e0c2..a3dae6e 100644
        {
          auto& v=kv.second;
          if(v.size()>400)
-@@ -711,43 +746,104 @@ namespace fasih_us
+@@ -753,46 +788,106 @@ namespace fasih_us
              v.swap(s);
            }
        }
@@ -285,9 +285,14 @@ index 790e0c2..a3dae6e 100644
          const unit& pv=u[i-1];
 -        ok=ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU)));
 -        if(!ok) continue;
+-        bool usable=true;
+-        for(int k=0;k<6;++k) usable=usable&&u[i+k].quality!=255;    // 2.23: a pruned piece cannot be played
+-        if(!usable) continue;
 -        for(int k=0;k<6;++k) name_mark[i+k]=1;
 -        name_any=true;
-+        return ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU)));
++        if(!(ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU))))) return false;
++        for(int k=0;k<6;++k) if(u[i+k].quality==255) return false;    // 2.23: a pruned piece cannot be played
++        return true;
 +      };
 +    int kp=-1,kn=-1,knn=-1;
 +    for(int k=0;k<nc&&k<int(ctxdefs.size());++k)
@@ -318,11 +323,11 @@ index 790e0c2..a3dae6e 100644
 +    std::sort(name_ids.begin(),name_ids.end());
 +    name_ids.erase(std::unique(name_ids.begin(),name_ids.end()),name_ids.end());
 +    name_any=!first.empty();
-+    if(std::getenv("FASIH_PROFILE"))
++    if(std::FILE* po=prof_out())
 +      {
 +        uint64_t h=1469598103934665603ULL;
 +        for(uint32_t id: name_ids) h=(h^id)*1099511628211ULL;
-+        std::fprintf(stderr,"name units: %zu recordings of the name, %zu units, by %s (%016llx)\n",first.size(),name_ids.size(),
++        std::fprintf(po,"name units: %zu recordings of the name, %zu units, by %s (%016llx)\n",first.size(),name_ids.size(),
 +                     indexed?"the index":"every unit",(unsigned long long)h);
        }
    }
@@ -335,13 +340,18 @@ index 790e0c2..a3dae6e 100644
    }
  
    bool voice::has_name_units() const
-@@ -779,13 +875,169 @@ namespace fasih_us
+@@ -824,13 +919,169 @@ namespace fasih_us
      return arg;
    }
  
 -  const std::vector<uint32_t>& voice::candidates(int phone,int half,int neighbour) const
 +  view<uint32_t> voice::candidates(int phone,int half,int neighbour) const
-+  {
+   {
+-    auto it=index.find(key3(phone,half,neighbour));
+-    if(it!=index.end()&&it->second.size()>=8) return it->second;
+-    auto jt=index_wide.find(key3(phone,half,-2));
+-    if(it!=index.end()&&!it->second.empty()&&(jt==index_wide.end())) return it->second;
+-    return jt==index_wide.end()?empty:jt->second;
 +    auto exact=index.find(key3(phone,half,neighbour));
 +    if(exact.size()>=8) return exact;
 +    auto wide=index_wide.find(key3(phone,half,-2));
@@ -387,12 +397,7 @@ index 790e0c2..a3dae6e 100644
 +  }
 +
 +  bool voice::map_current(const std::string& dir)
-   {
--    auto it=index.find(key3(phone,half,neighbour));
--    if(it!=index.end()&&it->second.size()>=8) return it->second;
--    auto jt=index_wide.find(key3(phone,half,-2));
--    if(it!=index.end()&&!it->second.empty()&&(jt==index_wide.end())) return it->second;
--    return jt==index_wide.end()?empty:jt->second;
++  {
 +    std::ifstream f(join_path(dir,"units.map"),std::ios::binary);
 +    map_header h;
 +    if(!f.read((char*)&h,sizeof(h))||std::memcmp(h.magic,"FSUM0001",8)!=0||h.revision!=MAP_REVISION||h.unit_size!=sizeof(unit))
@@ -511,7 +516,7 @@ index 790e0c2..a3dae6e 100644
    }
  
    const int16_t* voice::samples(uint64_t pos) const {return pcm+pos;}
-@@ -1826,14 +2078,8 @@ namespace fasih_us
+@@ -1942,14 +2193,8 @@ namespace fasih_us
      const uint32_t MAGIC=0x314E4A46;   // "FJN1"
      const uint32_t VERSION=1;
  
@@ -529,10 +534,10 @@ index 790e0c2..a3dae6e 100644
  
    namespace
 diff --git a/src/include/core/us_core.hpp b/src/include/core/us_core.hpp
-index ce8f5a8..3248089 100644
+index d87133a..0f2b552 100644
 --- a/src/include/core/us_core.hpp
 +++ b/src/include/core/us_core.hpp
-@@ -18,6 +18,21 @@ namespace fasih_us
+@@ -24,6 +24,21 @@ namespace fasih_us
    constexpr int NC_MAX=24;
    float half_to_float(uint16_t h);
  
@@ -554,7 +559,7 @@ index ce8f5a8..3248089 100644
    // 2.2: a read-only memory mapping that owns its handles: released when the voice goes away, and also when its
    // constructor fails half way (a member is destroyed then, while the voice's own destructor is not called)
    struct mapped_file
-@@ -37,7 +52,7 @@ namespace fasih_us
+@@ -43,7 +58,7 @@ namespace fasih_us
    // 2.2: one test for "b plays straight on from a" (same recording, b starts where a ends), used by the search, the
    // streaming join and both renderers
    struct unit;
@@ -563,7 +568,7 @@ index ce8f5a8..3248089 100644
  
    // 2.2: how a streamed piece meets its neighbours: open_start, it carries straight on from the previous piece (no
    // onset fade, no pause); open_end, the next piece carries straight on from it (no release, no fade)
-@@ -125,16 +140,27 @@ namespace fasih_us
+@@ -131,16 +146,27 @@ namespace fasih_us
    class voice
    {
    public:
@@ -595,7 +600,7 @@ index ce8f5a8..3248089 100644
      int16_t sample(uint64_t pos) const;
      // samples [a,b) (global positions inside recording utt) as floats in [-1,1)
      void read(uint32_t utt,uint64_t a,uint64_t b,float* out) const;
-@@ -171,6 +197,7 @@ namespace fasih_us
+@@ -177,6 +203,7 @@ namespace fasih_us
      ~voice();
    private:
      void load_units(const std::string& path);
@@ -603,7 +608,7 @@ index ce8f5a8..3248089 100644
      void load_audio(const std::string& path);
      void load_layout(const std::string& path);
      void load_context(const std::string& path);
-@@ -217,18 +244,21 @@ namespace fasih_us
+@@ -226,18 +253,21 @@ namespace fasih_us
      mutable std::atomic<bool> net_on{false}, net_started{false};
      mutable std::atomic<long long> net_checked{-100000};
      mutable std::mutex net_mutex;
@@ -629,7 +634,7 @@ index ce8f5a8..3248089 100644
      void mark_name_units() const;
      struct field {std::string name,left,right;};
      std::vector<field> layout;
-@@ -236,10 +266,22 @@ namespace fasih_us
+@@ -245,10 +275,22 @@ namespace fasih_us
      std::vector<ctxdef> ctxdefs;
      int f_name{-1}, f_prev{-1}, f_next{-1};
      int k_prev{-1}, k_next{-1}, pau_prev{-1}, pau_next{-1};
@@ -656,7 +661,7 @@ index ce8f5a8..3248089 100644
      weights w;
      // audio: memory-mapped or read into memory
      mapped_file audio_file;
-@@ -251,7 +293,7 @@ namespace fasih_us
+@@ -260,7 +302,7 @@ namespace fasih_us
      uint32_t opa_frame{480}, opa_la{0};
      struct opa_utt{uint64_t off; uint32_t frames, samples; uint64_t first_off;};
      int opa_version{1};

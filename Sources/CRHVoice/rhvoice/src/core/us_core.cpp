@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <random>
 #include <thread>
+#include <exception>
 #include "miniz/miniz.h"
 #ifdef FASIH_US_OPUS
 #include <opus.h>
@@ -32,6 +33,28 @@
 
 namespace fasih_us
 {
+  std::FILE* prof_out()
+  {
+    static std::FILE* f=[]()->std::FILE*{
+      if(std::getenv("FASIH_PROFILE")) return stderr;
+      char path[1024]={0};
+#ifdef _WIN32
+      // the process's own environment (NVDA sets it from Python), not this library's C runtime copy
+      DWORD n=GetEnvironmentVariableA("FASIH_PROFILE_FILE",path,sizeof path);
+      if(n==0||n>=sizeof path) return nullptr;
+#else
+      const char* e=std::getenv("FASIH_PROFILE_FILE");
+      if(!e||std::strlen(e)>=sizeof path) return nullptr;
+      std::strcpy(path,e);
+#endif
+      std::FILE* o=std::fopen(path,"a");
+      if(o) std::setvbuf(o,nullptr,_IOLBF,4096);
+      return o;
+    }();
+    return f;
+  }
+  double prof_ms(){ return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
   namespace
   {
     std::string join_path(const std::string& a,const std::string& b)
@@ -408,6 +431,8 @@ namespace fasih_us
           {
             unit& x=u_mem[i];
             bool shared=(mask[i>>3]>>(i&7))&1;
+            // 2.23: the last unit has no next unit to share its edge with: a damaged file is refused, not read past its end
+            if(shared&&i+1>=nu) throw std::runtime_error("fasih_us: units.bin: the last unit shares an edge");
             if(shared) for(uint32_t k=0;k<=jd;++k) hb[k]=left[i+1][k];
             else f.read((char*)hb.data(),2*(jd+1));
             for(uint32_t k=0;k<jd;++k) x.jr[k]=hb[k]; x.lf0r=h2f(hb[jd]);
@@ -452,6 +477,21 @@ namespace fasih_us
         if(opa_utts[i].off>map_size||table>map_size-opa_utts[i].off) throw std::runtime_error("fasih_us: audio.opa is truncated");
       }
     for(auto& x: utts) n_samples=std::max<uint64_t>(n_samples,x.first+x.second);
+    if(opa_version==1)
+      {
+        // 2.23: version 1 keeps 32-bit packet offsets: each recording's must rise and stay inside the file, as version 2's
+        for(auto& x: opa_utts)
+          {
+            const unsigned char* tab=opa+x.off; const uint64_t data=x.off+4*(uint64_t(x.frames)+1);
+            uint32_t prev=0;
+            for(uint32_t i=0;i<=x.frames;++i)
+              {
+                uint32_t o; std::memcpy(&o,tab+4*size_t(i),4);
+                if(o<prev||data+o>map_size) throw std::runtime_error("fasih_us: audio.opa is truncated");
+                prev=o;
+              }
+          }
+      }
     if(opa_version==2)
       {
         // packet offsets from the 16-bit sizes, once (units.map holds them: then only where each recording starts;
@@ -580,6 +620,8 @@ namespace fasih_us
   void voice::read_mel(uint32_t utt,int64_t f0,int64_t f1,float* out) const
   {
     auto m=decode_mel(utt); const int64_t T=mel_recs[utt].T;
+    if(T<=0||!m||m->size()<size_t(T)*100)
+      { if(f1>f0) std::fill(out,out+size_t(f1-f0)*100,0.0f); return; }    // 2.23: a recording with no frames is silence
     for(int64_t f=f0;f<f1;++f)
       {
         int64_t g=std::min<int64_t>(std::max<int64_t>(f,0),T-1);
@@ -800,7 +842,9 @@ namespace fasih_us
         bool ok=true;
         for(int k=0;k<8&&ok;++k) ok=u[i+k].phone==uint32_t(pat[k])&&u[i+k].half==(k&1)&&u[i+k].utt==u[i].utt&&(k==0||contiguous(u,int64_t(i+k-1),int64_t(i+k)));
         const unit& pv=u[i-1];
-        return ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU)));
+        if(!(ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU))))) return false;
+        for(int k=0;k<6;++k) if(u[i+k].quality==255) return false;    // 2.23: a pruned piece cannot be played
+        return true;
       };
     int kp=-1,kn=-1,knn=-1;
     for(int k=0;k<nc&&k<int(ctxdefs.size());++k)
@@ -831,11 +875,11 @@ namespace fasih_us
     std::sort(name_ids.begin(),name_ids.end());
     name_ids.erase(std::unique(name_ids.begin(),name_ids.end()),name_ids.end());
     name_any=!first.empty();
-    if(std::getenv("FASIH_PROFILE"))
+    if(std::FILE* po=prof_out())
       {
         uint64_t h=1469598103934665603ULL;
         for(uint32_t id: name_ids) h=(h^id)*1099511628211ULL;
-        std::fprintf(stderr,"name units: %zu recordings of the name, %zu units, by %s (%016llx)\n",first.size(),name_ids.size(),
+        std::fprintf(po,"name units: %zu recordings of the name, %zu units, by %s (%016llx)\n",first.size(),name_ids.size(),
                      indexed?"the index":"every unit",(unsigned long long)h);
       }
   }
@@ -1178,7 +1222,7 @@ namespace fasih_us
     std::vector<std::vector<double>> cost(n);
     std::vector<std::vector<int>> back(n);
     const double INF=std::numeric_limits<double>::infinity();
-    static const bool PROF=std::getenv("FASIH_PROFILE")!=nullptr;
+    static std::FILE* const PROF=prof_out();
     double ms_tab=0,ms_scan=0,ms_tc=0,ms_vit=0; auto now=[]{ return std::chrono::steady_clock::now(); };
     auto el=[](auto a,auto b){ return std::chrono::duration<double,std::milli>(b-a).count(); };
     // 2.23: the name of God in the text (l l aa h after a or u): its lam and long a come only from the voice's own
@@ -1195,13 +1239,14 @@ namespace fasih_us
             if(ok) for(int k=0;k<6;++k) tname[i+k]=1;
           }
       }
-    for(size_t i=0;i<n;++i)
-      {
+    // 2.23: stage 1 of every half-phone (the context scan of its whole pool, the acoustic cost of the best few hundred,
+    // the best few kept) depends on that half-phone alone, so on a long piece the half-phones are shared out among the
+    // processor's cores: the same candidates, in the same order, chosen sooner
+    using scored_t=std::vector<std::pair<double,uint32_t>>;
+    auto stage1=[&](size_t i,scored_t& scored,double& ms_tab,double& ms_scan,double& ms_tc){
         const target& t=T[i];
-        if(t.phone<0) continue;
         auto q0=now();
         const auto& pool=v.candidates(t.phone,t.half,t.neighbour);
-        std::vector<std::pair<double,uint32_t>> scored;
         scored.reserve(pool.size()+64);
         // stage 1: context only, over the whole pool; stage 2: full acoustic cost for the best few hundred
         // the context cost depends only on the target: one table per half-phone, then lookups per candidate
@@ -1216,18 +1261,21 @@ namespace fasih_us
         const double base=target_cost_base(v,t);
         // (an exact branch-and-bound version of this scan was tried: same result, but slower than this
         //  plain table-lookup loop, so the plain loop stays)
-          {
+          // 2.23: the name's own pieces first; when none of them can be used (excluded, pruned), every lam and long a
+          // again, rather than nothing, which made the voice read another phone in its place
+          for(int pass=tname[i]?0:1;pass<2&&scored.empty();++pass)
+            {
             for(size_t pi=0;pi<pool.size();++pi)
               {
                 uint32_t id=pool[pi];
                 if(exclude_utt>=0&&int64_t(U[id].utt)==exclude_utt) continue;
                 if(U[id].quality==255) continue;   // pruned from this voice (its audio is gone)
-                if(tname[i]&&!v.name_unit(id)) continue;
+                if(pass==0&&!v.name_unit(id)) continue;
                 const uint8_t* cx=pc?pc+pi*NCX:U[id].ctx; float c=0;
                 for(int k=0;k<NCX;++k) c+=tab[size_t(k)*256+cx[k]];
                 scored.push_back({double(c)+base,id});
               }
-          }
+            }
         if(t.pred&&scored.size()>PRE)
           {
             std::nth_element(scored.begin(),scored.begin()+PRE,scored.end());
@@ -1240,6 +1288,44 @@ namespace fasih_us
         size_t K=std::min<size_t>(MC>0?size_t(MC):size_t(w.max_cands),scored.size());
         std::partial_sort(scored.begin(),scored.begin()+K,scored.end());
         scored.resize(K);
+        // fasih-apple: and no more room than they take: every half-phone's list is now kept until the search (2.23's
+        // scoring on several cores), which with room for its whole pool held about 2.6 MB more for a long piece of Khaled
+        // Premium, written in the speech extension; the same candidates, in the same order
+        scored.shrink_to_fit();
+      };
+    std::vector<scored_t> pre(n);
+    {
+      std::vector<size_t> todo; for(size_t i=0;i<n;++i) if(T[i].phone>=0) todo.push_back(i);
+      static const unsigned hw=std::thread::hardware_concurrency();
+      static const int SEL_THREADS=std::getenv("FASIH_SELECT_THREADS")?std::atoi(std::getenv("FASIH_SELECT_THREADS")):-1;
+      unsigned nt=SEL_THREADS>=0?unsigned(std::max(1,SEL_THREADS)):(hw>2?std::min(4u,hw-1):1u);
+      if(todo.size()<16) nt=1;                         // a short piece: starting threads would cost more than it saves
+      nt=std::min<unsigned>(nt,unsigned(todo.size()));
+      std::vector<std::array<double,3>> msx(nt,{0,0,0});
+      std::atomic<size_t> next{0};
+      std::vector<std::exception_ptr> err(nt);
+      auto worker=[&](unsigned id){
+        try {
+          for(size_t k;(k=next.fetch_add(1))<todo.size();)
+            stage1(todo[k],pre[todo[k]],msx[id][0],msx[id][1],msx[id][2]);
+        } catch(...) { err[id]=std::current_exception(); next=todo.size(); }
+      };
+      if(nt<=1) worker(0);
+      else
+        {
+          std::vector<std::thread> th;
+          try { for(unsigned id=1;id<nt;++id) th.emplace_back(worker,id); } catch(...) {}
+          worker(0);
+          for(auto& x: th) x.join();
+        }
+      for(auto& e: err) if(e) std::rethrow_exception(e);
+      for(auto& m: msx){ ms_tab+=m[0]; ms_scan+=m[1]; ms_tc+=m[2]; }
+    }
+    for(size_t i=0;i<n;++i)
+      {
+        const target& t=T[i];
+        if(t.phone<0) continue;
+        scored_t scored; scored.swap(pre[i]);
         if(i==0&&prev_unit>=0)
           {
             uint32_t q=uint32_t(prev_unit)+1;
@@ -1448,7 +1534,7 @@ namespace fasih_us
             b=a;
           }
       }
-    if(PROF){ ms_vit=el(qv,now()); std::fprintf(stderr,"  %zu targets: context table %.1f ms, pool scan %.1f ms, target cost %.1f ms, viterbi+rest %.1f ms\n",n,ms_tab,ms_scan,ms_tc,ms_vit); }
+    if(PROF){ ms_vit=el(qv,now()); std::fprintf(PROF,"  %zu targets: context table %.1f ms, pool scan %.1f ms, target cost %.1f ms, viterbi+rest %.1f ms\n",n,ms_tab,ms_scan,ms_tc,ms_vit); }
     return res;
   }
 
@@ -1587,14 +1673,47 @@ namespace fasih_us
   namespace
   {
     const double JS_PI=3.14159265358979323846;
+    // 2.23: the twiddle factors of each size, made once with the very same recurrence (w*=wl from 1 at the start of
+    // each block), and multiplied without the library's NaN checks: the same numbers to the last bit, about twice as fast
+    struct js_twiddles
+    {
+      std::vector<std::complex<double>> w;    // stage len starts at offset len/2-1
+      js_twiddles(size_t n,bool inv)
+      {
+        w.reserve(n);
+        for(size_t len=2;len<=n;len<<=1)
+          {
+            double ang=2*JS_PI/double(len)*(inv?1:-1); std::complex<double> wl(std::cos(ang),std::sin(ang));
+            std::complex<double> x(1); for(size_t j=0;j<len/2;++j){ w.push_back(x); x*=wl; }
+          }
+      }
+    };
+    const js_twiddles& js_tw(size_t n,bool inv)
+    {
+      static const js_twiddles f512(512,false), i512(512,true);
+      if(n==512) return inv?i512:f512;
+      thread_local std::vector<std::pair<size_t,js_twiddles>> other;
+      for(auto& o: other) if(o.first==(n<<1|size_t(inv))) return o.second;
+      other.emplace_back(n<<1|size_t(inv),js_twiddles(n,inv));
+      return other.back().second;
+    }
     void fft(std::vector<std::complex<double>>& a,bool inv)
     {
       const size_t n=a.size();
       for(size_t i=1,j=0;i<n;++i){ size_t bit=n>>1; for(;j&bit;bit>>=1) j^=bit; j^=bit; if(i<j) std::swap(a[i],a[j]); }
+      const js_twiddles& tw=js_tw(n,inv);
+      double* p=reinterpret_cast<double*>(a.data());
       for(size_t len=2;len<=n;len<<=1)
         {
-          double ang=2*JS_PI/double(len)*(inv?1:-1); std::complex<double> wl(std::cos(ang),std::sin(ang));
-          for(size_t i=0;i<n;i+=len){ std::complex<double> w(1); for(size_t j=0;j<len/2;++j){ auto u=a[i+j], v=a[i+j+len/2]*w; a[i+j]=u+v; a[i+j+len/2]=u-v; w*=wl; } }
+          const std::complex<double>* w=tw.w.data()+(len/2-1); const size_t h=len/2;
+          for(size_t i=0;i<n;i+=len)
+            for(size_t j=0;j<h;++j)
+              {
+                double* u=p+2*(i+j); double* v=p+2*(i+j+h);
+                const double wr=w[j].real(), wi=w[j].imag();
+                const double vr=v[0]*wr-v[1]*wi, vi=v[0]*wi+v[1]*wr, ur=u[0], ui=u[1];
+                u[0]=ur+vr; u[1]=ui+vi; v[0]=ur-vr; v[1]=ui-vi;
+              }
         }
       if(inv) for(auto& x: a) x/=double(n);
     }
@@ -1771,7 +1890,7 @@ namespace fasih_us
             j=0;
             const int64_t za=std::max<int64_t>(0,span_a-pad), zb=std::min<int64_t>(nb,span_b+pad);
             psola(v,s,za,zb,contour);
-            if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"intonation: %.0f ms redrawn of a %.0f ms piece\n",1000.0*(zb-za)/sr,1000.0*nb/sr);
+            if(std::FILE* po=prof_out()) std::fprintf(po,"intonation: %.0f ms redrawn of a %.0f ms piece\n",1000.0*(zb-za)/sr,1000.0*nb/sr);
           }
         if(r<sr/200) continue;
         if(s.ga!=1.0)
@@ -2427,6 +2546,31 @@ namespace fasih_us
         if(seen>=0&&net_file_seen.exchange(seen)!=seen) return true;
       }
     return false;
+  }
+
+  // 2.23: background learning threads are owned, not detached: when the engine is closed (Fasih switched off, NVDA
+  // quitting) they are told to stop between steps and waited for, so none runs on after its DLL is unloaded
+  static std::mutex g_net_threads_mutex;
+  static std::vector<std::thread> g_net_threads;
+  static std::atomic<bool> g_net_stop{false};
+
+  void voice::start_background_net(std::shared_ptr<const voice> v)
+  {
+    std::lock_guard<std::mutex> lock(g_net_threads_mutex);
+    if(g_net_stop.load()) return;
+    g_net_threads.emplace_back([v]{ v->train_join_net(true); });
+  }
+
+  void voice::stop_background_nets()
+  {
+    std::vector<std::thread> t;
+    {
+      std::lock_guard<std::mutex> lock(g_net_threads_mutex);
+      g_net_stop.store(true);
+      t.swap(g_net_threads);
+    }
+    for(auto& x: t) if(x.joinable()) x.join();
+    g_net_stop.store(false);
   }
 
   void voice::train_join_net(bool may_build) const

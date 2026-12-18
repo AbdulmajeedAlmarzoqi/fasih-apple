@@ -7,7 +7,7 @@
 # (24000/voice.data is variants/base.data, the modulation postfilter on, clarity 50),
 # so VoiceOver can use it straight from the app bundle, even before the device's first
 # unlock. Its patches (variants/*.patch) are kept next to it: other quality settings are
-# written from them into the App Group container.
+# written from them into the App Group container (Breathiness, from 2.23, from the model itself).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 REPO=${FASIH_UPSTREAM:-$(cd "$ROOT/../upstream/Fasih" && pwd)}
@@ -42,6 +42,28 @@ for VN in $CORE; do
   for f in "$V"/variants/*; do
     case "$(basename "$f")" in base.data|sharp.patch) ;; *) cp "$f" "$D/variants/";; esac
   done
+  # Fasih 2.23: Breathiness (b6, b12, b20) is made from the base model (VoiceWriter.breathiness); as the add-on's
+  # build_release.sh does, each patch is dropped only when the driver's own computation gives exactly the same voice, so
+  # a voice it does not match keeps its patch (VoicePatchTests checks the app's computation against the patches)
+  python3 - "$REPO/addon_src/synthDrivers/fasih/__init__.py" "$D/24000/voice.data" "$D/variants" <<'PY'
+import re, sys, os, struct
+src = open(sys.argv[1], encoding="utf-8").read(); d = sys.argv[3]
+ns = {"re": re, "sys": sys}
+exec(src[src.index("BREATHINESS_DB = "):src.index("def _write_voice(")], ns)
+raw = open(sys.argv[2], "rb").read()
+for name, db in ns["BREATHINESS_DB"].items():
+    pp = os.path.join(d, name + ".patch")
+    if not os.path.isfile(pp):
+        continue
+    pd = open(pp, "rb").read(); want = bytearray(raw); n = struct.unpack_from("<I", pd, 4)[0]; i = 8
+    for _ in range(n):
+        off, ln = struct.unpack_from("<QI", pd, i); i += 12; want[off:off + ln] = pd[i:i + ln]; i += ln
+    got = bytearray(raw)
+    if ns["_breathiness"](got, db) and got == want:
+        os.remove(pp)
+    else:
+        print("kept %s (not computed exactly)" % pp)
+PY
 done
 # English voice: Bdl, matched to Aseel's loudness as in the add-on (gain 0.5)
 mkdir -p "$OUT/voices/Bdl"; cp -R "$REPO/third_party/rhvoice-bdl/." "$OUT/voices/Bdl/"
