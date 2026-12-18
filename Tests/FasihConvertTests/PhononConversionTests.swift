@@ -126,6 +126,38 @@ final class PhononConversionTests: XCTestCase {
         XCTAssertEqual(phonon.host.openModels, [])
     }
 
+    /// A Phonon voice that is offered but cannot start (its model does not load): Aseel reads instead, as the engine has
+    /// it read in the app's speech, and the factory tells the app; the conversion is not left silent.
+    func testAPhononVoiceThatCannotStart() throws {
+        let fm = FileManager.default
+        let store = PhononStore(folder: fm.temporaryDirectory.appendingPathComponent("fasih-phonon-broken-\(UUID().uuidString)"))
+        defer { try? fm.removeItem(at: store.folder) }
+        // a bundle that looks installed and compiled, whose model is not one
+        let dir = store.directory(ofModel: "ar")
+        try fm.createDirectory(at: dir.appendingPathComponent("flow-c1200.mlmodelc"), withIntermediateDirectories: true)
+        try Data("not a model".utf8).write(to: dir.appendingPathComponent("flow-c1200.mlmodelc/model.mil"))
+        let manifest = #"{"built": 1, "files": [{"path": "flow-c1200.mlpackage/Manifest.json", "size": 1, "sha256": "0"}], "#
+            + #""languages": ["ar"], "voices": ["Bilal"]}"#
+        try Data(manifest.utf8).write(to: dir.appendingPathComponent("bundle.json"))
+        let phonon = ConversionPhononVoices(store: store, reading: PhononReading())
+        guard PhononModel.isSupported else {
+            XCTAssertTrue(phonon.voices.isEmpty, "none offered on an Intel Mac")
+            return
+        }
+        XCTAssertEqual(phonon.voices.map(\.id), ["phonon:ar:Bilal"])
+        let factory = EngineRendererFactory(voice: ConversionVoice(voice: "phonon:ar:Bilal"), settings: FasihSettings(), phonon: phonon)
+        XCTAssertTrue(factory.phononReadsTheText)
+        let writer = ConversionTests.MemoryWriter()
+        let voices = try spokenVoices {
+            let summary = try AudioConversion(text: "مرحبا بكم في فصيح. هذه جملة ثانية.", factory: factory, workers: 2).run(into: writer)
+            XCTAssertGreaterThan(summary.audioSeconds, 1)
+        }
+        XCTAssertTrue(voices.contains("Aseel"), "\(voices)")
+        XCTAssertEqual(factory.fallback?.voice, "phonon:ar:Bilal")
+        XCTAssertEqual(factory.fallback?.standIn, "Aseel")
+        XCTAssertNil(store.calibrations.calibration(of: "phonon:ar:Bilal"))
+    }
+
     // MARK: - with Gradium's models (opt-in)
 
     nonisolated(unsafe) static var store: PhononStore?

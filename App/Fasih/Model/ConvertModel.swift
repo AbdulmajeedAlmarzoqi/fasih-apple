@@ -242,6 +242,8 @@ final class ConvertModel {
 
         let thread = Thread {
             let result: Result<AudioConversion.Summary, Error>
+            // the voice chosen, when it could not start and another read instead
+            var fallback: (voice: String, standIn: String)?
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 // the voice library is read here, off the main thread; a neural voice (2.2) with its own renderers; a
@@ -259,6 +261,7 @@ final class ConvertModel {
                     }
                     try writer.finish()
                     result = .success(summary)
+                    fallback = (factory as? EngineRendererFactory)?.fallback
                 } catch {
                     writer.abandon()
                     throw error
@@ -267,9 +270,10 @@ final class ConvertModel {
                 try? FileManager.default.removeItem(at: folder)
                 result = .failure(job.isCancelled ? ConversionError.cancelled : error)
             }
+            let fellBack = fallback
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    ConvertModel.shared.finish(result, url: url, title: title, format: file.format, job: job)
+                    ConvertModel.shared.finish(result, url: url, title: title, format: file.format, job: job, fallback: fellBack)
                 }
             }
         }
@@ -297,7 +301,7 @@ final class ConvertModel {
     }
 
     private func finish(_ result: Result<AudioConversion.Summary, Error>, url: URL, title: String, format: AudioFileFormat,
-                        job: Job) {
+                        job: Job, fallback: (voice: String, standIn: String)? = nil) {
         guard job === self.job else { return }
         self.job = nil
         isConverting = false
@@ -308,6 +312,11 @@ final class ConvertModel {
             activity.end(success: true)
             AccessibilityNotification.Announcement(
                 String(localized: "Conversion complete. \(Self.duration(summary.audioSeconds)) of audio.")).post()
+            // 2.23: the voice chosen could not start (a Phonon model that does not load): the engine had another read
+            if let fallback {
+                problem = Problem(title: String(localized: "Couldn’t Load “\(voiceName(fallback.voice))”"),
+                                  message: String(localized: "The text was read with “\(voiceName(fallback.standIn))” instead."))
+            }
         case .failure(let error):
             progress = nil
             activity.end(success: false)
@@ -317,6 +326,13 @@ final class ConvertModel {
                 problem = Problem(title: String(localized: "Couldn’t Convert Text"), message: Self.message(converting: error))
             }
         }
+    }
+
+    /// A voice's name as the voice menu shows it.
+    private func voiceName(_ id: String) -> String {
+        if let v = phononVoices.first(where: { $0.id == id }) { return VoiceDescriptions.arabicInterface ? v.nameArabic : v.name }
+        if let v = NeuralHost.shared.voice(id) { return v.displayName }
+        return VoiceLibrary.shared.arabicVoices.first { $0.name == id }?.displayName ?? id
     }
 
     static func message(converting error: Error) -> String {

@@ -88,6 +88,16 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
     private let pipeline: ArabicPipeline
     /// The neural vocoder chosen (2.2), for an English neural voice chosen as the secondary voice.
     private let neuralVocoder: String?
+    private let fallbackLock = NSLock()
+    private var fellBack: (voice: String, standIn: String)?
+
+    /// The voice chosen when it could not start in this conversion (a Phonon voice whose model does not load), and the
+    /// voice that read instead (the engine's fallback, Aseel first): for the app to say. Nil when it spoke.
+    public var fallback: (voice: String, standIn: String)? {
+        fallbackLock.lock()
+        defer { fallbackLock.unlock() }
+        return fellBack
+    }
 
     /// `settings`: the app's settings, for what the window does not choose (the diacritizer, reading options, voice
     /// quality, the piece limit, the Phonon settings). Reads the voice library: call it off the main thread.
@@ -126,8 +136,14 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         engine.neuralVoices = NeuralHost(systemVoiceOnly: false, vocoder: { vocoder })
         // 2.23: the Phonon voices, one provider for every worker (a model speaks for one worker at a time)
         engine.phononVoices = phonon
-        // a downloaded voice that cannot start is read by another, said in the log (never the text)
+        // a downloaded voice that cannot start is read by another, said in the log (never the text) and to the app
         engine.report = { Diagnostics.error(.convert, $0) }
+        engine.voiceFellBack = { [weak self] voice, standIn in
+            guard let self else { return }
+            fallbackLock.lock()
+            if fellBack == nil { fellBack = (voice, standIn) }
+            fallbackLock.unlock()
+        }
         // the voice chosen (one of Fasih's, or a Phonon voice), or the add-on's fallback when it is no longer installed
         var primary = voice.voice
         if !engine.voices.contains(where: { $0.name == primary }) && !phononReadsTheText {
