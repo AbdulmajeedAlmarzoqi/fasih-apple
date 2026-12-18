@@ -1,8 +1,8 @@
 # Release Notes
 
-## Fasih 2.2 (11)
+## Fasih 2.2 (12)
 
-Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices, German, Norwegian and Turkish, and more natural reading of Arabic. It includes the improvements of Fasih 2.22 for NVDA.
+Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices, German, Norwegian and Turkish, and more natural reading of Arabic. It includes the latest improvements of Fasih for NVDA.
 
 ### Voices
 
@@ -11,6 +11,7 @@ Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices
 - Neural voices: download optional Arabic neural voices by nipponjo. Neural voices are for noncommercial use only
 - Voice Networks: a premium voice can learn from its own recordings to join them more naturally
 - Premium voices start speaking sooner and no longer pause after the first syllables
+- Premium voices say the name of God from their own recordings of it
 - Premium voices keep their natural timbre when you change the pitch
 - Questions rise at the end and statements fall, even with premium voices
 - Premium voices sound smoother, with fewer audible joins
@@ -28,6 +29,7 @@ Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices
 
 - Fasih can now read German, Norwegian (Bokmål) and Turkish. When you install a voice in one of these languages, Fasih downloads the language too
 - Train German, Norwegian and Turkish voices on Mac
+- Ordinals such as 21. yüzyıl are read correctly
 
 ### Reading Arabic
 
@@ -36,6 +38,9 @@ Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices
 - A word on its own, a menu item or a short line is diacritized more accurately
 - If Rawi doesn’t respond, Barq adds the diacritics, so text is never read without them
 - Diacritics you type are always kept
+- Text in the Qur’anic (Uthmani) spelling is read correctly, such as موسىٰ, الصلوٰة and فى
+- The name of God joins the word before it, as in من الله and على الله
+- Words such as الاستخدام, لذلك, للناس and الإله are read correctly
 - Words such as ووالله and وبالكتاب are read correctly, along with the rest of their line
 - The ending of words such as بناءً and خطأً is read
 - Prices are read with their minor unit, such as dollars and cents
@@ -47,7 +52,7 @@ Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices
 
 ### English and French
 
-- Ordinals, clock times, and short weekday and month names are read in full
+- Ordinals, clock times, and short weekday and month names are read in full, and a time such as 9:30 AM. ends its sentence
 - Weekday names are read whole by English and bilingual voices
 - Web addresses are read whole, and phrases such as “iPhone 15 Pro” stay in English within Arabic text
 - American English reads dates month first, and numbered list items in English are read in English
@@ -67,6 +72,7 @@ Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices
 - Voice update checks no longer interrupt you with a window
 - Fixes an issue where installing a voice from a file with a non-Latin name could remove other voices
 - Improves stability with damaged files and unusual speech requests
+- Rawi is smaller and faster, and Fasih takes less space
 
 ## Fasih 2.1.1 (9)
 

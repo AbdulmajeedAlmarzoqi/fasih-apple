@@ -92,6 +92,7 @@ The name and subtitle are searched already, so their words are left out.
   • Voice Networks help premium voices join their recordings more naturally
   • Premium voices start speaking sooner, keep their natural timbre when you change the pitch, and questions rise at the end
   • Proofreading reads diacritics exactly as written, for lessons, poetry and the Qur’an
+  • Text in the Qur’anic (Uthmani) spelling and the name of God are read more accurately
   • New settings choose how numbers, dates, times, prices, abbreviations and honorifics are read
   • Short text, such as a word on its own or a menu item, is diacritized more accurately
   • Diacritics you type are always kept
@@ -113,6 +114,7 @@ The name and subtitle are searched already, so their words are left out.
   • تساعد «شبكات الأصوات» الأصوات الممتازة على وصل تسجيلاتها بطريقة أكثر طبيعية
   • تبدأ الأصوات الممتازة النطق أسرع، وتحتفظ بنبرتها الطبيعية عند تغيير طبقة الصوت، ويرتفع الصوت في آخر السؤال
   • يقرأ «تدقيق التشكيل» الحركات كما كُتبت تمامًا، للدروس والشعر والقرآن الكريم
+  • قراءة أدق للرسم العثماني ولفظ الجلالة
   • إعدادات جديدة لاختيار طريقة قراءة الأعداد والتواريخ والأوقات والأسعار والاختصارات وصيغ الصلاة والترضّي
   • تشكيل أدق للنصوص القصيرة، مثل الكلمة المنفردة أو عنصر القائمة
   • يُحتفظ دائمًا بالتشكيل الذي تكتبه
