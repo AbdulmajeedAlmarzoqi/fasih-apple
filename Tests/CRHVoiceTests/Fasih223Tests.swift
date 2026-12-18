@@ -6,8 +6,8 @@ import XCTest
 /// What Fasih 2.23 changed in the engine and its Arabic language: the grammar of lang/Arabic's g2p (dff3c90: Qur'anic
 /// spellings, the wasl alif after the article's lam, li- before a dagger-alif word, the article after a doubled lam, a
 /// sukun on a long vowel's letter, al-ilah, tallahi, allahumma at a pause, glides), with the languages the app carries
-/// (their FSTs mapped) and with Fasih's own files (FASIH_REPO at 2.23 or later); and the premium voices' name of God
-/// (34274c1), its lam and long a only from the voice's own recordings of it.
+/// (their FSTs mapped) and with Fasih's own files (FASIH_REPO at 2.23 or later); the premium voices' name of God
+/// (34274c1), its lam and long a only from the voice's own recordings of it; and the English dictionary carried once.
 final class Fasih223Tests: XCTestCase {
     override func setUp() {
         super.setUp()
@@ -89,6 +89,25 @@ final class Fasih223Tests: XCTestCase {
                     XCTAssertEqual(phones.joined(separator: " "), want, "\(what) \(language): \(word)")
                 }
             }
+        }
+    }
+
+    /// The bilingual language's English dictionary is carried once (80992c4): the app's ArabicEnglish has none of its own
+    /// and reads the English language's (fasih-apple-shared-english.patch), with the same sound as Fasih's own copy.
+    func testBilingualEnglishDictionaryCarriedOnce() throws {
+        let fm = FileManager.default
+        for f in ["cmulex.fst", "cmulex.lts"] {
+            XCTAssertFalse(fm.fileExists(atPath: Paths.appLanguages.appendingPathComponent("ArabicEnglish/en/\(f)").path), f)
+            XCTAssertTrue(fm.fileExists(atPath: Paths.appLanguages.appendingPathComponent("English/\(f)").path), f)
+        }
+        let all = try layouts()
+        defer { all.forEach { $0.1.remove() } }
+        let engines = try all.map { try XCTUnwrap(Engine(dataPath: $0.1.data.path, configPath: $0.1.config.path)) }
+        for text in ["ٱلْحَاسُوبُ فِي ٱلْ English يَعْنِي Computer.", "ٱلْمَوْعِدُ يَوْمَ Wednesday أَوْ Thursday.", "قَرَأْتُ ٱلرِّسَالَةَ عَلَى iPhone."] {
+            let app = engines[0].speak(text, voice: "Bilingual"), fasih = engines[1].speak(text, voice: "Bilingual")
+            XCTAssertEqual(app.ok, 1)
+            XCTAssertGreaterThan(app.capture.duration, 1, text)
+            XCTAssertEqual(app.capture.samples, fasih.capture.samples, "the same dictionary, the same sound: \(text)")
         }
     }
 

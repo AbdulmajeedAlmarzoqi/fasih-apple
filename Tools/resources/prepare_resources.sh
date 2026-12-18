@@ -21,6 +21,12 @@ cp -R "$REPO/lang_fr/French" "$OUT/languages/"
 cp -R "$REPO/lang_en_gb/EnglishGB" "$OUT/languages/"
 cp -R "$REPO/lang/ArabicEnglish" "$OUT/languages/"
 mkdir -p "$OUT/languages/English"; cp -R "$REPO/third_party/rhvoice-english/." "$OUT/languages/English/"
+# Fasih 2.23: the bilingual voices' English dictionary is the English voices' own, byte for byte: carried once (about
+# 14 MB less), and the engine reads the English language's (fasih-apple-shared-english.patch), where the add-on writes
+# the bilingual copy when it first starts
+for f in cmulex.fst cmulex.lts; do
+  cmp -s "$OUT/languages/English/$f" "$OUT/languages/ArabicEnglish/en/$f" && rm "$OUT/languages/ArabicEnglish/en/$f"
+done
 # the languages' FSTs in the layout the engine maps instead of reading (fst_map.cpp): Fasih 2.1's English and
 # French dictionaries then take none of the speech extension's memory, whose limit is about 375 MB on iOS
 TOOLS=$(mktemp -d); trap 'rm -rf "$TOOLS"' EXIT

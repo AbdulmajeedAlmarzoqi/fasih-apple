@@ -33,11 +33,12 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `port/FasihLabels.cpp`, `port/FasihLabels.h` | The voice trainer's labeller: RHVoice's `src/utils/make-hts-labels.cpp` (Olga Yakovleva, GPL-2.0-or-later) in the engine, the same labels without its command line (`fasih_labels_write`) |
 | `port/FasihUsage.cpp`, `port/FasihUsage.h` | The voice trainer's pruning statistics: Fasih's `unit/src/us_usage.cpp` (`fasih-us-usage`) as `fasih_units_usage`, the sentences in parallel |
 | `rhvoice/patches/fasih-apple-mgc-capture.patch`, `port/FasihCapture.h` | This project's callback for the spectrum the engine generates (`fasih_mgc_capture`, per thread), for the voice trainer's modulation-spectrum postfilter; the original trainer has the engine write it to the file `RHVOICE_DUMP_MGC` names, for the whole process |
+| `rhvoice/patches/fasih-apple-shared-english.patch` | This project's reading of the English language's dictionary by a bilingual language that carries none of its own (see below) |
 
 Premium voices' recordings are Opus packets, decoded by libopus 1.5.2 (`Sources/COpus`, built with
 `FASIH_US_OPUS`).
 
-Fasih's seven patches apply cleanly (`git apply`) to the base commit, in this order, and this project's four after
+Fasih's seven patches apply cleanly (`git apply`) to the base commit, in this order, and this project's five after
 them:
 
 - `rhvoice-portability.patch`: two tclap copy constructors newer compilers refuse (tclap is not vendored: only
@@ -155,6 +156,13 @@ them:
   limit (about 375 MB on iOS, which a premium voice, about 190 MB, and French together went past: the system ended
   the extension). Measured on macOS with the app's languages: after English 48 MB, after French 71 MB instead of
   158; French loads in 0.1 s. `MappedFSTTests` checks that they speak sample for sample as Fasih's own files.
+- `fasih-apple-shared-english.patch` (Fasih 2.23): the bilingual language's English dictionary (`en/cmulex.fst` and
+  `cmulex.lts`) is the English language's own, byte for byte. Fasih's add-on now carries it once and writes the
+  bilingual copy the first time it starts; an app bundle cannot be written, so `prepare_resources.sh` leaves the copy
+  out (about 14 MB, 5 MB of the download) and a bilingual language (one with an `en` folder) without one reads the
+  English language's beside it (`../English`); other languages (French, British English) are not bilingual and read
+  no English dictionary, as before. The same file, so the same sound (`MappedFSTTests`, `Fasih223Tests`), and when both languages are in
+  use they share its pages.
 - `fasih-apple-msd-bounds.patch`: when an utterance continues from a previous part, `HTS_PStreamSet_create` read
   the MSD flag of window frames before the first frame (or past the last) without checking the range, one byte
   outside the array. The byte was whatever lay there, and a process crashed (EXC_BAD_ACCESS) when the array
