@@ -11,8 +11,10 @@ import SwiftUI
 ///
 /// Each voice is a row of the list, which VoiceOver reads as a whole (its name, details and
 /// description) and whose buttons it reaches by interacting with the row: Play Sample, Download
-/// or Update, and More (Use in This App, Delete). Double-clicking a row, or pressing Return,
-/// plays its sample; the Delete key deletes a downloaded voice; the context menu has the rest.
+/// or Update, and Get Info (ⓘ) for a voice the user has. Double-clicking a row, or pressing
+/// Return, plays its sample; the Delete key deletes a downloaded voice; the context menu has the
+/// rest. Get Info (⌘I, the File menu, the context menu, a row's ⓘ) shows the selected voice's
+/// details in the inspector.
 struct MacVoicesView: View {
     enum Mode { case installed, store }
     let mode: Mode
@@ -30,6 +32,8 @@ struct MacVoicesView: View {
     @State private var confirmRemove: RemovableVoice?
     @State private var confirmRemoveAll: [RemovableVoice]?
     @State private var importing = false
+    /// Voice Details of the selected voice, beside the list (Voices only).
+    @State private var showInspector = false
 
     private var actions: VoiceActions { VoiceActions(model: model, store: store, speaker: speaker) }
     private var query: String { SearchText.normalize(search) }
@@ -110,11 +114,29 @@ struct MacVoicesView: View {
         .navigationTitle(mode == .installed ? "Voices" : "Voice Store")
         .navigationSubtitle(showsNeural ? String(localized: "Neural Voices") : selected?.language.displayName ?? "")
         .searchable(text: $search, placement: .toolbar, prompt: Text("Search Languages or Voices"))
+        .inspector(isPresented: Binding(get: { mode == .installed && showInspector }, set: { showInspector = $0 })) {
+            Group {
+                if let inspected = inspected(in: selected) {
+                    VoiceDetailsView(voice: inspected).id(inspected)
+                } else {
+                    ContentUnavailableView(selection.count > 1 ? "Multiple Voices Selected" : "No Voice Selected", systemImage: "waveform")
+                }
+            }
+            .inspectorColumnWidth(min: 280, ideal: 320, max: 440)
+        }
         .toolbar {
             if mode == .store, !showsNeural, selected?.hasPacks == true { filterMenu }
             ToolbarItem {
                 Button("Install a Voice from a File…", systemImage: "square.and.arrow.down.on.square") { importing = true }
                     .help("Install a voice pack (.zip), official or not, or a voice saved as an NVDA add-on")
+            }
+            if mode == .installed {
+                ToolbarItem {
+                    Button(showInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.trailing") {
+                        showInspector.toggle()
+                    }
+                    .help(showInspector ? "Hide Inspector" : "Show Inspector")
+                }
             }
         }
         .task {
@@ -128,11 +150,28 @@ struct MacVoicesView: View {
         .neuralItemDialogs()
         .installVoiceFile(isPresented: $importing)
         .onChange(of: model.menuCommand, initial: true) { _, command in
-            if command == .installVoiceFile, mode == .installed {
+            guard mode == .installed else { return }
+            if command == .installVoiceFile {
                 model.menuCommand = nil
                 importing = true
+            } else if command == .getInfo {
+                model.menuCommand = nil
+                showInspector.toggle()
             }
         }
+    }
+
+    /// The voice the inspector shows: the one selected, if it is one the user has.
+    private func inspected(in language: MacLanguage?) -> VoiceRef? {
+        guard selection.count == 1, let id = selection.first,
+              let v = language.map(voices(of:))?.first(where: { $0.id == id }) else { return nil }
+        return v.ref
+    }
+
+    /// Get Info on a voice: it is selected and its details shown.
+    private func showInfo(_ v: MacVoice) {
+        selection = [v.id]
+        showInspector = true
     }
 
     // MARK: - languages
@@ -193,10 +232,13 @@ struct MacVoicesView: View {
 
     private func voiceList(_ language: MacLanguage) -> some View {
         let voices = voices(of: language)
+        // the premium voices' tip points to the first one's info button
+        let tipped = mode == .installed ? voices.first(where: { if case .installed(let f) = $0 { f.isPremium } else { false } })?.id : nil
         return List(selection: $selection) {
             Section {
                 ForEach(voices) { v in
-                    MacVoiceRow(voice: v, actions: actions) { confirmRemove = $0 }
+                    MacVoiceRow(voice: v, actions: actions, onRemove: { confirmRemove = $0 }, onInfo: { showInfo(v) },
+                                showsTip: v.id == tipped)
                         .tag(v.id)
                 }
             } header: {
@@ -228,7 +270,8 @@ struct MacVoicesView: View {
             if chosen.count > 1 {
                 MacVoicesMenu(voices: chosen, actions: actions) { confirmRemoveAll = $0 }
             } else if let v = chosen.first {
-                MacVoiceMenu(voice: v, actions: actions, includeSample: true) { confirmRemove = $0 }
+                MacVoiceMenu(voice: v, actions: actions, includeSample: true, onRemove: { confirmRemove = $0 },
+                             onInfo: v.ref == nil ? nil : { showInfo(v) })
             }
         } primaryAction: { ids in
             if let v = voices.first(where: { ids.contains($0.id) }) { actions.primary(v) }
@@ -369,6 +412,16 @@ enum MacVoice: Identifiable {
         case .pack(let p): p.displayName
         case .catalog(_, let v): v.name
         case .neural(let v): v.displayName
+        }
+    }
+
+    /// A voice the user has, for its details (nil for the store's).
+    var ref: VoiceRef? {
+        switch self {
+        case .installed(let f): .fasih(f.id)
+        case .installedCatalog(let c): .catalog(c.key)
+        case .neural(let n): .neural(n.id)
+        case .pack, .catalog: nil
         }
     }
 
@@ -517,7 +570,12 @@ struct MacVoiceRow: View {
     let voice: MacVoice
     let actions: VoiceActions
     let onRemove: (RemovableVoice) -> Void
+    /// Get Info (ⓘ), for a voice the user has.
+    let onInfo: () -> Void
+    /// The row the premium voices' tip points to.
+    var showsTip = false
     @Environment(VoiceStore.self) private var store
+    @Environment(VoiceNetworks.self) private var networks
 
     private var phase: VoiceStore.Phase { actions.phase(voice) }
     private var playing: Bool { actions.isPlaying(voice) }
@@ -526,8 +584,9 @@ struct MacVoiceRow: View {
     private var details: [String] {
         switch voice {
         case .installed(let v):
-            return [Format.gender(v.gender)] + (v.isPremium ? [Format.voiceKind(premium: true)] : [])
-                + (v.bundled ? [String(localized: "Included")] : [])
+            // a premium voice's network in brief ("Network On", "Learning… 40%")
+            let network = store.installed[v.id].flatMap { $0.isPremium ? networks.badge($0) : nil }
+            return Format.tags(VoiceDetails.rowTags(voice: v, language: false, network: network))
         case .installedCatalog(let c):
             // 2.2: an RHVoice Turkish voice is silent while a Fasih Turkish voice is installed
             return ["RHVoice"] + [store.unavailableNote(c)].compactMap { $0 }
@@ -615,7 +674,7 @@ struct MacVoiceRow: View {
         }
     }
 
-    /// Play Sample, then Download, Update or Cancel, then More.
+    /// Play Sample, then Download, Update or Cancel, then Get Info (ⓘ).
     @ViewBuilder
     private var controls: some View {
         HStack(spacing: 8) {
@@ -649,22 +708,10 @@ struct MacVoiceRow: View {
                     }
                 }
             }
-            if actions.canUse(voice) || actions.removable(voice) != nil {
-                Menu {
-                    MacVoiceMenu(voice: voice, actions: actions, includeSample: false, onRemove: onRemove)
-                } label: {
-                    // the name is the menu's own title ("More, Aisha"), which it keeps when the
-                    // list changes (a label set from outside was lost, leaving just "More")
-                    Label { named(String(localized: "More")) } icon: {
-                        Image(systemName: "ellipsis.circle").imageScale(.large)
-                    }
-                    .labelStyle(.iconOnly)
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .controlSize(.regular)
-                .fixedSize()
-                .help("More")
+            if voice.ref != nil {
+                // the voice's details in the inspector: Use in This App, Save Voice, Delete and the rest
+                VoiceInfoButton(name: voice.name, tip: showsTip ? VoiceNetworkTip() : nil, action: onInfo)
+                    .controlSize(.regular)
             }
         }
         .controlSize(.small)
@@ -678,12 +725,18 @@ struct MacVoiceMenu: View {
     let actions: VoiceActions
     let includeSample: Bool
     let onRemove: (RemovableVoice) -> Void
+    /// Get Info, for a voice the user has.
+    var onInfo: (() -> Void)?
     @Environment(\.saveVoices) private var saveVoices
 
     var body: some View {
         if includeSample, actions.sampleKey(voice) != nil {
             let playing = actions.isPlaying(voice)
             Button(playing ? "Stop Sample" : "Play Sample") { actions.toggleSample(voice) }
+        }
+        if let onInfo {
+            Button("Get Info", action: onInfo)
+                .keyboardShortcut("i", modifiers: .command)
         }
         if actions.canUse(voice) {
             Button("Use in This App") { actions.use(voice) }

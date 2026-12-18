@@ -67,6 +67,26 @@ public enum JoinNetwork {
         FileManager.default.fileExists(atPath: data.appendingPathComponent(fileName).path)
     }
 
+    /// The voice's network file: when it was learned (its modification date, which a copy from iCloud keeps) and its
+    /// size; nil when there is none.
+    public static func fileInfo(in data: URL) -> (learned: Date, size: Int64)? {
+        let url = data.appendingPathComponent(fileName)
+        guard let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]),
+              let date = values.contentModificationDate else { return nil }
+        return (date, Int64(values.fileSize ?? 0))
+    }
+
+    /// Where a premium voice's network stands, as the app shows it.
+    public enum Status: Equatable, Sendable {
+        case notLearned
+        /// Learning, this far (0...1).
+        case learning(Double)
+        case learned
+        /// It learned nothing better than the plain join cost: nothing was written.
+        case notBetter
+        case failed(String)
+    }
+
     /// The held-out accuracies of the voice's network when `join.fasihnet` is one of its present unit table, which
     /// the engine loads; nil when there is none or it is not (learned before the voice changed, or damaged). Loads
     /// the voice's unit table (mapped when its units.map is current): call it off the main thread.
@@ -94,7 +114,8 @@ public enum JoinNetwork {
         }
     }
 
-    /// Removes what the voice learned (and switches it off).
+    /// Removes what the voice learned (and switches it off), freeing its space: the voice goes back to the plain join
+    /// cost. A voice already loaded stops using it within two seconds (its switch is gone).
     public static func remove(in data: URL) throws {
         for f in deviceFiles {
             let u = data.appendingPathComponent(f)

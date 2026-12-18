@@ -345,9 +345,11 @@ private struct NeuralItemDialogs: ViewModifier {
 // MARK: - the user's voices
 
 /// A neural voice the user has (iPhone and iPad). Activating it plays a few words in it (again: stops them); an Arabic
-/// one can be made the voice Fasih speaks with in this app. It is deleted with its model, in the Voice Store.
+/// one can be made the voice Fasih speaks with in this app. It is deleted with its model, in the Voice Store. Its info
+/// button opens its details.
 struct NeuralVoiceRow: View {
     let voice: NeuralVoiceInfo
+    let onInfo: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(Speaker.self) private var speaker
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -358,7 +360,7 @@ struct NeuralVoiceRow: View {
     private var details: [String] { [Format.language(voice.language), Format.neural, voice.model.title] }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 4) {
             Button(action: toggleSample) {
                 HStack(spacing: 12) {
                     if !typeSize.isAccessibilitySize {
@@ -379,38 +381,23 @@ struct NeuralVoiceRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            if canUse {
-                Menu {
-                    Button("Use in This App", systemImage: "checkmark.circle") { use() }
-                } label: {
-                    Label("More", systemImage: "ellipsis.circle")
-                        .labelStyle(.iconOnly)
-                        .font(.title3)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(.rect)
-                }
-                .menuStyle(.button)
-                .buttonStyle(.borderless)
-                .menuIndicator(.hidden)
-                .fixedSize()
-            } else {
-                Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(voice.displayName))
+            .accessibilityValue(Text(Format.spoken(details + [isAppVoice ? String(localized: "used in this app") : nil,
+                                                              playing ? String(localized: "Playing") : nil])))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(playing ? Text("Stops the sample.") : Text("Plays a sample."))
+            .accessibilityAction { toggleSample() }
+            .accessibilityActions {
+                Button("More Info", action: onInfo)
+                if canUse { Button("Use in This App") { use() } }
             }
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(voice.displayName))
-        .accessibilityValue(Text(Format.spoken(details + [isAppVoice ? String(localized: "used in this app") : nil,
-                                                          playing ? String(localized: "Playing") : nil])))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(playing ? Text("Stops the sample.") : Text("Plays a sample."))
-        .accessibilityAction { toggleSample() }
-        .accessibilityActions {
-            if canUse { Button("Use in This App") { use() } }
-        }
-        .contextMenu {
-            Button(playing ? "Stop Sample" : "Play Sample", systemImage: playing ? "stop" : "play") { toggleSample() }
-            if canUse { Button("Use in This App", systemImage: "checkmark.circle") { use() } }
+            .contextMenu {
+                Button(playing ? "Stop Sample" : "Play Sample", systemImage: playing ? "stop" : "play") { toggleSample() }
+                if canUse { Button("Use in This App", systemImage: "checkmark.circle") { use() } }
+            }
+            VoiceInfoButton(name: voice.displayName, action: onInfo)
         }
     }
 

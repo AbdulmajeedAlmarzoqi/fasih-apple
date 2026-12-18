@@ -65,6 +65,14 @@ final class AccessibilityAuditTests: XCTestCase {
         if issue.auditType == .dynamicType, e.elementType == .staticText, !e.label.isEmpty,
            app.switches.matching(NSPredicate(format: "label == %@", e.label)).count > 0
             || app.buttons.matching(NSPredicate(format: "label == %@", e.label)).count > 0 { return true }
+        // the label or the value of a row (SwiftUI's LabeledContent, read as one element: "Size, 19.5 MB", in Arabic with
+        // its own comma and direction marks), which the system sizes (checked by hand at the largest size: it scales in
+        // full, the label over the value)
+        if issue.auditType == .dynamicType, e.elementType == .staticText, !e.label.isEmpty,
+           app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label != %@ AND (label CONTAINS %@ OR label CONTAINS %@)",
+                                                e.label, e.label, ", ", "، ")).count > 0 {
+            return true
+        }
         if !bar.isNull, e.frame.maxY > bar.minY - 120 { return true }
         // text in the lower part of a screen grows past the tab bar at the largest accessibility
         // sizes, and the audit reports it as only partly scaling (checked by hand at the largest
@@ -136,8 +144,8 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
-    /// Voices' screens: a language of the user's voices, the voice store's languages, and the
-    /// voices of a language in the store with its filters.
+    /// Voices' screens: a language of the user's voices and a voice's details, the voice store's
+    /// languages, and the voices of a language in the store with its filters.
     func auditVoiceStore(_ app: XCUIApplication, language: String) throws {
         let arabic = language == "ar" ? "العربية" : "Arabic"
         func link(_ name: String) -> XCUIElement {
@@ -151,6 +159,16 @@ final class AccessibilityAuditTests: XCTestCase {
         link(arabic).tap()
         sleep(3)
         try audit(app, "\(language) installed voices in Arabic")
+        // a voice's details, from its info button
+        let info = app.buttons.matching(identifier: "VoiceInfo").firstMatch
+        if info.waitForExistence(timeout: 5) {
+            info.tap()
+            sleep(2)
+            try audit(app, "\(language) voice details")
+            back()
+        } else {
+            XCTFail("no info button on the user's voices")
+        }
         back()
 
         let title = language == "ar" ? "متجر الأصوات" : "Voice Store"

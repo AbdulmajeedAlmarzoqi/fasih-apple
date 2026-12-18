@@ -16,7 +16,6 @@ struct SettingsView: View {
             VoiceSettingsSection(settings: $model.settings)
             SpeechSettingsSection(settings: $model.settings)
             QualitySettingsSection(settings: $model.settings)
-            VoiceNetworksSettingsSection()
         } secondary: {
             ReadingSettingsSection(settings: $model.settings)
             VoiceOverSettingsSection(settings: $model.settings)
@@ -304,52 +303,6 @@ struct VoiceSyncSettingsSection: View {
     }
 }
 
-/// Voice Networks (Fasih 2.2): each premium voice's switch for the network it learns from its own recordings.
-struct VoiceNetworksSettingsSection: View {
-    @Environment(VoiceNetworks.self) private var networks
-
-    var body: some View {
-        Section {
-            if networks.voices.isEmpty {
-                Text("No premium voices are installed.").foregroundStyle(.secondary)
-            }
-            ForEach(networks.voices) { pack in
-                VStack(alignment: .leading, spacing: 6) {
-                    Toggle(isOn: Binding(get: { networks.isEnabled(pack) }, set: { networks.setEnabled($0, for: pack) })) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(pack.displayName)
-                            Text(status(pack)).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    if case .learning(let fraction) = networks.state(pack) {
-                        HStack {
-                            ProgressView(value: fraction)
-                                .accessibilityLabel(Text("Learning \(pack.displayName)"))
-                            Button("Cancel") { networks.cancel(pack) }
-                        }
-                    }
-                }
-            }
-        } header: {
-            Text("Voice Networks").headerStyle()
-        } footer: {
-            Text("A premium voice learns once from its own recordings how its sounds follow one another, so its joins sound more natural. Learning takes a few minutes and uses 25–50 MB.")
-                .footnoteStyle()
-        }
-        .onAppear { networks.refresh() }
-    }
-
-    private func status(_ pack: VoicePack) -> String {
-        switch networks.state(pack) {
-        case .notLearned: String(localized: "Not Learned")
-        case .learning(let f): String(localized: "Learning… \(Int(f * 100))%")
-        case .learned: String(localized: "Learned")
-        case .notBetter: String(localized: "No Improvement")
-        case .failed: String(localized: "Couldn’t Learn")
-        }
-    }
-}
-
 /// The choice of diacritizer: Rawi + Barq (the default), Rawi or Barq.
 struct DiacritizerPicker: View {
     @Binding var selection: DiacritizerKind
@@ -401,10 +354,7 @@ struct MacSettingsView: View {
                 pane("Reading") { ReadingSettingsSection(settings: $model.settings) }
             }
             Tab("Voice Quality", systemImage: "slider.horizontal.3") {
-                pane("Voice Quality") {
-                    QualitySettingsSection(settings: $model.settings)
-                    VoiceNetworksSettingsSection()
-                }
+                pane("Voice Quality") { QualitySettingsSection(settings: $model.settings) }
             }
             Tab("VoiceOver", systemImage: "voiceover") {
                 pane("VoiceOver") { VoiceOverSettingsSection(settings: $model.settings) }

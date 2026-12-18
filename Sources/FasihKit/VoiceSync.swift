@@ -7,9 +7,12 @@ import Foundation
 ///   device downloads it from where it is published), a voice from a file or trained on a Mac with its voice
 ///   pack beside it, `Voices/KEY.zip` (its unit table, `units.map`, is made again on each device);
 /// - `Removed/KEY.json` for a voice deleted from all devices: each device deletes its copy, unless it was
-///   installed there again later.
+///   installed there again later;
+/// - `Networks/KEY.fasihnet` and `Networks/KEY.json`, a premium voice's join network and its switch, and
+///   `RemovedNetworks/KEY.json` for a network deleted from all devices (`networkPlan`).
 ///
-/// A voice deleted from one device only is remembered on that device (`excluded`), and not installed there again.
+/// A voice deleted from one device only is remembered on that device (`excluded`), and not installed there again;
+/// so is a network removed from one device only.
 /// Nothing is deleted because iCloud has not listed a file yet: only a removal deletes a voice.
 public enum VoiceSync {
     public enum Kind: String, Codable, Sendable {
@@ -134,16 +137,27 @@ public enum VoiceSync {
         public init(enabled: Bool, changed: Date) { self.enabled = enabled; self.changed = changed }
     }
 
-    /// A premium voice on this device: whether it has a network that fits it, whether its switch is on, and when the
-    /// switch was last changed here (nil: never).
+    /// A premium voice on this device: whether it has a network that fits it, whether its switch is on, when the
+    /// switch was last changed here (nil: never), and when its network file was learned (its modification date, which
+    /// a copy from iCloud keeps; nil: no file).
     public struct LocalNetwork: Equatable, Sendable {
         public var key: String
         public var hasNetwork: Bool
         public var enabled: Bool
         public var changed: Date?
-        public init(key: String, hasNetwork: Bool, enabled: Bool, changed: Date?) {
+        public var learned: Date?
+        public init(key: String, hasNetwork: Bool, enabled: Bool, changed: Date?, learned: Date? = nil) {
             self.key = key; self.hasNetwork = hasNetwork; self.enabled = enabled; self.changed = changed
+            self.learned = learned ?? (hasNetwork ? .distantPast : nil)
         }
+    }
+
+    /// A voice's network deleted from all devices, and when (`RemovedNetworks/KEY.json`): each device deletes the one
+    /// it has, unless it learned it again later.
+    public struct NetworkRemoval: Codable, Equatable, Sendable {
+        public var key: String
+        public var removed: Date
+        public init(key: String, removed: Date) { self.key = key; self.removed = removed }
     }
 
     public struct NetworkPlan: Equatable, Sendable {
@@ -155,15 +169,42 @@ public enum VoiceSync {
         public var download: [String] = []
         /// Switches changed on another device more recently: the voice here follows.
         public var applySwitch: [String: Bool] = [:]
+        /// Networks deleted from all devices: deleted here too (the file and the switch).
+        public var remove: [String] = []
+        /// Networks learned here again after they were deleted from all devices: their removal is cleared.
+        public var clearRemovals: [String] = []
+        /// Networks removed from this device only earlier, and learned here again: synced again.
+        public var include: [String] = []
         public init() {}
         public var isEmpty: Bool { self == NetworkPlan() }
     }
 
-    /// The plan for the premium voices on this device, from what iCloud holds for each (its network file, its switch).
-    public static func networkPlan(local: [LocalNetwork], remoteFiles: Set<String>, remoteSwitches: [String: NetworkInfo]) -> NetworkPlan {
+    /// The plan for the premium voices on this device, from what iCloud holds for each (its network file, its switch,
+    /// a removal from all devices) and the networks removed from this device only (`excluded`), which are neither
+    /// downloaded again nor follow the other devices' switch until the voice learns its network here again.
+    public static func networkPlan(local: [LocalNetwork], remoteFiles: Set<String>, remoteSwitches: [String: NetworkInfo],
+                                   removals: [NetworkRemoval] = [], excluded: Set<String> = []) -> NetworkPlan {
         var plan = NetworkPlan()
+        var removedAt: [String: Date] = [:]
+        for r in removals { removedAt[r.key] = max(removedAt[r.key] ?? r.removed, r.removed) }
         for l in local.sorted(by: { $0.key < $1.key }) where isSafe(l.key) {
-            if l.hasNetwork && !remoteFiles.contains(l.key) { plan.uploadNetwork.append(l.key) }
+            var cleared = false
+            if let r = removedAt[l.key] {
+                if l.hasNetwork, let learned = l.learned, learned > r {
+                    // learned again since: it stays, and goes to iCloud again
+                    plan.clearRemovals.append(l.key)
+                    cleared = true
+                } else {
+                    // deleted from all devices: this copy too; nothing comes down or goes up, the switch included
+                    if l.learned != nil || l.hasNetwork || l.enabled { plan.remove.append(l.key) }
+                    continue
+                }
+            }
+            if excluded.contains(l.key) {
+                guard l.hasNetwork else { continue }
+                plan.include.append(l.key)
+            }
+            if l.hasNetwork && (cleared || !remoteFiles.contains(l.key)) { plan.uploadNetwork.append(l.key) }
             if !l.hasNetwork && remoteFiles.contains(l.key) { plan.download.append(l.key) }
             let mine = l.changed ?? .distantPast
             if let r = remoteSwitches[l.key] {
@@ -187,12 +228,17 @@ public enum VoiceSync {
         public func network(_ key: String) -> URL { networks.appendingPathComponent(key + ".fasihnet") }
         public func networkSwitch(_ key: String) -> URL { networks.appendingPathComponent(key + ".json") }
         public var removed: URL { root.appendingPathComponent("Removed", isDirectory: true) }
+        /// Networks deleted from all devices (a folder of its own: `Removed` holds the voices').
+        public var removedNetworks: URL { root.appendingPathComponent("RemovedNetworks", isDirectory: true) }
         public func entry(_ key: String) -> URL { voices.appendingPathComponent(key + ".json") }
         public func pack(_ key: String) -> URL { voices.appendingPathComponent(key + ".zip") }
         public func removal(_ key: String) -> URL { removed.appendingPathComponent(key + ".json") }
+        public func networkRemoval(_ key: String) -> URL { removedNetworks.appendingPathComponent(key + ".json") }
 
         public func prepare() throws {
-            for d in [voices, removed, networks] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+            for d in [voices, removed, networks, removedNetworks] {
+                try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+            }
         }
 
         static let encoder: JSONEncoder = {
@@ -234,7 +280,9 @@ public enum VoiceSync {
             try? delete(networkSwitch(key))
         }
 
-        /// A join network learned on this device, copied to iCloud.
+        /// A join network learned on this device, copied to iCloud (with its date: when it was learned). A removal of
+        /// it from all devices stays until it is cleared (`clearNetworkRemoval`, when the plan says it was learned
+        /// again): a device that has not seen the removal yet cannot undo it by uploading its old copy.
         public func uploadNetwork(_ key: String, from file: URL) throws {
             precondition(VoiceSync.isSafe(key))
             try prepare()
@@ -242,6 +290,29 @@ public enum VoiceSync {
                 _ = try? FileManager.default.removeItem(at: u)
                 try FileManager.default.copyItem(at: file, to: u)
             }
+        }
+
+        /// A voice's network deleted from all devices: its removal written (each device deletes its copy), its file
+        /// and switch deleted from iCloud.
+        public func removeNetwork(_ key: String, at date: Date = Date()) throws {
+            precondition(VoiceSync.isSafe(key))
+            try prepare()
+            let data = try Self.encoder.encode(NetworkRemoval(key: key, removed: date))
+            try coordinatedWrite(networkRemoval(key)) { try data.write(to: $0, options: .atomic) }
+            try? delete(network(key))
+            try? delete(networkSwitch(key))
+        }
+
+        public func clearNetworkRemoval(_ key: String) throws { try delete(networkRemoval(key)) }
+
+        public func readNetworkRemoval(_ url: URL) throws -> NetworkRemoval {
+            try Self.decoder.decode(NetworkRemoval.self, from: coordinatedRead(url))
+        }
+
+        /// The networks' removals as the folder lists them (tests, and a Mac whose iCloud files are all here).
+        public func listNetworkRemovals() -> [NetworkRemoval] {
+            ((try? FileManager.default.contentsOfDirectory(at: removedNetworks, includingPropertiesForKeys: nil)) ?? [])
+                .filter { $0.pathExtension == "json" }.compactMap { try? readNetworkRemoval($0) }
         }
 
         public func writeSwitch(_ key: String, _ info: NetworkInfo) throws {
@@ -253,12 +324,18 @@ public enum VoiceSync {
 
         public func readSwitch(_ url: URL) throws -> NetworkInfo { try Self.decoder.decode(NetworkInfo.self, from: coordinatedRead(url)) }
 
-        /// A join network from iCloud, copied out to be checked and put beside its voice.
+        /// A join network from iCloud, copied out to be checked and put beside its voice. The copy keeps the date it
+        /// was learned (its modification date), which a removal from all devices is compared with.
         public func copyNetwork(_ key: String, to url: URL) throws {
             var failure: Error?
             var coordError: NSError?
             NSFileCoordinator().coordinate(readingItemAt: network(key), options: [], error: &coordError) { u in
-                do { try FileManager.default.copyItem(at: u, to: url) } catch { failure = error }
+                do {
+                    try FileManager.default.copyItem(at: u, to: url)
+                    if let date = try u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate {
+                        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+                    }
+                } catch { failure = error }
             }
             if let e = coordError ?? failure { throw e }
         }

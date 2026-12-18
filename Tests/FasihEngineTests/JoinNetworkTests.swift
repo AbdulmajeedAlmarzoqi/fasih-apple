@@ -213,6 +213,43 @@ final class JoinNetworkTests: XCTestCase {
         XCTAssertLessThan(mappedMB, floatsMB - 0.9 * codesMB, "mapped, the codes are not copied into memory")
     }
 
+    /// Voice Details' comparison: the same sentence with the network and without it, each from an engine of its own
+    /// reading the voice through links, says what a voice switched on and one switched off say; the voice's own switch
+    /// and files are not changed, whatever its switch is.
+    func testTheComparisonSaysTheVoiceWithAndWithoutItsNetwork() throws {
+        let net = try Self.network()
+        let voice = try Self.voiceCopy("compare", name: "JN Compare")
+        let on = try Self.voiceCopy("compare-on", name: "JN Compare On")
+        let off = try Self.voiceCopy("compare-off", name: "JN Compare Off")
+        defer { for f in [voice, on, off] { try? FileManager.default.removeItem(at: f) } }
+        for f in [voice, on, off] { try net.write(to: f.appendingPathComponent(JoinNetwork.fileName)) }
+        try JoinNetwork.setEnabled(true, in: on)
+        let s = try speaker([on, off])
+        let text = try XCTUnwrap(Self.texts.first { s.say($0, "JN Compare On") != s.say($0, "JN Compare Off") })
+        let files = Set(try FileManager.default.contentsOfDirectory(atPath: voice.path))
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("JoinNetworkTests-compare-work-\(UUID().uuidString)")
+        let settings = FasihSettings()
+        let (with, without) = try NetworkComparison.render(data: voice, text: text, settings: settings, workFolder: work)
+        XCTAssertFalse(with.isEmpty)
+        XCTAssertNotEqual(with, without, "the network changes the joins")
+        // as the app's own speech says it, with the voice's switch on and off
+        var o = settings.speakOptions(forSystem: false)
+        o.secondaryVoice = nil
+        let app = Speaker(engine: s.engine, options: o)
+        XCTAssertEqual(with, app.say(text, "JN Compare On"))
+        XCTAssertEqual(without, app.say(text, "JN Compare Off"))
+        XCTAssertFalse(JoinNetwork.isEnabled(in: voice), "the person's switch is left off")
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: voice.path)), files)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: work.path), "the links are removed")
+        // the voice switched on: the same two
+        try JoinNetwork.setEnabled(true, in: voice)
+        let again = try NetworkComparison.render(data: voice, text: text, settings: settings, workFolder: work)
+        XCTAssertEqual(again.with, with)
+        XCTAssertEqual(again.without, without)
+        XCTAssertTrue(JoinNetwork.isEnabled(in: voice), "and left on")
+        print("[join net] comparison: \(with.count) samples with the network, \(without.count) without")
+    }
+
     /// The engine never learns: a voice switched on without a network speaks with the plain join cost and writes
     /// nothing. When the app's network appears, the voice, still loaded, takes it at its next look at the switch
     /// (at most two seconds), and then speaks as a voice that had it from the start.

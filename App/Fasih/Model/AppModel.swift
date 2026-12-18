@@ -11,13 +11,15 @@ import SwiftUI
 /// The menu bar's commands that a section carries out.
 enum MenuCommand: Equatable {
     case newEntry, importDictionary, exportDictionary, openText, saveResult, installVoiceFile, trainVoice
+    /// Voices' inspector for the selected voice (Mac).
+    case getInfo
 
     /// The section that carries the command out.
     var section: AppSection {
         switch self {
         case .newEntry, .importDictionary, .exportDictionary: .dictionary
         case .openText, .saveResult: .diacritize
-        case .installVoiceFile: .voices
+        case .installVoiceFile, .getInfo: .voices
         case .trainVoice: .trainer
         }
     }

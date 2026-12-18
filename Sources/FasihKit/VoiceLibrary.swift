@@ -401,6 +401,13 @@ public final class VoiceLibrary: @unchecked Sendable {
         return LanguagePacks.isInstalled(language)
     }
 
+    /// The languages given to RHVoice for Fasih's voices: the bundled ones, then the language packs in use (an engine
+    /// for one voice of its own, as Voice Networks' comparison makes).
+    public func languagePaths() -> [String] {
+        Self.bundledLanguages.map { paths.data.appendingPathComponent("languages/" + $0).path }
+            + languagePacksInUse.compactMap { LanguagePacks.dataFolder(for: $0)?.path }
+    }
+
     /// The folders given to RHVoice: languages, then voices.
     public func resourcePaths(quality: VoiceQuality, write: Bool = true) -> [String] {
         var out: [String] = []
