@@ -15,7 +15,7 @@ final class LanguagePackTests: XCTestCase {
     override func tearDown() {
         // the support folder is the whole test run's: what a test installs goes
         for n in LanguagePacks.names { LanguagePacks.remove(n) }
-        for id in ["test-german", "test-turkish"] { try? fm.removeItem(at: paths.packs.appendingPathComponent(id)) }
+        for id in ["test-german", "test-turkish", "test-arabic"] { try? fm.removeItem(at: paths.packs.appendingPathComponent(id)) }
         try? fm.removeItem(at: paths.catalogVoices.appendingPathComponent("turkish-emel"))
     }
 
@@ -242,6 +242,36 @@ final class LanguagePackTests: XCTestCase {
         XCTAssertFalse(library.isShadowed(emel))
         XCTAssertTrue(given().contains(emelData))
         XCTAssertEqual(SystemVoices.engineVoice(forIdentifier: SystemVoices.identifier(for: emel)), "Emel")
+    }
+
+    /// Fasih 2.23's four cases (tests/test_more_langs.py, issue 13), each with a Fasih Arabic voice beside them: both
+    /// Turkish voices (RHVoice's language and voice left out), only Fasih's pack (RHVoice's as before), no Fasih pack
+    /// (unchanged), only Fasih's.
+    func testTurkishCasesOfFasih223() throws {
+        let library = VoiceLibrary.shared
+        let quality = VoiceQuality()
+        func given() -> [String] { library.resourcePaths(quality: quality, write: false) }
+        let emelData = paths.catalogVoices.appendingPathComponent("turkish-emel/data").path
+        let emelLanguage = paths.catalogVoices.appendingPathComponent("turkish-emel/langdata").path
+        func check(fasih: Bool, rhvoice: Bool, _ what: String) {
+            let g = given()
+            XCTAssertEqual(g.contains { $0.hasSuffix("/Languages/Turkish/data") }, fasih, "\(what): Fasih's Turkish")
+            XCTAssertEqual(g.contains(emelData), rhvoice, "\(what): RHVoice's Turkish voice")
+            XCTAssertEqual(g.contains(emelLanguage), rhvoice, "\(what): RHVoice's Turkish language")
+            XCTAssertEqual(Array(g.prefix(VoiceLibrary.bundledLanguages.count)).map { URL(fileURLWithPath: $0).lastPathComponent },
+                           VoiceLibrary.bundledLanguages, "\(what): Fasih's own languages")
+            XCTAssertTrue(library.allVoices.contains { $0.id == "test-arabic" }, "\(what): the Arabic voice")
+        }
+        try installVoice("test-arabic", language: "Arabic")
+        try installCatalogVoice(language: "Turkish", voice: "Emel")
+        check(fasih: false, rhvoice: true, "no Fasih pack")
+        try installPack("Turkish")
+        check(fasih: false, rhvoice: true, "only Fasih's pack")
+        try installVoice("test-turkish", language: "Turkish")
+        check(fasih: true, rhvoice: false, "both voices")
+        try fm.removeItem(at: paths.catalogVoices.appendingPathComponent("turkish-emel"))
+        check(fasih: true, rhvoice: false, "only Fasih's")
+        XCTAssertTrue(library.isAvailable(try XCTUnwrap(library.allVoices.first { $0.id == "test-turkish" })))
     }
 
     // MARK: - voices from files, and the system's languages
