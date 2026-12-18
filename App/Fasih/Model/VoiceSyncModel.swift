@@ -378,6 +378,8 @@ final class VoiceSyncModel {
         let fileByKey = Dictionary(files.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         // removals not on this device yet: their voices are left alone until they are here
         let pending = Set(removalFiles.filter { !$0.current }.map(\.key))
+        // switches changed in iCloud and not downloaded yet: waited for, not written over
+        let pendingSwitches = Set(switches.filter { !$0.current }.map(\.key))
         syncedNetworks = Set(fileByKey.keys)
         guard !premium.isEmpty else { return }
         let changed = VoiceNetworks.changedDates()
@@ -402,7 +404,7 @@ final class VoiceSyncModel {
             return (local, remote, removals)
         }.value
         let plan = VoiceSync.networkPlan(local: read.local, remoteFiles: Set(fileByKey.keys), remoteSwitches: read.remote,
-                                         removals: read.removals, excluded: excluded)
+                                         removals: read.removals, excluded: excluded, pendingSwitches: pendingSwitches)
         syncedNetworks.formUnion(plan.uploadNetwork)
         syncedNetworks.subtract(read.removals.map(\.key).filter { !plan.clearRemovals.contains($0) })
         guard !plan.isEmpty else { return }

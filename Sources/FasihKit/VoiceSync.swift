@@ -182,8 +182,12 @@ public enum VoiceSync {
     /// The plan for the premium voices on this device, from what iCloud holds for each (its network file, its switch,
     /// a removal from all devices) and the networks removed from this device only (`excluded`), which are neither
     /// downloaded again nor follow the other devices' switch until the voice learns its network here again.
+    /// `pendingSwitches`: switches iCloud has in a version this device hasn't downloaded yet. They are waited for:
+    /// taking one for absent would put this device's older switch over another device's newer one, and the two
+    /// devices would keep writing over each other.
     public static func networkPlan(local: [LocalNetwork], remoteFiles: Set<String>, remoteSwitches: [String: NetworkInfo],
-                                   removals: [NetworkRemoval] = [], excluded: Set<String> = []) -> NetworkPlan {
+                                   removals: [NetworkRemoval] = [], excluded: Set<String> = [],
+                                   pendingSwitches: Set<String> = []) -> NetworkPlan {
         var plan = NetworkPlan()
         var removedAt: [String: Date] = [:]
         for r in removals { removedAt[r.key] = max(removedAt[r.key] ?? r.removed, r.removed) }
@@ -194,6 +198,11 @@ public enum VoiceSync {
                     // learned again since: it stays, and goes to iCloud again
                     plan.clearRemovals.append(l.key)
                     cleared = true
+                } else if !l.hasNetwork, l.enabled, let changed = l.changed, changed > r {
+                    // switched on here after the removal, to learn it anew: left alone while it learns (the removal
+                    // would undo it, and no device could ever learn this voice's network again); once learned, the
+                    // removal is cleared as above
+                    continue
                 } else {
                     // deleted from all devices: this copy too; nothing comes down or goes up, the switch included
                     if l.learned != nil || l.hasNetwork || l.enabled { plan.remove.append(l.key) }
@@ -207,7 +216,9 @@ public enum VoiceSync {
             if l.hasNetwork && (cleared || !remoteFiles.contains(l.key)) { plan.uploadNetwork.append(l.key) }
             if !l.hasNetwork && remoteFiles.contains(l.key) { plan.download.append(l.key) }
             let mine = l.changed ?? .distantPast
-            if let r = remoteSwitches[l.key] {
+            if pendingSwitches.contains(l.key) {
+                // a newer switch is on its way: decided once it is here
+            } else if let r = remoteSwitches[l.key] {
                 if mine > r.changed { plan.uploadSwitch.append(l.key) }
                 else if r.changed > mine && r.enabled != l.enabled { plan.applySwitch[l.key] = r.enabled }
             } else if l.changed != nil {

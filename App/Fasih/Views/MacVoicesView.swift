@@ -36,15 +36,13 @@ struct MacVoicesView: View {
     @State private var showInspector = false
     /// The width of the languages and the voices (without the inspector), and the window they are in.
     @State private var contentWidth: CGFloat = 0
-    /// The inspector's width as it is (AppKit keeps it, and narrows the other columns instead).
-    @State private var inspectorShownWidth: CGFloat = 0
     @State private var window: NSWindow?
 
     /// The languages' column, and the voices' narrowest and comfortable widths beside the inspector.
     private static let languagesWidth: CGFloat = 170
     private static let voicesMinWidth: CGFloat = 380
     private static let voicesWidthWithInspector: CGFloat = 460
-    private static let inspectorWidth = (min: CGFloat(260), ideal: CGFloat(300), max: CGFloat(440))
+    private static let detailsWidth: CGFloat = 300
 
     private var actions: VoiceActions { VoiceActions(model: model, store: store, speaker: speaker) }
     private var query: String { SearchText.normalize(search) }
@@ -108,8 +106,9 @@ struct MacVoicesView: View {
 
     var body: some View {
         let selected = selected
-        // a fixed language list, not an HSplitView: a split view doesn't give up its width when the inspector
-        // opens, which pushed the columns and the inspector out of the window
+        // the languages, the voices and the selected voice's details side by side, as Finder's preview column, laid out by
+        // SwiftUI itself: an HSplitView, and the system's inspector column too, kept the voices' width when the details
+        // opened and pushed the details out of the window
         HStack(spacing: 0) {
             languageList
                 .frame(width: Self.languagesWidth)
@@ -124,24 +123,18 @@ struct MacVoicesView: View {
                 }
             }
             .frame(minWidth: Self.voicesMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+            if mode == .installed && showInspector {
+                Divider()
+                details(selected)
+                    .frame(width: Self.detailsWidth)
+                    .frame(maxHeight: .infinity)
+            }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
         .navigationTitle(mode == .installed ? "Voices" : "Voice Store")
         .navigationSubtitle(showsNeural ? String(localized: "Neural Voices") : selected?.language.displayName ?? "")
         .searchable(text: $search, placement: .toolbar, prompt: Text("Search Languages or Voices"))
-        .inspector(isPresented: Binding(get: { mode == .installed && showInspector }, set: { showInspector = $0 })) {
-            Group {
-                if let inspected = inspected(in: selected) {
-                    VoiceDetailsView(voice: inspected).id(inspected)
-                } else {
-                    ContentUnavailableView(selection.count > 1 ? "Multiple Voices Selected" : "No Voice Selected", systemImage: "waveform")
-                }
-            }
-            .inspectorColumnWidth(min: Self.inspectorWidth.min, ideal: Self.inspectorWidth.ideal, max: Self.inspectorWidth.max)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inspectorShownWidth = $0 }
-        }
-        // with the inspector open the window can't get narrower than the columns and the inspector need:
-        // AppKit neither widens the window nor narrows the inspector, and pushed them out of the window
+        // with the details open the window can't get narrower than the three columns need
         .onChange(of: sectionMinWidth, initial: true) { _, width in model.sectionMinWidth = width }
         .onDisappear { model.sectionMinWidth = 0 }
         .background(WindowReader { window = $0 })
@@ -182,6 +175,15 @@ struct MacVoicesView: View {
         }
     }
 
+    /// The selected voice's details, beside the list (or why there are none).
+    @ViewBuilder private func details(_ language: MacLanguage?) -> some View {
+        if let inspected = inspected(in: language) {
+            VoiceDetailsView(voice: inspected).id(inspected)
+        } else {
+            ContentUnavailableView(selection.count > 1 ? "Multiple Voices Selected" : "No Voice Selected", systemImage: "waveform")
+        }
+    }
+
     /// The voice the inspector shows: the one selected, if it is one the user has.
     private func inspected(in language: MacLanguage?) -> VoiceRef? {
         guard selection.count == 1, let id = selection.first,
@@ -198,7 +200,7 @@ struct MacVoicesView: View {
     /// The narrowest the languages, the voices and the inspector fit in, while the inspector is open.
     private var sectionMinWidth: CGFloat {
         guard mode == .installed, showInspector else { return 0 }
-        return Self.languagesWidth + 1 + Self.voicesMinWidth + max(inspectorShownWidth, Self.inspectorWidth.ideal) + 1
+        return Self.languagesWidth + 1 + Self.voicesMinWidth + 1 + Self.detailsWidth
     }
 
     /// Shows or hides the inspector. Before showing it in a window too narrow for it, widens the window
@@ -207,7 +209,7 @@ struct MacVoicesView: View {
     private func setInspector(_ on: Bool) {
         if on, !showInspector, let window, let screen = (window.screen ?? NSScreen.main)?.visibleFrame,
            !window.styleMask.contains(.fullScreen) {
-            let missing = Self.languagesWidth + 1 + Self.voicesWidthWithInspector + Self.inspectorWidth.ideal - contentWidth
+            let missing = Self.languagesWidth + 1 + Self.voicesWidthWithInspector + 1 + Self.detailsWidth - contentWidth
             if missing > 0 {
                 var frame = window.frame
                 frame.size.width = min(frame.width + missing.rounded(.up), screen.width)

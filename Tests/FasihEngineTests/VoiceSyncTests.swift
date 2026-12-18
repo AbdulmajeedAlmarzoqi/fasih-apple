@@ -148,6 +148,23 @@ final class VoiceSyncNetworkTests: XCTestCase {
         XCTAssertTrue(same.isEmpty, "\(same)")
     }
 
+    /// A switch iCloud has in a version not downloaded yet (another device just changed it): this device neither writes
+    /// its own over it nor follows an older one, until the new one is here. (Tried on two devices: each wrote its own
+    /// switch over the other's, and the newer change never won.)
+    func testASwitchNotDownloadedYetIsWaitedFor() {
+        let mine = VoiceSync.LocalNetwork(key: "pack-k", hasNetwork: true, enabled: true, changed: t0)
+        let waiting = VoiceSync.networkPlan(local: [mine], remoteFiles: ["pack-k"], remoteSwitches: [:], pendingSwitches: ["pack-k"])
+        XCTAssertTrue(waiting.isEmpty, "\(waiting)")
+        // once it is here, the latest change wins as before
+        let arrived = VoiceSync.networkPlan(local: [mine], remoteFiles: ["pack-k"],
+                                            remoteSwitches: ["pack-k": .init(enabled: false, changed: t0.addingTimeInterval(60))])
+        XCTAssertEqual(arrived.applySwitch, ["pack-k": false])
+        // the network itself still comes down while its switch is on its way
+        let download = VoiceSync.networkPlan(local: [.init(key: "pack-k", hasNetwork: false, enabled: false, changed: nil)],
+                                             remoteFiles: ["pack-k"], remoteSwitches: [:], pendingSwitches: ["pack-k"])
+        XCTAssertEqual(download.download, ["pack-k"])
+    }
+
     // MARK: - deleting a network (Voice Details)
 
     func local(_ key: String, network: Bool, enabled: Bool = false, learned: Double? = nil, changed: Double? = nil) -> VoiceSync.LocalNetwork {
@@ -185,6 +202,30 @@ final class VoiceSyncNetworkTests: XCTestCase {
         XCTAssertEqual(plan.uploadNetwork, ["pack-k"])
         XCTAssertEqual(plan.uploadSwitch, ["pack-k"])
         XCTAssertTrue(plan.remove.isEmpty)
+    }
+
+    /// Switched on again after the removal, to learn the network anew: the removal doesn't undo it while it learns (it
+    /// did, on a Mac: the switch went off and learning stopped at once, so no device could ever learn it again); a copy
+    /// from before the removal is still deleted, switched on later or not.
+    func testSwitchingOnAgainAfterTheRemovalLearnsAnew() {
+        let removal = [VoiceSync.NetworkRemoval(key: "pack-k", removed: t0.addingTimeInterval(10))]
+        let learning = VoiceSync.networkPlan(local: [local("pack-k", network: false, enabled: true, changed: 20)],
+                                             remoteFiles: [], remoteSwitches: ["pack-k": .init(enabled: true, changed: t0)],
+                                             removals: removal)
+        XCTAssertTrue(learning.isEmpty, "\(learning)")
+        // once learned, the removal is cleared and the network goes up
+        let learned = VoiceSync.networkPlan(local: [local("pack-k", network: true, enabled: true, learned: 30, changed: 20)],
+                                            remoteFiles: [], remoteSwitches: [:], removals: removal)
+        XCTAssertEqual(learned.clearRemovals, ["pack-k"])
+        XCTAssertEqual(learned.uploadNetwork, ["pack-k"])
+        // switched on before the removal: the removal applies
+        let before = VoiceSync.networkPlan(local: [local("pack-k", network: false, enabled: true, changed: 5)],
+                                           remoteFiles: [], remoteSwitches: [:], removals: removal)
+        XCTAssertEqual(before.remove, ["pack-k"])
+        // an old copy, switched on after the removal: still deleted (the removal is about the copies learned before it)
+        let old = VoiceSync.networkPlan(local: [local("pack-k", network: true, enabled: true, learned: 0, changed: 20)],
+                                        remoteFiles: [], remoteSwitches: [:], removals: removal)
+        XCTAssertEqual(old.remove, ["pack-k"])
     }
 
     /// Removed from this device only: not downloaded again, and its switch neither follows the other devices nor goes up;
