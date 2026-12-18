@@ -198,6 +198,10 @@ namespace fasih_us
     // in its recording, is this unit's phone preceded / followed by a pause?
     bool recorded_after_pause(uint32_t id) const {return k_prev>=0&&pau_prev>=0&&u[id].ctx[k_prev]==pau_prev;}
     bool recorded_before_pause(uint32_t id) const {return k_next>=0&&pau_next>=0&&u[id].ctx[k_next]==pau_next;}
+    // 2.23: is this unit the heavy lam or long a of the name of God (a recorded "l l aa h" after a or u, not after i as
+    // in lillah)? The labels give that lam the plain phone l, so the selector keeps the name's own pieces for the name
+    bool name_unit(uint32_t id) const;
+    bool has_name_units() const;
     ~voice();
   private:
     void load_units(const std::string& path);
@@ -266,6 +270,8 @@ namespace fasih_us
   private:
     std::vector<std::string> phones;
     std::unordered_map<std::string,int> phone_ids;
+    mutable std::vector<uint32_t> name_ids; mutable std::once_flag name_once; mutable bool name_any{false};   // fasih-apple: a sorted list
+    void mark_name_units() const;
     struct field {std::string name,left,right;};
     std::vector<field> layout;
     struct ctxdef {std::string name; int clip; std::unordered_map<std::string,int> vals; int field;};

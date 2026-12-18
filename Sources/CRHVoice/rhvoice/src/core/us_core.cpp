@@ -782,6 +782,76 @@ namespace fasih_us
     return index_wide.ctx_of(pool,nc);
   }
 
+  // 2.23: the heavy lam of the name of God has no phone of its own, so it is found in the recordings by its sounds
+  // fasih-apple: not by reading every unit, which in a mapped table is every page of it (about 67 MB for Khaled Premium)
+  // at the first sentence: only the units the index files under the name's first lam (l, first half, after a or u) whose
+  // context bytes say that l and then aa follow are tested, each as upstream tests every unit, so the same units are
+  // marked; they are kept as a sorted list. A voice without those context features is read whole, as upstream does;
+  // FASIH_NAME_UNITS_SCAN=1 reads it whole too (the tests compare the two).
+  void voice::mark_name_units() const
+  {
+    name_ids.clear();
+    const int L=phone_id("l"),A=phone_id("a"),UU=phone_id("u"),AA=phone_id("aa"),HH=phone_id("h");
+    if(L<0||A<0||AA<0||HH<0) return;
+    const int pat[8]={L,L,L,L,AA,AA,HH,HH};
+    auto is_name=[&](size_t i)
+      {
+        if(i<1||i+8>u.size()||u[i].phone!=uint32_t(L)||u[i].half!=0) return false;
+        bool ok=true;
+        for(int k=0;k<8&&ok;++k) ok=u[i+k].phone==uint32_t(pat[k])&&u[i+k].half==(k&1)&&u[i+k].utt==u[i].utt&&(k==0||contiguous(u,int64_t(i+k-1),int64_t(i+k)));
+        const unit& pv=u[i-1];
+        return ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU)));
+      };
+    int kp=-1,kn=-1,knn=-1;
+    for(int k=0;k<nc&&k<int(ctxdefs.size());++k)
+      {
+        if(ctxdefs[k].name=="prev_name") kp=k;
+        else if(ctxdefs[k].name=="next_name") kn=k;
+        else if(ctxdefs[k].name=="next_next_name") knn=k;
+      }
+    auto value=[&](int k,const char* name){ if(k<0) return -1; auto it=ctxdefs[k].vals.find(name); return it==ctxdefs[k].vals.end()?-1:it->second; };
+    const int cl=value(kn,"l"), caa=value(knn,"aa");
+    const char* scan=std::getenv("FASIH_NAME_UNITS_SCAN");
+    const bool indexed=kp>=0&&cl>=0&&caa>=0&&!(scan&&std::string(scan)=="1");
+    std::vector<uint32_t> first;
+    if(indexed)
+      {
+        for(int prev: {A,UU})
+          {
+            if(prev<0) continue;
+            const view<uint32_t> list=index.find(key3(L,0,prev));
+            const uint8_t* cx=index.ctx_of(list,nc);
+            for(size_t j=0;j<list.size();++j)
+              if((!cx||(cx[j*size_t(nc)+size_t(kn)]==cl&&cx[j*size_t(nc)+size_t(knn)]==caa))&&is_name(list[j])) first.push_back(list[j]);
+          }
+      }
+    else
+      for(size_t i=1;i+8<=u.size();++i) if(is_name(i)) first.push_back(uint32_t(i));
+    for(uint32_t i: first) for(uint32_t k=0;k<6;++k) name_ids.push_back(i+k);
+    std::sort(name_ids.begin(),name_ids.end());
+    name_ids.erase(std::unique(name_ids.begin(),name_ids.end()),name_ids.end());
+    name_any=!first.empty();
+    if(std::getenv("FASIH_PROFILE"))
+      {
+        uint64_t h=1469598103934665603ULL;
+        for(uint32_t id: name_ids) h=(h^id)*1099511628211ULL;
+        std::fprintf(stderr,"name units: %zu recordings of the name, %zu units, by %s (%016llx)\n",first.size(),name_ids.size(),
+                     indexed?"the index":"every unit",(unsigned long long)h);
+      }
+  }
+
+  bool voice::name_unit(uint32_t id) const
+  {
+    std::call_once(name_once,[this]{ mark_name_units(); });
+    return std::binary_search(name_ids.begin(),name_ids.end(),id);
+  }
+
+  bool voice::has_name_units() const
+  {
+    std::call_once(name_once,[this]{ mark_name_units(); });
+    return name_any;
+  }
+
   int voice::phone_id(const std::string& p) const
   {
     auto it=phone_ids.find(p);
@@ -1111,6 +1181,20 @@ namespace fasih_us
     static const bool PROF=std::getenv("FASIH_PROFILE")!=nullptr;
     double ms_tab=0,ms_scan=0,ms_tc=0,ms_vit=0; auto now=[]{ return std::chrono::steady_clock::now(); };
     auto el=[](auto a,auto b){ return std::chrono::duration<double,std::milli>(b-a).count(); };
+    // 2.23: the name of God in the text (l l aa h after a or u): its lam and long a come only from the voice's own
+    // recordings of the name, so a thin lam from another word (al-, li-llah) is never put in it
+    std::vector<uint8_t> tname(n,0);
+    if(v.has_name_units())
+      {
+        const int L=v.phone_id("l"),A=v.phone_id("a"),UU=v.phone_id("u"),AA=v.phone_id("aa"),HH=v.phone_id("h");
+        const int pat[8]={L,L,L,L,AA,AA,HH,HH};
+        for(size_t i=1;i+8<=n;++i)
+          {
+            bool ok=T[i-1].phone==A||(UU>=0&&T[i-1].phone==UU);
+            for(int k=0;k<8&&ok;++k) ok=T[i+k].phone==pat[k]&&T[i+k].half==(k&1);
+            if(ok) for(int k=0;k<6;++k) tname[i+k]=1;
+          }
+      }
     for(size_t i=0;i<n;++i)
       {
         const target& t=T[i];
@@ -1138,6 +1222,7 @@ namespace fasih_us
                 uint32_t id=pool[pi];
                 if(exclude_utt>=0&&int64_t(U[id].utt)==exclude_utt) continue;
                 if(U[id].quality==255) continue;   // pruned from this voice (its audio is gone)
+                if(tname[i]&&!v.name_unit(id)) continue;
                 const uint8_t* cx=pc?pc+pi*NCX:U[id].ctx; float c=0;
                 for(int k=0;k<NCX;++k) c+=tab[size_t(k)*256+cx[k]];
                 scored.push_back({double(c)+base,id});
@@ -1166,7 +1251,7 @@ namespace fasih_us
           for(uint32_t p: cand[i-1])
             {
               uint32_t q=p+1;
-              if(contiguous(U,p,q)&&U[q].phone==uint32_t(t.phone)&&U[q].half==t.half&&U[q].quality!=255)
+              if(contiguous(U,p,q)&&U[q].phone==uint32_t(t.phone)&&U[q].half==t.half&&U[q].quality!=255&&(!tname[i]||v.name_unit(q)))
                 scored.push_back({target_cost(v,t,U[q]),q});
             }
         std::sort(scored.begin(),scored.end(),[](auto& a,auto& b){return a.second<b.second;});

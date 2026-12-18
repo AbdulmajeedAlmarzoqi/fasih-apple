@@ -23,6 +23,8 @@ final class PremiumLatencyTests: XCTestCase {
         PremiumVoiceTests.paragraph,
         PremiumVoiceTests.sentence,
         "هَلْ قَرَأْتَ ٱلْكِتَابَ ٱلَّذِي أَعْطَيْتُكَ إِيَّاهُ أَمْسِ؟",
+        // Fasih 2.23: the name of God after a and u (its heavy lam), and after i (thin)
+        "ٱللَّهُ أَكْبَرُ، وَٱللَّهُ أَعْلَمُ، رَسُولُ ٱللَّهِ وَعَبْدُ ٱللَّهِ، بِسْمِ ٱللَّهِ وَٱلْحَمْدُ لِلَّهِ.",
     ]
     static let runs = 5
 
