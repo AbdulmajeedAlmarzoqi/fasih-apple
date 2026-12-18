@@ -1,4 +1,4 @@
-import CryptoKit
+import FasihKit
 import Foundation
 import Network
 #if os(iOS)
@@ -6,7 +6,9 @@ import UIKit
 #endif
 
 /// Downloads files one after another with progress (size, speed, time elapsed and left), a
-/// checksum check and a prompt cancel: the add-on's `_Downloader`.
+/// checksum check and a prompt cancel: the add-on's `_Downloader`. As in Fasih 2.23, a file with no
+/// hash to check is refused, a secure link may not end on an insecure one, a file is at most 2 GB,
+/// and it takes its place in the folder only once its hash matched (`DownloadSafety`).
 ///
 /// A download survives what interrupts it on the way. When the connection drops, stalls, or the
 /// server can't be reached, it tries again a little later; when the device has no network, it
@@ -24,6 +26,9 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         let md5Base64: String?
         let expectedSize: Int?
         var sha256Hex: String? = nil
+
+        /// What the file must hash to: its SHA-256 and its MD5, those the list gives.
+        var hashes: [DownloadSafety.Hash] { DownloadSafety.hashes(sha256Hex: sha256Hex, md5Base64: md5Base64) }
     }
 
     struct Progress: Equatable, Sendable {
@@ -96,6 +101,10 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         start = Date()
         let known = items.compactMap(\.expectedSize)
         locked { progress.total = known.count == items.count ? Int64(known.reduce(0, +)) : nil }
+        // 2.23: nothing is downloaded for a list that gives a file no hash, or a size over the cap
+        for item in items where item.hashes.isEmpty || Int64(item.expectedSize ?? 0) > DownloadSafety.maxDownload {
+            throw DownloadError.damaged
+        }
         var out: [String: URL] = [:]
         let awake = KeepAwake()
         network.start(queue: DispatchQueue(label: "Fasih.Downloader.network"))
@@ -109,14 +118,13 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
             var checked = false
             while true {
                 let tmp = try await transfer(item)
-                try? FileManager.default.removeItem(at: dest)
-                try FileManager.default.moveItem(at: tmp, to: dest)
-                if let sha = item.sha256Hex?.lowercased(), sha.count == 64 {
-                    if try Self.sha256Hex(of: dest) == sha { break }
-                } else {
-                    guard let md5 = item.md5Base64, let want = Data(base64Encoded: md5) else { break }
-                    if try Self.md5(of: dest) == want { break }
+                // 2.23: the file takes its place only once its hash matched; a damaged one is removed
+                if (try? DownloadSafety.matches(tmp, item.hashes)) == true {
+                    try? FileManager.default.removeItem(at: dest)
+                    try FileManager.default.moveItem(at: tmp, to: dest)
+                    break
                 }
+                try? FileManager.default.removeItem(at: tmp)
                 // a file damaged on the way: downloaded once more, from the start
                 guard !checked else { throw DownloadError.damaged }
                 checked = true
@@ -291,22 +299,6 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         }
     }
 
-    static func sha256Hex(of url: URL) throws -> String {
-        let h = try FileHandle(forReadingFrom: url)
-        defer { try? h.close() }
-        var sha = SHA256()
-        while let chunk = try h.read(upToCount: 1 << 20), !chunk.isEmpty { sha.update(data: chunk) }
-        return sha.finalize().map { String(format: "%02x", $0) }.joined()
-    }
-
-    static func md5(of url: URL) throws -> Data {
-        let h = try FileHandle(forReadingFrom: url)
-        defer { try? h.close() }
-        var md5 = Insecure.MD5()
-        while let chunk = try h.read(upToCount: 1 << 20), !chunk.isEmpty { md5.update(data: chunk) }
-        return Data(md5.finalize())
-    }
-
     private func locked<T>(_ body: () throws -> T) rethrows -> T {
         lock.lock()
         defer { lock.unlock() }
@@ -337,6 +329,11 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
                     totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        // 2.23: a file is at most 2 GB, whatever the server says or sends
+        if totalBytesWritten > DownloadSafety.maxDownload || totalBytesExpectedToWrite > DownloadSafety.maxDownload {
+            fail(downloadTask, DownloadError.damaged)
+            return
+        }
         let now = Date()
         let wasWaiting = locked { () -> Bool in
             progress.received = doneBefore + totalBytesWritten
@@ -355,19 +352,49 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         report(waiting: true, force: true)
     }
 
+    /// 2.23: a secure link may not be redirected to an insecure one.
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        if DownloadSafety.allowsRedirect(from: task.originalRequest?.url, to: request.url) {
+            completionHandler(request)
+        } else {
+            fail(task, DownloadError.damaged)
+            completionHandler(nil)
+        }
+    }
+
+    /// Ends the current transfer with an error of the download's own (an insecure redirect, a file over the cap).
+    private func fail(_ failing: URLSessionTask, _ error: Error) {
+        let c = locked { () -> CheckedContinuation<URL, Error>? in
+            guard task === failing else { return nil }
+            defer { continuation = nil }
+            return continuation
+        }
+        failing.cancel()
+        c?.resume(throwing: error)
+    }
+
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         // the file is deleted when this returns: keep it
         let keep = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-download-" + UUID().uuidString)
-        let c = locked { () -> CheckedContinuation<URL, Error>? in defer { continuation = nil }; return continuation }
+        // nothing waits for a file of a transfer that was canceled or failed: the system deletes it
+        guard let c = locked({ () -> CheckedContinuation<URL, Error>? in defer { continuation = nil }; return continuation }) else {
+            return
+        }
         if let http = downloadTask.response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            c?.resume(throwing: DownloadError.http(http.statusCode))
+            c.resume(throwing: DownloadError.http(http.statusCode))
+            return
+        }
+        // 2.23: where the transfer ended, after any redirect, is still secure
+        guard DownloadSafety.allowsRedirect(from: downloadTask.originalRequest?.url, to: downloadTask.response?.url) else {
+            c.resume(throwing: DownloadError.damaged)
             return
         }
         do {
             try FileManager.default.moveItem(at: location, to: keep)
-            c?.resume(returning: keep)
+            c.resume(returning: keep)
         } catch {
-            c?.resume(throwing: error)
+            c.resume(throwing: error)
         }
     }
 

@@ -48,4 +48,31 @@ public enum VoicePackMembers {
             if let why = languageProblem(with: n) { throw ZipArchive.ZipError.unsafePath("\(n): \(why)") }
         }
     }
+
+    /// MAX_UNPACKED: more than any RHVoice voice or language unpacks to.
+    public static let maxUnpacked: Int64 = 3 << 30
+    /// `_CODE_EXT`: files that are code, never a voice's or a language's data.
+    public static let codeExtensions = [".py", ".pyc", ".pyo", ".pyw", ".pyd", ".dll", ".exe", ".so", ".dylib", ".bat",
+                                        ".cmd", ".ps1", ".vbs", ".js", ".lnk", ".manifest"]
+
+    /// `_check_data_zip` (2.23): a voice or language of RHVoice's catalogue, which another server publishes, holds data
+    /// only. A member that would land outside its folder, or that is code, is refused, and so is a zip that unpacks to
+    /// more than 3 GB; nothing is unpacked then.
+    public static func checkData(_ entries: [ZipArchive.Entry]) throws {
+        var total: Int64 = 0
+        for e in entries {
+            let name = e.path.replacingOccurrences(of: "\\", with: "/")
+            let parts = name.split(separator: "/", omittingEmptySubsequences: true)
+            if name.hasPrefix("/") || name.contains(":") || parts.contains("..") {
+                throw ZipArchive.ZipError.unsafePath("\(e.path): not a relative path")
+            }
+            let lower = name.lowercased()
+            if !name.hasSuffix("/") && codeExtensions.contains(where: { lower.hasSuffix($0) }) {
+                throw ZipArchive.ZipError.unsafePath("\(e.path): not data")
+            }
+            // a stored entry is written as long as its stored bytes
+            total += Int64(max(e.size, e.compressedSize))
+            if total > maxUnpacked { throw ZipArchive.ZipError.damaged("more than 3 GB unpacked") }
+        }
+    }
 }

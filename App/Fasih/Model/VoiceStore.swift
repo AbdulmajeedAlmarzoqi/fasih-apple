@@ -605,8 +605,12 @@ final class VoiceStore {
                     let dest = paths.catalogVoices.appendingPathComponent(key)
                     let staging = paths.catalogVoices.appendingPathComponent(".\(key).new")
                     try? FileManager.default.removeItem(at: staging)
-                    try ZipArchive(url: files["data"]!).extract(to: staging.appendingPathComponent("data"))
-                    try ZipArchive(url: files["langdata"]!).extract(to: staging.appendingPathComponent("langdata"))
+                    let data = try ZipArchive(url: files["data"]!), langdata = try ZipArchive(url: files["langdata"]!)
+                    // 2.23: the catalogue is another server's: its zips may hold voice and language data only
+                    try VoicePackMembers.checkData(data.entries)
+                    try VoicePackMembers.checkData(langdata.entries)
+                    try data.extract(to: staging.appendingPathComponent("data"))
+                    try langdata.extract(to: staging.appendingPathComponent("langdata"))
                     let info = CatalogVoiceInfo(languageID: lang.id, languageName: lang.name, voiceID: voice.id,
                                                 voiceName: voice.name, version: voice.version.string,
                                                 languageVersion: lang.version.string)
