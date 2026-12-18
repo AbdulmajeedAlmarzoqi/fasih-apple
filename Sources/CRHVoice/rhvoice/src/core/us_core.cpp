@@ -33,6 +33,28 @@
 
 namespace fasih_us
 {
+  std::FILE* prof_out()
+  {
+    static std::FILE* f=[]()->std::FILE*{
+      if(std::getenv("FASIH_PROFILE")) return stderr;
+      char path[1024]={0};
+#ifdef _WIN32
+      // the process's own environment (NVDA sets it from Python), not this library's C runtime copy
+      DWORD n=GetEnvironmentVariableA("FASIH_PROFILE_FILE",path,sizeof path);
+      if(n==0||n>=sizeof path) return nullptr;
+#else
+      const char* e=std::getenv("FASIH_PROFILE_FILE");
+      if(!e||std::strlen(e)>=sizeof path) return nullptr;
+      std::strcpy(path,e);
+#endif
+      std::FILE* o=std::fopen(path,"a");
+      if(o) std::setvbuf(o,nullptr,_IOLBF,4096);
+      return o;
+    }();
+    return f;
+  }
+  double prof_ms(){ return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
   namespace
   {
     std::string join_path(const std::string& a,const std::string& b)
@@ -853,11 +875,11 @@ namespace fasih_us
     std::sort(name_ids.begin(),name_ids.end());
     name_ids.erase(std::unique(name_ids.begin(),name_ids.end()),name_ids.end());
     name_any=!first.empty();
-    if(std::getenv("FASIH_PROFILE"))
+    if(std::FILE* po=prof_out())
       {
         uint64_t h=1469598103934665603ULL;
         for(uint32_t id: name_ids) h=(h^id)*1099511628211ULL;
-        std::fprintf(stderr,"name units: %zu recordings of the name, %zu units, by %s (%016llx)\n",first.size(),name_ids.size(),
+        std::fprintf(po,"name units: %zu recordings of the name, %zu units, by %s (%016llx)\n",first.size(),name_ids.size(),
                      indexed?"the index":"every unit",(unsigned long long)h);
       }
   }
@@ -1200,7 +1222,7 @@ namespace fasih_us
     std::vector<std::vector<double>> cost(n);
     std::vector<std::vector<int>> back(n);
     const double INF=std::numeric_limits<double>::infinity();
-    static const bool PROF=std::getenv("FASIH_PROFILE")!=nullptr;
+    static std::FILE* const PROF=prof_out();
     double ms_tab=0,ms_scan=0,ms_tc=0,ms_vit=0; auto now=[]{ return std::chrono::steady_clock::now(); };
     auto el=[](auto a,auto b){ return std::chrono::duration<double,std::milli>(b-a).count(); };
     // 2.23: the name of God in the text (l l aa h after a or u): its lam and long a come only from the voice's own
@@ -1512,7 +1534,7 @@ namespace fasih_us
             b=a;
           }
       }
-    if(PROF){ ms_vit=el(qv,now()); std::fprintf(stderr,"  %zu targets: context table %.1f ms, pool scan %.1f ms, target cost %.1f ms, viterbi+rest %.1f ms\n",n,ms_tab,ms_scan,ms_tc,ms_vit); }
+    if(PROF){ ms_vit=el(qv,now()); std::fprintf(PROF,"  %zu targets: context table %.1f ms, pool scan %.1f ms, target cost %.1f ms, viterbi+rest %.1f ms\n",n,ms_tab,ms_scan,ms_tc,ms_vit); }
     return res;
   }
 
@@ -1868,7 +1890,7 @@ namespace fasih_us
             j=0;
             const int64_t za=std::max<int64_t>(0,span_a-pad), zb=std::min<int64_t>(nb,span_b+pad);
             psola(v,s,za,zb,contour);
-            if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"intonation: %.0f ms redrawn of a %.0f ms piece\n",1000.0*(zb-za)/sr,1000.0*nb/sr);
+            if(std::FILE* po=prof_out()) std::fprintf(po,"intonation: %.0f ms redrawn of a %.0f ms piece\n",1000.0*(zb-za)/sr,1000.0*nb/sr);
           }
         if(r<sr/200) continue;
         if(s.ga!=1.0)

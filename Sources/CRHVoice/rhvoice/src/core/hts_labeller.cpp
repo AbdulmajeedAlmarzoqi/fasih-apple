@@ -1684,16 +1684,31 @@ namespace RHVoice
 
   std::string hts_labeller::eval_segment_label(const item& seg) const
   {
-    std::ostringstream s;
-    s.imbue(std::locale::classic());
+    // Fasih: the label is written straight into a string: a feature's text as it is, its number with std::to_string
+    // (what the classic locale writes too), and only another kind of value through a stream. Writing every value
+    // through a stream took a long sentence about 0.1 s on Windows before the voice could start; the labels are the same.
+    std::string s;
+    s.reserve(features.size()*6);
     for(std::vector<hts_feature>::const_iterator it(features.begin());it!=features.end();++it)
       {
         if(! it->function)
           throw hts_feature_undefined(it->name);
-        s << it->prefix;
-        s << it->function->eval(seg);
+        s+=it->prefix;
+        const value v=it->function->eval(seg);
+        if(v.empty())
+          continue;
+        if(v.is<std::string>()) s+=v.as<std::string>();
+        else if(v.is<unsigned int>()) s+=std::to_string(v.as<unsigned int>());
+        else if(v.is<int>()) s+=std::to_string(v.as<int>());
+        else
+          {
+            std::ostringstream o;
+            o.imbue(std::locale::classic());
+            o << v;
+            s+=o.str();
+          }
       }
-    return s.str();
+    return s;
   }
 
   void hts_labeller::define_feature(const std::shared_ptr<feature_function>& f)

@@ -20,9 +20,10 @@ BASE=$(tr -d '[:space:]' < "$FASIH/engine/RHVOICE_BASE_COMMIT")
 #   question-intonation  a voice without a pitch key still gets its language's question rise
 #   compounds            compound.txt: unknown words cut into words of the lexicon (German, Norwegian)
 #   fast-vocoder         (2.23) the WORLD vocoder's envelope vectorized, its tables and FFT twiddles made once
+#   fast-labels          (2.23) a sound's label written straight into a string, not value by value through a stream
 ENGINE_PATCHES=(rhvoice-portability.patch rhvoice-world-vocoder.patch rhvoice-language-features.patch
                 rhvoice-skip-bad-words.patch rhvoice-bilingual.patch rhvoice-question-intonation.patch
-                rhvoice-compounds.patch rhvoice-fast-vocoder.patch)
+                rhvoice-compounds.patch rhvoice-fast-vocoder.patch rhvoice-fast-labels.patch)
 UPSTREAM_ORDER=$(sed -n 's/^PATCHES="\(.*\)"$/\1/p' "$FASIH/unit/build_engine.sh")
 if [ "$UPSTREAM_ORDER" != "${ENGINE_PATCHES[*]}" ]; then
   echo "unit/build_engine.sh applies \"$UPSTREAM_ORDER\", not \"${ENGINE_PATCHES[*]}\": update vendor.sh" >&2; exit 1

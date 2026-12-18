@@ -11,9 +11,15 @@
 #include <mutex>
 #include <list>
 #include <atomic>
+#include <cstdio>
 
 namespace fasih_us
 {
+  // 2.23: where the engine's timings go: stderr with FASIH_PROFILE, or appended to the file FASIH_PROFILE_FILE names
+  // (set by the driver when Fasih-config holds a file named "profile"); nullptr when neither is set
+  std::FILE* prof_out();
+  double prof_ms();     // milliseconds on a steady clock, for timings that span calls
+
   constexpr int JD_MAX=14;
   constexpr int NC_MAX=24;
   float half_to_float(uint16_t h);
