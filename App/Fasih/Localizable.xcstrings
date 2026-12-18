@@ -683,6 +683,16 @@
         }
       }
     },
+    "A premium voice can learn from its own recordings to join its sounds more smoothly.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكن للصوت الممتاز أن يتعلّم من تسجيلاته ليصل أصواته بسلاسة أكبر."
+          }
+        }
+      }
+    },
     "A premium voice learns once from its own recordings how its sounds follow one another, so its joins sound more natural. Learning takes a few minutes and uses 25–50 MB.": {
       "localizations": {
         "ar": {
@@ -1190,6 +1200,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "بين الجمل"
+          }
+        }
+      }
+    },
+    "Bilingual": {
+      "comment": "An Arabic voice that also reads English",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ثنائي اللغة"
           }
         }
       }
@@ -1814,6 +1835,16 @@
         }
       }
     },
+    "Couldn’t play the comparison.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تشغيل المقارنة."
+          }
+        }
+      }
+    },
     "Couldn’t Read Dictionary": {
       "localizations": {
         "ar": {
@@ -2156,6 +2187,36 @@
         }
       }
     },
+    "Delete Learned Network": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف ما تعلّمه الصوت"
+          }
+        }
+      }
+    },
+    "Delete Learned Network?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف ما تعلّمه الصوت؟"
+          }
+        }
+      }
+    },
+    "Delete Network": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف الشبكة"
+          }
+        }
+      }
+    },
     "Delete “%@”?": {
       "localizations": {
         "ar": {
@@ -2362,6 +2423,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "القاموس"
+          }
+        }
+      }
+    },
+    "Doesn’t Improve This Voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تحسّن هذا الصوت"
           }
         }
       }
@@ -3026,6 +3097,16 @@
         }
       }
     },
+    "From a File": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "من ملف"
+          }
+        }
+      }
+    },
     "Full Case Endings": {
       "localizations": {
         "ar": {
@@ -3056,6 +3137,16 @@
         }
       }
     },
+    "Get Info": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار المعلومات"
+          }
+        }
+      }
+    },
     "Good to Know": {
       "localizations": {
         "ar": {
@@ -3082,6 +3173,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "المساعدة في تحسين فصيح"
+          }
+        }
+      }
+    },
+    "Hide Inspector": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إخفاء المراقب"
           }
         }
       }
@@ -3256,6 +3357,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "مضمَّن"
+          }
+        }
+      }
+    },
+    "Included with Fasih": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مضمَّن في فصيح"
           }
         }
       }
@@ -3510,12 +3621,32 @@
         }
       }
     },
+    "Learn Again": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة التعلّم"
+          }
+        }
+      }
+    },
     "Learned": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تعلّم"
+          }
+        }
+      }
+    },
+    "Learned on %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التعلّم في %@"
           }
         }
       }
@@ -3690,12 +3821,32 @@
         }
       }
     },
+    "Multiple Voices Selected": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حُدِّدت عدة أصوات"
+          }
+        }
+      }
+    },
     "Made by: %@": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "من إعداد: %@"
+          }
+        }
+      }
+    },
+    "Make Premium Voices More Natural": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اجعل الأصوات الممتازة أكثر طبيعية"
           }
         }
       }
@@ -3780,6 +3931,16 @@
         }
       }
     },
+    "More Info": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مزيد من المعلومات"
+          }
+        }
+      }
+    },
     "More Voices": {
       "localizations": {
         "ar": {
@@ -3840,6 +4001,17 @@
         }
       }
     },
+    "Network On": {
+      "comment": "A premium voice's row: its voice network is on",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الشبكة مفعّلة"
+          }
+        }
+      }
+    },
     "Network Use": {
       "localizations": {
         "ar": {
@@ -3877,6 +4049,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الأصوات العصبية"
+          }
+        }
+      }
+    },
+    "Neural voices are deleted with their model in the Voice Store.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُحذف الأصوات العصبية مع نموذجها من متجر الأصوات."
           }
         }
       }
@@ -3967,16 +4149,6 @@
         }
       }
     },
-    "No Improvement": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا تحسّن"
-          }
-        }
-      }
-    },
     "No Recordings": {
       "localizations": {
         "ar": {
@@ -3993,6 +4165,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا توجد أصوات"
+          }
+        }
+      }
+    },
+    "Noncommercial": {
+      "comment": "A licence: not for commercial use",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير تجاري"
           }
         }
       }
@@ -4017,16 +4200,6 @@
         }
       }
     },
-    "No premium voices are installed.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا توجد أصوات ممتازة مثبّتة."
-          }
-        }
-      }
-    },
     "No transcripts found. Add the transcript file, such as metadata.csv, or its folder.": {
       "localizations": {
         "ar": {
@@ -4043,6 +4216,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا يوجد صوت يطابق عوامل التصفية هذه."
+          }
+        }
+      }
+    },
+    "No Voice Selected": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُحدَّد صوت"
           }
         }
       }
@@ -4387,6 +4570,16 @@
         }
       }
     },
+    "Play Comparison": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تشغيل المقارنة"
+          }
+        }
+      }
+    },
     "Play Sample": {
       "localizations": {
         "ar": {
@@ -4423,6 +4616,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يشغّل عينة."
+          }
+        }
+      }
+    },
+    "Plays a sentence with the network, then without it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يشغّل جملة بالشبكة ثم دونها."
           }
         }
       }
@@ -4607,6 +4810,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ تجهيز الأصوات…"
+          }
+        }
+      }
+    },
+    "Preparing…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحضير…"
           }
         }
       }
@@ -5541,6 +5754,16 @@
         }
       }
     },
+    "Show Inspector": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار المراقب"
+          }
+        }
+      }
+    },
     "Size": {
       "localizations": {
         "ar": {
@@ -5846,6 +6069,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "إيقاف"
+          }
+        }
+      }
+    },
+    "Stop Comparison": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف المقارنة"
           }
         }
       }
@@ -6406,6 +6639,16 @@
         }
       }
     },
+    "The network of “%@” was deleted.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم حذف شبكة “%@”."
+          }
+        }
+      }
+    },
     "The notes for this version aren’t available.": {
       "localizations": {
         "ar": {
@@ -6662,6 +6905,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "هذا الملف ليس صوتًا: إنه ليس ملف zip."
+          }
+        }
+      }
+    },
+    "This network is in iCloud. Remove it from this device only, or delete it from all your devices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذه الشبكة موجودة في iCloud. أزلها من هذا الجهاز فقط، أو احذفها من جميع أجهزتك."
           }
         }
       }
@@ -7092,6 +7345,16 @@
         }
       }
     },
+    "Use Voice Network": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام شبكة الصوت"
+          }
+        }
+      }
+    },
     "Use in This App": {
       "localizations": {
         "ar": {
@@ -7252,12 +7515,12 @@
         }
       }
     },
-    "Voice Networks": {
+    "Voice Network": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "شبكات الأصوات"
+            "value": "شبكة الصوت"
           }
         }
       }
@@ -7588,6 +7851,16 @@
         }
       }
     },
+    "With Network": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مع الشبكة"
+          }
+        }
+      }
+    },
     "With Transcripts: %lld (%@)": {
       "localizations": {
         "en": {
@@ -7600,6 +7873,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "مع النصوص: %1$lld (%2$@)"
+          }
+        }
+      }
+    },
+    "Without Network": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دون الشبكة"
           }
         }
       }
@@ -7800,6 +8083,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا يتحسّن “%@” بالشبكة."
+          }
+        }
+      }
+    },
+    "“%@” goes back to its usual joins. You can learn the network again at any time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيعود “%@” إلى وصلاته المعتادة. يمكنك تعلّم الشبكة مجددًا في أي وقت."
           }
         }
       }
