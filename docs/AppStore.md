@@ -1,6 +1,6 @@
 # App Store Connect: Fasih
 
-The App Store Connect record (one app record for iPhone, iPad and Mac, bundle ID `com.abdulmajeedalmarzoqi.fasih`), as entered for Fasih 2.2.
+The App Store Connect record (one app record for iPhone, iPad and Mac, bundle ID `com.abdulmajeedalmarzoqi.fasih`), as entered for Fasih 3.0.
 
 ## App information
 
@@ -71,7 +71,7 @@ Fasih is open source. It is based on Fasih for NVDA by Riad Assoum (github.com/r
 
 فصيح مفتوح المصدر، وهو مبني على فصيح لـNVDA من تطوير رياض أَسُّوم (Riad Assoum)، github.com/riadassoum/Fasih، ويستخدم مشكِّل «برق» وأصواتًا من كوكب المكفوفين التقني (PlanetBlindTech)، ومحرك RHVoice. الأصوات العصبية الاختيارية من nipponjo وأصوات فونون من Gradium للاستخدام غير التجاري فقط.
 
-The credit line is the one Riad Assoum asked for (December 7, 2026). It goes into the App Store description with 2.2, with the new features and the neural voices' noncommercial notice.
+The credit line is the one Riad Assoum asked for (December 7, 2026). It goes into the App Store description with 3.0, with the new features and the neural voices' noncommercial notice.
 
 ## Keywords
 
@@ -80,18 +80,20 @@ The name and subtitle are searched already, so their words are left out.
 - English: TTS,text to speech,tashkeel,harakat,diacritization,Quran,screen reader,accessibility,blind
 - Arabic: تشكيل,نطق,تحويل النص إلى كلام,حركات,قارئ الشاشة,تسهيلات الاستخدام,القرآن,مكفوفين,قراءة
 
-## What's New in 2.2
+## What's New in 3.0
 
 - English:
 
-  Fasih 2.2 brings voice training on Mac, Convert to Audio, neural and Phonon voices, and three new languages. It also includes the latest improvements from Fasih for NVDA, along with performance and stability improvements.
+  Fasih 3.0 brings voice training on Mac, Convert to Audio, neural and Phonon voices, and three new languages. It also includes the latest improvements from Fasih for NVDA, along with performance and stability improvements.
 
   • Train your own voice on Mac from your recordings, as a compact or premium voice
   • Sync the voices you train or install across your devices with iCloud
   • Download Arabic neural voices from the Voice Store, for noncommercial use
   • Download Phonon voices by Gradium in Arabic and 14 other languages, for noncommercial use
+  • Add a Phonon voice of your own from a file, such as one you made in Gradium Studio
   • Premium voices can learn from their own recordings to sound more natural
   • Premium voices start speaking sooner and keep their natural sound when you change the pitch
+  • Premium voices end a word at a pause more naturally, such as words ending in ta marbuta
   • The info button next to each voice shows its details, such as its size, version and license
   • Save a document, book or text as an audio file in MP3, M4A, WAV or Opus format
   • Listen to the file before you share it
@@ -99,18 +101,21 @@ The name and subtitle are searched already, so their words are left out.
   • Proofreading reads diacritics exactly as written, for lessons, poetry and the Qur’an
   • Choose how numbers, dates, times, prices and abbreviations are read
   • Short text, such as a single word or a menu item, is diacritized more accurately
+  • The name of God and words in Qur’anic spelling are read more accurately
   • Optional diagnostics help find and fix problems. They never include what Fasih reads, and are shared only if you choose
 
 - Arabic:
 
-  يقدّم فصيح 2.2 تدريب الأصوات على Mac، والتحويل إلى صوت، والأصوات العصبية وأصوات فونون، وثلاث لغات جديدة. ويتضمن أيضًا أحدث تحسينات فصيح لـNVDA، إلى جانب تحسينات في الأداء والثبات.
+  يقدّم فصيح 3.0 تدريب الأصوات على Mac، والتحويل إلى صوت، والأصوات العصبية وأصوات فونون، وثلاث لغات جديدة. ويتضمن أيضًا أحدث تحسينات فصيح لـNVDA، إلى جانب تحسينات في الأداء والثبات.
 
   • درِّب صوتك الخاص على Mac من تسجيلاتك، صوتًا مدمجًا أو ممتازًا
   • زامِن الأصوات التي تدرّبها أو تثبّتها عبر أجهزتك باستخدام iCloud
   • نزِّل أصواتًا عربية عصبية من متجر الأصوات، للاستخدام غير التجاري
   • نزِّل أصوات فونون من Gradium بالعربية و14 لغة أخرى، للاستخدام غير التجاري
+  • أضف صوت فونون خاصًا بك من ملف، مثل صوت أنشأته في Gradium Studio
   • يمكن للأصوات الممتازة أن تتعلّم من تسجيلاتها لتصبح أكثر طبيعية
   • تبدأ الأصوات الممتازة النطق أسرع، وتحتفظ بنبرتها الطبيعية عند تغيير طبقة الصوت
+  • تنتهي الكلمات عند الوقف بشكل أكثر طبيعية في الأصوات الممتازة، مثل المنتهية بتاء مربوطة
   • يعرض زر المعلومات بجانب كل صوت تفاصيله، مثل حجمه وإصداره وترخيصه
   • احفظ المستند أو الكتاب أو النص في ملف صوتي بصيغة MP3 أو M4A أو WAV أو Opus
   • استمع إلى الملف قبل مشاركته
@@ -118,6 +123,7 @@ The name and subtitle are searched already, so their words are left out.
   • يقرأ «تدقيق التشكيل» الحركات كما كُتبت تمامًا، للدروس والشعر والقرآن الكريم
   • اختر طريقة قراءة الأعداد والتواريخ والأوقات والأسعار والاختصارات
   • تشكيل أدق للنصوص القصيرة، مثل الكلمة المنفردة أو عنصر القائمة
+  • قراءة أدق للفظ الجلالة وللكلمات المكتوبة بالرسم العثماني
   • يساعد التشخيص الاختياري في اكتشاف المشكلات وإصلاحها، ولا يتضمن أبدًا ما يقرؤه فصيح، ولا يُشارَك إلا إذا اخترت ذلك
 
 ## What's New in 2.1.1
