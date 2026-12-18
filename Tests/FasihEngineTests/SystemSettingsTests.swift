@@ -1,5 +1,6 @@
 import FasihEngine
 @testable import FasihKit
+import FasihPhonon
 import Foundation
 import XCTest
 
@@ -52,15 +53,18 @@ final class SystemSettingsTests: XCTestCase {
         XCTAssertEqual(SpeakOptions().pieceLimit, 400)
     }
 
-    /// 2.23's Phonon settings: absent in older settings, their defaults (Fasih's diacritizer, the final haraka said, the
-    /// model's own variation); the variation kept within -1...100; own diacritics carried to the engine.
+    /// 2.23's Phonon settings: absent in older settings, their defaults (Fasih's diacritizer, the final haraka said,
+    /// variation 30 and starting at once, as upstream); the variation kept within -1...100, and the model's own (-1)
+    /// kept where it was saved; own diacritics carried to the engine; the rest to the Phonon voices.
     func testPhononSettings() throws {
         let d = FasihSettings()
         XCTAssertFalse(d.phononOwnDiacritics)
         XCTAssertTrue(d.phononFinalVowels)
-        XCTAssertEqual(d.phononVariation, -1)
+        XCTAssertEqual(d.phononVariation, 30)
+        XCTAssertFalse(d.phononWaitBeforeSpeaking)
+        XCTAssertEqual(PhononReading(settings: d), PhononReading())
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(d)) as! [String: Any]
-        for k in ["phononOwnDiacritics", "phononFinalVowels", "phononVariation"] {
+        for k in ["phononOwnDiacritics", "phononFinalVowels", "phononVariation", "phononWaitBeforeSpeaking"] {
             XCTAssertNotNil(json[k], k)
             json.removeValue(forKey: k)
         }
@@ -78,6 +82,17 @@ final class SystemSettingsTests: XCTestCase {
         json["phononVariation"] = -7
         XCTAssertEqual(try decode(json).phononVariation, -1)
         XCTAssertFalse(SpeakOptions().phononOwnDiacritics)
+        // settings saved before 2.23's wait, with the model's own variation: kept, and the wait off
+        json["phononVariation"] = -1
+        XCTAssertEqual(try decode(json).phononVariation, -1)
+        XCTAssertFalse(try decode(json).phononWaitBeforeSpeaking)
+        json["phononWaitBeforeSpeaking"] = true
+        json["phononVariation"] = 60
+        let waits = try decode(json)
+        XCTAssertTrue(waits.phononWaitBeforeSpeaking)
+        XCTAssertEqual(PhononReading(settings: waits), PhononReading(finalVowels: false, variation: 60, waitBeforeSpeaking: true))
+        json["phononWaitBeforeSpeaking"] = "yes"
+        XCTAssertFalse(try decode(json).phononWaitBeforeSpeaking, "a value of another type: the default")
     }
 
     /// Until the voices are written for new quality settings, the engine keeps the old ones.

@@ -16,18 +16,22 @@ public struct PhononSpeechResult: Equatable, Sendable {
 
 /// How a Phonon voice reads (upstream's Phonon settings, FasihSettings): with Fasih's own harakat or the writer's alone
 /// (`ownDiacritics`, which the text pipeline applies), the final haraka of a sentence written out when Fasih keeps it
-/// (`finalVowels`, on by default), and the variation (-1: the model's own temperature; 0...100: temperature / 100).
+/// (`finalVowels`, on by default), the variation (-1: the model's own temperature; 0...100: temperature / 100; 30 by
+/// default, as upstream 2.23), and whether a piece waits before speaking until this device can keep up with all of it,
+/// so its speech never breaks (`waitBeforeSpeaking`, upstream's `smooth_start`; off by default: it starts at once).
 public struct PhononReading: Equatable, Sendable {
     public var finalVowels = true
-    public var variation = -1
-    public init(finalVowels: Bool = true, variation: Int = -1) {
+    public var variation = 30
+    public var waitBeforeSpeaking = false
+    public init(finalVowels: Bool = true, variation: Int = 30, waitBeforeSpeaking: Bool = false) {
         self.finalVowels = finalVowels
         self.variation = variation
+        self.waitBeforeSpeaking = waitBeforeSpeaking
     }
 }
 
 /// One Phonon model and its sound chain, speaking: upstream's `Host` (one phonon_host process for a model: the voice,
-/// the language and the variation sent only when they change, a word said unheard after a voice change) and
+/// the language, the variation and the hold sent only when they change, a word said unheard after a voice change) and
 /// `Engine.speak` with the driver's `_neural_say` (the text in pieces of at most the user's limit, each given the text a
 /// Phonon voice reads, with the pauses between them).
 ///
@@ -39,7 +43,7 @@ public final class PhononSpeaker: @unchecked Sendable {
     private(set) public var voice: String?
     private(set) public var language: String?
     /// The temperature set (nil: the model's own).
-    private var temperature: Float?
+    private(set) public var temperature: Float?
     /// The model's own temperature (the bundle's `temperature`), set again when the variation goes back to -1.
     public let ownTemperature: Float?
 
@@ -60,11 +64,14 @@ public final class PhononSpeaker: @unchecked Sendable {
     }
 
     /// `Host.prepare`: the voice, the language and the temperature, each set only when it changes; a new voice says a
-    /// word first, unheard (`warm`, by default the language's `warmText`; "" for none).
-    public func prepare(voice: String, language: String, temperature: Float?, warm: String? = nil) throws {
+    /// word first, unheard (`warm`, by default the language's `warmText`; "" for none). `hold` (2.23, upstream's 'H';
+    /// nil leaves it): whether the sound waits until this device can keep up with the rest of a piece
+    /// (`PhononChain.hold`).
+    public func prepare(voice: String, language: String, temperature: Float?, warm: String? = nil, hold: Bool? = nil) throws {
         lock.lock()
         defer { lock.unlock() }
         try prepareLocked(voice: voice, language: language, temperature: temperature, warm: warm)
+        if let hold { chain.hold = hold }
     }
 
     private func prepareLocked(voice: String, language: String, temperature: Float?, warm: String?) throws {
@@ -172,7 +179,8 @@ public final class PhononSpeaker: @unchecked Sendable {
         guard !t.isEmpty else { return result }
         let request = PhononProsody.request(rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
                                             calibration: calibration)
-        try prepare(voice: voice, language: language, temperature: PhononProsody.temperature(variation: reading.variation))
+        try prepare(voice: voice, language: language, temperature: PhononProsody.temperature(variation: reading.variation),
+                    hold: reading.waitBeforeSpeaking)
         let pieces = Self.pieces(t, limit: max(0, pieceLimit))
         var lastError: Error?
         for (k, piece) in pieces.enumerated() {
@@ -194,6 +202,11 @@ public final class PhononSpeaker: @unchecked Sendable {
             if said.isEmpty { continue }
             result.pieces += 1
             do {
+                // 2.23: a letter or a short word, with the variation left as the model's, less of it (each piece, as
+                // upstream's Engine.speak chooses it for each)
+                try prepare(voice: voice, language: language,
+                            temperature: PhononProsody.temperature(variation: reading.variation, text: said,
+                                                                   ownTemperature: ownTemperature))
                 let end = try speakPiece(said, request: request, shouldStop: shouldStop) { block in
                     if result.firstAudioSeconds == nil { result.firstAudioSeconds = Date().timeIntervalSince(start) }
                     result.samples += block.count

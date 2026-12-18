@@ -61,8 +61,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
 
     /// The Phonon settings of `SettingsStore.shared`.
     public static func settingsReading() -> PhononReading {
-        let s = SettingsStore.shared.current
-        return PhononReading(finalVowels: s.phononFinalVowels, variation: s.phononVariation)
+        PhononReading(settings: SettingsStore.shared.current)
     }
 
     // MARK: - voices
@@ -311,5 +310,13 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
 
     public func secondaryVoices() -> [(voice: String, language: String)] {
         otherVoices.map { ($0.id, $0.language) }
+    }
+}
+
+extension PhononReading {
+    /// The Phonon settings of `settings`: the final vowel, the variation and whether to wait before speaking.
+    public init(settings: FasihSettings) {
+        self.init(finalVowels: settings.phononFinalVowels, variation: settings.phononVariation,
+                  waitBeforeSpeaking: settings.phononWaitBeforeSpeaking)
     }
 }

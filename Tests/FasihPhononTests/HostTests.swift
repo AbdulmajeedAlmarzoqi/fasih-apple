@@ -118,6 +118,27 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(host.openModels, [])
     }
 
+    /// 2.23 on the model: with the variation left as the model's, a short piece is read with less of it and a long one
+    /// with the model's own again (Gradium's export says its own); a variation that is set is kept; the hold follows the
+    /// setting (starting at once by default).
+    func testShortPieceVariationAndHold() throws {
+        let store = try Bundles.store(compiling: "ar")
+        let s = try PhononSpeaker(folder: store.directory(ofModel: "ar"), language: "ar", computeUnit: .cpu)
+        XCTAssertNotNil(s.ownTemperature)
+        var heard = 0
+        try s.speak("نَعَمْ", voice: "Bilal", language: "ar", reading: PhononReading(variation: -1)) { heard += $0.count }
+        XCTAssertEqual(s.temperature, PhononProsody.shortVariation)
+        XCTAssertFalse(s.chain.hold)
+        XCTAssertGreaterThan(heard, 2400)
+        try s.speak(ChainTests.longText, voice: "Bilal", language: "ar",
+                    reading: PhononReading(variation: -1, waitBeforeSpeaking: true)) { _ in }
+        XCTAssertNil(s.temperature, "the model's own again")
+        XCTAssertTrue(s.chain.hold)
+        try s.speak("نَعَمْ", voice: "Bilal", language: "ar", reading: PhononReading(variation: 70)) { _ in }
+        XCTAssertEqual(s.temperature, 0.7)
+        XCTAssertFalse(s.chain.hold)
+    }
+
     /// A stop is heard at the next frame: the call returns at once.
     func testStop() throws {
         let store = try Bundles.store(compiling: "ar")

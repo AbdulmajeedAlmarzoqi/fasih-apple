@@ -12,7 +12,7 @@ loud, as fast at the same rate, with the same tonal balance.
 | `ptts` (package `xn-ptts`, 0.9.0) | Gradium's Swift package and its compiled core, `PhononCore.xcframework` (Apple silicon only). FasihPhonon calls the core's C interface (`ptts.h`) as upstream's `phonon_host.c` does. |
 | `CPhonon` | The port of upstream's `phonon_host.c`: the sound of each 80 ms frame (pitch, speed, silence gate, tone, level and limiter, the hold-back and its mode, upstream's 'H', the early stop, the timing log's lines). The same as upstream's own C (at 1cf0513) sample for sample, block for block and line for line (`ChainTests`, `HostTests.testRealFramesMatchUpstream`), but for the speed: Sonic, as Fasih's own voices change theirs (CSonic: RHVoice's copy under names of its own), in place of upstream's WSOLA, which is heard as a choppy voice at VoiceOver's rates and for the early stop, after 1.5 s of silence instead of upstream's 0.4 s, which cut sentences at a comma, where Phonon pauses 0.5-0.7 s (`fp_chain_use_upstream` keeps upstream's for the comparison). C API: `include/fasih_phonon.h`. `ptts_intel.c`: the Intel half of the Mac app links without the core. |
 | `FasihPhonon` | The Swift API below. Its calls into the core are compiled out on Intel (`#if arch(arm64)`): `PhononModel` throws `PhononError.unsupported` there and no voice is listed. |
-| `FasihKit` | `PhononHost`, the speech engine's provider in the app and the speech extension; `SystemVoices` offers the voices to the system; `FasihSettings` holds the three Phonon settings. |
+| `FasihKit` | `PhononHost`, the speech engine's provider in the app and the speech extension; `SystemVoices` offers the voices to the system; `FasihSettings` holds the four Phonon settings. |
 
 ## Where things are
 
@@ -82,7 +82,9 @@ SynthesisHost.shared.fallback      // (voice, standIn)?
 
 Settings (`FasihSettings`, decoded with their defaults when absent): `phononOwnDiacritics` (false: read with Fasih's
 diacritizer), `phononFinalVowels` (true: say a sentence's final haraka when Fasih keeps it), `phononVariation` (-1:
-the model's own; 0...100).
+the model's own; 0...100; 30 by default since 2.23, as upstream; settings saved before keep theirs, -1 included, as
+upstream's do), `phononWaitBeforeSpeaking` (2.23, upstream's `smooth_start`; false: a piece starts at once,
+`PhononChain.hold` off). `PhononReading(settings:)` carries the last three to `PhononSpeaker`.
 
 Convert to Audio (FasihConvert's `ConversionPhononVoices`): a `PhononHost(store:computeUnit: .neuralEngine)` of its
 own as every worker's engine's `phononVoices`, each copy of a model speaking for one worker at a time: on a Mac up to
@@ -108,7 +110,12 @@ Phonon voice the pipeline keeps the words as written before hamzat al-wasl (`sta
 what upstream's `Engine.speak` and the driver's `_neural_pieces` do: pieces of at most the user's limit, 380 ms
 between sentences and 160 ms after a comma (shorter as the rate goes up), each piece given `PhononArabic.prepare`
 (Arabic) or its spaces collapsed (other languages, read by Phonon's own normalizer for their language), the
-parameters of `PhononProsody.request` (upstream's `Engine.params`) with the voice's calibration.
+parameters of `PhononProsody.request` (upstream's `Engine.params`) with the voice's calibration, and the temperature
+of `PhononProsody.temperature(variation:text:ownTemperature:)`: the variation's, or, when it is left to the model (-1),
+0.3 for a piece of at most 12 letters (upstream 2.23's `SHORT_VARIATION`, `_letters`), so a letter or a short word
+nearly always starts on the model's first frame, and the model's own for a longer one. Gradium's Core ML exports give
+0.3 as their own temperature, so with them neither this nor the default variation of 30 changes the sound; they matter
+for a model whose own is higher (upstream's runtime reads with 0.8).
 
 When a piece's sound starts (upstream 2.23): the chain holds the sound back at the start only while `PhononChain.hold`
 is on (upstream's 'H' 1). Then a piece starts once this device can keep up with the rest of it, judged on the steady

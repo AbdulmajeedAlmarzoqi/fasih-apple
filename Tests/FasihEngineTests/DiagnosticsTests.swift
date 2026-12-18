@@ -116,6 +116,7 @@ final class DiagnosticsTests: XCTestCase {
         let summary = Diagnostics.settingsSummary(s)
         XCTAssertTrue(summary.hasPrefix("voice Aseel, secondary automatic"), summary)
         XCTAssertTrue(summary.contains("reading switches CDhTXAEP"), summary)
+        XCTAssertTrue(summary.contains("Phonon own diacritics false final vowels true variation 30 wait false,"), summary)
     }
 
     func testDiagnosticsStayOnUntilTurnedOffAndHonourTheOldWeek() throws {
