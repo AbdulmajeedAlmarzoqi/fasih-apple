@@ -1,10 +1,14 @@
 import FasihKit
 import Foundation
+import Network
 import Observation
 
 /// The sheets Fasih shows when it opens, one at a time: the welcome on the very first launch, What's New after an
 /// update, then Help Improve Fasih once (`LaunchSheet.plan`). Each is shown once: the version that showed its welcome
 /// or What's New, and the answer to Help Improve Fasih, are kept in the app's preferences.
+///
+/// What's New is shown only with its notes from GitHub: if they can't be fetched (no connection), it waits for the
+/// connection or the next time Fasih is opened; if the version has none, it isn't shown.
 ///
 /// An earlier install is told from what earlier versions left (settings, voices, preferences), read before this launch
 /// writes anything, so people updating from a version without these sheets see What's New, not the welcome.
@@ -21,6 +25,8 @@ final class LaunchFlow {
     private(set) var host: UUID?
     /// The sheets still to show this launch.
     private(set) var pending: [LaunchSheet]
+    /// What's New after an update, put off until its notes can be fetched.
+    private var whatsNewPutOff = false
     /// No sheet is left to show (the automatic voice update check waits for this).
     var isDone: Bool { sheet == nil && pending.isEmpty }
     let currentVersion: String
@@ -80,11 +86,42 @@ final class LaunchFlow {
         if host == window { host = nil }
     }
 
-    /// Shows the first sheet, a moment after the window appears.
+    /// Shows the first sheet, a moment after the window appears; What's New once its notes are here. Whether this
+    /// version has notes (for the What's New command) is asked in any case.
     func start() async {
-        guard sheet == nil, !pending.isEmpty else { return }
-        try? await Task.sleep(for: .milliseconds(600))
+        whatsNew.onReconnect = { [weak self] in Task { await self?.showPutOffWhatsNew() } }
+        guard sheet == nil, !pending.isEmpty else {
+            Task { await whatsNew.load() }
+            return
+        }
+        if pending.contains(.whatsNew) {
+            async let pause: Void = Task.sleep(for: .milliseconds(600))
+            await whatsNew.load()
+            try? await pause
+        } else {
+            Task { await whatsNew.load() }
+            try? await Task.sleep(for: .milliseconds(600))
+        }
         showNext()
+    }
+
+    /// What's New put off for want of a connection: shown once its notes can be fetched (the connection back, or
+    /// Fasih opened again), if nothing else is on screen.
+    func showPutOffWhatsNew() async {
+        guard whatsNewPutOff, isDone else { return }
+        await whatsNew.load()
+        guard whatsNewPutOff, isDone else { return }
+        switch whatsNew.state {
+        case .loaded:
+            whatsNewPutOff = false
+            pending = [.whatsNew]
+            showNext()
+        case .unavailable(.notPublished):
+            whatsNewPutOff = false
+            UserDefaults.standard.set(currentVersion, forKey: Self.versionKey)
+        default:
+            break
+        }
     }
 
     /// The sheet on screen was answered: it is closed, and the next one follows.
@@ -109,104 +146,117 @@ final class LaunchFlow {
     }
 
     private func showNext() {
-        guard sheet == nil, !pending.isEmpty else { return }
-        var next = pending.removeFirst()
-        // diagnostics turned on meanwhile (Settings, or a development launch): not asked
-        if next == .helpImprove && SettingsStore.shared.current.detailedDiagnostics {
-            UserDefaults.standard.set(true, forKey: Self.helpImproveKey)
-            guard !pending.isEmpty else { return }
-            next = pending.removeFirst()
+        while sheet == nil, !pending.isEmpty {
+            let next = pending.removeFirst()
+            // diagnostics turned on meanwhile (Settings, or a development launch): not asked
+            if next == .helpImprove && SettingsStore.shared.current.detailedDiagnostics {
+                UserDefaults.standard.set(true, forKey: Self.helpImproveKey)
+                continue
+            }
+            if next == .whatsNew {
+                switch whatsNew.state {
+                case .loaded:
+                    break
+                case .unavailable(.notPublished):
+                    // this version has no notes: nothing to show, now or later
+                    UserDefaults.standard.set(currentVersion, forKey: Self.versionKey)
+                    continue
+                default:
+                    // no connection: shown later, with its notes
+                    whatsNewPutOff = true
+                    continue
+                }
+            }
+            shown = next
+            sheet = next
         }
-        if next == .whatsNew { Task { await whatsNew.load() } }
-        shown = next
-        sheet = next
     }
 }
 
-/// What's New in this version: the notes of its release on GitHub, in the app's language; the last notes fetched when
-/// GitHub can't be reached; else the notes bundled with the app (`Resources/WhatsNew.md`).
+/// What's New in this version: the notes of its release on GitHub, in the app's language, fetched each time Fasih is
+/// opened and never kept on the device. Never another version's notes. Without a connection What's New says so (and
+/// loads by itself once the connection is back); a version with no notes doesn't offer What's New at all.
 ///
-/// This is the only request Fasih makes for itself besides voice downloads and checks: GitHub's public API, without an
-/// account, cookies or anything stored by the request; asked when What's New is shown.
+/// The request goes to GitHub's public API, without an account, cookies or anything stored by it.
 @MainActor @Observable
 final class WhatsNewModel {
     enum State: Equatable {
+        case idle
         case loading
         case loaded(ReleaseNotes)
-        case unavailable
+        case unavailable(ReleaseNotes.Unavailable)
     }
 
-    private(set) var state = State.loading
+    private(set) var state = State.idle
+    /// Whether this version has notes, as last found (nil: not known yet).
+    private(set) var published: Bool?
+    /// What's New is offered (Settings, the Help menu) unless this version is known to have no notes.
+    var isOffered: Bool { published != false }
     /// The version whose notes are shown ("2.2").
     let version: String
+    /// Called when the connection comes back after the notes couldn't be fetched.
+    var onReconnect: (() -> Void)?
     private var loading = false
+    private let monitor = NWPathMonitor()
+    private static let publishedKey = "whatsNewPublished"
 
     init(version: String) {
         self.version = version
+        published = (UserDefaults.standard.dictionary(forKey: Self.publishedKey) as? [String: Bool])?[version]
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in self?.reconnected() }
+        }
+        monitor.start(queue: DispatchQueue(label: "Fasih.WhatsNew.connection", qos: .utility))
+    }
+
+    /// GitHub's API; in development builds another server can stand in (`-FasihWhatsNewHost 127.0.0.1:9`, which
+    /// refuses the connection, shows What's New without one).
+    private static var host: String {
+        #if DEBUG
+        if let host = UserDefaults.standard.string(forKey: "FasihWhatsNewHost") { return host }
+        #endif
+        return ReleaseNotes.apiHost
     }
 
     /// The app's language: Arabic, or English.
     static var language: String { ReleaseNotes.baseLanguage(Bundle.main.preferredLocalizations.first ?? "en") }
 
-    private struct Cached: Codable {
-        var version: String
-        var body: String
-        var fetched: Date
-    }
-
-    private static var cacheURL: URL {
-        (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory)
-            .appendingPathComponent("WhatsNew.json")
-    }
-
-    /// Loads the notes: the cached ones of this version at once (refreshed quietly), else from GitHub with a short
-    /// timeout, else the bundled ones.
+    /// Fetches this version's notes from GitHub (once they are here, they stay for this run).
     func load() async {
+        if case .loaded = state { return }
         guard !loading else { return }
         loading = true
         defer { loading = false }
-        let language = Self.language
-        if let cached = Self.readCache(), cached.version == version, let notes = ReleaseNotes.parse(cached.body, language: language) {
-            state = .loaded(notes)
-            if Date().timeIntervalSince(cached.fetched) > 3600 { _ = try? await fetch() }
-            return
-        }
-        if case .loaded = state {} else { state = .loading }
+        state = .loading
         do {
-            let body = try await fetch()
-            if let notes = ReleaseNotes.parse(body, language: language) {
+            let body = try await ReleaseNotes.fetchBody(version: version, timeout: 8, host: Self.host)
+            if let notes = ReleaseNotes.parse(body, language: Self.language) {
                 state = .loaded(notes)
-                return
+                remember(published: true)
+            } else {
+                state = .unavailable(.notPublished)
+                remember(published: false)
             }
         } catch {
-            Diagnostics.log(.app, "what's new \(version): \(Diagnostics.failureCategory(error)); bundled notes shown")
-        }
-        if let notes = bundledNotes(language: language) {
-            state = .loaded(notes)
-        } else {
-            state = .unavailable
+            let reason = ReleaseNotes.unavailable(error)
+            state = .unavailable(reason)
+            if reason == .notPublished { remember(published: false) }
+            Diagnostics.log(.app, "what's new \(version): \(Diagnostics.failureCategory(error))")
         }
     }
 
-    /// The release's body from GitHub, kept for next time.
-    private func fetch() async throws -> String {
-        let body = try await ReleaseNotes.fetchBody(version: version, timeout: 6)
-        if let data = try? JSONEncoder().encode(Cached(version: version, body: body, fetched: Date())) {
-            try? data.write(to: Self.cacheURL, options: .atomic)
+    /// Kept for the next launch, so What's New isn't offered and then withdrawn while GitHub is asked again.
+    private func remember(published: Bool) {
+        self.published = published
+        UserDefaults.standard.set([version: published], forKey: Self.publishedKey)
+    }
+
+    private func reconnected() {
+        guard case .unavailable(let reason) = state, reason != .notPublished else { return }
+        Task {
+            await load()
+            onReconnect?()
         }
-        return body
-    }
-
-    private static func readCache() -> Cached? {
-        (try? Data(contentsOf: cacheURL)).flatMap { try? JSONDecoder().decode(Cached.self, from: $0) }
-    }
-
-    /// The notes bundled with this version: only when written for it (`<!-- version: 2.2 -->`), so a later version
-    /// never shows an earlier one's notes as its own.
-    func bundledNotes(language: String) -> ReleaseNotes? {
-        guard let url = Bundle.main.url(forResource: "WhatsNew", withExtension: "md"),
-              let body = try? String(contentsOf: url, encoding: .utf8),
-              body.contains("<!-- version: \(version) -->") else { return nil }
-        return ReleaseNotes.parse(body, language: language)
     }
 }

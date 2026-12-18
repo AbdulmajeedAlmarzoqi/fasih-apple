@@ -1,38 +1,41 @@
 import FasihKit
 import SwiftUI
 
-/// What's New in Fasih: the notes of this version's release, in the app's language (`WhatsNewModel`). Shown once
-/// after an update with a Continue button, and at any time from Settings (iPhone and iPad) or the Help menu (Mac).
+/// What's New in Fasih: the notes of this version's release on GitHub, in the app's language (`WhatsNewModel`). Shown
+/// once after an update with a Continue button, and at any time from Settings (iPhone and iPad) or the Help menu (Mac).
+/// Without a connection it shows only that; it loads by itself when the connection is back.
 struct WhatsNewView: View {
     let model: WhatsNewModel
     /// The sheet's Continue button; nil on the page opened from Settings.
     var onContinue: (() -> Void)?
 
     var body: some View {
-        OnboardingScaffold(isSheet: onContinue != nil) {
-            VStack(alignment: .leading, spacing: 32) {
-                OnboardingTitle(text: Text("What’s New in Fasih \(model.version)"))
-                switch model.state {
-                case .loading:
-                    ProgressView()
-                        .controlSize(.large)
-                        .frame(maxWidth: .infinity, minHeight: 160)
-                        .accessibilityLabel(Text("Loading"))
-                case .loaded(let notes):
-                    ReleaseNotesView(notes: notes)
-                case .unavailable:
-                    Text("The notes for this version aren’t available.")
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
+        Group {
+            switch model.state {
+            case .loaded(let notes):
+                OnboardingScaffold(isSheet: onContinue != nil) {
+                    VStack(alignment: .leading, spacing: 32) {
+                        OnboardingTitle(text: Text("What’s New in Fasih \(model.version)"))
+                        ReleaseNotesView(notes: notes)
+                    }
+                } buttons: {
+                    if let onContinue {
+                        OnboardingButton(title: "Continue", action: onContinue)
+                    }
                 }
-                Link(destination: ReleaseNotes.historyURL) {
-                    Text("Version History")
-                }
-                .frame(maxWidth: .infinity)
-            }
-        } buttons: {
-            if let onContinue {
-                OnboardingButton(title: "Continue", action: onContinue)
+            case .unavailable(.offline):
+                ContentUnavailableView("No Internet Connection", systemImage: "wifi.slash",
+                                       description: Text("Connect to the internet to see what’s new."))
+            case .unavailable(.failed):
+                ContentUnavailableView("What’s New Isn’t Available", systemImage: "exclamationmark.circle",
+                                       description: Text("Try again later."))
+            case .unavailable(.notPublished):
+                ContentUnavailableView("What’s New Isn’t Available", systemImage: "exclamationmark.circle")
+            case .idle, .loading:
+                ProgressView()
+                    .controlSize(.large)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel(Text("Loading"))
             }
         }
         .task { await model.load() }

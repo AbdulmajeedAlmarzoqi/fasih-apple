@@ -66,6 +66,7 @@ struct RootView: View {
     @State private var saveRequest: [VoicePack]?
     /// This window, for the launch sheets (shown in one window only).
     @State private var window = UUID()
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         @Bindable var updates = model.updates
@@ -97,6 +98,19 @@ struct RootView: View {
                 Button("Not Now", role: .cancel) { store.offeredVoice = nil }
             } message: { voice in
                 Text("Fasih can read with \(voice.displayName) in this app. You can change this in Voices.")
+            }
+            // a newer Fasih on the App Store (`AppUpdateModel`): in the window that shows the launch sheets, never over one
+            .alert("Update Available",
+                   isPresented: Binding(get: { launch.host == window && launch.sheet == nil && model.appUpdate.offer != nil },
+                                        set: { if !$0 { model.appUpdate.dismiss() } }),
+                   presenting: model.appUpdate.offer) { release in
+                Button("Update") {
+                    if let url = model.appUpdate.update() { openURL(url) }
+                }
+                .keyboardShortcut(.defaultAction)
+                Button("Not Now", role: .cancel) { model.appUpdate.notNow() }
+            } message: { release in
+                Text("Fasih \(release.version) is available on the App Store.")
             }
             // the engines follow the voices installed or deleted, wherever that happened
             .onChange(of: model.voiceStore.revision) { model.voicesChanged() }

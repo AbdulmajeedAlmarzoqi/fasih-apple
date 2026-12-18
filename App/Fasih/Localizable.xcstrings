@@ -833,16 +833,6 @@
         }
       }
     },
-    "After an update, Fasih gets the notes for the new version from GitHub to show what’s new.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بعد التحديث، يجلب فصيح ملاحظات الإصدار الجديد من GitHub ليعرض ما الجديد."
-          }
-        }
-      }
-    },
     "After training, submit the voice for review and inclusion in the Voice Store. Requires the creator, English description, recording source, and license.": {
       "localizations": {
         "ar": {
@@ -1642,6 +1632,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ضغط الصوت"
+          }
+        }
+      }
+    },
+    "Connect to the internet to see what’s new.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتصل بالإنترنت لعرض ما الجديد."
           }
         }
       }
@@ -2662,12 +2662,12 @@
         }
       }
     },
-    "Each voice is made from public recordings or synthetic speech and has its own license, given in its description and in Fasih’s documentation. Nabil and Bassam are for noncommercial use only. Evan’s voice data belongs to IBM (Embedded ViaVoice, as in OpenEVV) and is for personal, noncommercial use only; see the NOTICE in its voice pack.": {
+    "Each voice is made from public recordings or synthetic speech and has its own license, given in its description and in Fasih’s documentation. Nabil, Ahmed and Ahmed Premium are for noncommercial use only. Evan’s voice data belongs to IBM (Embedded ViaVoice, as in OpenEVV) and is for personal, noncommercial use only; see the NOTICE in its voice pack.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "صُنع كل صوت من تسجيلات عامة أو من كلام مُولَّد، ولكل صوت ترخيصه الخاص المذكور في وصفه وفي وثائق فصيح. صوتا نبيل وبسّام للاستخدام غير التجاري فقط. وبيانات صوت إيفان مملوكة لشركة IBM (من Embedded ViaVoice كما في مشروع OpenEVV)، وهو للاستخدام الشخصي غير التجاري فقط؛ انظر ملف NOTICE في حزمة الصوت."
+            "value": "صُنع كل صوت من تسجيلات عامة أو من كلام مُولَّد، ولكل صوت ترخيصه الخاص المذكور في وصفه وفي وثائق فصيح. أصوات نبيل وأحمد وأحمد الممتاز للاستخدام غير التجاري فقط. وبيانات صوت إيفان مملوكة لشركة IBM (من Embedded ViaVoice كما في مشروع OpenEVV)، وهو للاستخدام الشخصي غير التجاري فقط؛ انظر ملف NOTICE في حزمة الصوت."
           }
         }
       }
@@ -2858,6 +2858,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "فصيح"
+          }
+        }
+      }
+    },
+    "Fasih %@ is available on the App Store.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتوفر فصيح %@ في App Store."
           }
         }
       }
@@ -3602,12 +3612,12 @@
         }
       }
     },
-    "Last updated: December 17, 2026": {
+    "Last updated: December 18, 2026": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "آخر تحديث: ١٧ ديسمبر ٢٠٢٦"
+            "value": "آخر تحديث: ١٨ ديسمبر ٢٠٢٦"
           }
         }
       }
@@ -4172,6 +4182,16 @@
         }
       }
     },
+    "No Internet Connection": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد اتصال بالإنترنت"
+          }
+        }
+      }
+    },
     "No Recordings": {
       "localizations": {
         "ar": {
@@ -4343,6 +4363,16 @@
         }
       }
     },
+    "Numerical methods of Voice Training on Mac, by the NumPy and SciPy Developers. BSD-3-Clause. Also PCG, by Melissa O’Neill. MIT.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طرائق حسابية في تدريب الأصوات على Mac، من مطوّري NumPy وSciPy. الترخيص: BSD-3-Clause. ومعها PCG من تطوير Melissa O’Neill، بترخيص MIT."
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "ar": {
@@ -4369,6 +4399,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "على جهازك"
+          }
+        }
+      }
+    },
+    "Once a day, Fasih asks the App Store whether a newer version of Fasih is available. The request includes only Fasih’s identifier and your region.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يسأل فصيح App Store مرة يوميًا عن توفّر إصدار أحدث منه. ولا يتضمن الطلب سوى معرّف فصيح ومنطقتك."
           }
         }
       }
@@ -6222,6 +6262,16 @@
         }
       }
     },
+    "String functions of the RHVoice engine, by the Boost contributors. BSL-1.0. Also in the engine: RapidXml, by Marcin Kalicinski (BSL-1.0 or MIT), and UTF8-CPP, by Nemanja Trifunovic (BSL-1.0).": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دوال النصوص في محرك RHVoice، من مساهمي Boost. الترخيص: BSL-1.0. وفي المحرك أيضًا: RapidXml من تطوير Marcin Kalicinski ‏(BSL-1.0 أو MIT)، وUTF8-CPP من تطوير Nemanja Trifunovic ‏(BSL-1.0)."
+          }
+        }
+      }
+    },
     "Submission: Official Voice": {
       "localizations": {
         "ar": {
@@ -6392,6 +6442,16 @@
         }
       }
     },
+    "The audio codec of the premium voices’ recordings and of Convert to Audio’s Opus files, by the Xiph.Org Foundation and contributors. BSD.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ترميز الصوت لتسجيلات الأصوات الممتازة ولملفات Opus في «التحويل إلى صوت»، من مؤسسة Xiph.Org والمساهمين. الترخيص: BSD."
+          }
+        }
+      }
+    },
     "The File Couldn’t Be Opened": {
       "localizations": {
         "ar": {
@@ -6452,6 +6512,16 @@
         }
       }
     },
+    "The regression trees of Voice Training on Mac, by the scikit-learn developers. BSD-3-Clause.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أشجار الانحدار في تدريب الأصوات على Mac، من مطوّري scikit-learn. الترخيص: BSD-3-Clause."
+          }
+        }
+      }
+    },
     "The Voice Couldn’t Be Installed": {
       "localizations": {
         "ar": {
@@ -6468,16 +6538,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعذّر حفظ الأصوات"
-          }
-        }
-      }
-    },
-    "The audio codec of the premium voices’ recordings, by the Xiph.Org Foundation and contributors. BSD.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ترميز الصوت الذي تُحفظ به تسجيلات الأصوات الممتازة، من مؤسسة Xiph.Org والمساهمين. الترخيص: BSD."
           }
         }
       }
@@ -6668,16 +6728,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تم حذف شبكة “%@”."
-          }
-        }
-      }
-    },
-    "The notes for this version aren’t available.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ملاحظات هذا الإصدار غير متوفرة."
           }
         }
       }
@@ -7152,6 +7202,16 @@
         }
       }
     },
+    "Try again later.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حاول مرة أخرى لاحقًا."
+          }
+        }
+      }
+    },
     "Try a Voice": {
       "localizations": {
         "ar": {
@@ -7425,16 +7485,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإصدار %1$@ (%2$@)"
-          }
-        }
-      }
-    },
-    "Version History": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سجل الإصدارات"
           }
         }
       }
@@ -7795,6 +7845,16 @@
         }
       }
     },
+    "What’s New Isn’t Available": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما الجديد غير متاح"
+          }
+        }
+      }
+    },
     "Wait for it to finish, or stop it, then resume this voice.": {
       "localizations": {
         "ar": {
@@ -7861,6 +7921,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "عند تشغيل «الإعراب الكامل»، تُنطق علامات الإعراب كلها كما في القراءة الفصحى المتأنية. ويقرأ «تدقيق التشكيل» الحركات كما كُتبت تمامًا."
+          }
+        }
+      }
+    },
+    "When it opens, Fasih gets the notes for the installed version from GitHub to show what’s new.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عند فتحه، يجلب فصيح ملاحظات الإصدار المثبّت من GitHub ليعرض ما الجديد."
           }
         }
       }

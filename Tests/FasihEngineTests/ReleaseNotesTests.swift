@@ -97,21 +97,31 @@ final class ReleaseNotesTests: XCTestCase {
         XCTAssertEqual(ReleaseNotes.parse("### A\r\n- b\r\n", language: "en")?.sections.first?.items, ["b"])
     }
 
-    /// The notes bundled for What's New offline: of this version (the app shows them only then), in both languages.
-    func testTheBundledNotesOfThisVersionRead() throws {
+    /// This version's notes, as published on GitHub (`docs/releases/VERSION.md`, the release's body): ready for the
+    /// version the project builds, in both languages, with the same sections.
+    func testThisVersionsNotesAreReadyForGitHub() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let body = try String(contentsOf: root.appendingPathComponent("App/Fasih/Resources/WhatsNew.md"), encoding: .utf8)
         let project = try String(contentsOf: root.appendingPathComponent("App/project.yml"), encoding: .utf8)
         let version = try XCTUnwrap(project.range(of: #"MARKETING_VERSION: "([0-9.]+)""#, options: .regularExpression)
             .map { String(project[$0]).components(separatedBy: "\"")[1] })
-        XCTAssertTrue(body.contains("<!-- version: \(version) -->"), "WhatsNew.md is not marked as the notes of \(version)")
+        let body = try String(contentsOf: root.appendingPathComponent("docs/releases/\(version).md"), encoding: .utf8)
         let en = try XCTUnwrap(ReleaseNotes.parse(body, language: "en"))
         let ar = try XCTUnwrap(ReleaseNotes.parse(body, language: "ar"))
         XCTAssertEqual(en.language, "en")
         XCTAssertEqual(ar.language, "ar")
         XCTAssertFalse(en.sections.isEmpty)
-        XCTAssertFalse(ar.sections.isEmpty)
         XCTAssertEqual(en.sections.count, ar.sections.count)
+        XCTAssertEqual(en.sections.map(\.items.count), ar.sections.map(\.items.count), "the same items in both languages")
+    }
+
+    /// Why notes can't be shown: no connection (a warning), none published (What's New is hidden), or GitHub's error.
+    func testWhyNotesAreUnavailable() {
+        XCTAssertEqual(ReleaseNotes.unavailable(URLError(.notConnectedToInternet)), .offline)
+        XCTAssertEqual(ReleaseNotes.unavailable(URLError(.timedOut)), .offline)
+        XCTAssertEqual(ReleaseNotes.unavailable(URLError(.cannotFindHost)), .offline)
+        XCTAssertEqual(ReleaseNotes.unavailable(ReleaseNotes.FetchError.notFound), .notPublished)
+        XCTAssertEqual(ReleaseNotes.unavailable(ReleaseNotes.FetchError.badResponse(403)), .failed)
+        XCTAssertEqual(ReleaseNotes.unavailable(DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: ""))), .failed)
     }
 
     func testTheReleaseAddress() {
@@ -159,5 +169,65 @@ final class ReleaseNotesTests: XCTestCase {
         XCTAssertFalse(LaunchSheet.isVersion("2.2", newerThan: "2.2.0"))
         XCTAssertFalse(LaunchSheet.isVersion("2.2.0", newerThan: "2.2"))
         XCTAssertFalse(LaunchSheet.isVersion("2.1.1", newerThan: "2.2"))
+    }
+}
+
+/// The App Store update: offered only when newer, supported by this system, out for a day, and a week after Not Now.
+final class AppStoreReleaseTests: XCTestCase {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func release(_ version: String, minimum: String? = "18.0", daysAgo: Double = 3) -> AppStoreRelease {
+        AppStoreRelease(version: version, trackID: 6839130639, minimumOSVersion: minimum,
+                        released: now.addingTimeInterval(-daysAgo * 86_400))
+    }
+
+    func testOnlyANewerVersionIsOffered() {
+        XCTAssertEqual(AppStoreRelease.offer(release("2.3"), installed: "2.2", osVersion: "27.3", now: now, notNow: [:])?.version, "2.3")
+        XCTAssertNil(AppStoreRelease.offer(release("2.2"), installed: "2.2", osVersion: "27.3", now: now, notNow: [:]))
+        XCTAssertNil(AppStoreRelease.offer(release("2.1.1"), installed: "2.2", osVersion: "27.3", now: now, notNow: [:]),
+                     "a TestFlight build newer than the store's is not told to go back")
+        XCTAssertNil(AppStoreRelease.offer(nil, installed: "2.2", osVersion: "27.3", now: now, notNow: [:]), "not on the App Store")
+    }
+
+    func testNotOfferedWhenThisSystemCantRunIt() {
+        XCTAssertNil(AppStoreRelease.offer(release("2.3", minimum: "28.0"), installed: "2.2", osVersion: "27.3", now: now, notNow: [:]))
+        XCTAssertNotNil(AppStoreRelease.offer(release("2.3", minimum: "27.3"), installed: "2.2", osVersion: "27.3", now: now, notNow: [:]))
+    }
+
+    func testANewVersionIsOfferedOnceItHasBeenOutADay() {
+        XCTAssertNil(AppStoreRelease.offer(release("2.3", daysAgo: 0.5), installed: "2.2", osVersion: "27.3", now: now, notNow: [:]))
+        XCTAssertNotNil(AppStoreRelease.offer(release("2.3", daysAgo: 1.1), installed: "2.2", osVersion: "27.3", now: now, notNow: [:]))
+    }
+
+    func testNotNowHoldsAWeekForThatVersion() {
+        let asked = ["2.3": now.addingTimeInterval(-2 * 86_400)]
+        XCTAssertNil(AppStoreRelease.offer(release("2.3"), installed: "2.2", osVersion: "27.3", now: now, notNow: asked))
+        XCTAssertNotNil(AppStoreRelease.offer(release("2.3"), installed: "2.2", osVersion: "27.3",
+                                              now: now.addingTimeInterval(6 * 86_400), notNow: asked))
+        XCTAssertNotNil(AppStoreRelease.offer(release("2.4"), installed: "2.2", osVersion: "27.3", now: now, notNow: asked),
+                        "a later version is offered")
+    }
+
+    func testTheLookupAndItsAnswer() throws {
+        XCTAssertEqual(AppStoreRelease.lookupURL(bundleID: "com.example.app", country: "SA", mac: false).absoluteString,
+                       "https://itunes.apple.com/lookup?bundleId=com.example.app&country=sa")
+        XCTAssertEqual(AppStoreRelease.lookupURL(bundleID: "com.example.app", country: nil, mac: true).absoluteString,
+                       "https://itunes.apple.com/lookup?bundleId=com.example.app&entity=macSoftware")
+        let json = """
+        {"resultCount":2,"results":[
+          {"kind":"mac-software","bundleId":"com.example.app","trackId":42,"version":"2.3","minimumOsVersion":"15.0",
+           "currentVersionReleaseDate":"2026-12-20T08:00:00Z"},
+          {"kind":"software","bundleId":"com.example.app","trackId":42,"version":"2.3.1","minimumOsVersion":"18.0"}]}
+        """
+        let ios = try XCTUnwrap(AppStoreRelease.parse(Data(json.utf8), bundleID: "com.example.app", mac: false))
+        XCTAssertEqual(ios.version, "2.3.1")
+        XCTAssertEqual(ios.minimumOSVersion, "18.0")
+        let mac = try XCTUnwrap(AppStoreRelease.parse(Data(json.utf8), bundleID: "com.example.app", mac: true))
+        XCTAssertEqual(mac.version, "2.3")
+        XCTAssertNotNil(mac.released)
+        XCTAssertNil(AppStoreRelease.parse(Data(#"{"resultCount":0,"results":[]}"#.utf8), bundleID: "com.example.app", mac: false))
+        XCTAssertNil(AppStoreRelease.parse(Data("not json".utf8), bundleID: "com.example.app", mac: false))
+        XCTAssertEqual(AppStoreRelease.storeURL(trackID: 42, mac: false).absoluteString, "itms-apps://apps.apple.com/app/id42")
+        XCTAssertEqual(AppStoreRelease.storeURL(trackID: 42, mac: true).absoluteString, "macappstore://apps.apple.com/app/id42")
     }
 }

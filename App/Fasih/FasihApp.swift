@@ -32,14 +32,24 @@ struct FasihApp: App {
                     await model.launch.start()
                     while !model.launch.isDone { try? await Task.sleep(for: .seconds(1)) }
                     await model.updates.checkAutomatically(model: model)
+                    // a newer Fasih on the App Store, once the sheets are done
+                    await model.appUpdate.check()
                 }
         }
         #if os(macOS)
         .defaultSize(width: 1000, height: 700)
         #endif
-        // back in Fasih: what the other devices added or deleted meanwhile
+        // back in Fasih: what the other devices added or deleted meanwhile; What's New put off for want of a
+        // connection; a newer Fasih on the App Store (at most once a day)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.voiceSync.refresh() }
+            guard phase == .active else { return }
+            model.voiceSync.refresh()
+            if model.launch.isDone {
+                Task {
+                    await model.launch.showPutOffWhatsNew()
+                    await model.appUpdate.check()
+                }
+            }
         }
         .commands {
             FasihCommands(model: model)
@@ -84,6 +94,8 @@ struct FasihApp: App {
                 .environment(model)
         }
         .windowResizability(.contentSize)
+        // opened from the Help menu only, which offers it only when this version has notes
+        .commandsRemoved()
 
         Window("Set Up Fasih", id: GuideWindow.id) {
             SetupGuideView()
@@ -143,7 +155,10 @@ struct FasihCommands: Commands {
         CommandGroup(replacing: .help) {
             Button("Use Fasih with VoiceOver") { openWindow(id: GuideWindow.id) }
                 .keyboardShortcut("?", modifiers: .command)
-            Button("What’s New in Fasih") { openWindow(id: WhatsNewWindow.id) }
+            // only when this version has notes on GitHub
+            if model.launch.whatsNew.isOffered {
+                Button("What’s New in Fasih") { openWindow(id: WhatsNewWindow.id) }
+            }
             Button("Privacy Policy") { openWindow(id: GuideWindow.privacyID) }
         }
         #endif

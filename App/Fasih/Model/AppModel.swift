@@ -33,6 +33,8 @@ final class AppModel {
     let speaker = Speaker()
     let voiceStore = VoiceStore()
     let updates = UpdateChecker()
+    /// A newer Fasih on the App Store.
+    let appUpdate = AppUpdateModel()
     /// Voices kept in the user's iCloud for their other devices (off unless turned on).
     let voiceSync = VoiceSyncModel()
     /// Premium voices' join networks (Fasih 2.2's Voice Networks).

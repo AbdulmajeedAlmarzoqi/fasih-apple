@@ -1,9 +1,9 @@
 import Foundation
 
 /// A release's notes as What's New shows them: an introduction, then sections, each with a heading and items, in one
-/// language. Read from the Markdown of a GitHub release (and of the notes bundled with the app), which holds English
-/// first, then a line `---` and the Arabic in `<div dir="rtl">…</div>`; or parts marked `<!-- lang:en -->`,
-/// `<!-- lang:ar -->`.
+/// language. Read from the Markdown of a GitHub release, which holds English first, then a line `---` and the Arabic in
+/// `<div dir="rtl">…</div>`; or parts marked `<!-- lang:en -->`, `<!-- lang:ar -->`. The app has no notes of its own:
+/// What's New shows the installed version's release, and only it.
 public struct ReleaseNotes: Codable, Equatable, Sendable {
     public struct Section: Codable, Equatable, Sendable, Identifiable {
         public var id: Int
@@ -155,13 +155,19 @@ public struct ReleaseNotes: Codable, Equatable, Sendable {
 
     // MARK: - GitHub
 
-    /// The release of a version on GitHub (`v2.2`).
-    public static func releaseURL(version: String, repository: String = "AbdulmajeedAlmarzoqi/fasih-apple") -> URL {
-        URL(string: "https://api.github.com/repos/\(repository)/releases/tags/v\(version)")!
-    }
+    public static let apiHost = "api.github.com"
 
-    /// Every release, for Version History.
-    public static let historyURL = URL(string: "https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases")!
+    /// The release of a version on GitHub (`v2.2`).
+    public static func releaseURL(version: String, repository: String = "AbdulmajeedAlmarzoqi/fasih-apple",
+                                  host: String = apiHost) -> URL {
+        var components = URLComponents()
+        components.scheme = host == apiHost ? "https" : "http"
+        let parts = host.split(separator: ":", maxSplits: 1)
+        components.host = String(parts[0])
+        if parts.count == 2 { components.port = Int(parts[1]) }
+        components.path = "/repos/\(repository)/releases/tags/v\(version)"
+        return components.url ?? URL(string: "https://\(apiHost)")!
+    }
 
     public enum FetchError: Error, Equatable {
         /// There is no release for this version (yet).
@@ -169,9 +175,27 @@ public struct ReleaseNotes: Codable, Equatable, Sendable {
         case badResponse(Int)
     }
 
+    /// Why a version's notes can't be shown.
+    public enum Unavailable: Equatable, Sendable {
+        /// The device isn't connected, or GitHub can't be reached from it.
+        case offline
+        /// The version has no notes on GitHub: What's New isn't offered.
+        case notPublished
+        /// GitHub answered with an error (busy, limited): another time.
+        case failed
+    }
+
+    /// What a failed fetch means for What's New.
+    public static func unavailable(_ error: Error) -> Unavailable {
+        if let e = error as? FetchError { return e == .notFound ? .notPublished : .failed }
+        if error is URLError { return .offline }
+        let ns = error as NSError
+        return ns.domain == NSURLErrorDomain ? .offline : .failed
+    }
+
     /// The body of a version's release, from GitHub's API: no account, no cookies, nothing stored, a short timeout; the
     /// request says only that it is Fasih ("User-Agent: Fasih") and which version it asks for.
-    public static func fetchBody(version: String, timeout: TimeInterval = 8) async throws -> String {
+    public static func fetchBody(version: String, timeout: TimeInterval = 8, host: String = apiHost) async throws -> String {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = timeout
         config.timeoutIntervalForResource = timeout * 2
@@ -180,7 +204,7 @@ public struct ReleaseNotes: Codable, Equatable, Sendable {
         config.waitsForConnectivity = false
         let session = URLSession(configuration: config)
         defer { session.finishTasksAndInvalidate() }
-        var request = URLRequest(url: releaseURL(version: version))
+        var request = URLRequest(url: releaseURL(version: version, host: host))
         request.setValue("Fasih", forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")

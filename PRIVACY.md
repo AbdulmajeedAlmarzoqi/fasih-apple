@@ -1,6 +1,6 @@
 # Fasih Privacy Policy
 
-Last updated: December 17, 2026
+Last updated: December 18, 2026
 
 Fasih is an Arabic text-to-speech app for iPhone, iPad and Mac, with system voices for VoiceOver. This policy explains what happens to your information when you use it.
 
@@ -30,7 +30,8 @@ Fasih connects to the internet only to:
 
 - download the voices and languages you choose, and the list of available voices, from the Fasih project's releases on GitHub (github.com) and from the RHVoice voice catalog (rhvoice.kvark.crazedns.ru);
 - download the neural voices you choose from Hugging Face (huggingface.co);
-- get, after an update, the notes for the new version from GitHub (api.github.com) to show what’s new;
+- get, when it opens, the notes for the installed version from GitHub (api.github.com) to show what’s new;
+- ask the App Store (itunes.apple.com), once a day, whether a newer version of Fasih is available, with only Fasih’s identifier and your region;
 - play, when you ask, the sample published with a voice that has none in the app (from the same releases on GitHub);
 - check, once a day or when you ask, whether newer versions of the voices you downloaded are available (you can turn this off in Settings).
 
@@ -52,7 +53,7 @@ Abdulmajeed Almarzoqi, through the GitHub issues page: https://github.com/Abdulm
 
 # سياسة الخصوصية لتطبيق فصيح
 
-آخر تحديث: ١٧ ديسمبر ٢٠٢٦
+آخر تحديث: ١٨ ديسمبر ٢٠٢٦
 
 فصيح تطبيق لتحويل النص العربي إلى كلام على iPhone وiPad وMac، مع أصوات للتعليق الصوتي في النظام. توضّح هذه السياسة ما يحدث لمعلوماتك عند استخدامه.
 
@@ -82,7 +83,8 @@ Abdulmajeed Almarzoqi, through the GitHub issues page: https://github.com/Abdulm
 
 - تنزيل الأصوات واللغات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ‏(github.com)، ومن فهرس أصوات RHVoice ‏(rhvoice.kvark.crazedns.ru)؛
 - تنزيل الأصوات العصبية التي تختارها من Hugging Face ‏(huggingface.co)؛
-- جلب ملاحظات الإصدار الجديد من GitHub ‏(api.github.com) بعد التحديث، ليعرض ما الجديد؛
+- جلب ملاحظات الإصدار المثبّت من GitHub ‏(api.github.com) عند فتحه، ليعرض ما الجديد؛
+- سؤال App Store ‏(itunes.apple.com) مرة يوميًا عن توفّر إصدار أحدث من فصيح، بمعرّف فصيح ومنطقتك فقط؛
 - تشغيل العيّنة المنشورة مع صوت ليست له عيّنة في التطبيق، عند طلبك (من إصدارات GitHub نفسها)؛
 - البحث مرة يوميًا، أو عند طلبك، عن إصدارات أحدث من الأصوات التي نزّلتها (ويمكنك إيقاف ذلك من الإعدادات).
 
