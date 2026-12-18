@@ -135,3 +135,21 @@ let package = Package(
     cLanguageStandard: .c11,
     cxxLanguageStandard: .cxx17
 )
+
+// Phonon voices (upstream Fasih 2.23), a feasibility probe: only with FASIH_PHONON=1, so the app, its extension, the
+// test suite and CI neither see these targets nor fetch Gradium's package (and its 88 MB compiled core). Build them
+// apart from the usual build folder: FASIH_PHONON=1 swift build -c release --scratch-path .build-phonon
+//   FasihPhonon: upstream's prep_arabic (the Arabic text a Phonon voice is given), tested against upstream's own output.
+//   phonon-probe: Gradium's `ptts` Swift package (github.com/gradium-ai/xn-ptts, MIT or Apache 2.0) speaking a Core ML
+//   bundle, timed; see Tools/phonon-probe/main.swift.
+if Context.environment["FASIH_PHONON"] == "1" {
+    package.dependencies.append(.package(url: "https://github.com/gradium-ai/xn-ptts.git", exact: "0.9.0"))
+    package.targets += [
+        .target(name: "FasihPhonon", dependencies: ["FasihTextSupport"], path: "Sources/FasihPhonon"),
+        .testTarget(name: "FasihPhononTests", dependencies: ["FasihPhonon", "FasihTextSupport"],
+                    path: "Tests/FasihPhononTests", exclude: ["Fixtures"]),
+        .executableTarget(name: "phonon-probe",
+                          dependencies: ["FasihPhonon", "FasihText", .product(name: "ptts", package: "xn-ptts")],
+                          path: "Tools/phonon-probe"),
+    ]
+}
