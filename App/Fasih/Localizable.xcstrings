@@ -1113,6 +1113,17 @@
         }
       }
     },
+    "Author": {
+      "comment": "Voice Details: who made the voice",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المؤلف"
+          }
+        }
+      }
+    },
     "Automatic": {
       "localizations": {
         "ar": {
@@ -3661,22 +3672,23 @@
         }
       }
     },
+    "Learning… %@": {
+      "comment": "A voice network's status: how much it has learned",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التعلّم… %@"
+          }
+        }
+      }
+    },
     "Learning “%@”…": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ تعلّم “%@”…"
-          }
-        }
-      }
-    },
-    "Learning… %lld%%": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ التعلّم… %lld%%"
           }
         }
       }
@@ -3907,6 +3919,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "النص العربي واللاتيني المختلط"
+          }
+        }
+      }
+    },
+    "Model": {
+      "comment": "Voice Details: the neural model a voice belongs to",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النموذج"
           }
         }
       }
@@ -7381,6 +7404,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "مستخدم في هذا التطبيق"
+          }
+        }
+      }
+    },
+    "Version": {
+      "comment": "Voice Details: the voice's version",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإصدار"
           }
         }
       }

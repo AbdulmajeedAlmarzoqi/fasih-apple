@@ -168,21 +168,30 @@ final class VoiceNetworks {
             case .success(.notBetter):
                 // nothing better than the plain join cost: the switch goes back off, as nothing would change
                 states[id] = .notBetter
-                try? JoinNetwork.setEnabled(false, in: data)
-                enabled[id] = false
-                Self.markChanged(VoiceSync.key(pack: id))
+                switchOff(id, data)
                 AccessibilityNotification.Announcement(String(localized: "“\(name)” doesn’t improve with a network.")).post()
             case .success(.cancelled):
-                // a network learned before stays as it was
-                states[id] = files[id] != nil && JoinNetwork.isValid(in: data) ? .learned : .notLearned
+                // a network learned before stays as it was; with none, the switch goes back off (it said the voice
+                // uses a network it doesn't have)
+                let learnedBefore = files[id] != nil && JoinNetwork.isValid(in: data)
+                states[id] = learnedBefore ? .learned : .notLearned
+                if !learnedBefore { switchOff(id, data) }
             case .failure(let e):
                 states[id] = .failed(e.localizedDescription)
+                if !(files[id] != nil && JoinNetwork.isValid(in: data)) { switchOff(id, data) }
                 AccessibilityNotification.Announcement(String(localized: "Couldn’t learn the network for “\(name)”.")).post()
             }
         }
     }
 
     func cancel(_ pack: VoicePack) { tokens[pack.id]?.cancel() }
+
+    /// The switch back off when learning leaves the voice without a network.
+    private func switchOff(_ id: String, _ data: URL) {
+        try? JoinNetwork.setEnabled(false, in: data)
+        enabled[id] = false
+        Self.markChanged(VoiceSync.key(pack: id))
+    }
 
     /// Delete Learned Network: the voice goes back to its plain joins and Not Learned, its switch off, and the space is
     /// freed. iCloud is told by the caller (`VoiceSyncModel`), which knows whether this device only or all devices.

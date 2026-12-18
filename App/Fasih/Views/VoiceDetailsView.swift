@@ -302,13 +302,14 @@ private struct VoiceDetailsForm: View {
 
     private static func row(_ row: VoiceDetails.Row) -> (label: LocalizedStringResource, value: String) {
         switch row {
-        case .size(let n): ("Size", Format.bytes(n))
-        case .version(let v): ("Version", v)
-        case .model(let item): ("Model", item.title)
-        case .author(let a): ("Author", a)
-        case .source(let s): ("Source", Format.source(s))
-        case .license(.stated(let l)): ("License", l)
-        case .license(.noncommercial): ("License", String(localized: "Noncommercial", comment: "A licence: not for commercial use"))
+        // written out as resources: a bare literal in a tuple isn't extracted into the string catalog
+        case .size(let n): (LocalizedStringResource("Size"), Format.bytes(n))
+        case .version(let v): (LocalizedStringResource("Version", comment: "Voice Details: the voice's version"), v)
+        case .model(let item): (LocalizedStringResource("Model", comment: "Voice Details: the neural model a voice belongs to"), item.title)
+        case .author(let a): (LocalizedStringResource("Author", comment: "Voice Details: who made the voice"), a)
+        case .source(let s): (LocalizedStringResource("Source"), Format.source(s))
+        case .license(.stated(let l)): (LocalizedStringResource("License"), l)
+        case .license(.noncommercial): (LocalizedStringResource("License"), String(localized: "Noncommercial", comment: "A licence: not for commercial use"))
         }
     }
 
@@ -479,7 +480,7 @@ struct VoiceNetworkSection: View {
     private var status: String {
         switch state {
         case .notLearned: String(localized: "Not Learned")
-        case .learning(let f): String(localized: "Learning… \(Int(f * 100))%")
+        case .learning(let f): String(localized: "Learning… \(Format.percent(f))", comment: "A voice network's status: how much it has learned")
         case .learned:
             if let file = networks.file(pack) {
                 String(localized: "Learned on \(file.date.formatted(date: .abbreviated, time: .omitted))")
@@ -534,6 +535,9 @@ struct VoiceNetworkSection: View {
 // MARK: - words
 
 extension Format {
+    /// A fraction as the locale writes a percentage ("40%", "٪٤٠"), as the settings' sliders show theirs.
+    static func percent(_ fraction: Double) -> String { fraction.formatted(.percent.precision(.fractionLength(0))) }
+
     /// Where a voice came from, in the Information section.
     static func source(_ s: VoiceDetails.Source) -> String {
         switch s {
@@ -549,7 +553,7 @@ extension Format {
     static func network(_ badge: VoiceDetails.NetworkBadge) -> String {
         switch badge {
         case .on: String(localized: "Network On", comment: "A premium voice's row: its voice network is on")
-        case .learning(let percent): String(localized: "Learning… \(percent)%")
+        case .learning(let percent): String(localized: "Learning… \(Format.percent(Double(percent) / 100))", comment: "A voice network's status: how much it has learned")
         }
     }
 
