@@ -42,6 +42,10 @@ public final class ArabicPipeline: @unchecked Sendable {
         /// on ordinary spelling and reads فِي ٱلْ as said: a long vowel before hamzat al-wasl keeps its written letter,
         /// where Fasih's own voices are given the spoken short vowel (`ArPrep.markWasl(_:shorten:)`).
         public var standardSpelling = false
+        /// `skip_diacritizer` (2.23): set by the driver when the Arabic voice is a Phonon voice set to read with its own
+        /// diacritics: no diacritizer (Rawi, Barq) and none of the words it would vowel (`_fixed_words`); the harakat the
+        /// writer put, the user's dictionary, numbers, light case, the pausal ending and the phrase breaks stay.
+        public var skipDiacritizer = false
         public init() {}
     }
 
@@ -172,11 +176,11 @@ public final class ArabicPipeline: @unchecked Sendable {
     }
 
     /// `preload`: loads the diacritizer so the first utterance is not slow (and the pause
-    /// model and fixed words).
+    /// model and fixed words). Not the diacritizer when it is left out (`skipDiacritizer`).
     public func preload(options: Options) {
         _ = pauseModel()
         _ = fixedTable()
-        if let b = backend(options.diacritizer) {
+        if !options.skipDiacritizer, let b = backend(options.diacritizer) {
             _ = Tashkeel.diacritizeStrict("بسم", backend: b)
         }
         _ = pbt.ready
@@ -1066,7 +1070,9 @@ public final class ArabicPipeline: @unchecked Sendable {
             if (0x0621...0x064A).contains(c.value) { letters += 1 } else if Self.isMark(c) { marks += 1 }
         }
         let vowelled = letters > 3 && Double(marks) >= 0.6 * Double(letters)
-        if diacritize, let backend = backend(options.diacritizer) {
+        // 2.23: a Phonon voice that reads with its own diacritics: no diacritizer, and none of the words it would vowel
+        let own = options.skipDiacritizer
+        if diacritize, !own, let backend = backend(options.diacritizer) {
             let (bare, had) = Self.stripLoneTanween(out)
             // 2.2 (O-09): fewer than 8 Arabic words go to Barq when Rawi or Rawi + Barq is chosen
             let short: (() -> DiacritizerBackend?)? = options.shortTextBarq && options.diacritizer != .barq
@@ -1080,7 +1086,9 @@ public final class ArabicPipeline: @unchecked Sendable {
         out = Self.step(Self.tanweenPost, out)
         let proofing = options.proofreading     // 2.2: the writer's harakat exactly as written
         if diacritize && !vowelled && !proofing {
-            out = Self.step({ self.fixedWords($0, authored: authored) }, out)
+            if !own {
+                out = Self.step({ self.fixedWords($0, authored: authored) }, out)
+            }
             out = Self.step({ self.phraseBreaks($0, longRunBreaks: options.longRunBreaks) }, out)
         }
         if !options.fullCase && !vowelled && !proofing {

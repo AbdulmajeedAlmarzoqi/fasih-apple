@@ -50,6 +50,31 @@ final class V223PipelineTests: XCTestCase {
         XCTAssertTrue(p.process("ذَهَبْتُ إِلَى الْبَيْتِ.", options: o).contains("إِلَى ٱلْبَيْت"))
     }
 
+    /// A Phonon voice set to read with its own diacritics (`skip_diacritizer`, 2.23): no diacritizer and no fixed words;
+    /// the writer's harakat, numbers in words, the pausal ending and the written spelling before hamzat al-wasl stay. The
+    /// outputs are upstream's (ref.py process --opt skip_diacritizer=true --opt standard_spelling=true, at bfc7d59).
+    func testOwnDiacritics() {
+        var o = ArabicPipeline.Options()
+        o.diacritizer = .rawi
+        o.standardSpelling = true
+        o.skipDiacritizer = true
+        let p = PipelineTests.pipeline
+        let upstream = [
+            ("ذهب الولد إلى المدرسة", "ذهب ٱلولد إلى ٱلمدرسة"),
+            ("هذا كتاب", "هذا كتاب"),
+            ("كَتَبَ الوَلَدُ الدَّرْسَ.", "كَتَبَ ٱلوَلَدُ ٱلدَّرْس."),
+            ("عندي 3 كتب", "عندِي ثلاثة كتب"),
+            ("قال الله تعالى في كتابه", "قال ٱلله تعالى فِي كتابه"),
+            ("في البيت كتاب جميل.", "فِي ٱلبيت كتاب جميل."),
+        ]
+        for (input, want) in upstream {
+            XCTAssertEqual(p.process(input, options: o), want)
+        }
+        // without the setting, Fasih's harakat
+        o.skipDiacritizer = false
+        XCTAssertNotEqual(p.process("ذهب الولد إلى المدرسة", options: o), "ذهب ٱلولد إلى ٱلمدرسة")
+    }
+
     /// ar_g2p (4e17712): the name of God before a punctuation mark (اللهم. الله،) gets its fixed vowels too.
     func testFixedVowelsOfTheName() throws {
         try Golden.check("ar_g2p._fix_allah_diacritics.v223", G2P.fixAllahDiacritics)
