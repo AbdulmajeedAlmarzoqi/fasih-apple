@@ -17,25 +17,32 @@ final class OtherLanguagesTrainerTests: XCTestCase {
         FasihPaths.overrideSupport = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-trainer-langs-\(UUID().uuidString)")
     }
 
-    /// make_ssml.py's text, made from the original with Tools/golden/make_goldens.sh (training mode: the stripped line,
-    /// a sentence end inside it a comma, then the language's prepare).
+    /// make_ssml.py's text, made from the original with Tools/golden/make_goldens.sh (training mode, 2.23: the stripped
+    /// line through the language's prepare, then a sentence end inside it a comma), with 2.23's ordinals, thousands and
+    /// decimals beside sentence ends (*.v223).
     func testTrainingTextAsTheOriginal() throws {
         for (code, language) in [("de", TrainingLanguage.german), ("nb", .norwegian), ("tr", .turkish)] {
-            let url = Self.repo.appendingPathComponent("Tests/Golden/\(code)_prep.prepare.training.jsonl")
-            let lines = try String(contentsOf: url, encoding: .utf8).split(separator: "\n")
-            XCTAssertGreaterThan(lines.count, 20)
-            for line in lines {
-                let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: String])
-                let input = try XCTUnwrap(obj["in"]), want = try XCTUnwrap(obj["out"])
-                let got = TrainingText.sentence(input, language)
-                XCTAssertTrue(got.unicodeScalars.elementsEqual(want.unicodeScalars), "\(code) \(input): got «\(got)», want «\(want)»")
-                // full_labels.py: the same text for the aligned labels
-                XCTAssertEqual(TrainingText.alignedSentence(input, language), got)
+            for golden in ["", ".v223"] {
+                let url = Self.repo.appendingPathComponent("Tests/Golden/\(code)_prep.prepare.training\(golden).jsonl")
+                let lines = try String(contentsOf: url, encoding: .utf8).split(separator: "\n")
+                XCTAssertGreaterThan(lines.count, golden.isEmpty ? 20 : 3)
+                for line in lines {
+                    let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: String])
+                    let input = try XCTUnwrap(obj["in"]), want = try XCTUnwrap(obj["out"])
+                    let got = TrainingText.sentence(input, language)
+                    XCTAssertTrue(got.unicodeScalars.elementsEqual(want.unicodeScalars), "\(code) \(input): got «\(got)», want «\(want)»")
+                    // full_labels.py: the same text for the aligned labels
+                    XCTAssertEqual(TrainingText.alignedSentence(input, language), got)
+                }
             }
         }
-        // as the original: the comma step comes first, so an ordinal's dot inside the line becomes a comma too
-        XCTAssertEqual(TrainingText.sentence("Am 3. Oktober. Um 14:30 Uhr!", .german), "Am drei, Oktober, Um vierzehn Uhr dreißig!")
+        // 2.23 (issue 14): the language's own front end first, then only sentence ends become commas, so an ordinal or a
+        // thousands dot is labelled as the reader says it (tests/test_more_langs.py)
+        XCTAssertEqual(TrainingText.sentence("Am 3. Oktober. Um 14:30 Uhr!", .german), "Am dritten Oktober, Um vierzehn Uhr dreißig!")
         XCTAssertEqual(TrainingText.sentence("Um 14:30 Uhr.", .german), "Um vierzehn Uhr dreißig.")
+        XCTAssertEqual(TrainingText.sentence("Am 3. Oktober kommt er.", .german), "Am dritten Oktober kommt er.")
+        XCTAssertEqual(TrainingText.sentence("Das kostet 1.250 Euro. Wirklich.", .german),
+                       "Das kostet ein tausend zwei hundert fünfzig Euro, Wirklich.")
     }
 
     func testLanguagesAsTheOriginal() {

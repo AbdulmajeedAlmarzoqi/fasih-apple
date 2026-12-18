@@ -37,18 +37,21 @@ public enum TrainingLanguage: String, CaseIterable, Codable, Sendable {
 
 /// The text of each recording as the labeller reads it (the original's scripts/make_ssml.py and full_labels.py).
 public enum TrainingText {
-    private static let latinEnds = PyRegex(#"[.!?]+(?=.*\w)"#)
-    private static let arabicEnds = PyRegex("[.!?\u{061F}\u{06D4}]+(?=.*[\u{0621}-\u{064A}])")
+    /// `ends_to_commas`: a sentence end, a stop followed by a space and more text.
+    private static let latinEnds = PyRegex(#"[.!?]+(?=\s+\S)"#)
+    private static let arabicEnds = PyRegex("[.!?\u{061F}\u{06D4}]+(?=\\s+\\S)")
 
     /// make_ssml.py: one recording is one sentence, so a sentence end inside the line becomes a comma (the pause stays).
+    /// 2.23: only a sentence end, and after the language's own front end, so an ordinal (3. Oktober), a thousands dot
+    /// (1.250) or a decimal (1.5) is labelled as the reader says it.
     public static func sentence(_ text: String, _ language: TrainingLanguage) -> String {
         let t = text.trimmingCharacters(in: .whitespaces)
         switch language {
         case .arabicEnglish: return BiPrep.trainingText(t)
         case .english: return latinEnds.sub(",", t)
-        case .french: return FrPrep.prepare(latinEnds.sub(",", t))
-        // 2.2: German, Norwegian and Turkish as French: the comma, then their own front end
-        case .german, .norwegian, .turkish: return language.prepareOther(latinEnds.sub(",", t))
+        case .french: return latinEnds.sub(",", FrPrep.prepare(t))
+        // 2.2: German, Norwegian and Turkish as French: their own front end, then the commas
+        case .german, .norwegian, .turkish: return latinEnds.sub(",", language.prepareOther(t))
         case .arabic: return ArPrep.markWasl(arabicEnds.sub("\u{060C}", t))
         }
     }

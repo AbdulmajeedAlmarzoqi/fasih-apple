@@ -307,7 +307,8 @@ unset FASIH_SHORT_TEXT_BARQ
 
 # --- Fasih 2.2's German, Norwegian and Turkish front ends (scripts/{de,nb,tr}_prep.py): self-contained modules, run
 # from the upstream checkout with the system's Python. As the driver calls them (_other_prep: the text unchanged where
-# the module raises), and as the trainer's make_ssml.py prepares a recording's text (a sentence end inside it a comma).
+# the module raises), and as the trainer's make_ssml.py prepares a recording's text (2.23: the module first, then a
+# sentence end inside it, a stop before a space and more text, a comma).
 UPSTREAM=${FASIH_UPSTREAM:-$ROOT/../upstream/Fasih}
 OTHER_PREP='
 import importlib, json, re, sys
@@ -317,16 +318,20 @@ for raw in sys.stdin.read().split("\n"):
     if raw == "":
         continue
     line = raw.replace("\\n", "\n")
-    text = re.sub(r"[.!?]+(?=.*\w)", ",", line.strip()) if sys.argv[3] == "training" else line
+    text = line.strip() if sys.argv[3] == "training" else line
     try:
         out = mod.prepare(text)
     except Exception:
         out = text
+    if sys.argv[3] == "training":
+        out = re.sub("[.!?]+(?=\\s+\\S)", ",", out)
     sys.stdout.write(json.dumps({"in": line, "out": out}, ensure_ascii=False) + "\n")
 '
 for pair in de:german nb:norwegian tr:turkish; do
   code=${pair%%:*}; corpus=${pair#*:}
   for mode in driver training; do
     run "${code}_prep.prepare.$mode" python3 -I -c "$OTHER_PREP" "$UPSTREAM/scripts" "${code}_prep" "$mode" < "$C/${corpus}_v22.txt"
+    # 2.23: ordinals, thousands and decimals beside sentence ends
+    run "${code}_prep.prepare.$mode.v223" python3 -I -c "$OTHER_PREP" "$UPSTREAM/scripts" "${code}_prep" "$mode" < "$C/${corpus}_v223.txt"
   done
 done
