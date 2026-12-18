@@ -414,26 +414,74 @@ enum G2P {
         return String(scalars: out)
     }
 
-    static let allahForms: [(String, String)] = [
-        ("\u{0627}\u{0644}\u{0644}\u{0647}\u{0645}", "\u{0627}\u{0644}\u{0644}\u{064e}\u{0651}\u{0647}\u{064f}\u{0645}\u{064e}\u{0651}"),
-        ("\u{0648}\u{0627}\u{0644}\u{0644}\u{0647}", "\u{0648}\u{064e}\u{0627}\u{0644}\u{0644}\u{064e}\u{0651}\u{0647}"),
-        ("\u{0628}\u{0627}\u{0644}\u{0644}\u{0647}", "\u{0628}\u{0650}\u{0627}\u{0644}\u{0644}\u{064e}\u{0651}\u{0647}"),
-        ("\u{062a}\u{0627}\u{0644}\u{0644}\u{0647}", "\u{062a}\u{064e}\u{0627}\u{0644}\u{0644}\u{064e}\u{0651}\u{0647}"),
-        ("\u{0641}\u{0627}\u{0644}\u{0644}\u{0647}", "\u{0641}\u{064e}\u{0627}\u{0644}\u{0644}\u{064e}\u{0651}\u{0647}"),
-        ("\u{0627}\u{0644}\u{0644}\u{0647}", "\u{0627}\u{0644}\u{0644}\u{064e}\u{0651}\u{0647}"),
-        ("\u{0644}\u{0644}\u{0647}", "\u{0644}\u{0650}\u{0644}\u{064e}\u{0651}\u{0647}"),
-    ]
-    static let allahTable = Dictionary(allahForms, uniquingKeysWith: { a, _ in a })
-    static let rxArabicWord = re("[\u{0621}-\u{064A}\u{064B}-\u{0652}\u{0670}\u{0671}]+")
+    /// The words `_fix_allah_diacritics` looks at: runs of Arabic letters and marks (2.23: the tatweel too, which the
+    /// letters' range holds already; the wasla ٱ is no longer one of them).
+    static let rxAllahWord = re("[\u{0621}-\u{064A}\u{064B}-\u{0652}\u{0670}\u{0640}]+")
+    /// The name's skeletons: [wa|fa]? [a]? [bi|ta|ka]? + allah (+ mim); [wa|fa]? + lillah; ya + allah.
+    static let rxAllahCore = re("^((?:[\u{0648}\u{0641}])?(?:\u{0623})?(?:[\u{0628}\u{062A}\u{0643}])?)(\u{0627}\u{0644}\u{0644}\u{0647})(\u{0645}?)$"
+                                + "|^((?:[\u{0648}\u{0641}])?\u{0644})(\u{0644}\u{0647})$|^(\u{064A}\u{0627})(\u{0627}?\u{0644}\u{0644}\u{0647})$")
+    static let fatha: Unicode.Scalar = "\u{064E}", kasra: Unicode.Scalar = "\u{0650}", damma: Unicode.Scalar = "\u{064F}"
+    /// The usual vowel of each prefix, used when none is written.
+    static let prefixVowels: [Unicode.Scalar: Unicode.Scalar] = ["\u{0648}": fatha, "\u{0641}": fatha, "\u{0628}": kasra, "\u{062A}": fatha,
+                                                                 "\u{0643}": fatha, "\u{0644}": kasra, "\u{0623}": fatha]
 
-    /// `_fix_allah_diacritics`: the divine name and its attached forms, whole words only. 2.23: a word is a run of
-    /// Arabic letters and marks, so one followed by punctuation (اللهم. or الله،) is matched too; it was split at
-    /// spaces only.
+    /// `_fix_allah_diacritics`: the divine name and its attached forms, whole words only. 2.23: only the name's own marks
+    /// are set (no vowel on the alif and first lam, shadda and fatha on the second lam); a prefix keeps the vowel written
+    /// on it (or gets its usual one), and the case ending written on the ha (اللَّهِ) is kept, where the whole word used
+    /// to be replaced and the ending lost. وَلِلَّه، فَلِلَّه، أَبِاللَّه، يَاللَّه and فَبِاللَّه are covered too.
     static func fixAllahDiacritics(_ text: String) -> String {
-        rxArabicWord.sub(text) { m in
+        rxAllahWord.sub(text) { m in
             let tok = m.value
-            let sk = String(scalars: tok.unicodeScalars.filter { !userMarks.contains($0) })
-            return allahTable[sk] ?? tok
+            // the letters (without the tatweel), and the marks written on each (marks before the first letter are not)
+            var letters: [Unicode.Scalar] = [], marks: [[Unicode.Scalar]] = []
+            for ch in tok.unicodeScalars {
+                if userMarks.contains(ch) {
+                    if !letters.isEmpty { marks[marks.count - 1].append(ch) }
+                } else if ch != "\u{0640}" {
+                    letters.append(ch)
+                    marks.append([])
+                }
+            }
+            guard let c = rxAllahCore.match(String(scalars: letters)) else { return tok }
+            func group(_ n: Int) -> [Unicode.Scalar] { Array((c.group(n) ?? "").unicodeScalars) }
+            let pre: [Unicode.Scalar], name: [Unicode.Scalar], mim: Bool
+            if !group(2).isEmpty {                      // (prefixes) + الله (+ م)
+                (pre, name, mim) = (group(1), group(2), !group(3).isEmpty)
+            } else if !group(5).isEmpty {               // (wa|fa) + لِ + لَّه
+                (pre, name, mim) = (group(4), group(5), false)
+            } else {                                    // يا + (ا)للّه
+                (pre, name, mim) = (group(6), group(7), false)
+            }
+            let ya = pre == ["\u{064A}", "\u{0627}"]
+            var out = String.UnicodeScalarView()
+            for (i, ch) in pre.enumerated() {
+                var mk = marks[i].isEmpty ? (prefixVowels[ch].map { [$0] } ?? []) : marks[i]
+                if ya {
+                    mk = i == 0 && !marks[i].isEmpty ? marks[i] : (i == 0 ? [fatha] : [])
+                }
+                out.append(ch)
+                out.append(contentsOf: mk)
+            }
+            let n0 = pre.count
+            // the case ending on the ha, as written, without a shadda or sukun
+            let end = mim ? [] : marks[n0 + name.count - 1].filter { $0 != "\u{0651}" && $0 != "\u{0652}" }
+            if name.count == 4 {
+                // الله: alif and first lam unvowelled; after a prefix the alif is a wasla (ٱ), which the grammar drops
+                // after any prefixes (أَبِٱللَّه too). (لله: the prefix li- is the first lam, so the name is lam and ha.)
+                out.append(pre.isEmpty ? name[0] : "\u{0671}")
+                out.append(name[1])
+            }
+            // the second lam: shadda and fatha (and a written dagger alif)
+            out.append(name[name.count - 2])
+            out.append(contentsOf: ["\u{0651}", fatha] as [Unicode.Scalar])
+            if marks[n0 + name.count - 2].contains("\u{0670}") { out.append("\u{0670}") }
+            out.append(name[name.count - 1])
+            if mim {
+                out.append(contentsOf: [damma, "\u{0645}", "\u{0651}", fatha] as [Unicode.Scalar])     // اللَّهُمَّ
+            } else {
+                out.append(contentsOf: end)
+            }
+            return String(out)
         }
     }
 

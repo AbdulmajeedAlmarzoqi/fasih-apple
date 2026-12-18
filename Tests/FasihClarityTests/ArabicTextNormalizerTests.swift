@@ -135,6 +135,30 @@ final class ArabicTextNormalizerTests: XCTestCase {
         }
     }
 
+    /// Fasih 2.23's audit (upstream df4bd10 and 91d217a, Tests/Corpus/ar_textnorm_v223_audit.txt, and with the switches
+    /// it touches off): amounts with thousands and decimals (1,500.75) or a currency word (2.50 دولار, never 3 دولارات), an
+    /// hour alone with its part of the day (الساعة 13, الساعة 0), a written ص giving way to a 24-hour time (15:30 ص), a
+    /// phone number with +1 or (555) read digit by digit, and a run of 16 digits or more spelled digit by digit.
+    func testGoldenVersion223Audit() throws {
+        try checkNormalize("ar_textnorm.normalize.v223_audit")
+        for k in ["phone", "currency", "times", "percent"] {
+            try checkNormalize("ar_textnorm.normalize.opt_no_\(k)_v223_audit", Options(overrides: [k: false]))
+        }
+        // tests/test_arabic.py (aaa331c)
+        for (src, want) in [("المبلغ 1,500.75 دولار", "المبلغ ألف وخمسمئة دولار وخمسة وسبعون سنت"),
+                            ("السعر 2.50 دولار", "السعر اثنان دولار وخمسون سنت"), ("لدي 3 دولارات", "لدي ثلاثة دولارات"),
+                            ("الساعة 13", "الساعة الواحدة مساء"), ("الساعة 0", "الساعة الثانية عشرة ليلا"),
+                            ("الساعة 15:30 ص", "الساعة الثالثة والنصف مساء"),
+                            ("الساعة 10:05:30", "الساعة العاشرة وخمس دقائق وثلاثون ثانية صباحا"),
+                            ("من 10 - 20 صفحة", "من عشرة إلى عشرين صفحة")] {
+            XCTAssertEqual(ArabicTextNormalizer.normalize(src), want, src)
+        }
+        XCTAssertFalse(ArabicTextNormalizer.normalize("اتصل على +1 (555) 123-4567").contains("إلى"), "a phone number, not a range")
+        let t0 = Date()
+        _ = ArabicTextNormalizer.normalize("الرقم " + String(repeating: "7", count: 20000) + " انتهى")
+        XCTAssertLessThan(Date().timeIntervalSince(t0), 3, "20,000 digits in under 3 s")
+    }
+
     /// Fasih's tests/test_arabic.py (0e0bdce): the Arabic reading switches, each one off reads the text as written.
     func testReadingSwitches() {
         let cases: [(String, [String: Bool], String)] = [
@@ -183,13 +207,21 @@ final class ArabicTextNormalizerTests: XCTestCase {
                        "في الخامس والعشرون من يوليو ألفين وستة وعشرين ارتفعت الأسعار خمسة عشر بالمئة إلى ألف وخمسمئة دولار")
     }
 
-    /// Where the Python raises inside a replacement (`int()` of more than 4300 digits), the
-    /// whole input comes back unchanged.
-    func testFailsSoftLikePython() {
-        let text = "السعر 5." + String(repeating: "1", count: 4301) + "$ و 3 كتب"
-        XCTAssertEqual(ArabicTextNormalizer.normalize(text), text)
-        let ok = "5." + String(repeating: "0", count: 4300) + "$"
-        XCTAssertNotEqual(ArabicTextNormalizer.normalize(ok), ok)
+    /// Where the Python raised inside a replacement (`int()` of more than 4300 digits), the whole input came back
+    /// unchanged. Fasih 2.23 spells a run of 16 digits or more digit by digit before any rule reads a number, and caps
+    /// the amounts at 15 digits on each side of the point, so these are read now, as the Python reads them (the digits
+    /// joined by thousands commas too: a later rule spells a number that long).
+    func testLongNumbersAreSpelledWherePythonRaised() {
+        let one = "و\u{064E}اح\u{0650}د\u{0652}", zero = "ص\u{0650}ف\u{0652}ر\u{0652}"     // وَاحِدْ صِفْرْ, as _spell_digits says them
+        func same(_ got: String, _ want: String, _ what: String) {
+            XCTAssertTrue(got.unicodeScalars.elementsEqual(want.unicodeScalars), "\(what): got \(got.prefix(80))… \(got.suffix(40))")
+        }
+        same(ArabicTextNormalizer.normalize("السعر 5." + String(repeating: "1", count: 4301) + "$ و 3 كتب"),
+             "السعر خمسة. " + Array(repeating: one, count: 4301).joined(separator: " ") + " $ وثلاثة كتب", "4301 digits after a point")
+        same(ArabicTextNormalizer.normalize("السعر 1" + String(repeating: ",111", count: 1500) + "$ و 3 كتب"),
+             "السعر " + Array(repeating: one, count: 4501).joined(separator: " ") + "$ وثلاثة كتب", "4501 digits in thousands")
+        same(ArabicTextNormalizer.normalize("5." + String(repeating: "0", count: 4300) + "$"),
+             "خمسة. " + Array(repeating: zero, count: 4300).joined(separator: " ") + " $", "4300 digits after a point")
     }
 
     /// The normalizer is stateless: concurrent calls give the same results.
@@ -246,11 +278,21 @@ final class ArabicTextNormalizerTests: XCTestCase {
     }
 
     /// Long runs of digits, letters or spaces stay linear (Python's `re` takes seconds on
-    /// the first: its patterns retry `\d+` from every digit).
+    /// the first: its patterns retry `\d+` from every digit). 2.23: a run of 16 digits or more is spelled digit by
+    /// digit first, and the amounts, percentages and phone numbers are anchored; runs of 20,000 digits, and runs of the
+    /// characters those patterns go over (dots, commas, spaces and dashes between digits, brackets, plus signs).
     func testLongRunsStayFast() {
+        let digits = String(repeating: "7", count: 20000)
         let inputs = [String(repeating: "1", count: 4400), "2" + String(repeating: "0", count: 4400) + ".5$",
                       String(repeating: "ب", count: 4000) + " 5", "5" + String(repeating: " ", count: 4000) + "5",
-                      String(repeating: "الـ", count: 1300) + "5"]
+                      String(repeating: "الـ", count: 1300) + "5",
+                      "الرقم " + digits + " انتهى", "$" + digits, digits + "$", digits + "%", digits + " دولار", "+" + digits,
+                      "(" + digits + ")", digits + "." + digits + "€", "الساعة " + digits,
+                      String(repeating: "1.", count: 5000) + "5%", String(repeating: "1,", count: 5000) + "500.75 دولار",
+                      String(repeating: "123,", count: 3000) + "456", "+1 " + String(repeating: "2 ", count: 5000) + "x",
+                      "+1 (" + String(repeating: "5", count: 3000) + ")", String(repeating: "+1 ", count: 3000),
+                      String(repeating: "(5) ", count: 3000) + "123-4567", "+1" + String(repeating: " -.", count: 3000),
+                      String(repeating: "12 ", count: 5000) + "ريال", String(repeating: "1.5 ", count: 4000) + "$"]
         for s in inputs {
             let t0 = Date()
             let out = ArabicTextNormalizer.normalize(s)

@@ -165,6 +165,8 @@ public enum ArabicTextNormalizer {
         ("ج.م", "جنيه مصري"), ("د.ك", "دينار كويتي"), ("د.ع", "دينار عراقي"),
         ("ل.ل", "ليرة لبنانية"), ("ل.س", "ليرة سورية"), ("د.أ", "دينار أردني"),
         ("ر.ق", "ريال قطري"), ("د.ب", "دينار بحريني"), ("ر.ع", "ريال عماني"),
+        // 2.23: the currency written as a word, so 2.50 دولار is two dollars and fifty cents, as 2.50 ريال already was
+        ("دولار", "دولار"), ("يورو", "يورو"), ("جنيه", "جنيه"),
     ]
 
     /// `_SYMBOLS`, in the Python's insertion order.
@@ -218,8 +220,12 @@ public enum ArabicTextNormalizer {
         ("(رحمه الله)", " رحمه الله "), ("(تعالى)", " تعالى "),
     ]
 
+    /// 2.23: a run of 16 digits or more (a hash, a code, a log line) is no number anyone reads: it is spelled digit by
+    /// digit before the other rules, which would otherwise spend time on it that grows with its square
+    static let rxLongDigitRun = pyre(#"\d{16,}"#)
     static let rxJoiners = pyre("[\u{FE0E}\u{FE0F}\u{200D}]")
-    static let rxThousands = pyre(#"(?<![\d,])\d{1,3}(?:,\d{3})+(?![\d,]|\.\d)"#)
+    /// 2.23: also before a decimal part (1,500.75): the commas were read out
+    static let rxThousands = pyre(#"(?<![\d,.])\d{1,3}(?:,\d{3})+(?![\d,])"#)
     static let rxDottedThousands = pyre(#"(?<![\d.])\d{1,3}(?:\.\d{3}){2,}(?![\d.])"#)
     static let rxDottedThousandsBeforeCurrency = pyre(#"(?<![\d.])(\d{1,3})\.(\d{3})(?=\s*(?:ل\.ل|ليرة|ل\.س|دينار|ريال|درهم|جنيه|\$|€))"#)
     static let rxIsoDate = pyre(#"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d./-])"#)
@@ -245,6 +251,9 @@ public enum ArabicTextNormalizer {
     static let pageWords: [String: String] = ["ص": "صفحة", "ج": "الجزء", "ع": "العدد", "ط": "الطبعة"]
     static let rxWawSpace = pyre(#"(?<![\u0621-\u064A])و\s+(?=\d)"#)
     static let rxUnderscore = pyre(#"(?<=[\u0621-\u064A\w])_(?=[\u0621-\u064A\w])"#)
+    /// 2.23: a phone number with a country code (+1) or an area code in brackets ((555)), read digit by digit before the
+    /// range rules see its dashes (+1 (555) 123-4567 was read as a range "...إلى أربعة آلاف...")
+    static let rxDialledNumber = pyre(#"(?<![\w+])(?:\+\d{1,3}[\s\-.]*(?:\(\d{1,4}\)[\s\-.]*)?|\(\d{1,4}\)[\s\-.]*)\d[\d\s\-.]{4,}\d(?!\d)"#)
     static let rxSpacedRange = pyre(#"(?<=\d) [-–] (?=\d)"#)
     static let rxVersionWord = pyre(#"((?:ال)?(?:إصدار|اصدار|نسخة|تحديث)\s+|[vV]\s?)(\d+)\.(\d+)(?![\d.])"#)
     static let rxListLetter = pyre(#"(?:(?<=^)|(?<=\n))\s*([أبجدهوزحطي])[).-]\s+"#)
@@ -283,6 +292,9 @@ public enum ArabicTextNormalizer {
     /// without digits stays without them.
     static func normalizeText(_ text: String, _ o: Options) throws -> String {
         var t = toAsciiDigits(text)
+        if containsDigit(t) {
+            t = rxLongDigitRun.sub(t) { m in " " + spellDigits(m.value) + " " }
+        }
         t = t.fastReplace("\u{066B}", ".").fastReplace("\u{066C}", ",")
         // honorifics written as one sign or as a bracketed letter (2.2: a reading switch)
         if o.honorifics {
@@ -343,6 +355,12 @@ public enum ArabicTextNormalizer {
         // file names: تقرير_المبيعات_2025 -> words
         if t.fastContains("_") {
             t = rxUnderscore.sub(" ", t)
+        }
+        // 2.23: +1 (555) 123-4567, digit by digit (every match starts with + or a bracket)
+        if o.phone && digits && containsAny(t, "+", "(") {
+            t = rxDialledNumber.sub(t) { m in
+                (m.value.pyStartsWith("+") ? " زائد " : " ") + spellDigits(rxNonDigit.sub("", m.value)) + " "
+            }
         }
         // "1 - 20" is a range too, unless the text is arithmetic
         if !t.fastContains("=") && digits && containsAny(t, " - ", " – ") {
@@ -517,6 +535,17 @@ public enum ArabicTextNormalizer {
         return joined.isEmpty ? "صفر ثانية" : joined
     }
 
+    /// `written(given, h, period)` of `_x_times` (2.23): the part of the day written after the time, unless the 24-hour
+    /// value says otherwise (15:30 ص is in the afternoon, الساعة 0 ص at midnight).
+    static func written(_ given: String, _ h: Int, _ period: String) -> String {
+        var g = given.pyStrip
+        g = g == "ص" ? "صباحا" : (g == "م" ? "مساء" : g)
+        if (h >= 13 || h == 0) && (g.pyStartsWith("ص") || g.pyStartsWith("فجر")) {
+            return period
+        }
+        return g
+    }
+
     /// `_x_times(t, opts)`
     static func xTimes(_ t: String, _ o: Options) -> String {
         guard o.times else { return t }
@@ -588,8 +617,14 @@ public enum ArabicTextNormalizer {
         if let se, digitsInt(se) != 0 {
             // 12:00:05 ص: the seconds before the part of the day
             let s = digitsInt(se)
-            let (words, period) = rsplitSpace(out)
-            out = "\(words) و\(cardinal(s, fem: true)) \(3 <= s && s <= 10 ? "ثوان" : "ثانية")" + " " + period
+            let sec = "و\(cardinal(s, fem: true)) \(3 <= s && s <= 10 ? "ثوان" : "ثانية")"
+            let (words, period) = rpartitionSpace(out)
+            if dayParts.contains(period) || dayPartStarts.contains(where: { period.pyStartsWith($0) }) {
+                out = "\(words) \(sec) \(period)"
+            } else {
+                // 2.23: no part of the day: the seconds simply come last
+                out = "\(out) \(sec)"
+            }
         }
         // (given never ends with a space: the pattern's period words have none)
         let spaceAfter = given?.unicodeScalars.last?.pyIsSpace ?? false
@@ -604,8 +639,7 @@ public enum ArabicTextNormalizer {
         let hh = part.0
         var period = part.1
         if let given, !given.isEmpty {
-            let g = given.pyStrip
-            period = g == "ص" ? "صباحا" : (g == "م" ? "مساء" : g)
+            period = written(given, h, period)
             if to != nil && h % 12 == 11 {  // 11:45 م is a quarter to midnight; 11:45 ص a quarter to noon
                 period = period == "مساء" ? "ليلا" : "ظهرا"
             }
@@ -628,16 +662,23 @@ public enum ArabicTextNormalizer {
         } else if mi != 0 {
             base += " و\(cardinal(mi, fem: true)) \(3 <= mi && mi <= 10 ? "دقائق" : "دقيقة")"
         }
-        return base + " " + period
+        return base + (period.isEmpty ? "" : " " + period)
     }
 
-    /// `bare(m)` of `_x_times`: an hour alone after الساعة (الساعة 1 م, الساعة 3)
+    /// `bare(m)` of `_x_times`: an hour alone after الساعة (الساعة 1 م, الساعة 3). 2.23: an hour alone says its part of
+    /// the day when the hour carries one (الساعة 13, الساعة 0), and a written ص that the 24-hour value contradicts gives
+    /// way to it; 1 to 12 alone stay as written.
     static func timesBare(_ m: PyMatch) -> String {
         let h = digitsInt(m.group(1)!)
         guard 0 <= h && h <= 24 else { return m.value }
         let g = (m.group(2) ?? "").pyStrip
-        let hh = h % 12 == 0 ? 12 : h % 12  // h % 12 or 12
-        let period = g == "ص" ? "صباحا" : (g == "م" ? "مساء" : g)
+        var (hh, period) = dayPart(h % 24)
+        if 1 <= h && h <= 12 {
+            (hh, period) = (h, "")
+        }
+        if !g.isEmpty {
+            period = written(g, h % 24, period)
+        }
         return m.value.py(nil, m.start(1) - m.start()) + hourName(hh) + (period.isEmpty ? "" : " " + period)
     }
 
@@ -764,10 +805,14 @@ public enum ArabicTextNormalizer {
         return nil
     }
 
-    /// `s.rsplit(" ", 1)` of a string that has a space.
-    static func rsplitSpace(_ s: String) -> (String, String) {
+    /// The parts of the day the seconds go before (`one(m)` of `_x_times`), whole and as the start of a written one.
+    static let dayParts: Set<String> = ["صباحا", "مساء", "ظهرا", "عصرا", "ليلا", "فجرا"]
+    static let dayPartStarts = ["صباح", "مساء", "ظهر", "عصر", "ليل", "فجر"]
+
+    /// `s.rpartition(" ")` without the separator: what comes before the last space and after it (`("", s)` with none).
+    static func rpartitionSpace(_ s: String) -> (String, String) {
         let sc = Array(s.unicodeScalars)
-        guard let i = sc.lastIndex(of: " ") else { return (s, "") }
+        guard let i = sc.lastIndex(of: " ") else { return ("", s) }
         return (String(scalars: sc[..<i]), String(scalars: sc[(i + 1)...]))
     }
 
@@ -785,11 +830,10 @@ public enum ArabicTextNormalizer {
         c.isASCII ? (c.value >= 0x30 && c.value <= 0x39) : c.properties.generalCategory == .decimalNumber
     }
 
-    /// Not in the Python: prefixed to the patterns that start with `\d+`
-    /// (`(\d+(?:\.\d+)?)\s*<currency>`, the same before `%` and `‰`, and `\d+\.\d+`) to keep
-    /// them linear. It changes no match: a match that starts inside a run of digits also
-    /// exists from the start of that run, which the scan reaches first, and none of these
-    /// matches stops inside a run of digits, so the next search never starts inside one.
+    /// Not in the Python: prefixed to `\d+\.\d+` of `_x_numbers` to keep it linear (2.23 anchors the amounts, the
+    /// percentages and the permilles itself, with `(?<![\d.])`). It changes no match: a match that starts inside a run
+    /// of digits also exists from the start of that run, which the scan reaches first, and no match stops inside a run
+    /// of digits, so the next search never starts inside one.
     /// Without it ICU retries `\d+` from every digit of a run, and a long run of digits
     /// costs quadratic time (Python's `re` does the same: 5 seconds for 4,400 digits).
     static let noDigitBefore = #"(?<!\d)"#
@@ -811,14 +855,17 @@ public enum ArabicTextNormalizer {
         let symbolFirst: PyRegex?
     }
 
-    /// symbol-suffixed or symbol-prefixed amounts: 1500$  $1500  20 ر.س
+    /// symbol-suffixed or symbol-prefixed amounts: 1500$  $1500  20 ر.س. 2.23: the amount anchored and capped (a long
+    /// digit run made each try scan the rest: quadratic), and a symbol that ends with an Arabic letter (ريال, دولار, ر.س)
+    /// not followed by another (3 دولارات is counted, not an amount).
     static let currencyRules: [CurrencyRule] = longestFirst(currencies).map { sym, unit in
         let esym = pyEscape(sym)
+        let word = sym.unicodeScalars.last.map { (0x0621...0x064A).contains($0.value) } ?? false
         return CurrencyRule(
             symbol: sym,
             unit: unit,
-            amountFirst: pyre(noDigitBefore + #"(\d+(?:\.\d+)?)\s*"# + esym),
-            symbolFirst: ["$", "£", "€", "¥"].contains(sym) ? pyre(esym + #"\s*(\d+(?:\.\d+)?)"#) : nil)
+            amountFirst: pyre(#"(?<![\d.])(\d{1,15}(?:\.\d{1,15})?)\s*"# + esym + (word ? #"(?![\u0621-\u064A])"# : "")),
+            symbolFirst: ["$", "£", "€", "¥"].contains(sym) ? pyre(esym + #"\s*(\d{1,15}(?:\.\d{1,15})?)(?![\d.])"#) : nil)
     }
 
     /// `_x_currency(t, opts)`
@@ -870,8 +917,9 @@ public enum ArabicTextNormalizer {
     }
 
     /// 2.22: the Arabic percent sign (U+066A) too; it was left after the number and dropped by the engine.
-    static let rxPercent = pyre(noDigitBefore + #"(\d+(?:\.\d+)?)\s*[%\u066a]"#)
-    static let rxPermille = pyre(noDigitBefore + #"(\d+(?:\.\d+)?)\s*‰"#)
+    /// 2.23: anchored and capped, as the amounts are.
+    static let rxPercent = pyre(#"(?<![\d.])(\d{1,15}(?:\.\d{1,15})?)\s*[%\u066a]"#)
+    static let rxPermille = pyre(#"(?<![\d.])(\d{1,15}(?:\.\d{1,15})?)\s*‰"#)
 
     /// `_x_percent(t, opts)`
     static func xPercent(_ t: String, _ o: Options) -> String {

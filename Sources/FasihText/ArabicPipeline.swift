@@ -625,7 +625,9 @@ public final class ArabicPipeline: @unchecked Sendable {
                                                           isCancelled: isCancelled)), keep)
     }
 
-    static let abd = re("(?<![\u{0621}-\u{064A}])(\u{0639}\u{0628}\u{062F})(?=\u{0627}\u{0644}[\u{0621}-\u{064A}]{2})")
+    /// `_ABD`: a name written joined (عبدالله). 2.23: also after a joined و، ف، ب or ل (وعبدالرحمن), which the
+    /// lookbehind used to block.
+    static let abd = re("(?:(?<![\u{0621}-\u{064A}])|(?<=(?<![\u{0621}-\u{064A}])[\u{0648}\u{0641}\u{0628}\u{0644}]))(\u{0639}\u{0628}\u{062F})(?=\u{0627}\u{0644}[\u{0621}-\u{064A}]{2})")
 
     // MARK: - fixed words (2.1)
 

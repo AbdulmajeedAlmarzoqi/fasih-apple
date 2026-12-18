@@ -40,7 +40,8 @@ final class V223PipelineTests: XCTestCase {
     func testFixedVowelsOfTheName() throws {
         try Golden.check("ar_g2p._fix_allah_diacritics.v223", G2P.fixAllahDiacritics)
         XCTAssertEqual(G2P.fixAllahDiacritics("اللهم."), "اللَّهُمَّ.")
-        XCTAssertEqual(G2P.fixAllahDiacritics("الله، والله"), "اللَّه، وَاللَّه")
+        // (since bf60fdb, 954851b: after a prefix the alif is a wasla)
+        XCTAssertEqual(G2P.fixAllahDiacritics("الله، والله"), "اللَّه، وَ\u{0671}للَّه")
         XCTAssertEqual(G2P.fixAllahDiacritics("(لله)"), "(لِلَّه)")
         XCTAssertEqual(G2P.fixAllahDiacritics("الإله"), "الإله", "a word merely holding the letters is left alone")
     }

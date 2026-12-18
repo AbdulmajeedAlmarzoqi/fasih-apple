@@ -295,6 +295,23 @@ for h in sentences sentence_groups; do
   run "driver.$h.v223" $REF driver $h < "$C/sentences_v223.txt"
 done
 
+# --- Fasih 2.23's audit (upstream bf60fdb): Tests/Corpus/*_v223_audit.txt ---
+# the name of God keeping the case ending written on it and with every prefix (وَلِلَّه، فَلِلَّه، أَبِاللَّه، يَاللَّه), joined
+# عبد names after و، ف، ب or ل; amounts with thousands and decimals or a currency word, an hour alone with its part of
+# the day, a written ص giving way to a 24-hour time, phone numbers with +1 or (555), very long runs of digits
+VA=$C/arabic_v223_audit.txt
+run pipeline_v223_audit_rawi      $REF process --diacritizer rawi < "$VA"
+run pipeline_v223_audit_rawi_barq $REF process --diacritizer rawi_barq < "$VA"
+run pipeline_v223_audit_barq      $REF process --diacritizer shams < "$VA"
+run pipeline_v223_audit_fullcase  $REF process --opt full_case=true < "$VA"
+run pipeline_v223_audit_nowaqf    $REF process --opt pausal_ending=false < "$VA"
+run pipeline_v223_audit_proofing  $REF process --opt proofing=true < "$VA"
+run ar_g2p._fix_allah_diacritics.v223_audit $REF call arabic.ar_g2p._fix_allah_diacritics < <(cat "$C/vowelled_v223_audit.txt" "$VA")
+run ar_textnorm.normalize.v223_audit $REF call arabic.ar_textnorm.normalize < "$C/ar_textnorm_v223_audit.txt"
+for k in phone currency times percent; do
+  artn "no_${k}_v223_audit" "{\"$k\": false}" < "$C/ar_textnorm_v223_audit.txt"
+done
+
 # --- the short-text rule off (FASIH_SHORT_TEXT_BARQ=0): Rawi and Rawi + Barq on short lines too ---
 export FASIH_SHORT_TEXT_BARQ=0
 run pipeline_rawi.no_short_barq      $REF process --diacritizer rawi < "$ALL"
