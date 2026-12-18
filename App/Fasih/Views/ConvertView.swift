@@ -1,6 +1,5 @@
 import FasihConvert
 import FasihKit
-import FasihPhonon
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -87,6 +86,7 @@ struct ConvertView: View {
             if phase == .active { model.refreshVoices(settings: app.settings) }
         }
         .onChange(of: store.revision) { model.refreshVoices(settings: app.settings) }
+        .onChange(of: store.phonon.revision) { model.refreshVoices(settings: app.settings) }
         #if os(macOS)
         // its progress is said only while this window is in front
         .progressWindow(model.progressWindow)
@@ -162,8 +162,9 @@ struct ConvertView: View {
     private var voiceSection: some View {
         @Bindable var model = model
         return Section {
-            ConvertVoicePicker(selection: $model.voice.voice, phonon: model.phononVoices)
-            ConvertSecondaryVoicePicker(selection: $model.voice.secondaryVoice, phonon: model.phononVoices)
+            // the app's pickers, with the Phonon voices (2.23) as everywhere else in the app
+            VoicePicker(selection: $model.voice.voice)
+            SecondaryVoicePicker(selection: $model.voice.secondaryVoice)
             PercentSlider(title: "Speaking Rate", value: $model.voice.rate)
             Toggle("Rate Boost", isOn: $model.voice.rateBoost)
             PercentSlider(title: "Pitch", value: $model.voice.pitch)
@@ -350,76 +351,6 @@ struct ConvertView: View {
         types += [UTType("com.microsoft.word.doc")].compactMap { $0 }
         #endif
         return types
-    }
-}
-
-/// Convert to Audio's choice of voice: the app's (`VoicePicker`: Fasih's Arabic voices, then the Arabic neural voices),
-/// then the Arabic Phonon voices (2.23), tagged as upstream tags them in its voice lists ("Bilal (Phonon)").
-private struct ConvertVoicePicker: View {
-    @Binding var selection: String
-    let phonon: [PhononVoiceInfo]
-    @Environment(VoiceStore.self) private var store
-
-    var body: some View {
-        Picker(selection: $selection) {
-            ForEach(VoiceLibrary.shared.arabicVoices) { v in
-                Text(v.displayName).tag(v.name)
-            }
-            ForEach(store.neural.arabicVoices) { v in
-                Text("\(v.displayName) (\(Format.neural))").tag(v.id)
-            }
-            ForEach(phonon.filter(\.isArabic)) { v in
-                Text("\(PhononNames.name(v)) (\(PhononNames.tag))").tag(v.id)
-            }
-        } label: {
-            Text("Voice")
-        }
-        .id("\(store.revision)-\(store.neural.revision)")
-    }
-}
-
-/// Convert to Audio's choice of the voice for other languages: the app's (`SecondaryVoicePicker`: Automatic, the voices
-/// of other languages, the English neural voices), then the Phonon voices of other languages (2.23), by language
-/// ("Freya (English, Phonon)").
-private struct ConvertSecondaryVoicePicker: View {
-    @Binding var selection: String?
-    let phonon: [PhononVoiceInfo]
-    @Environment(AppModel.self) private var model
-    @Environment(VoiceStore.self) private var store
-
-    var body: some View {
-        Picker("Secondary Voice", selection: $selection) {
-            Text("Automatic").tag(String?.none)
-            ForEach(model.secondaryChoices, id: \.name) { v in
-                Text("\(v.name) (\(Format.language(String(v.language.prefix(2)))))").tag(Optional(v.name))
-            }
-            ForEach(store.neural.englishVoices) { v in
-                Text("\(v.displayName) (\(Format.neural))").tag(Optional(v.id))
-            }
-            ForEach(PhononNames.byLanguage(phonon.filter { !$0.isArabic })) { v in
-                Text("\(v.name) (\(Format.spoken([Format.language(v.language), PhononNames.tag])))").tag(Optional(v.id))
-            }
-        }
-    }
-}
-
-/// How Convert to Audio's menus name the Phonon voices.
-private enum PhononNames {
-    /// The tag after a Phonon voice's name, as upstream's ("Bilal, Phonon"): Gradium's name for its model, in every
-    /// language.
-    static let tag = "Phonon"
-
-    /// An Arabic voice's name in the interface's language ("Bilal", "بلال"); another's as Gradium names it.
-    static func name(_ v: PhononVoiceInfo) -> String { VoiceDescriptions.arabicInterface ? v.nameArabic : v.name }
-
-    /// Voices of other languages by their language's name in the interface's language, then by name.
-    static func byLanguage(_ voices: [PhononVoiceInfo]) -> [PhononVoiceInfo] {
-        let named = voices.map { (language: Format.language($0.language), voice: $0) }
-        return named.sorted {
-            let order = $0.language.localizedStandardCompare($1.language)
-            return order == .orderedSame ? $0.voice.name.localizedStandardCompare($1.voice.name) == .orderedAscending
-                                         : order == .orderedAscending
-        }.map(\.voice)
     }
 }
 
