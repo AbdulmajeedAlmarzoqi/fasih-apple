@@ -7,12 +7,13 @@ import Foundation
 import XCTest
 
 /// Convert to Audio with Phonon voices (2.23): an Arabic Phonon voice as the voice, a Phonon voice of another language
-/// as the voice for other languages, through every worker's engine with one model per role speaking for one worker at a
-/// time. The models' turns, the workers and a voice that is not installed are tested without them; the conversions with
-/// Gradium's models are opt-in, as for FasihPhononTests: FASIH_PHONON_BUNDLES, a folder of Core ML bundles (cloned into
-/// a temporary store and compiled there; the folder given is never written).
+/// as the voice for other languages, through every worker's engine, each copy of a model speaking for one worker at a
+/// time (on a Mac up to three copies, the first on the Neural Engine; on iPhone and iPad one). The copies' turns, the
+/// workers and a voice that is not installed are tested without the models; the conversions with Gradium's models are
+/// opt-in, as for FasihPhononTests: FASIH_PHONON_BUNDLES, a folder of Core ML bundles (cloned into a temporary store and
+/// compiled there; the folder given is never written).
 ///   FASIH_PHONON_CONVERT_OUT=<folder>: a short Arabic text converted with Bilal to MP3 and Opus there, timed.
-///   FASIH_PHONON_BENCHMARK=1: a longer text with Bilal on 1, 2 and 3 workers, timed.
+///   FASIH_PHONON_BENCHMARK=1: a longer text with Bilal on 1 to 5 workers, with one copy of the model and with three.
 final class PhononConversionTests: XCTestCase {
     override class func setUp() { ConversionTests.setUp() }
 
@@ -25,9 +26,9 @@ final class PhononConversionTests: XCTestCase {
 
     // MARK: - without the models
 
-    /// A model speaks for one caller at a time, in the order they asked; one stopped while it waits leaves the line.
+    /// A copy speaks for one caller at a time, in the order they asked; one stopped while it waits leaves the line.
     func testOneWorkerAtATimeInTurn() {
-        let turns = ConversionPhononVoices.Turns()
+        let turns = ConversionPhononVoices.Copies(limit: 1) { true }
         let lock = NSLock()
         var inside = 0, most = 0, order: [Int] = []
         let first = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
@@ -46,7 +47,7 @@ final class PhononConversionTests: XCTestCase {
         }
         // the first holds the model until the others are in line
         DispatchQueue.global().async(group: group) {
-            turns.take(unless: { false }) {
+            turns.take(unless: { false }) { _ in
                 enter(0)
                 first.signal()
                 release.wait()
@@ -56,7 +57,7 @@ final class PhononConversionTests: XCTestCase {
         first.wait()
         for k in 1...4 {
             DispatchQueue.global().async(group: group) {
-                turns.take(unless: { false }) {
+                turns.take(unless: { false }) { _ in
                     enter(k)
                     Thread.sleep(forTimeInterval: 0.01)
                     leave()
@@ -70,7 +71,7 @@ final class PhononConversionTests: XCTestCase {
         var stopped = false
         var ran = false
         DispatchQueue.global().async(group: group) {
-            let r: Int? = turns.take(unless: { stop.lock(); defer { stop.unlock() }; return stopped }) {
+            let r: Int? = turns.take(unless: { stop.lock(); defer { stop.unlock() }; return stopped }) { _ in
                 ran = true
                 return 1
             }
@@ -89,16 +90,87 @@ final class PhononConversionTests: XCTestCase {
         XCTAssertEqual(turns.waiting, 0)
     }
 
-    /// With a Phonon voice as the voice, two workers at most (the model speaks for one at a time); with a Phonon voice
-    /// for other languages only, as many as with Fasih's voices. On iPhone and iPad, each model's memory is kept free
-    /// before a second worker.
+    /// Copies are made when every one is busy, up to their limit and while the memory allows, the first (on the Neural
+    /// Engine) taken before the others; a model found silent on the CPU keeps its first copy only.
+    func testCopiesOfAModel() {
+        for (limit, memory, most) in [(3, true, 3), (3, false, 1), (1, true, 1)] {
+            let copies = ConversionPhononVoices.Copies(limit: limit) { memory }
+            let lock = NSLock()
+            var inside = 0, top = 0, used: Set<Int> = []
+            let group = DispatchGroup()
+            for _ in 0..<6 {
+                DispatchQueue.global().async(group: group) {
+                    copies.take(unless: { false }) { copy in
+                        lock.lock()
+                        inside += 1
+                        top = max(top, inside)
+                        used.insert(copy)
+                        lock.unlock()
+                        Thread.sleep(forTimeInterval: 0.05)
+                        lock.lock()
+                        inside -= 1
+                        lock.unlock()
+                    }
+                }
+            }
+            XCTAssertEqual(group.wait(timeout: .now() + 10), .success)
+            XCTAssertEqual(top, most, "limit \(limit), memory \(memory)")
+            XCTAssertEqual(used, Set(0..<most))
+            XCTAssertEqual(copies.count, most)
+            // one caller alone takes the first copy
+            XCTAssertEqual(copies.take(unless: { false }) { $0 }, 0)
+        }
+        let copies = ConversionPhononVoices.Copies(limit: 3) { true }
+        let group = DispatchGroup()
+        for _ in 0..<3 {
+            DispatchQueue.global().async(group: group) { copies.take(unless: { false }) { _ in Thread.sleep(forTimeInterval: 0.05) } }
+        }
+        XCTAssertEqual(group.wait(timeout: .now() + 10), .success)
+        copies.keepOnlyTheFirst()
+        var after: Set<Int> = []
+        let lock = NSLock()
+        for _ in 0..<3 {
+            DispatchQueue.global().async(group: group) {
+                copies.take(unless: { false }) { copy in
+                    lock.lock()
+                    after.insert(copy)
+                    lock.unlock()
+                    Thread.sleep(forTimeInterval: 0.02)
+                }
+            }
+        }
+        XCTAssertEqual(group.wait(timeout: .now() + 10), .success)
+        XCTAssertEqual(after, [0], "the first copy only")
+    }
+
+    /// With a Phonon voice as the voice, a worker more than the copies of its model: on a Mac up to three copies (two
+    /// on the CPU while the memory allows), so four workers; one copy on iPhone and iPad, so two; one copy for Italian,
+    /// silent on the CPU. With a Phonon voice for other languages only, as many workers as with Fasih's voices. On iPhone
+    /// and iPad, each model's memory is kept free before a second worker.
     func testWorkers() {
         let fasih = ConversionWorkers.recommended(premium: false)
         XCTAssertEqual(ConversionWorkers.recommended(premium: false, phononModels: 1, phononMain: true), min(fasih, 2))
-        XCTAssertEqual(ConversionWorkers.recommended(premium: false, phononModels: 2, phononMain: true), min(fasih, 2))
+        XCTAssertEqual(ConversionWorkers.recommended(premium: false, phononModels: 2, phononMain: true, phononCopies: 3), min(fasih, 4))
+        let store = PhononStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent("fasih-phonon-none-\(UUID().uuidString)"))
+        let roomy = ConversionPhononVoices(store: store, reading: PhononReading(), memoryAllows: { _ in true })
+        let tight = ConversionPhononVoices(store: store, reading: PhononReading(), memoryAllows: { $0 <= ConversionWorkers.phononCopyMB })
+        let none = ConversionPhononVoices(store: store, reading: PhononReading(), memoryAllows: { _ in false })
         #if os(macOS)
+        XCTAssertEqual(ConversionPhononVoices.defaultMaxCopies, 3)
+        XCTAssertEqual(roomy.plannedCopies(ofModel: "ar"), 3)
+        XCTAssertEqual(tight.plannedCopies(ofModel: "ar"), 2)
         XCTAssertEqual(ConversionWorkers.recommended(premium: false, phononModels: 1, phononMain: false), fasih)
+        #else
+        XCTAssertEqual(ConversionPhononVoices.defaultMaxCopies, 1)
+        XCTAssertEqual(roomy.plannedCopies(ofModel: "ar"), 1)
+        XCTAssertEqual(tight.plannedCopies(ofModel: "ar"), 1)
         #endif
+        XCTAssertEqual(none.plannedCopies(ofModel: "ar"), 1)
+        XCTAssertEqual(roomy.plannedCopies(ofModel: "it"), 1, "Italian: the Neural Engine only")
+        XCTAssertTrue(ConversionWorkers.memoryAllows(extraMB: 50, available: UInt64(50 + ConversionWorkers.marginMB) << 20))
+        XCTAssertFalse(ConversionWorkers.memoryAllows(extraMB: 50, available: UInt64(49 + ConversionWorkers.marginMB) << 20))
+        XCTAssertTrue(ConversionWorkers.memoryAllows(extraMB: 50, available: nil), "memory that cannot be told allows")
+        XCTAssertNotNil(ConversionWorkers.availableMemory())
         let mb: UInt64 = 1 << 20
         let two = UInt64(2 * ConversionWorkers.compactWorkerMB + ConversionWorkers.marginMB) * mb
         XCTAssertEqual(ConversionWorkers.iOSWorkers(premium: false, cores: 6, available: two), 2)
@@ -229,8 +301,9 @@ final class PhononConversionTests: XCTestCase {
     وفي المساء جلست الأسرة معا، وتحدثوا عن رحلتهم القادمة إلى البحر في الخامس عشر من الشهر.
     """
 
-    /// Bilal reads the Arabic: measured before he first speaks (saved for the app's speech), on at most two workers, the
-    /// file as long as the text, and not silent; the English is read by Fasih's voice for other languages (Automatic).
+    /// Bilal reads the Arabic: measured before he first speaks (saved for the app's speech), on a worker more than the
+    /// copies of his model (four on a Mac, two on iPhone and iPad), the file as long as the text, and not silent; the
+    /// English is read by Fasih's voice for other languages (Automatic).
     func testAnArabicPhononVoice() throws {
         let store = try phononStore(["ar"])
         let phonon = ConversionPhononVoices(store: store, reading: PhononReading())
@@ -238,18 +311,25 @@ final class PhononConversionTests: XCTestCase {
         let factory = EngineRendererFactory(voice: ConversionVoice(voice: "phonon:ar:Bilal"), settings: FasihSettings(), phonon: phonon)
         XCTAssertTrue(factory.phononReadsTheText)
         XCTAssertEqual(factory.phononModels, ["ar"])
-        XCTAssertEqual(factory.maximumWorkers, min(2, ConversionWorkers.recommended(premium: false)))
+        #if os(macOS)
+        XCTAssertEqual(factory.phononCopies, 3)
+        #else
+        XCTAssertEqual(factory.phononCopies, 1)
+        #endif
+        XCTAssertEqual(factory.maximumWorkers, min(factory.phononCopies + 1, ConversionWorkers.recommended(premium: false)))
         let text = Self.arabic + "\n\nThe last line is in English."
         let writer = ConversionTests.MemoryWriter()
-        let conversion = AudioConversion(text: text, factory: factory, workers: 6)
-        XCTAssertLessThanOrEqual(conversion.workerCount, 2, "bounded by the factory")
+        // each sentence a piece of its own: the workers ask for the model at once
+        let conversion = AudioConversion(text: text, factory: factory, workers: 6, pauses: .init(sentence: 300, paragraph: 600))
+        XCTAssertLessThanOrEqual(conversion.workerCount, factory.phononCopies + 1, "bounded by the factory")
         let start = Date()
         var summary: AudioConversion.Summary?
         let voices = try spokenVoices { summary = try conversion.run(into: writer) }
         let s = try XCTUnwrap(summary)
         print(String(format: "PHONON-CONVERT Bilal: %.1f s of speech in %.1f s on %d workers", s.audioSeconds,
                      Date().timeIntervalSince(start), s.workers))
-        XCTAssertLessThanOrEqual(s.workers, 2)
+        XCTAssertLessThanOrEqual(s.workers, factory.phononCopies + 1)
+        XCTAssertLessThanOrEqual(phonon.cpuCopies(ofModel: "ar"), factory.phononCopies - 1)
         assertPlausible(s.audioSeconds, characters: text.count, "Bilal")
         XCTAssertGreaterThan(EncoderTests.rms(writer.samples.map { Float($0) / 32768 }), 0.02, "not silent")
         XCTAssertTrue(voices.contains("phonon:ar:Bilal"), "\(voices)")
@@ -293,12 +373,62 @@ final class PhononConversionTests: XCTestCase {
         XCTAssertGreaterThan(EncoderTests.rms(only.samples.map { Float($0) / 32768 }), 0.02, "not silent")
     }
 
-    /// Gradium's Italian model makes only silence on the CPU: a conversion still hears it (on the Neural Engine, also
-    /// where the CPU is the rule), and a main voice falls back to Aseel only when a voice cannot start at all.
+    /// On a Mac, a worker asking for Bilal while his first copy speaks gets a copy on the CPU, which speaks as the first
+    /// does: about as long, as loud (one calibration for every copy). On iPhone and iPad it waits for the first.
+    func testASecondCopyOnTheCPU() throws {
+        let store = try phononStore(["ar"])
+        let phonon = ConversionPhononVoices(store: store, reading: PhononReading(variation: 0), memoryAllows: { _ in true })
+        let bilal = "phonon:ar:Bilal"
+        let text = "ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ صَبَاحًا، وَقَرَأَ كِتَابًا جَدِيدًا عَنْ تَارِيخِ المُدُنِ القَدِيمَةِ."
+        let lock = NSLock()
+        var outs: [[Int16]] = [[], []]
+        let speaking = DispatchSemaphore(value: 0), second = DispatchSemaphore(value: 0)
+        let group = DispatchGroup()
+        for k in 0..<2 {
+            DispatchQueue.global().async(group: group) {
+                if k == 1 { speaking.wait() }
+                var o: [Int16] = []
+                do {
+                    try phonon.start(bilal)
+                    try phonon.speak(text, voice: bilal, rate: 50, pitch: 50, volume: 50, rateBoost: false, sampleRate: 24000,
+                                     pieceLimit: 400, shouldStop: { false }) { chunk in
+                        if k == 0 && o.isEmpty {
+                            // the first copy is held until the second worker speaks (or 5 s: one copy only)
+                            speaking.signal()
+                            _ = second.wait(timeout: .now() + 5)
+                        }
+                        if k == 1 && o.isEmpty { second.signal() }
+                        o += chunk
+                    }
+                } catch {
+                    XCTFail("\(error)")
+                }
+                lock.lock()
+                outs[k] = o
+                lock.unlock()
+            }
+        }
+        XCTAssertEqual(group.wait(timeout: .now() + 60), .success)
+        #if os(macOS)
+        XCTAssertEqual(phonon.cpuCopies(ofModel: "ar"), 1)
+        #else
+        XCTAssertEqual(phonon.cpuCopies(ofModel: "ar"), 0)
+        #endif
+        for o in outs { assertPlausible(Double(o.count) / 24000, characters: text.count, "Bilal") }
+        let rms = outs.map { EncoderTests.rms($0.map { Float($0) / 32768 }) }
+        print(String(format: "PHONON-COPIES Bilal: Neural Engine %.2f s, %.1f dB; CPU %.2f s, %.1f dB", Double(outs[0].count) / 24000,
+                     20 * log10(rms[0]), Double(outs[1].count) / 24000, 20 * log10(rms[1])))
+        XCTAssertEqual(20 * log10(rms[0] / rms[1]), 0, accuracy: 3, "as loud")
+        XCTAssertEqual(Double(outs[1].count) / Double(outs[0].count), 1, accuracy: 0.3, "about as long")
+    }
+
+    /// Gradium's Italian model makes only silence on the CPU: a conversion still hears it, on the Neural Engine (also
+    /// where the CPU is the rule), with no copy on the CPU however many workers ask for it.
     func testItalianIsHeard() throws {
         let store = try phononStore(["it"])
         let reading = PhononReading()
-        let italian = "Buongiorno a tutti. Oggi parliamo di musica e di libri antichi."
+        let italian = "Buongiorno a tutti. Oggi parliamo di musica e di libri antichi.\n\nLa sera leggiamo insieme.\n\n"
+            + "Domani andiamo al mare con gli amici. Poi torniamo a casa."
         for unit in [PhononComputeUnit.neuralEngine, .cpu] {
             let phonon = ConversionPhononVoices(store: store, computeUnit: unit, reading: reading)
             let giulia = try XCTUnwrap(phonon.voices.first { $0.model == "it" }).id
@@ -307,13 +437,63 @@ final class PhononConversionTests: XCTestCase {
             let writer = ConversionTests.MemoryWriter()
             var summary: AudioConversion.Summary?
             let voices = try spokenVoices {
-                summary = try AudioConversion(text: italian, factory: factory, workers: 2).run(into: writer)
+                summary = try AudioConversion(text: italian, factory: factory, workers: 4, pauses: .init(sentence: 300, paragraph: 600))
+                    .run(into: writer)
             }
             let s = try XCTUnwrap(summary)
-            print(String(format: "PHONON-CONVERT %@ (%@ rule): %.1f s of speech", giulia, unit.rawValue, s.audioSeconds))
+            print(String(format: "PHONON-CONVERT %@ (%@ rule): %.1f s of speech on %d workers", giulia, unit.rawValue, s.audioSeconds,
+                         s.workers))
+            XCTAssertEqual(phonon.cpuCopies(ofModel: "it"), 0, "never on the CPU")
+            XCTAssertEqual(phonon.plannedCopies(ofModel: "it"), 1)
             XCTAssertTrue(voices.contains(giulia), "\(unit): \(voices)")
             assertPlausible(s.audioSeconds, characters: italian.count, "\(giulia) (\(unit))")
             XCTAssertGreaterThan(EncoderTests.rms(writer.samples.map { Float($0) / 32768 }), 0.02, "\(unit): not silent")
+        }
+    }
+
+    /// A model found silent on the CPU that was not known to be (Italian, here not marked as such): its copy on the CPU
+    /// is let go before a sound is given, the worker speaks on the first copy, and the model has no copy on the CPU from
+    /// then on.
+    func testAModelFoundSilentOnTheCPU() throws {
+        let store = try phononStore(["it"])
+        guard ConversionPhononVoices.defaultMaxCopies > 1 else { throw XCTSkip("one copy of a model on iPhone and iPad") }
+        let phonon = ConversionPhononVoices(store: store, reading: PhononReading(), neuralEngineOnly: [], memoryAllows: { _ in true })
+        let giulia = try XCTUnwrap(phonon.voices.first { $0.model == "it" }).id
+        XCTAssertEqual(phonon.plannedCopies(ofModel: "it"), 3)
+        let text = "Buongiorno a tutti. Oggi parliamo di musica e di libri antichi."
+        let lock = NSLock()
+        var outs: [[Int16]] = [[], []]
+        let speaking = DispatchSemaphore(value: 0)
+        let group = DispatchGroup()
+        for k in 0..<2 {
+            DispatchQueue.global().async(group: group) {
+                if k == 1 { speaking.wait() }
+                var o: [Int16] = []
+                do {
+                    try phonon.start(giulia)
+                    try phonon.speak(text, voice: giulia, rate: 50, pitch: 50, volume: 50, rateBoost: false, sampleRate: 24000,
+                                     pieceLimit: 400, shouldStop: { false }) { chunk in
+                        if k == 0 && o.isEmpty {
+                            // the first copy is held a moment: the second worker asks for a copy on the CPU meanwhile
+                            speaking.signal()
+                            Thread.sleep(forTimeInterval: 1.5)
+                        }
+                        o += chunk
+                    }
+                } catch {
+                    XCTFail("\(error)")
+                }
+                lock.lock()
+                outs[k] = o
+                lock.unlock()
+            }
+        }
+        XCTAssertEqual(group.wait(timeout: .now() + 60), .success)
+        XCTAssertEqual(phonon.cpuCopies(ofModel: "it"), 0, "let go")
+        XCTAssertEqual(phonon.plannedCopies(ofModel: "it"), 1, "the Neural Engine only from then on")
+        for o in outs {
+            assertPlausible(Double(o.count) / 24000, characters: text.count, giulia)
+            XCTAssertGreaterThan(EncoderTests.rms(o.map { Float($0) / 32768 }), 0.02, "heard")
         }
     }
 
@@ -353,24 +533,29 @@ final class PhononConversionTests: XCTestCase {
         print(lines.map { "PHONON-FILE " + $0 }.joined(separator: "\n"))
     }
 
-    /// Bilal on 1, 2 and 3 workers (FASIH_PHONON_BENCHMARK=1): the model speaks for one at a time, so a second worker
-    /// gains only the time the other spends preparing its sentences, and a third nothing.
+    /// Bilal on 1 to 5 workers (FASIH_PHONON_BENCHMARK=1), with one copy of his model and with up to three (the first on
+    /// the Neural Engine, the others on the CPU): a copy speaks for one worker at a time, so a worker more than the copies
+    /// gains only the time the others spend preparing their sentences, and more nothing.
     func testWorkersBenchmark() throws {
         guard ProcessInfo.processInfo.environment["FASIH_PHONON_BENCHMARK"] != nil else { throw XCTSkip("set FASIH_PHONON_BENCHMARK=1") }
         let store = try phononStore(["ar"])
         let text = String(ConversionBenchmark.text.prefix(2500))
-        let phonon = ConversionPhononVoices(store: store, reading: PhononReading())
-        let factory = EngineRendererFactory(voice: ConversionVoice(voice: "phonon:ar:Bilal"), settings: FasihSettings(), phonon: phonon)
-        // the model opened (and compiled for the Neural Engine) and the voice measured before the timings
-        _ = try AudioConversion(text: "مرحبا.", factory: factory, workers: 1).run(into: ConversionTests.MemoryWriter())
         var lines: [String] = []
-        for workers in [1, 2, 3] {
-            let unbounded = AudioConversion(text: text, factory: Unbounded(factory), workers: workers)
-            let start = Date()
-            let (summary, peak) = try ConversionBenchmark.peak { try unbounded.run(into: ConversionTests.MemoryWriter()) }
-            let elapsed = Date().timeIntervalSince(start)
-            lines.append(String(format: "%d worker(s): %.1f s of speech in %.1f s, %.1fx real time, peak footprint %.0f MB", workers,
-                                summary.audioSeconds, elapsed, summary.audioSeconds / elapsed, peak))
+        for copies in [1, ConversionPhononVoices.defaultMaxCopies] {
+            let phonon = ConversionPhononVoices(store: store, reading: PhononReading(), maxCopies: copies)
+            let factory = EngineRendererFactory(voice: ConversionVoice(voice: "phonon:ar:Bilal"), settings: FasihSettings(), phonon: phonon)
+            // the model opened (and compiled for the Neural Engine) and the voice measured before the timings
+            _ = try AudioConversion(text: "مرحبا.", factory: factory, workers: 1).run(into: ConversionTests.MemoryWriter())
+            for workers in 1...5 {
+                let unbounded = AudioConversion(text: text, factory: Unbounded(factory), workers: workers)
+                let start = Date()
+                let (summary, peak) = try ConversionBenchmark.peak { try unbounded.run(into: ConversionTests.MemoryWriter()) }
+                let elapsed = Date().timeIntervalSince(start)
+                lines.append(String(format: "up to %d cop%@, %d worker(s)%@: %.1f s of speech in %.1f s, %.1fx real time, %d on the CPU, "
+                                    + "peak footprint %.0f MB", copies, copies == 1 ? "y" : "ies", workers,
+                                    workers == factory.maximumWorkers ? " (the factory's)" : "", summary.audioSeconds, elapsed,
+                                    summary.audioSeconds / elapsed, phonon.cpuCopies(ofModel: "ar"), peak))
+            }
         }
         print(lines.map { "PHONON-WORKERS " + $0 }.joined(separator: "\n"))
     }

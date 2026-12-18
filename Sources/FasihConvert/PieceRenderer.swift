@@ -81,8 +81,11 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
     public let phonon: ConversionPhononVoices
     /// The Phonon models the conversion speaks with: the voice's and the secondary voice's, when they are Phonon voices.
     public let phononModels: [String]
-    /// Whether the voice is a Phonon voice: it then reads nearly all the text, its model speaking for one worker at a time.
+    /// Whether the voice is a Phonon voice: it then reads nearly all the text, each copy of its model speaking for one
+    /// worker at a time.
     public let phononReadsTheText: Bool
+    /// The copies of the voice's model the conversion may open (`ConversionPhononVoices`): 1 for any other voice.
+    public let phononCopies: Int
     private let options: SpeakOptions
     private let resourcePaths: [String]
     private let pipeline: ArabicPipeline
@@ -118,13 +121,15 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         self.phonon = phonon
         phononModels = phonon.models(voice: voice.voice, secondaryVoice: voice.secondaryVoice)
         phononReadsTheText = phonon.isMainVoice(voice.voice)
+        phononCopies = phononReadsTheText ? phononModels.first.map { phonon.plannedCopies(ofModel: $0) } ?? 1 : 1
         pipeline = SynthesisHost.shared.textPipeline()
         let dict = PronunciationDictionary.shared
         pipeline.setUserDictionary(dict.entries.map { ($0.original, $0.replacement) }, stamp: dict.stamp)
     }
 
     public var maximumWorkers: Int {
-        ConversionWorkers.recommended(premium: isPremium, phononModels: phononModels.count, phononMain: phononReadsTheText)
+        ConversionWorkers.recommended(premium: isPremium, phononModels: phononModels.count, phononMain: phononReadsTheText,
+                                      phononCopies: phononCopies)
     }
 
     public func makeRenderer() throws -> PieceRenderer {
@@ -134,7 +139,7 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         // each worker has its own (they share the mapped weights)
         let vocoder = neuralVocoder
         engine.neuralVoices = NeuralHost(systemVoiceOnly: false, vocoder: { vocoder })
-        // 2.23: the Phonon voices, one provider for every worker (a model speaks for one worker at a time)
+        // 2.23: the Phonon voices, one provider for every worker (each copy of a model speaks for one worker at a time)
         engine.phononVoices = phonon
         // a downloaded voice that cannot start is read by another, said in the log (never the text) and to the app
         engine.report = { Diagnostics.error(.convert, $0) }
@@ -190,20 +195,21 @@ public enum ConversionWorkers {
     /// Mac: the processor's cores less one (left for the app and VoiceOver), at most 6, as Fasih 2.2 does. iPhone and
     /// iPad: two where the memory the app may still use allows it, else one (`iOSWorkers`).
     ///
-    /// 2.23: a Phonon model speaks for one worker at a time (`ConversionPhononVoices`: the Neural Engine is one device).
-    /// With a Phonon voice as the voice, it reads nearly all the text: two workers keep it busy (one speaks while the
-    /// other prepares its next sentence or speaks Latin text with Fasih's voice), and more would only wait their turn.
-    /// With a Phonon voice for other languages only, Fasih's voice reads the Arabic on every worker as before.
-    /// `phononModels`: the Phonon models the conversion opens, whose memory (`phononModelMB` each) iPhone and iPad keep
-    /// free before a second worker.
-    public static func recommended(premium: Bool, phononModels: Int = 0, phononMain: Bool = false) -> Int {
+    /// 2.23: each copy of a Phonon model speaks for one worker at a time (`ConversionPhononVoices`: on a Mac up to three
+    /// copies of a model, the first on the Neural Engine, as the free memory allows; on iPhone and iPad one). With a
+    /// Phonon voice as the voice, it reads nearly all the text: a worker more than its copies (`phononCopies`) keeps them
+    /// busy (one prepares its next sentence, or speaks Latin text with Fasih's voice, while the others speak), and more
+    /// would only wait their turn. With a Phonon voice for other languages only, Fasih's voice reads the Arabic on every
+    /// worker as before. `phononModels`: the Phonon models the conversion opens, whose memory (`phononModelMB` each)
+    /// iPhone and iPad keep free before a second worker.
+    public static func recommended(premium: Bool, phononModels: Int = 0, phononMain: Bool = false, phononCopies: Int = 1) -> Int {
         #if os(macOS)
         let n = max(1, min(6, ProcessInfo.processInfo.activeProcessorCount - 1))
         #else
         let n = iOSWorkers(premium: premium, cores: ProcessInfo.processInfo.activeProcessorCount,
-                           available: UInt64(os_proc_available_memory()), phononModels: phononModels)
+                           available: availableMemory() ?? 0, phononModels: phononModels)
         #endif
-        return phononMain ? min(n, phononMainWorkers) : n
+        return phononMain ? min(n, max(1, phononCopies) + 1) : n
     }
 
     /// Two engines need two performance cores' worth of work to gain from (every device iOS 18 runs on has them), and
@@ -213,10 +219,39 @@ public enum ConversionWorkers {
     /// file and shared by every engine, about 5 MB each), each Phonon model it opens `phononModelMB` (2.23), and the
     /// rest of the app must keep `marginMB`.
     public static func iOSWorkers(premium: Bool, cores: Int, available: UInt64, phononModels: Int = 0) -> Int {
-        let mb: UInt64 = 1 << 20
-        let need = UInt64(2 * (premium ? premiumWorkerMB : compactWorkerMB) + phononModels * phononModelMB + marginMB) * mb
-        return cores >= 4 && available >= need ? 2 : 1
+        let need = 2 * (premium ? premiumWorkerMB : compactWorkerMB) + phononModels * phononModelMB
+        return cores >= 4 && memoryAllows(extraMB: need, available: available) ? 2 : 1
     }
+
+    /// Whether the memory free allows `extraMB` more with `marginMB` kept for the rest of the app: the check of a second
+    /// worker on iPhone and iPad, and of a copy more of a Phonon model on a Mac (2.23). Memory that cannot be told allows.
+    public static func memoryAllows(extraMB: Int, available: UInt64? = availableMemory()) -> Bool {
+        guard let available else { return true }
+        return available >= UInt64(max(0, extraMB) + marginMB) << 20
+    }
+
+    /// The memory free for the app: on iPhone and iPad what it may still use (`os_proc_available_memory`); on a Mac the
+    /// pages free, inactive, speculative and purgeable (upstream: the memory available to programs). Nil when it cannot
+    /// be told.
+    public static func availableMemory() -> UInt64? {
+        #if os(macOS)
+        var stats = vm_statistics64_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size)
+        let kr = withUnsafeMutablePointer(to: &stats) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics64(machHost, HOST_VM_INFO64, $0, &count) }
+        }
+        guard kr == KERN_SUCCESS else { return nil }
+        let pages = UInt64(stats.free_count) + UInt64(stats.inactive_count) + UInt64(stats.speculative_count)
+            + UInt64(stats.purgeable_count)
+        return pages * UInt64(getpagesize())
+        #else
+        return UInt64(os_proc_available_memory())
+        #endif
+    }
+
+    #if os(macOS)
+    private static let machHost = mach_host_self()
+    #endif
 
     public static let compactWorkerMB = 60
     public static let premiumWorkerMB = 40
@@ -224,6 +259,6 @@ public enum ConversionWorkers {
     /// A Phonon model open on the Neural Engine, at its peak (about 100 to 130 MB; upstream counts 150 MB a voice
     /// converting text, with room to spare).
     public static let phononModelMB = 150
-    /// Workers with a Phonon voice as the voice.
-    public static let phononMainWorkers = 2
+    /// A copy more of a Phonon model on the CPU, on a Mac (measured: 35 to 50 MB).
+    public static let phononCopyMB = 50
 }

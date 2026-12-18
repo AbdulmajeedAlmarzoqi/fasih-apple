@@ -60,7 +60,7 @@ public final class NeuralRendererFactory: PieceRendererFactory, @unchecked Senda
 
     /// A neural renderer's weights are mapped from the files and shared; it holds its working memory (up to about
     /// 60 MB with FastPitch) and a Fasih engine for Latin text, so it counts as a compact voice's engine. A Phonon
-    /// secondary voice's model is shared by every worker (2.23): its memory counts once.
+    /// secondary voice's model is shared by the workers (2.23; one copy on iPhone and iPad, whose memory counts once).
     public var maximumWorkers: Int { ConversionWorkers.recommended(premium: false, phononModels: latin.phononModels.count) }
 
     public func makeRenderer() throws -> PieceRenderer {

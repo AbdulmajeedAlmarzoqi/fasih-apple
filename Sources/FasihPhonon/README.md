@@ -70,8 +70,10 @@ diacritizer), `phononFinalVowels` (true: say a sentence's final haraka when Fasi
 the model's own; 0...100).
 
 Convert to Audio (FasihConvert's `ConversionPhononVoices`): a `PhononHost(store:computeUnit: .neuralEngine)` of its
-own as every worker's engine's `phononVoices`, each model speaking for one worker at a time (the Neural Engine is one
-device), a voice never measured measured before it first speaks so the whole file sounds alike.
+own as every worker's engine's `phononVoices`, each copy of a model speaking for one worker at a time: on a Mac up to
+three copies (the first on the Neural Engine, the others on the CPU, as the free memory allows; none on the CPU for a
+model silent there), on iPhone and iPad one. A voice never measured is measured before it first speaks, so the whole file
+sounds alike.
 
 ## Intel Macs
 
