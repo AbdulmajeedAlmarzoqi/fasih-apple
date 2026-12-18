@@ -118,12 +118,15 @@ public final class AudioConversion: @unchecked Sendable {
     }
 
     /// Text cut into pieces (`TextPieces`), after the line ends are made Unix ones; into sentences when there is a pause
-    /// between them.
-    public convenience init(text: String, factory: PieceRendererFactory, workers: Int? = nil, pauses: Pauses = .standard) {
+    /// between them, a sentence longer than `pieceLimit` cut further as the voice cuts it when it reads (2.23: the
+    /// user's Longest Sentence Piece; 0: whole sentences).
+    public convenience init(text: String, factory: PieceRendererFactory, workers: Int? = nil, pauses: Pauses = .standard,
+                            pieceLimit: Int = Segmentation.defaultPieceLimit) {
         let unix = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         let pieces = TextPieces.split(unix)
-        self.init(pieces: pauses.sentence == nil ? pieces : Self.bySentence(pieces), factory: factory, workers: workers,
-                  pauses: pauses)
+        let split: (String) -> [String] = { Segmentation.sentences($0, limit: pieceLimit) }
+        self.init(pieces: pauses.sentence == nil ? pieces : Self.bySentence(pieces, split: split), factory: factory,
+                  workers: workers, pauses: pauses)
     }
 
     /// Stops the conversion: `run` throws `ConversionError.cancelled` soon after.

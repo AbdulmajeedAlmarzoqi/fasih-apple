@@ -227,7 +227,7 @@ final class ConvertModel {
                 let factory: PieceRendererFactory = NeuralVoiceInfo.parse(voice.voice) != nil
                     ? try NeuralRendererFactory(voice: voice, settings: settings, vocoder: settings.neuralVocoder)
                     : EngineRendererFactory(voice: voice, settings: settings)
-                let conversion = AudioConversion(text: text, factory: factory, pauses: pauses)
+                let conversion = AudioConversion(text: text, factory: factory, pauses: pauses, pieceLimit: settings.pieceLimit)
                 job.attach(conversion)
                 let writer = try AudioFileWriters.make(file, url: url, sampleRate: factory.sampleRate)
                 do {

@@ -21,6 +21,7 @@ final class NeuralRoutingTests: XCTestCase {
             var rate: Int, pitch: Int, volume: Int
             var rateBoost: Bool
             var sampleRate: Int
+            var pieceLimit = 400
         }
         var languages = ["neural:fake:0": "ar", "neural:fake:1": "ar", "neural:en-fake:0": "en_US"]
         var calls: [Call] = []
@@ -41,9 +42,9 @@ final class NeuralRoutingTests: XCTestCase {
         }
 
         func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
-                   shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
+                   pieceLimit: Int, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
             calls.append(Call(text: text, voice: voice, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
-                              sampleRate: sampleRate))
+                              sampleRate: sampleRate, pieceLimit: pieceLimit))
             if fails { throw NSError(domain: "FakeNeural", code: 1) }
             let block = [Int16](repeating: level, count: 240)
             var given = 0
@@ -129,6 +130,39 @@ final class NeuralRoutingTests: XCTestCase {
             Self.engine.pipeline.process($0, diacritize: true, options: o, isCancelled: nil).trimmingCharacters(in: .whitespacesAndNewlines)
         }
         XCTAssertEqual(fake.calls.map(\.text), expected)
+    }
+
+    /// 2.23's Longest Sentence Piece (`piece_limit`): a sentence longer than the user's limit is prepared and spoken in
+    /// pieces of at most that many characters (`_sentences`), and the neural voice is given the limit for its own pieces
+    /// (`_neural_pieces`); 0 gives the voice every sentence whole. RHVoice's voices follow the same limit.
+    func testThePieceLimitIsTheUsers() throws {
+        let clauses = ["ذهب الطالب إلى المكتبة في الصباح الباكر", "وقرأ كتابا طويلا عن تاريخ العلوم عند العرب",
+                       "ثم كتب ملخصا لما تعلمه في دفتره الصغير", "وسأل أستاذه عن مسائل لم يفهمها"]
+        let text = (clauses + clauses + clauses).joined(separator: "، ") + "."
+        XCTAssertGreaterThan(text.unicodeScalars.count, 400)
+        var counts: [Int: Int] = [:]
+        for limit in [0, 100, 400, 4000] {
+            var o = SpeakOptions()
+            o.pieceLimit = limit
+            let fake = FakeNeural()
+            _ = speak(SpeechSequence(text: text), primary: "neural:fake:1", options: o, neural: fake)
+            XCTAssertEqual(fake.calls.count, Segmentation.sentences(text, limit: limit).count, "limit \(limit)")
+            XCTAssertTrue(fake.calls.allSatisfy { $0.pieceLimit == limit }, "limit \(limit): \(fake.calls.map(\.pieceLimit))")
+            counts[limit] = fake.calls.count
+        }
+        XCTAssertEqual(counts[0], 1, "one sentence, whole")
+        XCTAssertEqual(counts[4000], 1)
+        XCTAssertGreaterThan(counts[100]!, counts[400]!)
+        XCTAssertGreaterThan(counts[400]!, 1)
+        // a compact voice: a message per piece
+        for limit in [0, 400] {
+            var o = SpeakOptions()
+            o.pieceLimit = limit
+            let spoken = speak(SpeechSequence(text: text), primary: "Aseel", options: o, neural: nil)
+            XCTAssertEqual(spoken.messages.filter { $0.hasPrefix("Aseel:") }.count, Segmentation.sentences(text, limit: limit).count,
+                           "limit \(limit): \(spoken.messages.count) messages")
+            XCTAssertGreaterThan(spoken.sink.samples.count, 0)
+        }
     }
 
     /// The text is the pipeline's own: what `ArabicPipeline.process` gives for it, without the engine's tidying or the

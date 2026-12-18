@@ -26,6 +26,32 @@ final class SystemSettingsTests: XCTestCase {
         XCTAssertEqual(s.engineQuality.clarity, 70)
     }
 
+    /// 2.23's Longest Sentence Piece: settings written before it get 400, as the voices were given before; a value out
+    /// of range is brought within 0...4000; the app's speech and the system's (VoiceOver, read by the speech extension
+    /// from the same file) both carry it to the engine.
+    func testPieceLimitSetting() throws {
+        XCTAssertEqual(FasihSettings().pieceLimit, 400)
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(FasihSettings())) as! [String: Any]
+        XCTAssertEqual(json["pieceLimit"] as? Int, 400)
+        json.removeValue(forKey: "pieceLimit")
+        func decode(_ json: [String: Any]) throws -> FasihSettings {
+            try JSONDecoder().decode(FasihSettings.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+        XCTAssertEqual(try decode(json).pieceLimit, 400)
+        for (stored, read) in [(0, 0), (150, 150), (4000, 4000), (9000, 4000), (-50, 0)] {
+            json["pieceLimit"] = stored
+            XCTAssertEqual(try decode(json).pieceLimit, read, "\(stored)")
+        }
+        json["pieceLimit"] = "long"
+        XCTAssertEqual(try decode(json).pieceLimit, 400)
+        var s = FasihSettings()
+        s.pieceLimit = 0
+        XCTAssertEqual(try JSONDecoder().decode(FasihSettings.self, from: JSONEncoder().encode(s)).pieceLimit, 0)
+        XCTAssertEqual(s.speakOptions(forSystem: true).pieceLimit, 0)
+        XCTAssertEqual(s.speakOptions(forSystem: false).pieceLimit, 0)
+        XCTAssertEqual(SpeakOptions().pieceLimit, 400)
+    }
+
     /// Until the voices are written for new quality settings, the engine keeps the old ones.
     func testEngineQualityIsThePreparedOne() {
         var s = FasihSettings()
