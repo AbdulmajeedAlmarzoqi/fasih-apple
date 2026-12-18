@@ -106,7 +106,7 @@ let package = Package(
         // Neural voices (Fasih 2.2): nipponjo's MixerTTS / FastPitch acoustic models and Vocos vocoders, downloaded
         // by the user. CNeural runs their ONNX graphs with Accelerate, the weights mapped from an aligned copy of
         // the model (clean memory), and holds the port of upstream's neural_host (block scheduling, limiter); the speed
-        // beyond the model's pace by Sonic (CSonic), as Fasih's own voices, upstream's WSOLA kept for the comparison.
+        // beyond the model's pace by Sonic (CSonic), as upstream's since 46b2691.
         .target(name: "CNeural", dependencies: ["CSonic"], path: "Sources/CNeural",
                 cSettings: [.define("ACCELERATE_NEW_LAPACK"), .unsafeFlags(["-O3"])],
                 linkerSettings: [.linkedFramework("Accelerate")]),

@@ -8,7 +8,7 @@ The app needs only the code below.
 
 | Target | What it is |
 |---|---|
-| `CNeural` | A runner for the ONNX operators these models use, computed with Accelerate (`nn_*.c`), and the port of upstream's `neural_host.c` (`host.c`): block scheduling with hold-back, the speed beyond the model's pace (Sonic, as Fasih's own voices, from CSonic; upstream's WSOLA kept for the comparison with upstream), limiter, gains, trim. Also a windowed-sinc resampler. C API: `include/fasih_neural.h`. |
+| `CNeural` | A runner for the ONNX operators these models use, computed with Accelerate (`nn_*.c`), and the port of upstream's `neural_host.c` (`host.c`): block scheduling with hold-back, the speed beyond the model's pace (Sonic, from CSonic, as upstream's since 46b2691 and Fasih's own voices), limiter, gains, trim. Also a windowed-sinc resampler. C API: `include/fasih_neural.h`. |
 | `FasihNeuralText` | The Arabic front end: `NeuralArabic` (Fasih's `fix_text` and helpers, `token_ids`, `_neural_pieces`), Buckwalter, Halabi's phonetiser as nipponjo adapts it. It matches upstream's Python exactly on 2,715 texts. |
 | `CESpeakNG`, `FasihESpeak` | eSpeak NG 1.52.0, English only: `ESpeak.ipa` for the English models. |
 | `FasihNeural` | The Swift API: `NeuralCatalog`, `NeuralStore`, `NeuralVoice`, `NeuralSpeaker`, `NeuralProsody`, `NeuralResampler`. |

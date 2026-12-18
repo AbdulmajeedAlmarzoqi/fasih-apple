@@ -12,7 +12,7 @@ public struct NeuralParameters: Equatable, Sendable {
     public var denoise: Float = 0.025
     /// Linear gain: the speaker's measured gain times the volume (`NeuralSpeaker` computes it).
     public var gain: Float = 1
-    /// The speed-up above the model's pace (Sonic; upstream's WSOLA with `useUpstreamSpeed`): used above 1.01 and below 4.
+    /// The speed-up above the model's pace (Sonic): used above 1.01 and below 4.
     public var tempo: Float = 1
     /// nil: the vocoder's own rate (22050 or 44100); otherwise the sound is resampled (the extension's 24000).
     public var outputRate: Int?
@@ -92,15 +92,6 @@ public final class NeuralVoice: @unchecked Sendable {
     }
 
     deinit { fn_voice_close(handle) }
-
-    /// Fasih's speed beyond the model's pace, Sonic, as Fasih's own voices change theirs (false, the default), or
-    /// upstream's WSOLA (true), for the tests that compare the sound with upstream's neural_host: WSOLA's fixed slices are
-    /// heard as a choppy voice at a screen reader's faster rates.
-    public func useUpstreamSpeed(_ on: Bool) {
-        lock.lock()
-        fn_voice_use_upstream(handle, on ? 1 : 0)
-        lock.unlock()
-    }
 
     /// Bytes of weights used in place (mapped) and copied into memory.
     public var weights: (mapped: UInt64, copied: UInt64) {

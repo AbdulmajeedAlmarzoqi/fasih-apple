@@ -1,9 +1,8 @@
 // CNeural: the port of upstream Fasih 2.2's neural_host.c (Riad Assoum, PlanetBlindTech). Its request loop over
 // stdin/stdout became fn_voice_speak, which gives the sound to a callback; ONNX Runtime became nn.h's runner. The
-// block scheduling, the hold-back, WSOLA, the limiter, the gain and the trim are the same code, so the sound is the
-// same sample for sample where the models' outputs are (see FasihNeuralTests). The resampler is new. The speed beyond
-// the model's pace is changed by Sonic, as Fasih's own voices change theirs, unless the voice is set to upstream's WSOLA
-// (fn_voice_use_upstream, for the comparison with upstream).
+// block scheduling, the hold-back, the speed by Sonic (2.23, 46b2691: it replaced WSOLA), the limiter, the gain and the
+// trim are the same code, so the sound is the same sample for sample where the models' outputs are (see
+// FasihNeuralTests). The resampler is new.
 #include "fasih_neural.h"
 #include "nn.h"
 #include <fasih_sonic.h>
@@ -160,15 +159,6 @@ int64_t fn_resampler_run(fn_resampler *r, const float *in, int64_t n, float *out
 
 // MARK: - the voice
 
-typedef struct {
-    double tempo;
-    int N, Hs, D;
-    float *win, *ola;
-    float *in;
-    int64_t in_len, in_cap, in_base;
-    int64_t k, prev;
-} Wsola;
-
 #define LA_MAX 1024
 typedef struct {
     int D, pos, fill;
@@ -186,12 +176,9 @@ struct fn_voice {
     nn_model *am, *voc;
     int hop, sample_rate;
     int am_ids, voc_mel;        // input indexes
-    Wsola ws;
     Limiter lim;
     double tempo_now;
-    // Fasih: the speed changed by Sonic (upstream 0, the default) or by upstream's WSOLA (1)
-    int upstream;
-    fasih_sonic_stream sn;
+    fasih_sonic_stream sn;      // the speed beyond the model's pace (2.23)
     float *held;
     int64_t held_n, held_cap;
     int started;
@@ -224,98 +211,6 @@ static int grow(void **p, int64_t *cap, int64_t need, size_t es) {
     *p = q;
     *cap = c;
     return 1;
-}
-
-// MARK: WSOLA (2.2): 30 ms Hann frames at 50% overlap, each taken within +-8 ms of its place where it best continues
-// the previous one
-
-/// 0 when out of memory (2.23: every allocation is checked, as neural_host's are).
-static int ws_start(Wsola *ws, double tempo, int rate) {
-    ws->tempo = tempo;
-    ws->N = (int)(rate * 0.030) & ~1;
-    ws->Hs = ws->N / 2;
-    ws->D = (int)(rate * 0.008);
-    free(ws->win);
-    free(ws->ola);
-    ws->win = malloc(sizeof(float) * ws->N);
-    ws->ola = calloc(ws->N, sizeof(float));
-    if (!ws->win || !ws->ola) {
-        free(ws->win);
-        free(ws->ola);
-        ws->win = ws->ola = NULL;
-        return 0;
-    }
-    for (int i = 0; i < ws->N; i++) ws->win[i] = 0.5f - 0.5f * cosf(2.0f * 3.14159265f * i / ws->N);
-    ws->in_len = 0;
-    ws->in_base = 0;
-    ws->k = 0;
-    ws->prev = -1;
-    return 1;
-}
-
-static int ws_push(Wsola *ws, const float *x, int64_t n) {
-    if (ws->in_len + n > ws->in_cap) {
-        int64_t cap = (ws->in_len + n) * 2 + 4096;
-        float *q = realloc(ws->in, sizeof(float) * cap);
-        if (!q) return 0;
-        ws->in = q;
-        ws->in_cap = cap;
-    }
-    memcpy(ws->in + ws->in_len, x, sizeof(float) * n);
-    ws->in_len += n;
-    return 1;
-}
-
-static float ws_at(const Wsola *ws, int64_t i) {
-    i -= ws->in_base;
-    return (i >= 0 && i < ws->in_len) ? ws->in[i] : 0.0f;
-}
-
-static int64_t ws_run(Wsola *ws, float *out, int64_t cap, int final) {
-    int64_t made = 0;
-    for (;;) {
-        int64_t nominal = (int64_t)(ws->k * ws->Hs * ws->tempo);
-        int64_t need = nominal + ws->D + ws->N;
-        if (!final && need > ws->in_base + ws->in_len) break;
-        if (final && nominal >= ws->in_base + ws->in_len) break;
-        if (made + 2 * ws->Hs > cap) break;
-        int64_t best = nominal;
-        if (ws->prev >= 0) {
-            int64_t nat = ws->prev + ws->Hs;
-            double bc = -1e30;
-            for (int64_t d = -ws->D; d <= ws->D; d += 2) {
-                int64_t c = nominal + d;
-                if (c < ws->in_base) continue;
-                double acc = 0;
-                for (int i = 0; i < ws->N; i += 2) acc += (double)ws_at(ws, nat + i) * ws_at(ws, c + i);
-                if (acc > bc) {
-                    bc = acc;
-                    best = c;
-                }
-            }
-        }
-        for (int i = 0; i < ws->N; i++) ws->ola[i] += ws->win[i] * ws_at(ws, best + i);
-        memcpy(out + made, ws->ola, sizeof(float) * ws->Hs);
-        made += ws->Hs;
-        memmove(ws->ola, ws->ola + ws->Hs, sizeof(float) * ws->Hs);
-        memset(ws->ola + ws->Hs, 0, sizeof(float) * ws->Hs);
-        ws->prev = best;
-        ws->k++;
-        int64_t keep = (int64_t)(ws->k * ws->Hs * ws->tempo) - ws->D - 2;
-        if (ws->prev + ws->Hs < keep) keep = ws->prev + ws->Hs;
-        if (keep > ws->in_base) {
-            int64_t drop = keep - ws->in_base;
-            if (drop > ws->in_len) drop = ws->in_len;
-            memmove(ws->in, ws->in + drop, sizeof(float) * (ws->in_len - drop));
-            ws->in_len -= drop;
-            ws->in_base += drop;
-        }
-    }
-    if (final && made + ws->Hs <= cap) {
-        memcpy(out + made, ws->ola, sizeof(float) * ws->Hs);
-        made += ws->Hs;
-    }
-    return made;
 }
 
 // MARK: the limiter (2.2): the gain lowered smoothly from 10 ms before a peak that would pass 97% of full scale,
@@ -563,9 +458,8 @@ static int run_voc(fn_voice *v, const float *mel, int64_t T, int64_t s, int64_t 
     return 0;
 }
 
-// MARK: Fasih's speed: Sonic, as Fasih's own voices change theirs (RHVoice; the premium voices at its higher quality), in
-// place of upstream's WSOLA: its fixed 30 ms slices, spliced where the sound matches best within 8 ms, are heard as a
-// choppy voice at a screen reader's faster rates, while Sonic drops whole pitch periods, found in the sound itself.
+// MARK: the speed (2.23, 46b2691): Sonic at quality 1, as Fasih's own voices change theirs, in place of 2.2's WSOLA, whose
+// fixed 30 ms slices were heard as a choppy voice at a screen reader's faster rates; Sonic drops whole pitch periods.
 
 /// 0 when out of memory.
 static int sonic_start(fn_voice *v, double tempo, int rate) {
@@ -613,28 +507,12 @@ static int vocode(fn_voice *v, const float *mel, int64_t T, int64_t s, int64_t e
     }
     if (v->tempo_now == 1.0) {
         emit(v, w + from, to - from, gain, last);
-    } else if (!v->upstream) {
-        // Fasih: Sonic (see sonic_start)
+    } else {
         if (!sonic_emit(v, w + from, to - from, gain, last)) {
             nn_release(&wt);
             fail(v, "vocoder", "out of memory");
             return 0;
         }
-    } else {
-        if (to > from && !ws_push(&v->ws, w + from, to - from)) {
-            nn_release(&wt);
-            fail(v, "vocoder", "out of memory");
-            return 0;
-        }
-        int64_t cap = (int64_t)((v->ws.in_len + v->ws.N * 2) / v->ws.tempo) + v->ws.N * 2;
-        float *o = malloc(sizeof(float) * cap);
-        if (!o) {
-            nn_release(&wt);
-            fail(v, "vocoder", "out of memory");
-            return 0;
-        }
-        emit(v, o, ws_run(&v->ws, o, cap, last), gain, last);
-        free(o);
     }
     nn_release(&wt);
     return 1;
@@ -683,9 +561,6 @@ void fn_voice_close(fn_voice *v) {
     if (!v) return;
     nn_free(v->am);
     nn_free(v->voc);
-    free(v->ws.win);
-    free(v->ws.ola);
-    free(v->ws.in);
     if (v->sn) fasih_sonicDestroyStream(v->sn);
     free(v->held);
     free(v->tmp);
@@ -790,8 +665,7 @@ int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t n, const fn_params *
     int64_t T = melt.dims[2];
     v->tempo_now = (p->tempo > 1.01f && p->tempo < 4.0f) ? p->tempo : 1.0;
     lim_start(&v->lim, (int)(v->hop * 86.13 + 0.5));
-    if (v->tempo_now != 1.0 && !(v->upstream ? ws_start(&v->ws, v->tempo_now, (int)(v->hop * 86.13 + 0.5))
-                                              : sonic_start(v, v->tempo_now, (int)(v->hop * 86.13 + 0.5)))) {
+    if (v->tempo_now != 1.0 && !sonic_start(v, v->tempo_now, (int)(v->hop * 86.13 + 0.5))) {
         nn_release(&melt);
         return fail(v, "tempo", "out of memory");
     }
@@ -937,5 +811,3 @@ int fn_model_run(fn_model *m, const fn_tensor *inputs, fn_tensor *outputs) {
     free(out);
     return rc;
 }
-
-void fn_voice_use_upstream(fn_voice *v, int on) { v->upstream = on != 0; }
