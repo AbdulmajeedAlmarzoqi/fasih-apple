@@ -819,7 +819,9 @@ namespace fasih_us
         bool ok=true;
         for(int k=0;k<8&&ok;++k) ok=u[i+k].phone==uint32_t(pat[k])&&u[i+k].half==(k&1)&&u[i+k].utt==u[i].utt&&(k==0||contiguous(u,int64_t(i+k-1),int64_t(i+k)));
         const unit& pv=u[i-1];
-        return ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU)));
+        if(!(ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU))))) return false;
+        for(int k=0;k<6;++k) if(u[i+k].quality==255) return false;    // 2.23: a pruned piece cannot be played
+        return true;
       };
     int kp=-1,kn=-1,knn=-1;
     for(int k=0;k<nc&&k<int(ctxdefs.size());++k)
@@ -1235,18 +1237,21 @@ namespace fasih_us
         const double base=target_cost_base(v,t);
         // (an exact branch-and-bound version of this scan was tried: same result, but slower than this
         //  plain table-lookup loop, so the plain loop stays)
-          {
+          // 2.23: the name's own pieces first; when none of them can be used (excluded, pruned), every lam and long a
+          // again, rather than nothing, which made the voice read another phone in its place
+          for(int pass=tname[i]?0:1;pass<2&&scored.empty();++pass)
+            {
             for(size_t pi=0;pi<pool.size();++pi)
               {
                 uint32_t id=pool[pi];
                 if(exclude_utt>=0&&int64_t(U[id].utt)==exclude_utt) continue;
                 if(U[id].quality==255) continue;   // pruned from this voice (its audio is gone)
-                if(tname[i]&&!v.name_unit(id)) continue;
+                if(pass==0&&!v.name_unit(id)) continue;
                 const uint8_t* cx=pc?pc+pi*NCX:U[id].ctx; float c=0;
                 for(int k=0;k<NCX;++k) c+=tab[size_t(k)*256+cx[k]];
                 scored.push_back({double(c)+base,id});
               }
-          }
+            }
         if(t.pred&&scored.size()>PRE)
           {
             std::nth_element(scored.begin(),scored.begin()+PRE,scored.end());

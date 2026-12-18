@@ -1,5 +1,5 @@
 diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index 3892fb4..b729eaa 100644
+index bdb9386..eea433f 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
 @@ -110,7 +110,7 @@ namespace fasih_us
@@ -213,7 +213,7 @@ index 3892fb4..b729eaa 100644
        {
          auto& v=kv.second;
          if(v.size()>400)
-@@ -730,43 +765,104 @@ namespace fasih_us
+@@ -730,46 +765,106 @@ namespace fasih_us
              v.swap(s);
            }
        }
@@ -285,9 +285,14 @@ index 3892fb4..b729eaa 100644
          const unit& pv=u[i-1];
 -        ok=ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU)));
 -        if(!ok) continue;
+-        bool usable=true;
+-        for(int k=0;k<6;++k) usable=usable&&u[i+k].quality!=255;    // 2.23: a pruned piece cannot be played
+-        if(!usable) continue;
 -        for(int k=0;k<6;++k) name_mark[i+k]=1;
 -        name_any=true;
-+        return ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU)));
++        if(!(ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU))))) return false;
++        for(int k=0;k<6;++k) if(u[i+k].quality==255) return false;    // 2.23: a pruned piece cannot be played
++        return true;
 +      };
 +    int kp=-1,kn=-1,knn=-1;
 +    for(int k=0;k<nc&&k<int(ctxdefs.size());++k)
@@ -335,7 +340,7 @@ index 3892fb4..b729eaa 100644
    }
  
    bool voice::has_name_units() const
-@@ -798,13 +894,169 @@ namespace fasih_us
+@@ -801,13 +896,169 @@ namespace fasih_us
      return arg;
    }
  
@@ -511,7 +516,7 @@ index 3892fb4..b729eaa 100644
    }
  
    const int16_t* voice::samples(uint64_t pos) const {return pcm+pos;}
-@@ -1845,14 +2097,8 @@ namespace fasih_us
+@@ -1851,14 +2102,8 @@ namespace fasih_us
      const uint32_t MAGIC=0x314E4A46;   // "FJN1"
      const uint32_t VERSION=1;
  
