@@ -1,5 +1,5 @@
 {"in": "Am 3. Oktober kommt er.", "out": "Am dritten Oktober kommt er."}
 {"in": "Das kostet 1.250 Euro. Wirklich.", "out": "Das kostet ein tausend zwei hundert fünfzig Euro, Wirklich."}
-{"in": "Der Wert ist 1.5 Meter.", "out": "Der Wert ist eins.fünf Meter."}
+{"in": "Der Wert ist 1.5 Meter.", "out": "Der Wert ist eins Komma fünf Meter."}
 {"in": "Er kam am 21. März. Dann ging er.", "out": "Er kam am ein und zwanzigsten März, Dann ging er."}
 {"in": "Wir treffen uns um 14:30 Uhr. Bis dann!", "out": "Wir treffen uns um vierzehn Uhr dreißig, Bis dann!"}

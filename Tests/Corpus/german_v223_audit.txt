@@ -1,0 +1,10 @@
+Das wiegt 1.5 kg.
+Das kostet 1.250 Euro.
+Der Tisch ist 3.75 m lang.
+Er las 2.125 Seiten und 0.5 davon zweimal.
+Pi ist ungefähr 3.14159 und e ist 2.7183.
+Die Version 1.2.3 ist neu.
+Am 3.10. kommt er um 14.30 Uhr.
+Er trank 1.0 Liter.
+Der Kurs steht bei 12345.67 Punkten.
+Die Zahl 1.250,5 ist groß.

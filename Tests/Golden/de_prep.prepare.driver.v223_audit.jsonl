@@ -1,0 +1,10 @@
+{"in": "Das wiegt 1.5 kg.", "out": "Das wiegt eins Komma fünf Kilogramm."}
+{"in": "Das kostet 1.250 Euro.", "out": "Das kostet ein tausend zwei hundert fünfzig Euro."}
+{"in": "Der Tisch ist 3.75 m lang.", "out": "Der Tisch ist drei Komma sieben fünf m lang."}
+{"in": "Er las 2.125 Seiten und 0.5 davon zweimal.", "out": "Er las zwei tausend ein hundert fünf und zwanzig Seiten und null Komma fünf davon zweimal."}
+{"in": "Pi ist ungefähr 3.14159 und e ist 2.7183.", "out": "Pi ist ungefähr drei Komma eins vier eins fünf neun und e ist zwei.sieben tausend ein hundert drei und achtzig."}
+{"in": "Die Version 1.2.3 ist neu.", "out": "Die Version erster Februar drei ist neu."}
+{"in": "Am 3.10. kommt er um 14.30 Uhr.", "out": "Am drei.zehn. kommt er um vierzehn Komma drei null Uhr."}
+{"in": "Er trank 1.0 Liter.", "out": "Er trank eins Komma null Liter."}
+{"in": "Der Kurs steht bei 12345.67 Punkten.", "out": "Der Kurs steht bei zwölf tausend drei hundert fünf und vierzig Komma sechs sieben Punkten."}
+{"in": "Die Zahl 1.250,5 ist groß.", "out": "Die Zahl ein tausend zwei hundert fünfzig Komma fünf ist groß."}

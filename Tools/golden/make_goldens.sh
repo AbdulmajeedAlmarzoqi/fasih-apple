@@ -349,3 +349,5 @@ for pair in de:german nb:norwegian tr:turkish; do
     run "${code}_prep.prepare.$mode.v223" python3 -I -c "$OTHER_PREP" "$UPSTREAM/scripts" "${code}_prep" "$mode" < "$C/${corpus}_v223.txt"
   done
 done
+# 2.23's audit: German decimals written with a point (1.5 kg), beside thousands dots and dates
+run de_prep.prepare.driver.v223_audit python3 -I -c "$OTHER_PREP" "$UPSTREAM/scripts" de_prep driver < "$C/german_v223_audit.txt"
