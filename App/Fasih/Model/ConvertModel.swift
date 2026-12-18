@@ -1,6 +1,7 @@
 import FasihConvert
 import FasihKit
 import FasihNeural
+import FasihPhonon
 import Foundation
 import Observation
 import SwiftUI
@@ -45,6 +46,9 @@ final class ConvertModel {
 
     /// The window's own voice settings, kept between conversions (Fasih 2.2's `convert_*` settings).
     var voice = ConversionVoice(voice: "Aseel") { didSet { save() } }
+    /// The Phonon voices that can speak (2.23: installed and compiled; none on an Intel Mac), for the voice menus: the
+    /// Arabic ones are voices, the others voices for other languages. Looked at again when the window is shown.
+    private(set) var phononVoices: [PhononVoiceInfo] = []
     var format: AudioFileFormat = .mp3 { didSet { save() } }
     /// The silence between sentences and between paragraphs (Fasih 2.22); nil in either: the voice's own pauses.
     var pauses = AudioConversion.Pauses.standard { didSet { save() } }
@@ -80,7 +84,7 @@ final class ConvertModel {
                        pausesKey = "convertPauses"
 
     /// The saved choices, or the app's own voice settings the first time; a voice no longer installed is replaced by
-    /// the app's voice.
+    /// the app's voice, a voice for other languages by Automatic.
     func prepare(settings: FasihSettings) {
         if !loadedSaved {
             // read before anything is saved (each assignment saves them all once `loadedSaved` is set)
@@ -96,11 +100,26 @@ final class ConvertModel {
                 ?? .standard
             loadedSaved = true
         }
-        if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == voice.voice }) && !NeuralHost.shared.isArabicVoice(voice.voice) {
+        refreshVoices(settings: settings)
+    }
+
+    /// The Phonon voices looked at again (one installed or removed since), and the voices chosen checked against what
+    /// is installed.
+    func refreshVoices(settings: FasihSettings) {
+        PhononHost.shared.refresh()
+        let phonon = PhononHost.shared.voices
+        if phonon != phononVoices { phononVoices = phonon }
+        guard loadedSaved else { return }
+        func isArabicPhonon(_ v: String) -> Bool { phonon.contains { $0.id == v && $0.isArabic } }
+        if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == voice.voice }) && !NeuralHost.shared.isArabicVoice(voice.voice)
+            && !isArabicPhonon(voice.voice) {
             voice.voice = settings.voice
         }
-        // 2.2: an English neural secondary voice that was deleted: Automatic
+        // 2.2: an English neural secondary voice that was deleted: Automatic; 2.23: a Phonon one too
         if let sv = voice.secondaryVoice, sv.hasPrefix(NeuralVoiceInfo.prefix), NeuralHost.shared.voice(sv) == nil {
+            voice.secondaryVoice = nil
+        }
+        if let sv = voice.secondaryVoice, sv.hasPrefix(PhononVoiceInfo.prefix), !phonon.contains(where: { $0.id == sv && !$0.isArabic }) {
             voice.secondaryVoice = nil
         }
     }
@@ -225,7 +244,8 @@ final class ConvertModel {
             let result: Result<AudioConversion.Summary, Error>
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                // the voice library is read here, off the main thread; a neural voice (2.2) with its own renderers
+                // the voice library is read here, off the main thread; a neural voice (2.2) with its own renderers; a
+                // Phonon voice (2.23) through Fasih's engines, as the app speaks it
                 let factory: PieceRendererFactory = NeuralVoiceInfo.parse(voice.voice) != nil
                     ? try NeuralRendererFactory(voice: voice, settings: settings, vocoder: settings.neuralVocoder)
                     : EngineRendererFactory(voice: voice, settings: settings)
