@@ -1,0 +1,10 @@
+{"in": "It's 9:30 AM. See you then.", "out": "It's nine thirty A M. See you then."}
+{"in": "The meeting is at 3:05 p.m. We will start.", "out": "The meeting is at three oh five P M. We will start."}
+{"in": "At 9:30 a.m. sharp.", "out": "At nine thirty A M sharp."}
+{"in": "9:00 a.m.", "out": "nine A M."}
+{"in": "Lunch is at 12:15 PM. \"Don't be late.\"", "out": "Lunch is at twelve fifteen P M. \"Don't be late.\""}
+{"in": "We leave at 7:45 a.m. (sharp).", "out": "We leave at seven forty-five A M. (sharp)."}
+{"in": "It ends at 10:00 pm. the next part starts later.", "out": "It ends at ten P M the next part starts later."}
+{"in": "The show starts at 8:00 P.M.", "out": "The show starts at eight P M."}
+{"in": "At 6:30 AM.", "out": "At six thirty A M."}
+{"in": "It's 11:05 a.m.  Then we go.", "out": "It's eleven oh five A M.  Then we go."}

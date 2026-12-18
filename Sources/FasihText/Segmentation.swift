@@ -61,7 +61,9 @@ public enum Segmentation {
 
     static let rxSentEnd = re("[.!?\u{061f}\u{06d4}]+[\"'\u{00bb}\u{201d})\\]]*(?:\\s+|$)|\n\\s*")
     static let rxSoftCut = re("[,;:\u{060c}\u{061b}]\\s+|\\s+")
-    static let rxSentEndRun = re("[.!?\u{061f}\u{06d4}](?:\\s*[.!?\u{061f}\u{06d4}])*[\"'\u{00bb}\u{201d})\\]]*(?:\\s+|$)|\n\\s*")
+    /// 2.23: a dot right after a digit is not a place to cut: it is often an ordinal's (21. yüzyıl, 3. Oktober) or a
+    /// number's, and each piece is prepared on its own, so the ordinal lost its ending and the sentence was broken in two
+    static let rxSentEndRun = re("(?:(?<![0-9])\\.|[!?\u{061f}\u{06d4}])(?:\\s*[.!?\u{061f}\u{06d4}])*[\"'\u{00bb}\u{201d})\\]]*(?:\\s+|$)|\n\\s*")
 
     /// `_sentence_groups`: pieces of about `size` characters, cut after a sentence end or a
     /// line break when there is one, else at a comma or space before `most` characters,

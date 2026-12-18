@@ -423,17 +423,18 @@ enum G2P {
         ("\u{0627}\u{0644}\u{0644}\u{0647}", "\u{0627}\u{0644}\u{0644}\u{064e}\u{0651}\u{0647}"),
         ("\u{0644}\u{0644}\u{0647}", "\u{0644}\u{0650}\u{0644}\u{064e}\u{0651}\u{0647}"),
     ]
-    static let rxSpaceRuns = re(#"(\s+)"#)
+    static let allahTable = Dictionary(allahForms, uniquingKeysWith: { a, _ in a })
+    static let rxArabicWord = re("[\u{0621}-\u{064A}\u{064B}-\u{0652}\u{0670}\u{0671}]+")
 
-    /// `_fix_allah_diacritics`: the divine name and its attached forms, whole words only.
+    /// `_fix_allah_diacritics`: the divine name and its attached forms, whole words only. 2.23: a word is a run of
+    /// Arabic letters and marks, so one followed by punctuation (اللهم. or الله،) is matched too; it was split at
+    /// spaces only.
     static func fixAllahDiacritics(_ text: String) -> String {
-        var out = ""
-        for tok in rxSpaceRuns.split(text) {
-            if tok.isEmpty || tok.pyIsSpace { out += tok; continue }
+        rxArabicWord.sub(text) { m in
+            let tok = m.value
             let sk = String(scalars: tok.unicodeScalars.filter { !userMarks.contains($0) })
-            out += allahForms.first(where: { $0.0 == sk })?.1 ?? tok
+            return allahTable[sk] ?? tok
         }
-        return out
     }
 
     static let digitNames: [Unicode.Scalar: String] = ["0": "صفر", "1": "واحد", "2": "اثنان", "3": "ثلاثة", "4": "أربعة",

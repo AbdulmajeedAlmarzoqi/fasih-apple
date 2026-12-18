@@ -111,7 +111,7 @@ final class V222DriverTests: XCTestCase {
         try Golden.check("driver.en_bilingual.english_v222") { Segmentation.enBilingual($0, homographs: self.homographs) }
         // tests/test_arabic.py
         for (text, want) in [("21st", "twenty-first"), ("12th", "twelfth"), ("the 2st thing", "the 2st thing"),
-                             ("at 10:45", "at ten forty-five"), ("3:05 pm", "three oh five P M"), ("9:00 a.m.", "nine A M"),
+                             ("at 10:45", "at ten forty-five"), ("3:05 pm", "three oh five P M"), ("9:00 a.m.", "nine A M."),   // 2.23: the stop stays
                              ("at 15:00", "at fifteen hundred"), ("10:45:30", "10:45:30"),
                              ("Mon, Dec 16, 2026", "Monday, December 16, twenty twenty-six"),
                              ("Open Mon-Fri.", "Open Monday to Friday."), ("Fri, Sat and Sun", "Friday, Saturday and Sunday"),

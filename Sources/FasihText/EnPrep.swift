@@ -274,6 +274,9 @@ public enum EnPrep {
     // 2.22: ordinals, clock times, short weekday and month names in dates, a year after a month
     static let rxOrdinal = re(#"\b(\d{1,3}(?:,\d{3})|\d{1,6})(st|nd|rd|th|ST|ND|RD|TH)\b"#)
     static let rxClock = re(#"(?<![\d:.])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])(?:\s?([AaPp])\.?\s?[Mm]\.?(?![A-Za-z]))?"#)
+    /// 2.23: what follows a clock time whose AM. or p.m. ends a sentence: the end of the text, or a capital, a quote or a
+    /// bracket that starts the next sentence
+    static let rxClockSentenceEnd = re("\\s*(?:$|[A-Z\"'(\u{2018}\u{201C}])")
     /// `dot`: an abbreviation's full stop, kept where it ends a sentence.
     static let abbreviationDot = #"(?:\.(?=,|\s*\d|\s+[a-z]))?"#
     static let shortMonth = "(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)"
@@ -409,7 +412,9 @@ public enum EnPrep {
             } else {
                 said = try words(h) + " " + (mi < 10 ? "oh " + ones[mi] : words(mi))
             }
-            return said + (ap.map { " " + $0.py(nil, 1).pyUpper + " M" } ?? "")
+            // 2.23: the dot of AM. / p.m. that ends the sentence stays a full stop, or the sentence ran into the next
+            let end = ap != nil && m.value.pyEndsWith(".") && rxClockSentenceEnd.match(m.after) != nil ? "." : ""
+            return said + (ap.map { " " + $0.py(nil, 1).pyUpper + " M" } ?? "") + end
         })
         try check()
         // 2.22: short weekday and month names in dates (Mon, 5 Jan; Fri. Dec 18; Mon-Fri): the dictionary said "mohn"

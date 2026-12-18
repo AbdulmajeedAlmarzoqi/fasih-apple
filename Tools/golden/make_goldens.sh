@@ -271,6 +271,30 @@ for h in en en_us en_bilingual; do
   run "driver.$h.english_v222" $REF driver $h < "$C/english_v222.txt"
 done
 
+# --- Fasih 2.23 (upstream 8216663): Tests/Corpus/*_v223.txt ---
+# the name of God joining the word before it (also when written with the wasla) and before a punctuation mark, اللهم at
+# a pause, تالله; Qur'anic spellings and the other words of the grammar change (read by the language's g2p, not here)
+V223=$C/arabic_v223.txt
+run pipeline_v223_rawi      $REF process --diacritizer rawi < "$V223"
+run pipeline_v223_rawi_barq $REF process --diacritizer rawi_barq < "$V223"
+run pipeline_v223_barq      $REF process --diacritizer shams < "$V223"
+run pipeline_v223_fullcase  $REF process --opt full_case=true < "$V223"
+run pipeline_v223_nowaqf    $REF process --opt pausal_ending=false < "$V223"
+run pipeline_v223_proofing  $REF process --opt proofing=true < "$V223"
+run ar_g2p._fix_allah_diacritics.v223 $REF call arabic.ar_g2p._fix_allah_diacritics < <(cat "$V223" "$C/vowelled_v223.txt")
+for f in mark_wasl pausal_ending light_case; do
+  run "ar_prep.$f.v223" $REF call arabic.ar_prep.$f < <(cat "$C/vowelled_v223.txt" "$V223")
+done
+# English: AM. or p.m. ending a sentence keeps its full stop
+run en_prep.prepare.v223 $REF call en_prep.prepare < "$C/english_v223.txt"
+for h in en en_us en_bilingual; do
+  run "driver.$h.english_v223" $REF driver $h < "$C/english_v223.txt"
+done
+# the driver: no sentence cut at a dot after a digit (ordinals, thousands)
+for h in sentences sentence_groups; do
+  run "driver.$h.v223" $REF driver $h < "$C/sentences_v223.txt"
+done
+
 # --- the short-text rule off (FASIH_SHORT_TEXT_BARQ=0): Rawi and Rawi + Barq on short lines too ---
 export FASIH_SHORT_TEXT_BARQ=0
 run pipeline_rawi.no_short_barq      $REF process --diacritizer rawi < "$ALL"

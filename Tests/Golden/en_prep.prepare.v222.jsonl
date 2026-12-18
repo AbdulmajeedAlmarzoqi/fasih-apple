@@ -3,7 +3,7 @@
 {"in": "the 2st thing", "out": "the 2st thing"}
 {"in": "at 10:45", "out": "at ten forty-five"}
 {"in": "3:05 pm", "out": "three oh five P M"}
-{"in": "9:00 a.m.", "out": "nine A M"}
+{"in": "9:00 a.m.", "out": "nine A M."}
 {"in": "at 15:00", "out": "at fifteen hundred"}
 {"in": "10:45:30", "out": "10:45:30"}
 {"in": "Mon, Dec 16, 2026", "out": "Monday, December 16, twenty twenty-six"}
