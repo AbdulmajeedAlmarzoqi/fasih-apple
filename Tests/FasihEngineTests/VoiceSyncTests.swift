@@ -148,6 +148,106 @@ final class VoiceSyncNetworkTests: XCTestCase {
         XCTAssertTrue(same.isEmpty, "\(same)")
     }
 
+    // MARK: - deleting a network (Voice Details)
+
+    func local(_ key: String, network: Bool, enabled: Bool = false, learned: Double? = nil, changed: Double? = nil) -> VoiceSync.LocalNetwork {
+        .init(key: key, hasNetwork: network, enabled: enabled, changed: changed.map { t0.addingTimeInterval($0) },
+              learned: learned.map { t0.addingTimeInterval($0) })
+    }
+
+    /// Deleted from all devices: a copy learned before the removal is deleted here (switch included), and nothing goes
+    /// up or comes down for it, even while iCloud still lists its file.
+    func testANetworkDeletedFromAllDevicesIsDeletedHere() {
+        let removal = [VoiceSync.NetworkRemoval(key: "pack-k", removed: t0.addingTimeInterval(10))]
+        let plan = VoiceSync.networkPlan(local: [local("pack-k", network: true, enabled: true, learned: 0, changed: 0)],
+                                         remoteFiles: ["pack-k"], remoteSwitches: ["pack-k": .init(enabled: true, changed: t0)],
+                                         removals: removal)
+        XCTAssertEqual(plan.remove, ["pack-k"])
+        XCTAssertTrue(plan.uploadNetwork.isEmpty && plan.uploadSwitch.isEmpty && plan.download.isEmpty && plan.applySwitch.isEmpty,
+                      "\(plan)")
+        // a device without it: nothing to delete, and it is not downloaded
+        let none = VoiceSync.networkPlan(local: [local("pack-k", network: false)], remoteFiles: ["pack-k"], remoteSwitches: [:],
+                                         removals: removal)
+        XCTAssertTrue(none.isEmpty, "\(none)")
+        // a network from before the dates were kept (no date): older than any removal
+        let undated = VoiceSync.networkPlan(local: [.init(key: "pack-k", hasNetwork: true, enabled: false, changed: nil)],
+                                            remoteFiles: [], remoteSwitches: [:], removals: removal)
+        XCTAssertEqual(undated.remove, ["pack-k"])
+    }
+
+    /// Learned again after the removal (here or on a device that learned it later): it stays, its removal is cleared
+    /// and it goes to iCloud again.
+    func testANetworkLearnedAgainAfterItsRemovalIsKept() {
+        let plan = VoiceSync.networkPlan(local: [local("pack-k", network: true, enabled: true, learned: 20, changed: 20)],
+                                         remoteFiles: [], remoteSwitches: [:],
+                                         removals: [.init(key: "pack-k", removed: t0.addingTimeInterval(10))])
+        XCTAssertEqual(plan.clearRemovals, ["pack-k"])
+        XCTAssertEqual(plan.uploadNetwork, ["pack-k"])
+        XCTAssertEqual(plan.uploadSwitch, ["pack-k"])
+        XCTAssertTrue(plan.remove.isEmpty)
+    }
+
+    /// Removed from this device only: not downloaded again, and its switch neither follows the other devices nor goes up;
+    /// once the voice learns it here again, it is synced again.
+    func testANetworkRemovedFromThisDeviceIsNotDownloadedAgain() {
+        let remote = ["pack-k": VoiceSync.NetworkInfo(enabled: true, changed: t0.addingTimeInterval(30))]
+        let plan = VoiceSync.networkPlan(local: [local("pack-k", network: false, changed: 40)], remoteFiles: ["pack-k"],
+                                         remoteSwitches: remote, excluded: ["pack-k"])
+        XCTAssertTrue(plan.isEmpty, "\(plan)")
+        let again = VoiceSync.networkPlan(local: [local("pack-k", network: true, enabled: true, learned: 50, changed: 50)],
+                                          remoteFiles: ["pack-k"], remoteSwitches: remote, excluded: ["pack-k"])
+        XCTAssertEqual(again.include, ["pack-k"])
+        XCTAssertEqual(again.uploadSwitch, ["pack-k"])
+        XCTAssertTrue(again.uploadNetwork.isEmpty, "iCloud has the same network already")
+        // another voice is not affected
+        let other = VoiceSync.networkPlan(local: [local("pack-h", network: false)], remoteFiles: ["pack-h"], remoteSwitches: [:],
+                                          excluded: ["pack-k"])
+        XCTAssertEqual(other.download, ["pack-h"])
+    }
+
+    /// The folder: a removal deletes the file and the switch from iCloud and is listed until the network is uploaded again.
+    func testTheFolderKeepsNetworkRemovals() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-sync-netrm-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = VoiceSync.Folder(root: root)
+        let file = root.appendingPathComponent("local.fasihnet")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data("net".utf8).write(to: file)
+        try folder.uploadNetwork("pack-k", from: file)
+        try folder.writeSwitch("pack-k", .init(enabled: true, changed: t0))
+        try folder.removeNetwork("pack-k", at: t0.addingTimeInterval(10))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.network("pack-k").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.networkSwitch("pack-k").path))
+        XCTAssertEqual(folder.listNetworkRemovals(), [.init(key: "pack-k", removed: t0.addingTimeInterval(10))])
+        XCTAssertEqual(folder.removedNetworks.lastPathComponent, "RemovedNetworks", "not Removed, which holds the voices' removals")
+        XCTAssertTrue(folder.list().removals.isEmpty, "a network's removal is not a voice's")
+        // an old copy uploaded by a device that has not seen the removal yet does not undo it
+        try folder.uploadNetwork("pack-k", from: file)
+        XCTAssertEqual(folder.listNetworkRemovals().map(\.key), ["pack-k"])
+        // learned again: the plan clears it
+        try folder.clearNetworkRemoval("pack-k")
+        XCTAssertTrue(folder.listNetworkRemovals().isEmpty)
+    }
+
+    /// A network copied from iCloud keeps the date it was learned, which a removal is compared with.
+    func testACopiedNetworkKeepsItsDate() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-sync-netdate-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = VoiceSync.Folder(root: root)
+        let file = root.appendingPathComponent("local.fasihnet")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data("net".utf8).write(to: file)
+        let learned = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: learned], ofItemAtPath: file.path)
+        try folder.uploadNetwork("pack-k", from: file)
+        let data = root.appendingPathComponent("data", isDirectory: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try folder.copyNetwork("pack-k", to: data.appendingPathComponent(JoinNetwork.fileName))
+        let info = try XCTUnwrap(JoinNetwork.fileInfo(in: data))
+        XCTAssertEqual(info.learned.timeIntervalSince1970, learned.timeIntervalSince1970, accuracy: 1)
+        XCTAssertEqual(info.size, 3)
+    }
+
     func testTheFolderKeepsNetworksAndRemovalTakesThemToo() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-sync-net-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
