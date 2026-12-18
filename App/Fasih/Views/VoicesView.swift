@@ -405,8 +405,9 @@ struct InstalledVoiceRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        RowWithInfoButton {
             row
+        } info: {
             VoiceInfoButton(name: voice.displayName, tip: showsTip ? VoiceNetworkTip() : nil, action: onInfo)
         }
     }
@@ -572,7 +573,7 @@ struct InstalledCatalogVoiceRow: View {
     private var details: [String] { [voice.languageDisplayName, "RHVoice"] + [store.unavailableNote(voice)].compactMap { $0 } }
 
     var body: some View {
-        HStack(spacing: 4) {
+        RowWithInfoButton {
             Button(action: toggleSample) {
                 HStack(spacing: 12) {
                     if !typeSize.isAccessibilitySize {
@@ -608,6 +609,7 @@ struct InstalledCatalogVoiceRow: View {
                 Button(playing ? "Stop Sample" : "Play Sample", systemImage: playing ? "stop" : "play") { toggleSample() }
                 Button("Delete", systemImage: "trash", role: .destructive, action: onRemove)
             }
+        } info: {
             VoiceInfoButton(name: voice.voiceName, action: onInfo)
         }
     }

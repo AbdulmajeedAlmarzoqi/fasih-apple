@@ -113,6 +113,28 @@ private struct TipPopover: ViewModifier {
     }
 }
 
+/// A voice's row and its info button: side by side, or at the accessibility text sizes the button under the row, so the
+/// row's text has the whole width.
+struct RowWithInfoButton<Row: View, Info: View>: View {
+    @ViewBuilder var row: Row
+    @ViewBuilder var info: Info
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .trailing, spacing: 0) {
+                row.frame(maxWidth: .infinity, alignment: .leading)
+                info
+            }
+        } else {
+            HStack(spacing: 4) {
+                row
+                info
+            }
+        }
+    }
+}
+
 // MARK: - the page
 
 /// A voice's details (iPhone and iPad: pushed, titled with the voice's name; Mac: the inspector of Voices).
@@ -241,9 +263,12 @@ private struct VoiceDetailsForm: View {
                     Text(name).font(.title3.weight(.semibold))
                     Text(kindTags.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
                     if isAppVoice {
-                        Label("Used in This App", systemImage: "checkmark.circle.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.fasihAccent)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Image(systemName: "checkmark.circle.fill")
+                            Text("Used in This App").fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.fasihAccent)
                     }
                 }
             }
@@ -280,7 +305,7 @@ private struct VoiceDetailsForm: View {
             ForEach(facts.rows.indices, id: \.self) { i in
                 let row = Self.row(facts.rows[i])
                 LabeledContent {
-                    Text(row.value)
+                    Text(row.value).foregroundStyle(.fasihSecondary)
                 } label: {
                     Text(row.label)
                 }
@@ -421,7 +446,7 @@ struct VoiceNetworkSection: View {
     var body: some View {
         Section {
             Toggle("Use Voice Network", isOn: Binding(get: { networks.isEnabled(pack) }, set: { networks.setEnabled($0, for: pack) }))
-            LabeledContent("Status") { Text(status) }
+            LabeledContent("Status") { Text(status).foregroundStyle(.fasihSecondary) }
             if case .learning(let fraction) = state {
                 HStack(spacing: 12) {
                     ProgressView(value: fraction)
@@ -435,7 +460,7 @@ struct VoiceNetworkSection: View {
             }
             if case .learned = state {
                 if let file = networks.file(pack) {
-                    LabeledContent("Size") { Text(Format.bytes(file.size)) }
+                    LabeledContent("Size") { Text(Format.bytes(file.size)).foregroundStyle(.fasihSecondary) }
                 }
                 compareButton
             }
