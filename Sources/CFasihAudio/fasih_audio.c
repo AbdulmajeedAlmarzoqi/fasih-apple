@@ -23,6 +23,8 @@ int fa_opus_lookahead(void *encoder)
 
 int fa_opus_encode(void *encoder, const int16_t *pcm, int frame, unsigned char *out, int capacity)
 {
+  /* Fasih 2.23: no encoder or no buffers is an error, not a crash (libopus checks the frame size itself) */
+  if (!encoder || !pcm || !out || capacity <= 0 || frame <= 0) return OPUS_BAD_ARG;
   return opus_encode((OpusEncoder *)encoder, (const opus_int16 *)pcm, frame, out, capacity);
 }
 
