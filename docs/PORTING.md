@@ -14,7 +14,8 @@ the original prove it.
 | `upstream/Fasih/third_party/claritysynth/ar_textnorm.py` (+ `lib_pure/num2words`, `hijridate`) | `Sources/FasihClarity` |
 | `upstream/Fasih/addon_src/arabic_pipeline.py`, `scripts/ar_prep.py`, `scripts/fr_prep.py`, `addon_src/arabic/ar_tashkeel.py`, `addon_src/arabic/ar_g2p.py` `_merge_user_marks`, the driver helpers in `addon_src/synthDrivers/fasih/__init__.py` (real source since Fasih 2.0; patches of claritysynth and RHVoice's driver before) | `Sources/FasihText` |
 
-`upstream/` is `/Users/abdulmajeed/Downloads/fasih/upstream` (a sibling of this package).
+`upstream/Fasih` is a checkout of [riadassoum/Fasih](https://github.com/riadassoum/Fasih): by
+default `../upstream/Fasih`, beside this package, or wherever `FASIH_UPSTREAM` points.
 The patched Python as it actually runs is in `Tools/reference/build/fasih_ref/` (made by
 `Tools/reference/build_reference.sh`); when the upstream file and a patch disagree, that
 built copy is the truth.
@@ -47,7 +48,8 @@ tests pass `<package>/Resources/Text`.
    immutable after loading, so it can be shared between threads (`Sendable`). Options that
    the Python keeps in module globals become explicit parameters or a value-type options struct.
 5. **No silent improvements.** If the Python has a quirk, port the quirk. If you find a real
-   bug, keep the Python behaviour, and write it down in your report.
+   bug, keep the Python behaviour, note it in a comment where it is ported, and report it
+   upstream or in this project's issues.
 6. **Errors**: where the Python catches an exception and falls back, the Swift falls back the
    same way (it never throws out of the pipeline). Python code that would raise on an input
    the golden files contain must be matched by the same fallback result.
@@ -56,10 +58,11 @@ tests pass `<package>/Resources/Text`.
    add input lines to a corpus file of your own (`Tests/Corpus/<module>.txt`) and a line to
    `make_goldens.sh` for them, but do not change the existing corpora or golden files.
    The reference runs with `Tools/reference/build/venv/bin/python -I Tools/reference/ref.py call <module>.<function> < input.txt`.
-8. **Building in parallel with others**: other people work on other targets of this package
-   at the same time. Only edit files in your own target and test directories (and your own
-   corpus/golden additions). Build and test with your own scratch path, for example
-   `swift test --scratch-path .build-<yourname> --filter <YourTests>`, with
-   `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` set.
+8. **Keep changes to one target**: a change to the port touches its own target and test
+   directories (and its own corpus and golden additions), so it can be reviewed and tested
+   alone, for example with `swift test --filter <TheTargetTests>`. To keep a separate build
+   beside another one, give it its own scratch path (`swift test --scratch-path .build-<name>`);
+   `.build-*` folders are ignored by Git. Set `DEVELOPER_DIR` when the active developer
+   directory is not Xcode's.
 9. **Performance matters**: this code runs between a VoiceOver key press and the first sound.
    Avoid quadratic work on long strings, recompiling regexes, or rebuilding tables per call.

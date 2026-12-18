@@ -16,7 +16,7 @@ the RHVoice engine, and the people who made each voice, as its description says.
 free for iPhone, iPad and Mac. Support and privacy policy:
 [abdulmajeedalmarzoqi.github.io/fasih-apple](https://abdulmajeedalmarzoqi.github.io/fasih-apple/).
 
-**What's new:** [Fasih 2.1.1](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases/tag/v2.1.1), and
+**What's new:** [Fasih 2.2](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases/tag/v2.2), and
 every version on the [releases page](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases).
 
 ## What it does (feature for feature with the NVDA add-on)
@@ -24,16 +24,24 @@ every version on the [releases page](https://github.com/AbdulmajeedAlmarzoqi/fas
 | NVDA add-on | Here |
 |---|---|
 | Arabic voices Aseel and Riad bundled, Bdl (English) and Elise (French) | Bundled the same way, ready to speak even before the device's first unlock |
-| Tools > Fasih > Download voices: Fasih voice packs with Listen, Update available, Remove | Voices tab: the same catalogue (Fasih's `voices` release), samples, updates, removal; size, speed, time elapsed and left; checksum checked |
-| Download voices: every RHVoice Voice Manager voice by language | Voices tab > Voices in other languages |
+| Tools > Fasih > Download voices: Fasih voice packs with Listen, Update available, Remove | Voices and the Voice Store (opened from Voices on iPhone and iPad, a sidebar section on Mac): the same catalogue (Fasih's `voices` release), samples, updates, removal; size, speed, time elapsed and left; checksum checked |
+| Download voices: every RHVoice Voice Manager voice by language | The Voice Store's languages: RHVoice's catalogue voices are listed with Fasih's, under their language |
+| Tools > Fasih > Neural voices (2.2): nipponjo's MixerTTS and FastPitch models and Vocos vocoders, for noncommercial use | Voice Store > Neural Voices: the same downloads, pinned and checked with SHA-256, run with Accelerate instead of ONNX Runtime; for noncommercial use only |
+| Tools > Fasih > Train a voice (2.2): a compact or premium voice from one speaker's recordings | Voice Training on Mac (File > Train New Voice…): the same stages and voice packs, entirely on the Mac |
+| Tools > Fasih > Voice networks (2.2, premium voices) | The info button next to each voice opens Voice Details: its size, version, source and licence, and for a premium voice its voice network (learn it, compare the voice with and without it, delete it) |
+| German, Norwegian (Bokmål) and Turkish (2.2 language packs) | Downloaded with a voice of the language from the Voice Store |
+| — | iCloud: Settings > iCloud > Sync Voices (off by default) keeps the voices you install or train, and their voice networks, on all your devices |
 | Secondary voice (Automatic or any installed voice), language-tagged passages to a voice of that language | Settings > Voices; `xml:lang` in the system's SSML picks the voice |
 | Clarity, Breathiness, Sharpening, Modulation postfilter, Consonant repair | Settings > Voice quality (voices rewritten from the base model and patches, 1.5 s after the last change) |
-| Read emojis and symbols by name, Pausal ending, Full case endings, Mixed Arabic and Latin text, Diacritizer (Rawi / Barq), Start speaking without leading silence | Settings > Reading, and on the Listen tab |
+| Read emojis and symbols by name, Pausal ending, Full case endings, Proofreading (2.2: the harakat read exactly as written), Mixed Arabic and Latin text, Diacritizer (Rawi / Barq), Start speaking without leading silence | Settings > Reading, and on the Listen tab |
+| How numbers, dates, times, prices and abbreviations are read (2.2) | Settings > Reading > Numbers and Abbreviations |
 | Rate, Rate boost, Pitch, Volume | Settings > Speech in this app (VoiceOver brings its own) |
 | Tools > Fasih > Pronunciation dictionary (Add, Edit, Remove, Listen; matches with و ف ب ل ك attached) | Dictionary tab, same `user-dic.json` format, import from and export to NVDA |
 | Tools > Fasih > Diacritize text (paste, open .txt / .docx, Rawi or Barq, keep harakat, progress, Stop, copy, save) | Diacritize tab, plus Share and Listen |
-| Tools > Fasih > Convert text to audio (2.2: text or a book or document; voice, voice for other languages, rate, pitch, volume, rate boost; MP3, Opus or WAV; several voices at once; progress and time left) | Listen > Convert to Audio on iPhone and iPad, File > Convert to Audio… on Mac; M4A (AAC) too, and PDF read by the system; the conversion goes on in the background |
-| Check for updates (daily, betas) | Settings > Updates: voice packs, and the app when its release repository is configured |
+| Tools > Fasih > Convert text to audio (2.2: text or a book or document; voice, voice for other languages, rate, pitch, volume, rate boost; MP3, Opus or WAV; several voices at once; progress and time left) | Listen > Convert to Audio on iPhone and iPad, File > Convert to Audio… on Mac; M4A (AAC) too, and PDF read by the system; the conversion goes on in the background, and the file can be listened to before it is shared |
+| Check for updates (daily, betas) | Settings > Voice Updates: the voice packs you downloaded, checked once a day unless turned off. The app itself updates through the App Store: Fasih asks the App Store at most once a day and, when a newer version is out, offers it with Update and Not Now |
+| — | What's New (Settings, or the Help menu on Mac): the installed version's notes, read from its GitHub release in the app's language; offered only when that release has notes, and without a connection it says so |
+| — | Diagnostics (Settings > Diagnostics, off by default): see [Testing](#testing); never what Fasih reads, and shared only if you choose |
 | Text pipeline: ClaritySynth numbers/dates, PBT dictionaries, wasl, waqf, light case, script splitting, sentence-per-utterance, look-ahead limiter, silence gate | Ported line for line; checked against the original Python on golden files |
 
 ## How it is built
@@ -42,18 +50,35 @@ every version on the [releases page](https://github.com/AbdulmajeedAlmarzoqi/fas
 Sources/
   FasihTextSupport  Python `re` and `str` semantics for the port (PyRegex, PyString)
   FasihPBT          PlanetBlindTech's dictionary_manager.py and pbt_textnorm.py
-  FasihClarity      ClaritySynth's ar_textnorm.py (numbers, dates, currency, times...)
+  FasihClarity      ClaritySynth's ar_textnorm.py (numbers, dates, currency, times...), with the
+                    parts of num2words and hijridate it uses
   FasihText         arabic_pipeline.py, ar_tashkeel.py, ar_g2p merge, ar_prep.py, fr_prep.py,
                     the driver's script/sentence splitting, Rawi and Barq backends
   CRawi             Rawi (two bidirectional LSTMs) computed with Accelerate: no ONNX Runtime
   CBarq             Barq, PlanetBlindTech's C++ tashkeel engine
-  CRHVoice          RHVoice with Fasih's WORLD vocoder / modulation postfilter patch
+  CRHVoice          RHVoice with Fasih's WORLD vocoder / modulation postfilter patch, the premium
+                    voices' unit-selection engine and their voice networks
+  COpus             libopus 1.5.2: decodes the premium voices' recordings, encodes Opus files
   FasihEngine       SSML reader, the NVDA driver's speech logic over RHVoice, output stage
                     (silence gate, high-pass, +6 dB, look-ahead limiter), voice quality files
   FasihKit          shared by the app and the extension: settings and dictionary in the App
-                    Group, the voice library, the engine host, system voices, ZIP reader
+                    Group, the voice library, the engine host, system voices, ZIP reader,
+                    language packs, voice networks, iCloud sync, diagnostics, What's New and
+                    the App Store check
+  CNeural           the neural voices' ONNX graphs computed with Accelerate (no ONNX Runtime),
+                    and the port of Fasih's neural host (block scheduling, WSOLA, limiter)
+  FasihNeuralText   the neural voices' Arabic front end: Fasih's neural.py, and Nawar Halabi's
+                    phonetiser as nipponjo's tts_arabic adapts it
+  CESpeakNG         eSpeak NG 1.52.0's text-to-phonemes code, English only
+  FasihESpeak       English text to IPA for the English neural voices, with eSpeak NG's data
+  FasihNeural       the neural voices: catalogue, downloads, speakers (app and extension)
+  CTrainer          the voice trainer's numerical work in C++ (WORLD's analysis, features,
+                    alignment, regression trees), ported from numpy, numba and pyworld
+  FasihTrainer      Voice Training (the Mac app): corpus, stages and voice packs, as Fasih's
+                    trainer makes them
   FasihConvert      Convert to Audio (the app only): document readers, pieces, engines speaking
-                    side by side, WAV, MP3, M4A and Ogg Opus files written as they come
+                    side by side, WAV, MP3, M4A and Ogg Opus files written as they come, and the
+                    player for listening before sharing
   CShine, CFasihAudio  shine 4.0.0 (the MP3 encoder); the Opus encoder's set-up
 App/
   Fasih             the SwiftUI app (iPhone, iPad, Mac)
@@ -108,8 +133,51 @@ The golden files in `Tests/Golden` come from Fasih's original Python, run outsid
 
 ## Licences
 
-Fasih is GPL-3.0, and so is this port. RHVoice is LGPL/GPL (with its own App Store
-permission), Barq and PlanetBlindTech's components GPL-3.0, Rawi Apache-2.0, WORLD BSD,
-shine (the MP3 encoder of Convert to Audio, `Sources/CShine`) LGPL-2.0-or-later.
-Each voice has its own licence (see Fasih's README): Nabil is for non-commercial use only,
-and Evan's voice data is IBM's, for personal, non-commercial use only.
+This port is free software under the GNU General Public License, version 3 ([LICENSE](LICENSE)), as
+Fasih is. It includes the work of others, each under its own licence; the licence texts are in the
+folders named.
+
+- **Fasih** (Riad Assoum): GPL-3.0 (`Resources/FasihData/licenses/Fasih-GPL-3.0.txt`), its unit-selection
+  engine GPL-2.0-or-later. **ClaritySynth** (Riad Assoum): GPL-2.0-or-later, as its LICENSE says.
+- **RHVoice** (Olga Yakovleva and contributors): LGPL-2.1-or-later (built without MAGE), its hts_engine and
+  labeller GPL-2.0-or-later, with RHVoice's additional permission for the App Store
+  (`Sources/CRHVoice/rhvoice/LICENSE_APPLE_APP_STORE.md`). Inside it: the hts_engine API (HTS Working Group,
+  BSD-3-Clause, in its headers); WORLD (Masanori Morise, BSD-3-Clause: `LICENSE-WORLD.txt` in
+  `Sources/CRHVoice/rhvoice/src/core/world` and `Sources/CTrainer/world`); Boost (BSL-1.0:
+  `Sources/CRHVoice/boost/LICENSE_1_0.txt`); RapidXml (Marcin Kalicinski, BSL-1.0 or MIT:
+  `Sources/CRHVoice/rhvoice/src/third-party/rapidxml/license.txt`); UTF8-CPP (Nemanja Trifunovic, BSL-1.0,
+  in `utf8.h`); Sonic (Bill Cox, Apache-2.0: `Sources/CRHVoice/rhvoice/src/third-party/sonic/COPYING`); and
+  miniz (Rich Geldreich, RAD Game Tools and Valve Software, MIT, in `miniz.c`).
+- **Barq** (Shamseddin, PlanetBlindTech), with its model `Resources/Models/barq.tash`: GPL-3.0-or-later
+  (`Sources/CBarq/LICENSE-GPL-3.0.txt`). PlanetBlindTech's rhvoice-arabic (the default pronunciation
+  dictionary, the names of emoji and symbols, text cleanup): GPL-3.0.
+- **Rawi v3** (TigreGotico), fine-tuned for Fasih by Riad Assoum: Apache-2.0 (`Resources/Models`:
+  `LICENSE-Apache-2.0.txt` and `NOTICE`).
+- **num2words** (Taro Ogawa, Savoir-faire Linux and contributors): LGPL-2.1-or-later. **hijridate**
+  (Mohammed Alshehri): MIT. Both in `Sources/FasihClarity/licenses`.
+- **Opus** (libopus 1.5.2, Xiph.Org and contributors): BSD-3-Clause (`Sources/COpus/COPYING`). **shine** 4.0.0
+  (Gabriel Bouvigne, Pete Everett, Romain Beauxis and contributors), the MP3 encoder: LGPL-2.0-or-later
+  (`Sources/CShine/COPYING`).
+- **eSpeak NG** 1.52.0 and its English data, for the English neural voices: GPL-3.0-or-later
+  (`Sources/CESpeakNG/COPYING`; the Unicode data in ucd-tools: `Sources/CESpeakNG/espeak-ng/COPYING.UCD`).
+- **NumPy**, **SciPy** and **scikit-learn** (BSD-3-Clause) and **PCG** (Melissa O'Neill, MIT), parts of which the Mac's
+  voice trainer ports: `Sources/CTrainer/licenses`.
+- **Lexicons**: English from the CMU Pronouncing Dictionary (Carnegie Mellon University, BSD), Wiktionary
+  through WikiPron (CC BY-SA 4.0) and eSpeak NG; French from ipa-dict (MIT), Wiktionary and eSpeak NG; in the
+  downloaded language packs, German from ipa-dict and WikiPron, and Norwegian from NB Uttale (Språkbanken, CC0).
+  As Fasih records them (`licenses/THIRD-PARTY.md` and `lang_more/README.md` of
+  [riadassoum/Fasih](https://github.com/riadassoum/Fasih)); each language pack carries a `NOTICE.md`.
+- **The neural voices' Arabic phonetiser**: `Sources/FasihNeuralText/ArabicPhonetiser.swift` ports Nawar
+  Halabi's [Arabic Phonetiser](https://github.com/nawarhalabi/Arabic-Phonetiser) as nipponjo's
+  [tts_arabic](https://github.com/nipponjo/tts_arabic) adapts it. **That file is under CC BY-NC 4.0, for
+  noncommercial use only**, not the GPL, and only the optional neural voices use it. nipponjo's tts_arabic
+  code is MIT. See `Sources/FasihNeuralText/licenses`.
+- **The neural voice models** are not part of Fasih or of this repository: the app downloads them only when
+  asked, and they are for noncommercial use only. nipponjo's Arabic models were trained on one Arabic Speech
+  Corpus voice (Nawar Halabi, CC BY 4.0) and three voices made with XTTS-v2 (Coqui Public Model License
+  1.0.0); the Vocos vocoders are MIT (gemelo-ai/vocos, the 44.1 kHz one by patriotyk); no licence is recorded
+  for the weights of the English MixerTTS models (trained on LJ Speech, public domain), so they are treated as
+  noncommercial too. About lists them as `Sources/FasihNeural/NeuralCatalog.swift` records them.
+- **Voices**: each has its own licence, given in its description (see Fasih's README). Nabil, Ahmed and Evan
+  are for personal, noncommercial use only, and Evan's voice data is IBM's (Embedded ViaVoice). Bdl, the
+  English voice, comes with its recordings under the CMU licence (`Resources/FasihData/licenses/Bdl-README.md`).

@@ -8,6 +8,12 @@
 // `_fix_fixed_words`, by Riad Assoum, Fasih, GPL-3.0): a word is looked up in the table of
 // irregular words with all its letters.
 //
+// Licence: this file is under CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/),
+// for noncommercial use only, unlike the rest of this project (GPL-3.0): it ports Nawar Halabi's
+// phonetiser, which keeps that licence in tts_arabic (as tts_arabic's NOTICE.md says). nipponjo's
+// own code in tts_arabic is MIT. Only the optional neural voices use this file. See
+// licenses/NOTICE.md beside it.
+//
 // Ported one rule at a time, Python quirks included, and checked against the Python on a
 // fixture (Tests/FasihNeuralTextTests). Everything works on code points, never on Swift's
 // grapheme clusters.

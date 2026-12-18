@@ -2,79 +2,37 @@
 
 ## Fasih 2.2 (12)
 
-Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices, German, Norwegian and Turkish, and more natural reading of Arabic. It includes the latest improvements of Fasih for NVDA.
+Fasih 2.2 brings voice training on Mac, Convert to Audio, neural voices and three new languages. It also includes the latest improvements from Fasih for NVDA, along with performance and stability improvements.
 
 ### Voices
 
-- Train your own Fasih voice on Mac from your recordings, as a compact or premium voice
-- Sync the voices you train or install with your other devices using iCloud
-- Neural voices: download optional Arabic neural voices by nipponjo. Neural voices are for noncommercial use only
-- The info button next to each voice shows its details: size, version, source and license, with its actions in one place
-- Voice Networks: a premium voice can learn from its own recordings to join them more naturally. In its details, compare it with and without the network, or delete what it learned
-- Premium voices start speaking sooner and no longer pause after the first syllables
-- Premium voices say the name of God from their own recordings of it
-- Premium voices keep their natural timbre when you change the pitch
-- Questions rise at the end and statements fall, even with premium voices
-- Premium voices sound smoother, with fewer audible joins
-- If a neural voice can’t start, an Arabic voice reads instead
-- After you download an Arabic voice, Fasih offers to use it
+- Train your own voice on Mac from your recordings, as a compact or premium voice
+- Sync the voices you train or install across your devices with iCloud
+- Download Arabic neural voices from the Voice Store, for noncommercial use
+- Premium voices can learn from their own recordings to sound more natural
+- Premium voices start speaking sooner and keep their natural sound when you change the pitch
+- The info button next to each voice shows its details, such as its size, version and license
 
 ### Convert to Audio
 
-- Save a document, book or pasted text as an MP3, M4A, WAV or Opus file, with the voice, rate and pitch you choose
-- Choose the pause between sentences and between paragraphs
+- Save a document, book or text as an audio file in MP3, M4A, WAV or Opus format
 - Listen to the file before you share it
-- Supports text, Word, OpenDocument, RTF, EPUB, FictionBook, HTML, Markdown and PDF files
-- Converting continues while you use other apps, and after your device sleeps
 
 ### Languages
 
-- Fasih can now read German, Norwegian (Bokmål) and Turkish. When you install a voice in one of these languages, Fasih downloads the language too
-- Train German, Norwegian and Turkish voices on Mac
-- Ordinals such as 21. yüzyıl are read correctly
+- Fasih now reads German, Norwegian (Bokmål) and Turkish
 
 ### Reading Arabic
 
-- Proofreading reads diacritics exactly as written, for lessons, poetry and the Qur’an in the Uthmani script
-- New settings choose how numbers, dates, times, prices, abbreviations and honorifics are read
-- A word on its own, a menu item or a short line is diacritized more accurately
-- If Rawi doesn’t respond, Barq adds the diacritics, so text is never read without them
-- Diacritics you type are always kept
-- Text in the Qur’anic (Uthmani) spelling is read correctly, such as موسىٰ, الصلوٰة and فى
-- The name of God joins the word before it, as in من الله and على الله
-- Words such as الاستخدام, لذلك, للناس and الإله are read correctly
-- Words such as ووالله and وبالكتاب are read correctly, along with the rest of their line
-- The ending of words such as بناءً and خطأً is read
-- Prices are read with their minor unit, such as dollars and cents
-- The Arabic percent sign (٪), fractions such as ½, and digits in other forms are read as numbers
-- Dual nouns written after the number 2, as in messaging apps, are read correctly
-- Zero is read as صفر everywhere
-- Footnote marks are read apart from their word, and spelled letters keep their diacritic
-- Each pronunciation dictionary entry applies once, to the text as written
+- Proofreading reads diacritics exactly as written, for lessons, poetry and the Qur’an
+- Choose how numbers, dates, times, prices and abbreviations are read
+- Short text, such as a single word or a menu item, is diacritized more accurately
 
-### English and French
+### Diagnostics
 
-- Ordinals, clock times, and short weekday and month names are read in full, and a time such as 9:30 AM. ends its sentence
-- Weekday names are read whole by English and bilingual voices
-- Web addresses are read whole, and phrases such as “iPhone 15 Pro” stay in English within Arabic text
-- American English reads dates month first, and numbered list items in English are read in English
-- Version numbers, keycap emojis and prices are read naturally
-- French no longer adds a liaison before an aspirated h
+- Optional diagnostics help find and fix problems. They never include what Fasih reads, and are shared only if you choose
 
-### Welcome and Diagnostics
-
-- A short welcome introduces Fasih, and What’s New appears after each update
-- Optional diagnostics help find and fix problems. They never include what Fasih reads, stay on your device, and are shared only if you choose
-
-### Performance and Reliability
-
-- Voice downloads are verified with SHA-256, and damaged files are refused before installing
-- A failed download explains why
-- If the voice can’t read a sentence, Fasih tries again and continues instead of stopping
-- Voice update checks no longer interrupt you with a window
-- Fixes an issue where installing a voice from a file with a non-Latin name could remove other voices
-- Improves stability with damaged files and unusual speech requests
-- Rawi is smaller and faster, and Fasih takes less space
+The GitHub release's notes, in English and Arabic: [docs/releases/2.2.md](docs/releases/2.2.md).
 
 ## Fasih 2.1.1 (9)
 
@@ -252,6 +210,54 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 ---
 
 # ملاحظات الإصدار
+
+## فصيح 2.2 (12)
+
+يقدّم فصيح 2.2 تدريب الأصوات على Mac، والتحويل إلى صوت، والأصوات العصبية، وثلاث لغات جديدة. ويتضمن أيضًا أحدث تحسينات فصيح لـNVDA، إلى جانب تحسينات في الأداء والثبات.
+
+### الأصوات
+
+- درِّب صوتك الخاص على Mac من تسجيلاتك، صوتًا مدمجًا أو ممتازًا
+- زامِن الأصوات التي تدرّبها أو تثبّتها عبر أجهزتك باستخدام iCloud
+- نزِّل أصواتًا عربية عصبية من متجر الأصوات، للاستخدام غير التجاري
+- يمكن للأصوات الممتازة أن تتعلّم من تسجيلاتها لتصبح أكثر طبيعية
+- تبدأ الأصوات الممتازة النطق أسرع، وتحتفظ بنبرتها الطبيعية عند تغيير طبقة الصوت
+- يعرض زر المعلومات بجانب كل صوت تفاصيله، مثل حجمه وإصداره وترخيصه
+
+### التحويل إلى صوت
+
+- احفظ المستند أو الكتاب أو النص في ملف صوتي بصيغة MP3 أو M4A أو WAV أو Opus
+- استمع إلى الملف قبل مشاركته
+
+### اللغات
+
+- أصبح فصيح يقرأ الألمانية والنرويجية (بوكمول) والتركية
+
+### قراءة العربية
+
+- يقرأ «تدقيق التشكيل» الحركات كما كُتبت تمامًا، للدروس والشعر والقرآن الكريم
+- اختر طريقة قراءة الأعداد والتواريخ والأوقات والأسعار والاختصارات
+- تشكيل أدق للنصوص القصيرة، مثل الكلمة المنفردة أو عنصر القائمة
+
+### التشخيص
+
+- يساعد التشخيص الاختياري في اكتشاف المشكلات وإصلاحها، ولا يتضمن أبدًا ما يقرؤه فصيح، ولا يُشارَك إلا إذا اخترت ذلك
+
+## فصيح 2.1.1 (9)
+
+يجعل هذا التحديث أصوات فصيح بكل اللغات متاحة في دوّار التعليق الصوتي، ويغيّر مستوى صوت النطق كما تفعل أصوات Apple، ويجعل النطق أكثر موثوقية.
+
+### التعليق الصوتي
+
+- أصبحت أصوات فصيح الإنجليزية والفرنسية، والأصوات التي تنزّلها بلغات أخرى، متاحة في دوّار التعليق الصوتي ضمن لغاتها
+- أصبح إعداد «اكتشاف اللغات» في التعليق الصوتي يحدد من يقرأ اللغات الأخرى: عند تشغيله تُقرأ كل لغة بالصوت المختار لها في الدوّار، وعند إيقافه يقرؤها فصيح بالصوت الثانوي، وتقرأ الأصوات ثنائية اللغة الإنجليزية بنفسها
+- أصبح مستوى صوت النطق يتغيّر بالطريقة نفسها التي تتغيّر بها أصوات Apple، حتى أدنى المستويات
+
+### الأداء والموثوقية
+
+- يعالج مشكلة قد تؤدي إلى توقّف النطق عن الاستجابة عند قراءة بعض الأرقام
+- يعالج انقطاعات قصيرة في النطق
+- يحسّن ثبات النطق عند التنقل السريع بين العناصر وعند قراءة النصوص الطويلة
 
 ## فصيح 2.1 (8)
 

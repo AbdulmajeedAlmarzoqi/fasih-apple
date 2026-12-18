@@ -13,7 +13,7 @@ multiply-adds.
 | `src/analysis.cpp` | pyworld's calls with its defaults, and `scripts/feats.py`, `feats2.py` and `sptk_lite.py`: mel-cepstra (float32 for the features, float64 for the calibration and the postfilter), log F0 and band aperiodicities. |
 | `src/numpy_sum.hpp` | numpy's pairwise summation. |
 | `src/align.cpp` | `scripts/align.py`: monophone Viterbi training and the final alignment. |
-| `src/units.cpp` | `unit/build_units.py`'s numerics: numpy's float16 rounding, and the pitch marks (scipy's zero-phase Butterworth low-pass, its coefficients to the last bit). |
+| `src/units.cpp` | `unit/build_units.py`'s numerics: numpy's float16 rounding, and the pitch marks (scipy's zero-phase Butterworth low-pass, its coefficients to the last bit). Ported from NumPy and SciPy (BSD-3-Clause: `licenses/LICENSE-NumPy.txt`, `licenses/LICENSE-SciPy.txt`). |
 | `src/tree.cpp` | The models' regression trees: scikit-learn 1.9.1's `DecisionTreeRegressor` (squared error, best splitter, best-first growth) as `unit/build_models.py` fits it, bit for bit, including where scikit-learn's arm64 build fuses multiply-adds. Ported from scikit-learn (BSD-3-Clause: `licenses/LICENSE-scikit-learn.txt`). |
 | `src/numpy_random.cpp` | `np.random.default_rng(1).choice(...)`, the units the models learn from: SeedSequence, PCG64 and Generator.choice. Ported from NumPy (BSD-3-Clause: `licenses/LICENSE-NumPy.txt`) and PCG (MIT: `licenses/LICENSE-PCG64.md`). |
 | `src/encode.cpp` | `unit/src/us_encode.cpp` (`fasih-us-encode`): the recordings as Opus (libopus from COpus), each recording on its own core. |

@@ -1,0 +1,20 @@
+Fasih for iPhone, iPad and Mac: the diacritizers' models
+
+rawi_fasih.rawn, rawi_vocab.json
+
+  Rawi v3, an Arabic diacritizer by TigreGotico (its training run by Mike
+  Hansen). Source: https://huggingface.co/TigreGotico/rawi-v3
+  Licensed under the Apache License, Version 2.0 (LICENSE-Apache-2.0.txt in
+  this folder).
+
+  Modified: fine-tuned for Fasih by Riad Assoum on more vowelled Arabic text,
+  then converted to Fasih's RAWN weight format and quantized
+  (https://github.com/riadassoum/Fasih, tools/rawi_ft and third_party/rawi).
+  The files are copied unchanged from Fasih. rawi_vocab.json is Rawi v3's
+  rawi_v3.vocab.json, unchanged.
+
+barq.tash
+
+  The model of Barq, PlanetBlindTech's Arabic tashkeel engine, by Shamseddin,
+  under the GNU General Public License, version 3 or later (see
+  Sources/CBarq). The Apache License in this folder does not apply to it.

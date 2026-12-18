@@ -93,8 +93,8 @@ public enum NeuralCatalog {
             summaryArabic: "محوّل النطق العربي لنوار حلبي (CC BY-NC 4.0)، كما كيّفه nipponjo في tts_arabic (MIT)",
             url: URL(string: "https://github.com/nawarhalabi/Arabic-Phonetiser")!),
         NeuralLicense(
-            summary: "eSpeak NG 1.52.0 (GPL-3.0): the English neural voices' phonemes",
-            summaryArabic: "eSpeak NG 1.52.0 (GPL-3.0): أصوات الحروف للأصوات العصبية الإنجليزية",
+            summary: "eSpeak NG 1.52.0 (GPL-3.0-or-later): the English neural voices' phonemes",
+            summaryArabic: "eSpeak NG 1.52.0 (GPL-3.0-or-later): أصوات الحروف للأصوات العصبية الإنجليزية",
             url: URL(string: "https://github.com/espeak-ng/espeak-ng")!),
     ]
 

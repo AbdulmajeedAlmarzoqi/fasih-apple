@@ -21,7 +21,7 @@ let package = Package(
         // PlanetBlindTech's Arabic components (pbt/dictionary_manager.py, pbt/pbt_textnorm.py).
         .target(name: "FasihPBT", dependencies: ["FasihTextSupport"], path: "Sources/FasihPBT"),
         // ClaritySynth's Arabic text normalization (numbers, dates, currency: ar_textnorm.py).
-        .target(name: "FasihClarity", dependencies: ["FasihTextSupport"], path: "Sources/FasihClarity"),
+        .target(name: "FasihClarity", dependencies: ["FasihTextSupport"], path: "Sources/FasihClarity", exclude: ["licenses"]),
         // Rawi, the neural diacritizer (two bidirectional LSTM layers), computed with Accelerate.
         .target(name: "CRawi", path: "Sources/CRawi",
                 cSettings: [.define("ACCELERATE_NEW_LAPACK"), .unsafeFlags(["-O3"])],
@@ -113,7 +113,7 @@ let package = Package(
                 resources: [.copy("espeak-ng-data")]),
         // The Arabic front end of the neural voices: Fasih's fixes (neural.py), Buckwalter, Nawar Halabi's
         // phonetiser (CC BY-NC 4.0) as nipponjo's tts_arabic adapts it, and the models' symbol ids.
-        .target(name: "FasihNeuralText", dependencies: ["FasihTextSupport"], path: "Sources/FasihNeuralText"),
+        .target(name: "FasihNeuralText", dependencies: ["FasihTextSupport"], path: "Sources/FasihNeuralText", exclude: ["licenses"]),
         .target(name: "FasihNeural", dependencies: ["CNeural", "FasihNeuralText", "FasihESpeak", "FasihTextSupport"],
                 path: "Sources/FasihNeural", exclude: ["README.md"]),
 

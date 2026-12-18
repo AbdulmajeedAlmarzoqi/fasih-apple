@@ -56,7 +56,7 @@ enum Credits {
                    detail: String(localized: "Fasih’s language packs, made by Riad Assoum for Fasih with PlanetBlindTech. German pronunciations from ipa-dict (MIT) and WikiPron (CC BY-SA 4.0, from Wiktionary). Norwegian pronunciations from NB Uttale, the National Library of Norway’s pronunciation lexicon (Språkbanken, CC0). Turkish rules written for Fasih by Riad Assoum, from the standard descriptions of Turkish phonology."),
                    url: URL(string: "https://github.com/riadassoum/Fasih/tree/main/lang_more")),
             Credit(title: "Opus",
-                   detail: String(localized: "The audio codec of the premium voices’ recordings, by the Xiph.Org Foundation and contributors. BSD."),
+                   detail: String(localized: "The audio codec of the premium voices’ recordings and of Convert to Audio’s Opus files, by the Xiph.Org Foundation and contributors. BSD."),
                    url: URL(string: "https://opus-codec.org")),
             Credit(title: "shine",
                    detail: String(localized: "The MP3 encoder of Convert to Audio, by Gabriel Bouvigne, Pete Everett, Romain Beauxis and contributors. LGPL."),
@@ -64,6 +64,15 @@ enum Credits {
             Credit(title: "Sonic",
                    detail: String(localized: "Changes the premium voices’ rate and pitch, by Bill Cox. Apache-2.0. Also miniz, by Rich Geldreich. MIT."),
                    url: URL(string: "https://github.com/waywardgeek/sonic")),
+            Credit(title: "Boost",
+                   detail: String(localized: "String functions of the RHVoice engine, by the Boost contributors. BSL-1.0. Also in the engine: RapidXml, by Marcin Kalicinski (BSL-1.0 or MIT), and UTF8-CPP, by Nemanja Trifunovic (BSL-1.0)."),
+                   url: URL(string: "https://www.boost.org")),
+            Credit(title: "NumPy and SciPy",
+                   detail: String(localized: "Numerical methods of Voice Training on Mac, by the NumPy and SciPy Developers. BSD-3-Clause. Also PCG, by Melissa O’Neill. MIT."),
+                   url: URL(string: "https://numpy.org")),
+            Credit(title: "scikit-learn",
+                   detail: String(localized: "The regression trees of Voice Training on Mac, by the scikit-learn developers. BSD-3-Clause."),
+                   url: URL(string: "https://scikit-learn.org")),
             Credit(title: String(localized: "RHVoice Voice Manager"),
                    detail: String(localized: "The voice catalog by Alexander Linkov, used for voices in other languages."),
                    url: nil),
@@ -88,7 +97,7 @@ enum Credits {
     }
 
     static var licenses: String {
-        String(localized: "Each voice is made from public recordings or synthetic speech and has its own license, given in its description and in Fasih’s documentation. Nabil and Bassam are for noncommercial use only. Evan’s voice data belongs to IBM (Embedded ViaVoice, as in OpenEVV) and is for personal, noncommercial use only; see the NOTICE in its voice pack.")
+        String(localized: "Each voice is made from public recordings or synthetic speech and has its own license, given in its description and in Fasih’s documentation. Nabil, Ahmed and Ahmed Premium are for noncommercial use only. Evan’s voice data belongs to IBM (Embedded ViaVoice, as in OpenEVV) and is for personal, noncommercial use only; see the NOTICE in its voice pack.")
     }
 
     static var version: String {
