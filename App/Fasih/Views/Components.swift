@@ -229,3 +229,53 @@ extension View {
         #endif
     }
 }
+
+/// Whether the window of a long piece of work is the one in front, for its spoken progress (`SpokenProgress`, Fasih
+/// 2.23): on Mac, Fasih is the active app and the work's window (the one its view is shown in) is its main window, with
+/// a sheet of its own in front of it or not; on iPhone and iPad, Fasih is in the foreground. VoiceOver on Mac speaks an
+/// app's announcements even while another app is in front, so this is asked before each progress line.
+@MainActor
+final class ProgressWindow {
+    #if os(macOS)
+    /// The window the work's view is in (`progressWindow(_:)`); nil while it is not shown.
+    weak var window: NSWindow?
+    #endif
+
+    var isInFront: Bool {
+        #if os(macOS)
+        guard NSApp.isActive, let window, window.isVisible else { return false }
+        return window.isMainWindow || window.isKeyWindow
+        #else
+        return UIApplication.shared.applicationState == .active
+        #endif
+    }
+}
+
+#if os(macOS)
+extension View {
+    /// Tells `progress` which window this view is shown in, as it moves between windows or leaves them.
+    func progressWindow(_ progress: ProgressWindow) -> some View {
+        background(WindowReader { progress.window = $0 })
+    }
+}
+
+/// Finds the window a view is in, for what SwiftUI doesn't do itself (widening it for the inspector, knowing whether it
+/// is in front).
+struct WindowReader: NSViewRepresentable {
+    let found: (NSWindow?) -> Void
+
+    func makeNSView(context: Context) -> ReaderView { ReaderView(found: found) }
+    func updateNSView(_ view: ReaderView, context: Context) {}
+
+    final class ReaderView: NSView {
+        let found: (NSWindow?) -> Void
+        init(found: @escaping (NSWindow?) -> Void) { self.found = found; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let window = window
+            DispatchQueue.main.async { [found] in found(window) }
+        }
+    }
+}
+#endif

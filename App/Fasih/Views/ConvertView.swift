@@ -82,6 +82,10 @@ struct ConvertView: View {
         .onChange(of: scenePhase) { _, phase in
             model.preview.isVisible = phase == .active
         }
+        #if os(macOS)
+        // its progress is said only while this window is in front
+        .progressWindow(model.progressWindow)
+        #endif
         #if os(iOS)
         // VoiceOver's two-finger double tap plays and pauses the converted file anywhere on the screen
         .accessibilityAction(.magicTap) {

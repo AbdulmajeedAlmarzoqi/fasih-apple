@@ -61,9 +61,11 @@ final class ConvertModel {
     var problem: Problem?
     /// The converted file's player (the Audio File section).
     let preview = AudioPreview()
+    /// The window the conversion is shown in (Mac), whose being in front lets VoiceOver hear its progress.
+    let progressWindow = ProgressWindow()
 
     @ObservationIgnored private var job: Job?
-    @ObservationIgnored private var lastAnnounced = (step: 0, date: Date.distantPast)
+    @ObservationIgnored private var spoken = SpokenProgress()
     @ObservationIgnored private let activity = ConversionActivity()
     @ObservationIgnored private var loadedSaved = false
 
@@ -216,7 +218,7 @@ final class ConvertModel {
         self.job = job
         isConverting = true
         progress = nil
-        lastAnnounced = (0, Date())
+        spoken = SpokenProgress()
         activity.begin(title: title)
 
         let thread = Thread {
@@ -264,10 +266,10 @@ final class ConvertModel {
         guard job === self.job, isConverting else { return }
         progress = p
         activity.update(fraction: p.fraction, status: Self.status(p))
-        // VoiceOver hears the progress every tenth, at most every 20 seconds, without interrupting
-        let step = Int(p.fraction * 10)
-        if step > lastAnnounced.step, step < 10, Date().timeIntervalSince(lastAnnounced.date) >= 20 {
-            lastAnnounced = (step, Date())
+        // VoiceOver hears the progress every tenth, at most every 20 seconds, without interrupting; 2.23: only while
+        // the conversion's window is in front (Fasih in front on iPhone and iPad), so working elsewhere you are not
+        // interrupted, and back in it the next line says where it is. Its end is said wherever you are.
+        if spoken.isDue(fraction: p.fraction, inFront: progressWindow.isInFront) {
             var text = AttributedString(Self.status(p))
             text.accessibilitySpeechAnnouncementPriority = .low
             AccessibilityNotification.Announcement(text).post()
