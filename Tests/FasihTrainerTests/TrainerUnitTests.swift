@@ -137,6 +137,84 @@ final class TrainerUnitTests: XCTestCase {
         same(TrainingText.sentence("M. Dupont est là. Il parle.", .french), "Monsieur Dupont est là, Il parle.", "French")
     }
 
+    /// fasih_trainer.py's job id (2.23): the name's Latin letters and digits, at most 20, or "voice".
+    func testJobIDs() {
+        for (name, want) in [("Bassam", "bassam"), ("رياض", "voice"), ("My Very Long Voice Name Here", "my-very-long-voice-n"),
+                             ("  -Ali- Premium-", "ali-premium"), ("Ré mi", "r-mi"), ("abcdefghijklmnopqrs-tuv", "abcdefghijklmnopqrs"),
+                             ("Ahmad 2", "ahmad-2"), ("İlker Ö", "lker"), ("", "voice")] {
+            XCTAssertEqual(TrainingJob.slug(name), want, name)
+        }
+    }
+
+    /// A second of a tone at 24 kHz, as a recording the user chose.
+    func tone(_ url: URL, seconds: Double, hz: Double = 440) throws {
+        let n = Int(seconds * 24000)
+        try WAV.write((0..<n).map { Int16(12000 * sin(2 * .pi * hz * Double($0) / 24000)) }, rate: 24000, to: url)
+    }
+
+    /// job.py _convert (2.23): a prepared recording is used again only while its source is the same file; one edited or
+    /// replaced since is prepared again, and one prepared by an earlier version (no stamp) is used again.
+    func testEditedRecordingsArePreparedAgain() throws {
+        let dir = try folder(), src = dir.appendingPathComponent("rec.wav"), root = TrainingRoot(dir.appendingPathComponent("train"))
+        let rows = [Recordings.Row(id: "u00001", audio: src, text: "نَصٌّ")]
+        func seconds() throws -> Double { try XCTUnwrap(CorpusLine.read(root.textTSV).first).seconds }
+        func edit(_ s: Double, _ date: Date) throws {
+            try tone(src, seconds: s)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: src.path)
+            try FileManager.default.removeItem(at: root.textTSV)        // stopped before the recordings were all prepared
+        }
+        try tone(src, seconds: 1)
+        _ = try Recordings.run(rows, into: root)
+        XCTAssertEqual(try seconds(), 1, accuracy: 0.001)
+        let side = root.wav("u00001").appendingPathExtension("src")
+        XCTAssertEqual(try String(contentsOf: side, encoding: .utf8), Recordings.stamp(src))
+        // the same source: the prepared recording is used as it is
+        try WAV.write([Int16](repeating: 500, count: 12000), rate: 24000, to: root.wav("u00001"))
+        try FileManager.default.removeItem(at: root.textTSV)
+        _ = try Recordings.run(rows, into: root)
+        XCTAssertEqual(try seconds(), 0.5, accuracy: 0.001)
+        // edited since: prepared again
+        try edit(1.5, Date(timeIntervalSince1970: 1_800_000_000))
+        _ = try Recordings.run(rows, into: root)
+        XCTAssertEqual(try seconds(), 1.5, accuracy: 0.001)
+        // prepared by an earlier version, which kept no stamp: used again
+        try FileManager.default.removeItem(at: side)
+        try edit(2, Date(timeIntervalSince1970: 1_800_000_100))
+        _ = try Recordings.run(rows, into: root)
+        XCTAssertEqual(try seconds(), 1.5, accuracy: 0.001)
+        // the stamps never count as recordings
+        XCTAssertEqual(TrainingRoot.count(root.wavs, ".wav"), 1)
+    }
+
+    /// job.py check_space (2.23): about 2 GB and three times the recordings must be free before they are prepared; the
+    /// training fails at once, saying how much is needed and free, and prepares nothing.
+    func testFreeSpaceIsCheckedFirst() throws {
+        let home = try folder()
+        TrainingJob.overrideHome = home
+        addTeardownBlock { TrainingJob.overrideHome = nil }
+        let src = home.appendingPathComponent("rec.wav")
+        try tone(src, seconds: 1)
+        let size = Int64(try XCTUnwrap(try src.resourceValues(forKeys: [.fileSizeKey]).fileSize))
+        let rows = [Recordings.Row(id: "u00001", audio: src, text: "نَصٌّ")]
+        var settings = TrainingJob.Settings()
+        settings.name = "رياض"
+        let job = try TrainingJob.create(settings, rows: rows, sources: [])
+        XCTAssertTrue(job.id.hasPrefix("voice-compact-"), job.id)
+        let run = TrainingRun(job)
+        run.availableSpace = { _ in 1 << 30 }
+        run.run()
+        let st = job.status
+        XCTAssertEqual(st.state, .failed)
+        XCTAssertEqual(st.spaceNeeded, 2 * (1 << 30) + 3 * size)
+        XCTAssertEqual(st.spaceAvailable, 1 << 30)
+        XCTAssertEqual(st.error, "not enough free space: training needs about 2.0 GB in \(job.work.path) and 1.0 GB is free")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: job.root.wavs.path))
+        // enough space, or a volume that cannot be measured: no complaint
+        XCTAssertNoThrow(try TrainingRun.checkSpace(rows, in: home, available: { _ in 3 << 30 }))
+        XCTAssertNoThrow(try TrainingRun.checkSpace(rows, in: home, available: { _ in nil }))
+        XCTAssertNotNil(TrainingRun.availableSpace(home))
+    }
+
     func testNpyHeaderAsNumpy() {
         // np.save of an int32 array of shape (675, 4): a 118-byte header, data at byte 128
         let h = Npy.header(descr: "<i4", shape: [675, 4])

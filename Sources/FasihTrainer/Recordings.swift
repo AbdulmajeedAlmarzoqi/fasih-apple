@@ -147,6 +147,21 @@ public enum Recordings {
         }
     }
 
+    /// The source's size and modification time ("size seconds"), "" when it cannot be read.
+    static func stamp(_ url: URL) -> String {
+        var st = stat()
+        guard stat(url.path, &st) == 0 else { return "" }
+        return "\(st.st_size) \(st.st_mtimespec.tv_sec)"
+    }
+
+    /// 2.23 (_convert): a recording prepared before is used again only if its source is the same file (size and time),
+    /// so one edited or replaced since is prepared again. ID.wav.src keeps the stamp; a recording prepared by an earlier
+    /// version, which kept none, is used again.
+    static func sameSource(_ out: URL, _ stamp: String) -> Bool {
+        guard let kept = try? String(contentsOf: out.appendingPathExtension("src"), encoding: .utf8) else { return true }
+        return kept.pyStrip == stamp
+    }
+
     /// The stage: every row prepared in parallel (rows already done are kept, so a stopped run goes on), then
     /// corpus/text.tsv with the recordings kept, in row order. progress(done, total).
     public static func run(_ rows: [Row], into root: TrainingRoot, progress: @escaping @Sendable (Int, Int) -> Void = { _, _ in },
@@ -159,9 +174,9 @@ public enum Recordings {
         let results = Locked([Result<Int, Error>?](repeating: nil, count: rows.count)), done = Locked(0)
         DispatchQueue.concurrentPerform(iterations: rows.count) { k in
             if cancelled() { return }
-            let row = rows[k], out = root.wav(row.id)
+            let row = rows[k], out = root.wav(row.id), stamp = stamp(row.audio)
             let r: Result<Int, Error>
-            if let a = try? WAV.read(out), a.rate == rate {
+            if let a = try? WAV.read(out), a.rate == rate, sameSource(out, stamp) {
                 r = .success(a.samples.count)
             } else {
                 r = Result {
@@ -169,6 +184,7 @@ public enum Recordings {
                     let seconds = Double(x.count) / Double(rate)
                     if seconds < 0.3 || seconds > 40 { throw Failure.tooLong(seconds) }
                     try WAV.write(x, rate: rate, to: out)
+                    if !stamp.isEmpty { try? stamp.write(to: out.appendingPathExtension("src"), atomically: true, encoding: .utf8) }
                     return x.count
                 }
             }
@@ -187,6 +203,7 @@ public enum Recordings {
             case .failure(let e)?:
                 summary.skipped.append((row.audio, (e as? LocalizedError)?.errorDescription ?? e.localizedDescription))
                 try? FileManager.default.removeItem(at: root.wav(row.id))
+                try? FileManager.default.removeItem(at: root.wav(row.id).appendingPathExtension("src"))
             case nil:
                 summary.skipped.append((row.audio, "not prepared"))
             }
