@@ -1,11 +1,10 @@
 // CPhonon: the sound of Fasih's Phonon voices (Fasih 2.23), the port of upstream's phonon_host.c (Riad Assoum,
-// addon_src/phonon_host/phonon_host.c). Phonon (Gradium's model) speaks at 24 kHz in frames of 80 ms; each frame goes
-// through the same chain as in upstream's host, with the same code, so the sound is the same sample for sample
-// (Tests/FasihPhononTests/ChainTests.swift, against upstream's own C), but for the speed changer (below):
+// addon_src/phonon_host/phonon_host.c, at 46b2691). Phonon (Gradium's model) speaks at 24 kHz in frames of 80 ms; each
+// frame goes through the same chain as in upstream's host, with the same code, so the sound is the same sample for
+// sample (Tests/FasihPhononTests/ChainTests.swift, against upstream's own C):
 //   - pitch: Catmull-Rom resampling by p (p > 1 raises the pitch and shortens the sound);
-//   - speed: tempo / p by Sonic, as Fasih's own voices (CSonic, RHVoice's copy), not by upstream's WSOLA (30 ms
-//     frames, 20 ms above 2.5x), which is heard as a choppy voice at VoiceOver's rates; upstream's WSOLA is kept for
-//     the tests that compare with upstream (fp_chain_use_upstream);
+//   - speed: tempo / p by Sonic at quality 1, as Fasih's own voices (CSonic: RHVoice's copy, the file upstream
+//     compiles), left as it is between 0.99 and 1.01;
 //   - silence: none before speech (10 ms kept before the onset), none after it, no pause inside longer than max_pause
 //     (both ends of a long pause kept); the first 40 ms after a word go out at once;
 //   - tone: a low shelf at 250 Hz, a peak at 2.5 kHz (Q 0.9) and a high shelf at 6 kHz, each within +-9 dB;
@@ -16,9 +15,9 @@
 //     0.35 s, is held whole only on a computer slower than the speech, and goes once its sound has stopped for 0.1 s;
 //     a computer near the speech's pace is measured on a few more frames first. With the hold off (upstream's 'H' 0,
 //     the setting's default), the first sound goes as soon as it is made;
-//   - the early stop: once speech was heard and 0.4 s of the model's own silence followed it, past 70% of the frames
-//     expected, the model is stopped there; in Fasih's chain after 1.5 s, as Phonon pauses 0.5-0.7 s at a comma (0.4 s
-//     cut a sentence's last words) and ends by itself about 0.25 s after its last word.
+//   - the early stop: once speech was heard and 1.5 s of the model's own silence followed it, past 70% of the frames
+//     expected, the model is stopped there (2.23: Phonon pauses 0.5-0.7 s at a comma, which 0.4 s cut, and ends by
+//     itself about 0.25 s after its last word).
 // What changes: the request loop over stdin/stdout became calls that give the sound to a callback; the state is a
 // struct, so several voices can speak at once (upstream's host is a process per model).
 //
@@ -68,10 +67,6 @@ void fp_chain_set_clock(fp_chain *c, fp_clock_fn clock, void *ctx);
 void fp_chain_set_log(fp_chain *c, fp_log_fn log, void *ctx);
 /// Forgets what the chain learned (the voice's frames per letter, the cost of a frame): a new voice or model.
 void fp_chain_forget(fp_chain *c);
-/// Fasih's chain (the default): the speed changed by Sonic, as Fasih's own voices change theirs, and the early stop only
-/// after 1.5 s of silence, longer than any pause inside a sentence. With `on`, upstream's (WSOLA, and the early stop at
-/// 0.4 s), for the tests that compare the chain with upstream's sample for sample. Takes effect at the next request.
-void fp_chain_use_upstream(fp_chain *c, int on);
 /// Upstream's 'H' (2.23): 1 (upstream's host until it is told, and a new chain's), a request's sound waits until this
 /// device can keep up with the rest of it, so the speech never breaks; 0, its first sound goes as soon as it is made.
 /// Takes effect at the next frame.

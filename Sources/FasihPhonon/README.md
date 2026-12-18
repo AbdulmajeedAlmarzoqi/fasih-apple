@@ -10,7 +10,7 @@ loud, as fast at the same rate, with the same tonal balance.
 | Target | What it is |
 |---|---|
 | `ptts` (package `xn-ptts`, 0.9.0) | Gradium's Swift package and its compiled core, `PhononCore.xcframework` (Apple silicon only). FasihPhonon calls the core's C interface (`ptts.h`) as upstream's `phonon_host.c` does. |
-| `CPhonon` | The port of upstream's `phonon_host.c`: the sound of each 80 ms frame (pitch, speed, silence gate, tone, level and limiter, the hold-back and its mode, upstream's 'H', the early stop, the timing log's lines). The same as upstream's own C (at 1cf0513) sample for sample, block for block and line for line (`ChainTests`, `HostTests.testRealFramesMatchUpstream`), but for the speed: Sonic, as Fasih's own voices change theirs (CSonic: RHVoice's copy under names of its own), in place of upstream's WSOLA, which is heard as a choppy voice at VoiceOver's rates and for the early stop, after 1.5 s of silence instead of upstream's 0.4 s, which cut sentences at a comma, where Phonon pauses 0.5-0.7 s (`fp_chain_use_upstream` keeps upstream's for the comparison). C API: `include/fasih_phonon.h`. `ptts_intel.c`: the Intel half of the Mac app links without the core. |
+| `CPhonon` | The port of upstream's `phonon_host.c`: the sound of each 80 ms frame (pitch, speed, silence gate, tone, level and limiter, the hold-back and its mode, upstream's 'H', the early stop, the timing log's lines). The same as upstream's own C (at 46b2691) sample for sample, block for block and line for line (`ChainTests`, `HostTests.testRealFramesMatchUpstream`): the speed by Sonic, as Fasih's own voices change theirs (CSonic: RHVoice's copy under names of its own, the file upstream compiles), and the early stop after 1.5 s of silence, longer than Phonon's pause at a comma (0.5-0.7 s). C API: `include/fasih_phonon.h`. `ptts_intel.c`: the Intel half of the Mac app links without the core. |
 | `FasihPhonon` | The Swift API below. Its calls into the core are compiled out on Intel (`#if arch(arm64)`): `PhononModel` throws `PhononError.unsupported` there and no voice is listed. |
 | `FasihKit` | `PhononHost`, the speech engine's provider in the app and the speech extension; `SystemVoices` offers the voices to the system; `FasihSettings` holds the four Phonon settings. |
 
@@ -134,8 +134,9 @@ English voice, and it is tried again after a minute (upstream's fallbacks).
 
 ## Differences from upstream
 
-- A Japanese or Hindi text's sentences (。！？ । ॥) are pieces of their own: upstream's host took the pause between
-  two such sentences in one piece for the end, and cut the second.
+- A Japanese or Hindi text's sentences (。！？ । ॥) are pieces of their own, each with the driver's pause after it:
+  upstream's pieces end only at . ! ? ؟ ۔ before a space (until 46b2691 its host's early stop, then at 0.4 s, also
+  took the pause between two such sentences in one piece for the end, and cut the second).
 - Variation set back to -1 sets the model's own temperature again (upstream kept the last one until its host
   restarted).
 - No GPU setting (Core ML picks the Neural Engine), and no log of the text a voice is given.

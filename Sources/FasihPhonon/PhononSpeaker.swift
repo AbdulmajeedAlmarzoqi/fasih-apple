@@ -238,10 +238,11 @@ public final class PhononSpeaker: @unchecked Sendable {
     static let otherSentenceEnds: Set<Unicode.Scalar> = ["\u{3002}", "\u{FF01}", "\u{FF1F}", "\u{0964}", "\u{0965}"]
 
     /// The driver's pieces (`_neural_pieces`: whole sentences, a long one cut at a comma or a space), with the sentences
-    /// of Japanese and Hindi apart too. Not upstream's: its pieces end only at . ! ? ؟ ۔ before a space, so a Japanese
-    /// or Hindi text of two sentences was one piece, and the host's early stop (0.4 s of silence once 70% of the frames
-    /// it expects from the letters were made) took the pause between them for the end: the second sentence was cut. An
-    /// Arabic text has none of these marks, and is cut as upstream cuts it.
+    /// of Japanese and Hindi apart too, each with the driver's pause after it. Not upstream's: its pieces end only at
+    /// . ! ? ؟ ۔ before a space, so a Japanese or Hindi text of two sentences is one piece (and until upstream's
+    /// 46b2691 the host's early stop, then after 0.4 s of silence once 70% of the frames it expects from the letters were
+    /// made, took the pause between them for the end: the second sentence was cut). An Arabic text has none of these
+    /// marks, and is cut as upstream cuts it.
     public static func pieces(_ text: String, limit: Int) -> [String] {
         var parts: [String] = []
         var cur = String.UnicodeScalarView()

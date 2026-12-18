@@ -2,7 +2,9 @@
  * reference CPhonon is compared with, sample for sample and block for block (Tests/FasihPhononTests/ChainTests.swift).
  *
  * usage: chain_reference REQUESTS OUT [PROFILE]
- *   build: clang -O2 -ffp-contract=off -I $FASIH_REPO/addon_src/phonon_host Tools/phonon/chain_reference.c -o chain_reference
+ *   build: clang -O2 -ffp-contract=off -I $FASIH_REPO/addon_src/phonon_host Tools/phonon/chain_reference.c \
+ *          $FASIH_REPO/addon_src/sonic/sonic.c -o chain_reference
+ *   (upstream 2.23's phonon_host.c, from 46b2691 on, changes the speed with its copy of Sonic, addon_src/sonic)
  *
  * upstream's file is included whole; only what lies outside it is stood in for: the model (p_speak gives each request's
  * frames to upstream's on_frame, in order, and stops when it returns false), the driver (each request is written into
