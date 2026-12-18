@@ -10,7 +10,7 @@ loud, as fast at the same rate, with the same tonal balance.
 | Target | What it is |
 |---|---|
 | `ptts` (package `xn-ptts`, 0.9.0) | Gradium's Swift package and its compiled core, `PhononCore.xcframework` (Apple silicon only). FasihPhonon calls the core's C interface (`ptts.h`) as upstream's `phonon_host.c` does. |
-| `CPhonon` | The port of upstream's `phonon_host.c`: the sound of each 80 ms frame (pitch, speed, silence gate, tone, level and limiter, the hold-back, the early stop). The same as upstream's own C sample for sample (`ChainTests`, `HostTests.testRealFramesMatchUpstream`), but for the speed: Sonic, as Fasih's own voices change theirs (CSonic: RHVoice's copy under names of its own), in place of upstream's WSOLA, which is heard as a choppy voice at VoiceOver's rates and for the early stop, after 1.5 s of silence instead of upstream's 0.4 s, which cut sentences at a comma, where Phonon pauses 0.5-0.7 s (`fp_chain_use_upstream` keeps upstream's for the comparison). C API: `include/fasih_phonon.h`. `ptts_intel.c`: the Intel half of the Mac app links without the core. |
+| `CPhonon` | The port of upstream's `phonon_host.c`: the sound of each 80 ms frame (pitch, speed, silence gate, tone, level and limiter, the hold-back and its mode, upstream's 'H', the early stop, the timing log's lines). The same as upstream's own C (at 1cf0513) sample for sample, block for block and line for line (`ChainTests`, `HostTests.testRealFramesMatchUpstream`), but for the speed: Sonic, as Fasih's own voices change theirs (CSonic: RHVoice's copy under names of its own), in place of upstream's WSOLA, which is heard as a choppy voice at VoiceOver's rates and for the early stop, after 1.5 s of silence instead of upstream's 0.4 s, which cut sentences at a comma, where Phonon pauses 0.5-0.7 s (`fp_chain_use_upstream` keeps upstream's for the comparison). C API: `include/fasih_phonon.h`. `ptts_intel.c`: the Intel half of the Mac app links without the core. |
 | `FasihPhonon` | The Swift API below. Its calls into the core are compiled out on Intel (`#if arch(arm64)`): `PhononModel` throws `PhononError.unsupported` there and no voice is listed. |
 | `FasihKit` | `PhononHost`, the speech engine's provider in the app and the speech extension; `SystemVoices` offers the voices to the system; `FasihSettings` holds the three Phonon settings. |
 
@@ -109,6 +109,14 @@ what upstream's `Engine.speak` and the driver's `_neural_pieces` do: pieces of a
 between sentences and 160 ms after a comma (shorter as the rate goes up), each piece given `PhononArabic.prepare`
 (Arabic) or its spaces collapsed (other languages, read by Phonon's own normalizer for their language), the
 parameters of `PhononProsody.request` (upstream's `Engine.params`) with the voice's calibration.
+
+When a piece's sound starts (upstream 2.23): the chain holds the sound back at the start only while `PhononChain.hold`
+is on (upstream's 'H' 1). Then a piece starts once this device can keep up with the rest of it, judged on the steady
+cost of a frame (the frames after the first, which carry the model's start-up, blended with what the pieces before
+took), not on the slowest frame, so a brief slowdown no longer makes a long piece wait seconds; a device near the
+speech's pace is measured on eight frames first; a letter or a short word (under 0.35 s of sound) is held whole only
+when the device truly cannot keep up, and goes once its sound has stopped for 0.1 s, not after the model's closing
+silence. With the hold off its first sound goes as soon as it is made.
 
 One model per role is open (the main voice's, the secondary voice's), closed when the voices change and under memory
 pressure; in the speech extension on iPhone and iPad only one at a time (`maxOpenModels`), for its memory. The speech extension runs them on the CPU (0.4 s to load, 50x real time on an M5 Pro, about 120 MB),

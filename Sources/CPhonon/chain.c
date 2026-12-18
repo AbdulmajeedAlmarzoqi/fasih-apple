@@ -7,6 +7,7 @@
 #include <fasih_sonic.h>
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -47,12 +48,17 @@ struct fp_chain {
     int16_t *pcm; int64_t pcm_cap;
     /* one request */
     struct {
-        float gain; double tempo, t0, spent, worst, last_t; int64_t frames_in, frames_est, quiet_raw, voiced_raw, voiced_frames, letters;
+        float gain; double tempo, t0, spent, worst, last_t, t_first; int64_t first_frames, frames_in, frames_est, quiet_raw, voiced_raw, voiced_frames, letters;
         int ended; Buf a, b, c;
     } rq;
     /* learned from the sentences already spoken: frames of speech for each letter (this voice's pace), and how long
      * this computer takes to make one frame */
     double learned_fpl, learned_per;
+    /* 2.23: 'H': whether a sentence waits until it can no longer break (1, upstream's host until it is told) or starts
+     * at once (0) */
+    int hold_mode;
+    /* 2.23: Fasih's timing log (upstream's FASIH_PROFILE_FILE): its lines go to this callback, when one is set */
+    fp_log_fn log; void *log_ctx;
     fp_audio_fn audio; void *ctx;
     fp_clock_fn clock; void *clock_ctx;
 };
@@ -339,6 +345,7 @@ int fp_chain_frame(fp_chain *c, const float *pcm, size_t n) {
     double step = (t - c->rq.last_t) / (double)frames;        /* what each of these frames took */
     c->rq.last_t = t;
     c->rq.spent = t - c->rq.t0;
+    if (c->rq.frames_in == 0) { c->rq.t_first = t; c->rq.first_frames = frames; }   /* the first frames carry the start-up */
     c->rq.frames_in += frames;
     if (c->rq.frames_in > 1 && step > c->rq.worst) c->rq.worst = step;
     chain(c, pcm, (int64_t)n, 0);
@@ -364,16 +371,45 @@ int fp_chain_frame(fp_chain *c, const float *pcm, size_t n) {
         /* what is left will take about this long a frame (the average, or the slowest frame so far if that is slower:
          * the start is the slowest part, and a computer busy with something else slows down); the sound held back must
          * outlast it, with a margin */
+        /* 2.23: the pace of the frames after the first ones (which carry the model's start-up), blended with what was
+         * learned on the sentences before. The slowest single frame no longer decides: one hiccup (another program
+         * busy for a tenth of a second) made a long sentence wait seconds although it was made twice as fast as it
+         * is spoken; the margin below covers such hiccups. */
         double per = c->rq.spent / (double)c->rq.frames_in;
-        if (c->rq.worst > per) per = 0.5 * (per + c->rq.worst);
-        if (c->learned_per > per) per = c->learned_per;
+        if (c->rq.frames_in - c->rq.first_frames >= 3) per = (t - c->rq.t_first) / (double)(c->rq.frames_in - c->rq.first_frames);
+        if (c->learned_per > 0) per = c->rq.frames_in - c->rq.first_frames >= 8 ? 0.7 * per + 0.3 * c->learned_per : 0.5 * (per + c->learned_per);
         double out_per = 0.080 / c->rq.tempo;                 /* seconds of sound one frame gives, after the speed */
+        /* a short text whose sound has stopped for a tenth of a second is said: nothing is left to wait for */
+        int word_done = c->rq.frames_est * out_per < 0.35 && c->rq.voiced_raw > 0 && c->rq.quiet_raw >= (int64_t)(0.10 * RATE);
+        /* 2.23: less where pauses are shortened: what the frames so far gave (once the speech has started) */
+        if (c->rq.frames_in - c->rq.first_frames >= 3) {
+            double got = (double)c->held_n / RATE / (double)c->rq.frames_in;
+            if (got < out_per) out_per = 0.5 * (got + out_per);
+        }
         int64_t left = c->rq.frames_est - c->rq.frames_in; if (left < 0) left = 0;
-        double need = per > 0.9 * out_per ? (per - 0.9 * out_per) * left * 1.25 + 0.05 : 0.0;
+        double need = per > 0.85 * out_per ? (per - 0.85 * out_per) * left * 1.3 + 0.15 : 0.0;
         /* a word or two (under about a third of a second of sound) is held back whole when the computer is slower than
          * the speech: waiting for its last syllable costs less than a break inside it */
-        if (per > 0.9 * out_per && c->rq.frames_est * out_per < 0.35) need = c->rq.frames_est * out_per;
-        if ((double)c->held_n / RATE >= need) release_held(c);
+        if (per > out_per && c->rq.frames_est * out_per < 0.35) {   /* 2.23: only when it truly cannot keep up */
+            need = c->rq.frames_est * out_per;
+            /* the word is over once its sound has stopped after enough of it: then it goes at once, not after the
+             * model's closing silence (which took a short word another quarter of a second or more) */
+            if (word_done) need = 0;
+        }
+        /* a computer near the speech's own pace is measured on a few more frames before the sound starts: the first
+         * ones say too little, and a guess too low there breaks the speech a few seconds in */
+        int sure = word_done || c->rq.frames_in - c->rq.first_frames >= 8 || per < 0.7 * out_per || c->rq.frames_in >= c->rq.frames_est;
+        if (!c->hold_mode) { need = 0; sure = 1; }      /* at once: the first sound goes as soon as it is made */
+        if (sure && (double)c->held_n / RATE >= need) {
+            /* upstream writes the line to its timing log; here it goes to the log callback (Fasih's diagnostics) */
+            if (c->log) {
+                char line[256];
+                snprintf(line, sizeof line, "phonon: sound starts %.0f ms into the sentence, %lld of about %lld frames made, %.1f ms a frame (%.1f ms of sound each), %.0f ms held back",
+                         1000 * (now_s(c) - c->rq.t0), (long long)c->rq.frames_in, (long long)c->rq.frames_est, 1000 * per, 1000 * out_per, 1000.0 * c->held_n / RATE);
+                c->log(c->log_ctx, line);
+            }
+            release_held(c);
+        }
     }
     return !c->failed;
 }
@@ -438,10 +474,19 @@ void fp_chain_finish(fp_chain *c) {
     chain(c, NULL, 0, 1);
     if (!c->started) release_held(c);
     if (c->rq.letters >= 4 && c->rq.voiced_frames > 0) {
-        double fpl = (double)c->rq.voiced_frames / (double)c->rq.letters, per = c->rq.spent / (double)c->rq.frames_in;
+        double fpl = (double)c->rq.voiced_frames / (double)c->rq.letters;
         c->learned_fpl = c->learned_fpl > 0 ? 0.7 * c->learned_fpl + 0.3 * fpl : fpl;
-        /* the cost of a frame rises at once when the computer gets slower, and comes down slowly */
-        c->learned_per = per > c->learned_per ? per : 0.8 * c->learned_per + 0.2 * per;
+        /* the steady cost of a frame (start-up left out); it follows a slower computer faster than a quicker one */
+        if (c->rq.frames_in - c->rq.first_frames >= 3) {
+            double per = (c->rq.last_t - c->rq.t_first) / (double)(c->rq.frames_in - c->rq.first_frames);
+            c->learned_per = c->learned_per <= 0 ? per : per > c->learned_per ? 0.5 * c->learned_per + 0.5 * per : 0.8 * c->learned_per + 0.2 * per;
+        }
+    }
+    if (c->log) {
+        char line[160];
+        snprintf(line, sizeof line, "phonon: %lld letters, %lld frames made in %.0f ms (%.1fx as fast as spoken)", (long long)c->rq.letters,
+                 (long long)c->rq.frames_in, 1000 * c->rq.spent, c->rq.spent > 0 ? c->rq.frames_in * 0.080 / c->rq.spent : 0.0);
+        c->log(c->log_ctx, line);
     }
     c->audio = NULL; c->ctx = NULL;
 }
@@ -453,6 +498,7 @@ void fp_chain_abort(fp_chain *c) {
 
 fp_chain *fp_chain_new(void) {
     fp_chain *c = calloc(1, sizeof *c);
+    if (c) c->hold_mode = 1;                        /* upstream's host waits until it is told otherwise */
     return c;
 }
 
@@ -470,3 +516,9 @@ void fp_chain_set_clock(fp_chain *c, fp_clock_fn clock, void *ctx) { c->clock = 
 void fp_chain_forget(fp_chain *c) { c->learned_fpl = 0.0; c->learned_per = 0.0; }
 
 void fp_chain_use_upstream(fp_chain *c, int on) { c->upstream = on != 0; }
+
+/* upstream's 'H' */
+void fp_chain_set_hold(fp_chain *c, int hold) { c->hold_mode = hold ? 1 : 0; }
+int fp_chain_hold(const fp_chain *c) { return c->hold_mode; }
+
+void fp_chain_set_log(fp_chain *c, fp_log_fn log, void *ctx) { c->log = log; c->log_ctx = ctx; }

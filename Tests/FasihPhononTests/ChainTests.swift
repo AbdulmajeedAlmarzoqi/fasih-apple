@@ -7,19 +7,24 @@ import XCTest
 /// chain throughout, so what it learns carries over) on a synthetic signal that has what speech has for the chain
 /// (an onset after near silence, short and long pauses, a fade, loud peaks, the model's closing silence), across
 /// tempo, pitch, gain, tone and pause values, on a fast and on a slow computer (a clock that moves by a fixed step at
-/// every reading, so the hold-back decides the same way every run), with a stop and a refused request.
+/// every reading, so the hold-back decides the same way every run; the first frame may take longer, the model's
+/// start-up), waiting before speaking and starting at once (upstream's 'H'), with a stop and a refused request.
 ///
 /// Always: the output's SHA-256 per request against Fixtures/chain_upstream.json, made from upstream's own C. With
 /// upstream's checkout (FASIH_REPO, or ../upstream/Fasih beside the package): upstream's file is compiled with
-/// Tools/phonon/chain_reference.c and run on the same requests, and the outputs compared sample by sample
-/// (FASIH_PHONON_WRITE_FIXTURE=1 writes the fixture from it).
+/// Tools/phonon/chain_reference.c and run on the same requests, and the outputs compared sample by sample, and the
+/// timing log's lines word for word (FASIH_PHONON_WRITE_FIXTURE=1 writes the fixture from it).
 final class ChainTests: XCTestCase {
     struct Case {
         var text: String
         var request: PhononRequest
         /// Nanoseconds the clock moves at each reading (what a frame "takes").
         var stepNS: Int64 = 1_000_000
+        /// What the first frame takes (the model's start-up); 0: `stepNS`.
+        var firstStepNS: Int64 = 0
         var stopAtFrame: Int32 = -1
+        /// Upstream's 'H': wait until the sound cannot break (true), or start at once.
+        var hold = true
         var frameSize: UInt32 = 1920
         var samples: [Float]
     }
@@ -61,8 +66,14 @@ final class ChainTests: XCTestCase {
                                       (0.12, false, 0, 0), (0.3, true, 110, peak / 2), (0.8, false, 0, 0)])
     }
 
+    /// A word or a letter: a short sound, then the model's closing silence.
+    static func shortWord(seed: UInt32, seconds: Double = 0.12) -> [Float] {
+        signal(seed: seed, segments: [(0.1, false, 0, 0), (seconds, true, 140, 16000), (1.6, false, 0, 0)])
+    }
+
     static let longText = "ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ صَبَاحًا، وَقَرَأَ كِتَابًا جَدِيدًا عَنْ تَارِيخِ المُدُنِ القَدِيمَةِ."
     static let shortText = "نَعَمْ"
+    static let letter = "بَ"
 
     static func cases() -> [Case] {
         let a = speechLike(seed: 1), b = speechLike(seed: 7, peak: 26000), c = speechLike(seed: 13, peak: 9000)
@@ -96,31 +107,52 @@ final class ChainTests: XCTestCase {
             // silence only: nothing starts, the limiter's 240 samples come out
             Case(text: longText, request: r(1, 1, 1), samples: signal(seed: 3, segments: [(1.0, false, 0, 0)])),
             Case(text: longText, request: r(1.4, 1, 1), samples: a),
+            // 2.23: starting at once (the setting's default) on a slow computer, and with a stop
+            Case(text: longText, request: r(1, 1, 1), stepNS: 120_000_000, hold: false, samples: b),
+            Case(text: longText, request: r(2.3, 1.2, 1), stepNS: 60_000_000, hold: false, samples: c),
+            Case(text: longText, request: r(1, 1, 1), stepNS: 150_000_000, stopAtFrame: 10, hold: false, samples: a),
+            // the model's start-up in the first frame, then a fast computer: the steady pace decides, not the start
+            Case(text: longText, request: r(1, 1, 1), stepNS: 20_000_000, firstStepNS: 700_000_000, samples: b),
+            Case(text: longText, request: r(1.7, 1, 1), stepNS: 40_000_000, firstStepNS: 500_000_000, samples: c),
+            // a computer near the speech's pace: measured on a few more frames before the sound starts
+            Case(text: longText, request: r(1, 1, 1), stepNS: 66_000_000, firstStepNS: 300_000_000, samples: a),
+            Case(text: longText, request: r(1, 1, 1), stepNS: 75_000_000, samples: b),
+            // a letter or a short word on a slow computer: held whole, and going once its sound has stopped
+            Case(text: letter, request: r(1, 1, 1), stepNS: 150_000_000, samples: shortWord(seed: 21)),
+            Case(text: letter, request: r(1, 1, 1), stepNS: 150_000_000, hold: false, samples: shortWord(seed: 22)),
+            Case(text: shortText, request: r(2, 1, 1), stepNS: 200_000_000, samples: shortWord(seed: 23, seconds: 0.25)),
+            // ...and on a computer that keeps up, not held whole
+            Case(text: letter, request: r(1, 1, 1), stepNS: 75_000_000, samples: shortWord(seed: 24)),
+            Case(text: longText, request: r(1, 1, 1), samples: a),
         ]
     }
 
     // MARK: - CPhonon
 
     /// The output stream as upstream's host writes it: blocks of uint32 count + int16 samples, then uint32 0 (or
-    /// 0xFFFFFFFF for a refused request).
-    static func runOurs(_ cases: [Case], upstream: Bool = true) -> [Data] {
+    /// 0xFFFFFFFF for a refused request). `log` hears the timing log's lines.
+    static func runOurs(_ cases: [Case], upstream: Bool = true, log: ((String) -> Void)? = nil) -> [Data] {
         let chain = PhononChain(upstream: upstream)
         var ns: Int64 = 1000 * 1_000_000_000
-        var step: Int64 = 0
+        var step: Int64 = 0, first: Int64 = 0, reads = 0
         chain.setClock {
             let sec = ns / 1_000_000_000, nsec = ns % 1_000_000_000
-            ns += step
+            ns += reads == 0 && first > 0 ? first : step
+            reads += 1
             return Double(sec) + Double(nsec) * 1e-9
         }
         var out: [Data] = []
         for c in cases {
             step = c.stepNS
+            first = c.firstStepNS
+            reads = 0
+            chain.hold = c.hold
             var d = Data()
             func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
             var frame = 0
             do {
                 let end = try chain.run(c.text, request: c.request, shouldStop: { Int32(frame) == c.stopAtFrame },
-                                        silentFrames: .max, frames: { _, give in
+                                        silentFrames: .max, log: log, frames: { _, give in
                     let size = Int(c.frameSize)
                     var at = 0
                     while at < c.samples.count {
@@ -203,7 +235,9 @@ final class ChainTests: XCTestCase {
             let r = c.request
             for f in [r.tempo, r.pitch, r.gain, r.eq[0], r.eq[1], r.eq[2], r.maxPause] { put(f) }
             put(c.stepNS)
+            put(c.firstStepNS)
             put(c.stopAtFrame)
+            put(Int32(c.hold ? 1 : 0))
             put(c.frameSize)
             put(UInt32(c.samples.count))
             for s in c.samples { put(s) }
@@ -212,19 +246,24 @@ final class ChainTests: XCTestCase {
     }
 
     /// Runs upstream's code on the cases; its output split per request.
-    static func runUpstream(_ cases: [Case]) throws -> [Data] {
+    static func runUpstream(_ cases: [Case]) throws -> [Data] { try runUpstreamLogged(cases, profile: false).parts }
+
+    /// The same, and its timing log's lines when `profile` (upstream's FASIH_PROFILE_FILE given).
+    static func runUpstreamLogged(_ cases: [Case], profile: Bool = true) throws -> (parts: [Data], lines: [String]) {
         let exe = try reference()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-chain-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let req = dir.appendingPathComponent("requests"), out = dir.appendingPathComponent("out")
+        let log = dir.appendingPathComponent("timing.log")
         try requestFile(cases).write(to: req)
         let p = Process()
         p.executableURL = exe
-        p.arguments = [req.path, out.path]
+        p.arguments = [req.path, out.path] + (profile ? [log.path] : [])
         try p.run()
         p.waitUntilExit()
         XCTAssertEqual(p.terminationStatus, 0)
+        let lines = profile ? try String(contentsOf: log, encoding: .utf8).split(separator: "\n").map(String.init) : []
         let all = try Data(contentsOf: out)
         var parts: [Data] = []
         var at = 0
@@ -242,7 +281,7 @@ final class ChainTests: XCTestCase {
             }
             parts.append(all[all.startIndex + start..<all.startIndex + at])
         }
-        return parts
+        return (parts, lines)
     }
 
     /// The blocks of a stream (their sizes) and its samples, to say where two differ.
@@ -282,6 +321,22 @@ final class ChainTests: XCTestCase {
             let enc = JSONEncoder()
             enc.outputFormatting = [.prettyPrinted]
             try enc.encode(theirs.map(Self.sha256)).write(to: Self.fixtureURL)
+        }
+    }
+
+    /// With the timing log on (upstream's FASIH_PROFILE_FILE; the app's detailed diagnostics): the same lines as
+    /// upstream's, word for word (the log reads the clock once more when the sound starts, as upstream's does, so the
+    /// sound is compared again too).
+    func testTimingLogMatchesUpstreamLive() throws {
+        let cases = Self.cases()
+        let theirs = try Self.runUpstreamLogged(cases)
+        var lines: [String] = []
+        let ours = Self.runOurs(cases, log: { lines.append($0) })
+        Self.compare(ours, theirs.parts)
+        XCTAssertGreaterThan(theirs.lines.count, cases.count)
+        XCTAssertEqual(lines.count, theirs.lines.count)
+        for (k, (o, t)) in zip(lines, theirs.lines).enumerated() where o != t {
+            XCTFail("line \(k): \(o)\n  upstream: \(t)")
         }
     }
 
@@ -369,5 +424,123 @@ final class ChainTests: XCTestCase {
             return .done
         }, audio: { _ in true })
         XCTAssertLessThan(Double(frames) * 0.08, 1.0 + 1.5 + 0.25)
+    }
+
+    // MARK: - when the sound starts (2.23)
+
+    /// One request on a chain of its own, upstream's or Fasih's, on a clock that moves by `step` seconds at every reading
+    /// (`first`: what the first frame takes, the model's start-up): how many frames were given when its first sound was
+    /// released, how many in all, its sound and the timing log's lines.
+    static func firstSound(_ text: String, _ samples: [Float], request: PhononRequest = PhononRequest(), hold: Bool,
+                           upstream: Bool, step: Double, first: Double = 0, chain given: PhononChain? = nil)
+        -> (at: Int?, frames: Int, sound: [Int16], lines: [String]) {
+        let chain = given ?? PhononChain(upstream: upstream)
+        var now = 1000.0, reads = 0
+        chain.setClock {
+            defer {
+                now += reads == 0 && first > 0 ? first : step
+                reads += 1
+            }
+            return now
+        }
+        chain.hold = hold
+        var frames = 0, at: Int?, sound: [Int16] = [], lines: [String] = []
+        _ = try? chain.run(text, request: request, silentFrames: .max, log: { lines.append($0) }, frames: { _, give in
+            var k = 0
+            while k < samples.count {
+                let n = min(1920, samples.count - k)
+                frames += 1
+                if !(samples[k..<k + n].withUnsafeBufferPointer { give($0) }) { return .stopped }
+                k += n
+            }
+            return .done
+        }, audio: { block in
+            if at == nil { at = frames }
+            sound += block
+            return true
+        })
+        return (at, frames, sound, lines)
+    }
+
+    /// Upstream's 'H': waiting, a slow computer (a frame takes 150 ms, 80 ms of speech) holds a long sentence back
+    /// until nearly all of it is made; at once (the setting's default), its first sound goes in the frame where the
+    /// speech starts (the fourth: 0.25 s of silence before it). The same sound either way, in both chains.
+    func testHoldModeWaitsOrStartsAtOnce() {
+        let b = Self.speechLike(seed: 7)
+        for upstream in [true, false] {
+            let wait = Self.firstSound(Self.longText, b, hold: true, upstream: upstream, step: 0.15)
+            let now = Self.firstSound(Self.longText, b, hold: false, upstream: upstream, step: 0.15)
+            XCTAssertEqual(now.at, 4, "upstream \(upstream)")
+            XCTAssertGreaterThan(wait.at ?? 0, 30, "upstream \(upstream): held back")
+            XCTAssertEqual(wait.sound, now.sound, "upstream \(upstream)")
+            // a fast computer starts at once either way
+            XCTAssertEqual(Self.firstSound(Self.longText, b, hold: true, upstream: upstream, step: 0.01).at, 4)
+        }
+        XCTAssertTrue(PhononChain().hold, "upstream's host waits until it is told")
+    }
+
+    /// The steady pace decides, not the model's start-up: a first frame that takes 0.7 s, then frames made four times
+    /// as fast as they are spoken, starts at the speech's first frame; the same computer slow all along holds back.
+    func testSteadyPaceDecides() {
+        let b = Self.speechLike(seed: 7)
+        for upstream in [true, false] {
+            let startUp = Self.firstSound(Self.longText, b, hold: true, upstream: upstream, step: 0.02, first: 0.7)
+            XCTAssertEqual(startUp.at, 4, "upstream \(upstream)")
+            // what was learned is the steady cost too: the next sentence on that computer starts as soon
+            let chain = PhononChain(upstream: upstream)
+            _ = Self.firstSound(Self.longText, b, hold: true, upstream: upstream, step: 0.02, first: 0.7, chain: chain)
+            XCTAssertEqual(Self.firstSound(Self.longText, b, hold: true, upstream: upstream, step: 0.02, first: 0.7, chain: chain).at, 4)
+            // near the speech's pace (70 ms a frame for 80 ms of speech): measured on eight frames after the first
+            // before the sound starts, and then with enough held back
+            let near = Self.firstSound(Self.longText, b, hold: true, upstream: upstream, step: 0.07)
+            XCTAssertGreaterThanOrEqual(near.at ?? 0, 9, "upstream \(upstream)")
+            XCTAssertLessThan(near.at ?? .max, near.frames, "upstream \(upstream)")
+        }
+    }
+
+    /// A letter on a computer slower than the speech is held back whole, and goes once its sound has stopped for a
+    /// tenth of a second (the second quiet frame after it), not after the model's closing silence (upstream's early stop
+    /// at 0.4 s, Fasih's at 1.5 s). On a computer that keeps up it is not held whole.
+    func testShortWordGoesOnceItsSoundEnds() {
+        let word = Self.shortWord(seed: 21)
+        for upstream in [true, false] {
+            let slow = Self.firstSound(Self.letter, word, hold: true, upstream: upstream, step: 0.15)
+            XCTAssertEqual(slow.at, 5, "upstream \(upstream)")
+            XCTAssertGreaterThan(slow.frames, 7, "upstream \(upstream)")
+            let atOnce = Self.firstSound(Self.letter, word, hold: false, upstream: upstream, step: 0.15)
+            XCTAssertEqual(atOnce.at, 2, "upstream \(upstream)")
+            XCTAssertEqual(slow.sound, atOnce.sound)
+            let keepsUp = Self.firstSound(Self.letter, word, hold: true, upstream: upstream, step: 0.075)
+            XCTAssertLessThan(keepsUp.at ?? .max, 5, "upstream \(upstream)")
+        }
+    }
+
+    /// The timing log: when the sound starts and why, then what the request took; numbers only, never the text.
+    func testTimingLogLines() {
+        let run = Self.firstSound(Self.longText, Self.speechLike(seed: 7), hold: true, upstream: false, step: 0.02, first: 0.7)
+        XCTAssertEqual(run.lines.count, 2)
+        XCTAssertTrue(run.lines[0].hasPrefix("phonon: sound starts "), run.lines[0])
+        XCTAssertTrue(run.lines[0].contains(" into the sentence, 4 of about "), run.lines[0])
+        XCTAssertTrue(run.lines[0].hasSuffix(" ms held back"), run.lines[0])
+        XCTAssertTrue(run.lines[1].hasPrefix("phonon: \(PhononChain.letters(Self.longText)) letters, \(run.frames) frames made in "),
+                      run.lines[1])
+        XCTAssertTrue(run.lines[1].hasSuffix("x as fast as spoken)"), run.lines[1])
+        for line in run.lines { XCTAssertFalse(line.unicodeScalars.contains { $0.value >= 0x0600 && $0.value <= 0x06FF }, line) }
+        // the callback is the request's only: the next request without one logs nothing
+        let chain = PhononChain()
+        var lines: [String] = []
+        let x = Self.speechLike(seed: 7)
+        for log in [{ (line: String) in lines.append(line) }, nil] {
+            _ = try? chain.run(Self.longText, request: PhononRequest(), silentFrames: .max, log: log, frames: { _, give in
+                var k = 0
+                while k < x.count {
+                    let n = min(1920, x.count - k)
+                    if !(x[k..<k + n].withUnsafeBufferPointer { give($0) }) { return .stopped }
+                    k += n
+                }
+                return .done
+            }, audio: { _ in true })
+        }
+        XCTAssertEqual(lines.count, 2)
     }
 }

@@ -130,7 +130,8 @@ final class HostTests: XCTestCase {
     }
 
     /// The chain on the model's own frames (Bilal, no variation) against upstream's C, over a grid of tempo, pitch,
-    /// gain, tone and pause values, in one sequence (so what the chain learns carries over).
+    /// gain, tone and pause values, in one sequence (so what the chain learns carries over), waiting before speaking
+    /// and at once, on a fast computer, a slow one and one whose first frame carries the model's start-up.
     func testRealFramesMatchUpstream() throws {
         let store = try Bundles.store(compiling: "ar")
         _ = try ChainTests.reference()
@@ -154,7 +155,8 @@ final class HostTests: XCTestCase {
         ]
         for (k, r) in grid.enumerated() {
             for (text, x) in takes {
-                cases.append(ChainTests.Case(text: text, request: r, stepNS: k == 3 ? 150_000_000 : 2_000_000, samples: x))
+                cases.append(ChainTests.Case(text: text, request: r, stepNS: k == 3 || k == 4 ? 150_000_000 : 2_000_000,
+                                             firstStepNS: k == 1 ? 400_000_000 : 0, hold: k != 4, samples: x))
             }
         }
         ChainTests.compare(ChainTests.runOurs(cases), try ChainTests.runUpstream(cases))
