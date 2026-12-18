@@ -1,6 +1,7 @@
 import FasihEngine
 import FasihKit
 import FasihNeural
+import FasihPhonon
 import FasihText
 import Foundation
 #if os(iOS)
@@ -16,8 +17,8 @@ public protocol PieceRenderer: AnyObject {
 }
 
 /// The voice a conversion speaks with, which makes a renderer for each worker. Fasih's RHVoice voices, compact and
-/// premium, are spoken by `EngineRendererFactory`; another kind of voice (the neural voices) plugs in with a factory
-/// of its own, and the conversion, the pieces, the files and the screens stay as they are.
+/// premium, and the Phonon voices (2.23) are spoken by `EngineRendererFactory`; another kind of voice (the neural voices)
+/// plugs in with a factory of its own, and the conversion, the pieces, the files and the screens stay as they are.
 public protocol PieceRendererFactory: Sendable {
     /// The rate of every renderer's samples (a renderer whose voices differ converts them itself).
     var sampleRate: Int { get }
@@ -68,22 +69,46 @@ public enum ConversionError: Error, Equatable {
     case cancelled
 }
 
-/// Fasih's own voices (RHVoice: compact and premium), each renderer an engine of its own with the app's text
-/// pipeline (shared: its models are read-only and its caches locked) and the user's pronunciation dictionary.
+/// Fasih's own voices (RHVoice: compact and premium) and the Phonon voices (2.23), each renderer an engine of its own
+/// with the app's text pipeline (shared: its models are read-only and its caches locked) and the user's pronunciation
+/// dictionary. The Phonon voices are the conversion's own (`ConversionPhononVoices`), shared by every engine: an Arabic
+/// one as the voice, another as the voice for other languages, spoken by the engine as in the app's speech.
 public final class EngineRendererFactory: PieceRendererFactory, @unchecked Sendable {
     public let sampleRate = 24000
     public let voice: ConversionVoice
     public let isPremium: Bool
+    /// The conversion's Phonon voices, which every worker's engine speaks through.
+    public let phonon: ConversionPhononVoices
+    /// The Phonon models the conversion speaks with: the voice's and the secondary voice's, when they are Phonon voices.
+    public let phononModels: [String]
+    /// Whether the voice is a Phonon voice: it then reads nearly all the text, each copy of its model speaking for one
+    /// worker at a time.
+    public let phononReadsTheText: Bool
+    /// The copies of the voice's model the conversion may open (`ConversionPhononVoices`): 1 for any other voice.
+    public let phononCopies: Int
     private let options: SpeakOptions
     private let resourcePaths: [String]
     private let pipeline: ArabicPipeline
     /// The neural vocoder chosen (2.2), for an English neural voice chosen as the secondary voice.
     private let neuralVocoder: String?
+    private let fallbackLock = NSLock()
+    private var fellBack: (voice: String, standIn: String)?
+
+    /// The voice chosen when it could not start in this conversion (a Phonon voice whose model does not load), and the
+    /// voice that read instead (the engine's fallback, Aseel first): for the app to say. Nil when it spoke.
+    public var fallback: (voice: String, standIn: String)? {
+        fallbackLock.lock()
+        defer { fallbackLock.unlock() }
+        return fellBack
+    }
 
     /// `settings`: the app's settings, for what the window does not choose (the diacritizer, reading options, voice
-    /// quality). Reads the voice library: call it off the main thread. `additionalVoices`: voice folders outside the
-    /// library (tests and measurements), and whether the voice is premium when the library does not have it.
-    public init(voice: ConversionVoice, settings: FasihSettings, additionalVoices: [String] = [], premium: Bool? = nil) {
+    /// quality, the piece limit, the Phonon settings). Reads the voice library: call it off the main thread.
+    /// `additionalVoices`: voice folders outside the library (tests and measurements), and whether the voice is premium
+    /// when the library does not have it. `phonon`: the Phonon voices to speak with (tests); nil: the app's, on the
+    /// Neural Engine, with `settings`' Phonon settings.
+    public init(voice: ConversionVoice, settings: FasihSettings, additionalVoices: [String] = [], premium: Bool? = nil,
+                phonon: ConversionPhononVoices? = nil) {
         self.voice = voice
         var o = settings.speakOptions(forSystem: false)
         o.secondaryVoice = voice.secondaryVoice
@@ -92,12 +117,20 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         isPremium = premium ?? VoiceLibrary.shared.allVoices.first { $0.name == voice.voice }?.isPremium ?? false
         resourcePaths = VoiceLibrary.shared.resourcePaths(quality: settings.engineQuality) + additionalVoices
         neuralVocoder = settings.neuralVocoder
+        let phonon = phonon ?? ConversionPhononVoices(settings: settings)
+        self.phonon = phonon
+        phononModels = phonon.models(voice: voice.voice, secondaryVoice: voice.secondaryVoice)
+        phononReadsTheText = phonon.isMainVoice(voice.voice)
+        phononCopies = phononReadsTheText ? phononModels.first.map { phonon.plannedCopies(ofModel: $0) } ?? 1 : 1
         pipeline = SynthesisHost.shared.textPipeline()
         let dict = PronunciationDictionary.shared
         pipeline.setUserDictionary(dict.entries.map { ($0.original, $0.replacement) }, stamp: dict.stamp)
     }
 
-    public var maximumWorkers: Int { ConversionWorkers.recommended(premium: isPremium) }
+    public var maximumWorkers: Int {
+        ConversionWorkers.recommended(premium: isPremium, phononModels: phononModels.count, phononMain: phononReadsTheText,
+                                      phononCopies: phononCopies)
+    }
 
     public func makeRenderer() throws -> PieceRenderer {
         guard let engine = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: resourcePaths, pipeline: pipeline)
@@ -106,9 +139,19 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         // each worker has its own (they share the mapped weights)
         let vocoder = neuralVocoder
         engine.neuralVoices = NeuralHost(systemVoiceOnly: false, vocoder: { vocoder })
-        // the voice chosen, or the add-on's fallback when it is no longer installed
+        // 2.23: the Phonon voices, one provider for every worker (each copy of a model speaks for one worker at a time)
+        engine.phononVoices = phonon
+        // a downloaded voice that cannot start is read by another, said in the log (never the text) and to the app
+        engine.report = { Diagnostics.error(.convert, $0) }
+        engine.voiceFellBack = { [weak self] voice, standIn in
+            guard let self else { return }
+            fallbackLock.lock()
+            if fellBack == nil { fellBack = (voice, standIn) }
+            fallbackLock.unlock()
+        }
+        // the voice chosen (one of Fasih's, or a Phonon voice), or the add-on's fallback when it is no longer installed
         var primary = voice.voice
-        if !engine.voices.contains(where: { $0.name == primary }) {
+        if !engine.voices.contains(where: { $0.name == primary }) && !phononReadsTheText {
             let arabic = engine.arabicVoices.map(\.name)
             guard let fallback = ["Aseel", "Riad", "Jamal"].first(where: arabic.contains) ?? arabic.first else {
                 throw ConversionError.voiceUnavailable
@@ -121,7 +164,7 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
     }
 }
 
-/// One RHVoice engine: a piece is one utterance, through Fasih's driver logic and output stage, as the app speaks it.
+/// One engine: a piece is one utterance, through Fasih's driver logic and output stage, as the app speaks it.
 final class EngineRenderer: PieceRenderer {
     let engine: SpeechEngine
     let primary: String
@@ -151,27 +194,71 @@ final class EngineRenderer: PieceRenderer {
 public enum ConversionWorkers {
     /// Mac: the processor's cores less one (left for the app and VoiceOver), at most 6, as Fasih 2.2 does. iPhone and
     /// iPad: two where the memory the app may still use allows it, else one (`iOSWorkers`).
-    public static func recommended(premium: Bool) -> Int {
+    ///
+    /// 2.23: each copy of a Phonon model speaks for one worker at a time (`ConversionPhononVoices`: on a Mac up to three
+    /// copies of a model, the first on the Neural Engine, as the free memory allows; on iPhone and iPad one). With a
+    /// Phonon voice as the voice, it reads nearly all the text: a worker more than its copies (`phononCopies`) keeps them
+    /// busy (one prepares its next sentence, or speaks Latin text with Fasih's voice, while the others speak), and more
+    /// would only wait their turn. With a Phonon voice for other languages only, Fasih's voice reads the Arabic on every
+    /// worker as before. `phononModels`: the Phonon models the conversion opens, whose memory (`phononModelMB` each)
+    /// iPhone and iPad keep free before a second worker.
+    public static func recommended(premium: Bool, phononModels: Int = 0, phononMain: Bool = false, phononCopies: Int = 1) -> Int {
         #if os(macOS)
-        return max(1, min(6, ProcessInfo.processInfo.activeProcessorCount - 1))
+        let n = max(1, min(6, ProcessInfo.processInfo.activeProcessorCount - 1))
         #else
-        return iOSWorkers(premium: premium, cores: ProcessInfo.processInfo.activeProcessorCount,
-                          available: UInt64(os_proc_available_memory()))
+        let n = iOSWorkers(premium: premium, cores: ProcessInfo.processInfo.activeProcessorCount,
+                           available: availableMemory() ?? 0, phononModels: phononModels)
         #endif
+        return phononMain ? min(n, max(1, phononCopies) + 1) : n
     }
 
     /// Two engines need two performance cores' worth of work to gain from (every device iOS 18 runs on has them), and
     /// the memory for both with room to spare; one otherwise. A conversion takes about `workerMB` more per engine
     /// at its peak (see `ConversionBenchmark`, measured on a Mac: a compact voice's engine holds its own copy of the
     /// voice, about 21 MB, beyond its working buffers; a premium voice's unit table and recordings are mapped from the
-    /// file and shared by every engine, about 5 MB each), and the rest of the app must keep `marginMB`.
-    public static func iOSWorkers(premium: Bool, cores: Int, available: UInt64) -> Int {
-        let mb: UInt64 = 1 << 20
-        let need = UInt64(2 * (premium ? premiumWorkerMB : compactWorkerMB) + marginMB) * mb
-        return cores >= 4 && available >= need ? 2 : 1
+    /// file and shared by every engine, about 5 MB each), each Phonon model it opens `phononModelMB` (2.23), and the
+    /// rest of the app must keep `marginMB`.
+    public static func iOSWorkers(premium: Bool, cores: Int, available: UInt64, phononModels: Int = 0) -> Int {
+        let need = 2 * (premium ? premiumWorkerMB : compactWorkerMB) + phononModels * phononModelMB
+        return cores >= 4 && memoryAllows(extraMB: need, available: available) ? 2 : 1
     }
+
+    /// Whether the memory free allows `extraMB` more with `marginMB` kept for the rest of the app: the check of a second
+    /// worker on iPhone and iPad, and of a copy more of a Phonon model on a Mac (2.23). Memory that cannot be told allows.
+    public static func memoryAllows(extraMB: Int, available: UInt64? = availableMemory()) -> Bool {
+        guard let available else { return true }
+        return available >= UInt64(max(0, extraMB) + marginMB) << 20
+    }
+
+    /// The memory free for the app: on iPhone and iPad what it may still use (`os_proc_available_memory`); on a Mac the
+    /// pages free, inactive, speculative and purgeable (upstream: the memory available to programs). Nil when it cannot
+    /// be told.
+    public static func availableMemory() -> UInt64? {
+        #if os(macOS)
+        var stats = vm_statistics64_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size)
+        let kr = withUnsafeMutablePointer(to: &stats) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics64(machHost, HOST_VM_INFO64, $0, &count) }
+        }
+        guard kr == KERN_SUCCESS else { return nil }
+        let pages = UInt64(stats.free_count) + UInt64(stats.inactive_count) + UInt64(stats.speculative_count)
+            + UInt64(stats.purgeable_count)
+        return pages * UInt64(getpagesize())
+        #else
+        return UInt64(os_proc_available_memory())
+        #endif
+    }
+
+    #if os(macOS)
+    private static let machHost = mach_host_self()
+    #endif
 
     public static let compactWorkerMB = 60
     public static let premiumWorkerMB = 40
     public static let marginMB = 300
+    /// A Phonon model open on the Neural Engine, at its peak (about 100 to 130 MB; upstream counts 150 MB a voice
+    /// converting text, with room to spare).
+    public static let phononModelMB = 150
+    /// A copy more of a Phonon model on the CPU, on a Mac (measured: 35 to 50 MB).
+    public static let phononCopyMB = 50
 }

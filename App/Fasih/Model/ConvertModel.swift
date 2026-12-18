@@ -1,6 +1,7 @@
 import FasihConvert
 import FasihKit
 import FasihNeural
+import FasihPhonon
 import Foundation
 import Observation
 import SwiftUI
@@ -45,6 +46,9 @@ final class ConvertModel {
 
     /// The window's own voice settings, kept between conversions (Fasih 2.2's `convert_*` settings).
     var voice = ConversionVoice(voice: "Aseel") { didSet { save() } }
+    /// The Phonon voices that can speak (2.23: installed and compiled; none on an Intel Mac), for the voice menus: the
+    /// Arabic ones are voices, the others voices for other languages. Looked at again when the window is shown.
+    private(set) var phononVoices: [PhononVoiceInfo] = []
     var format: AudioFileFormat = .mp3 { didSet { save() } }
     /// The silence between sentences and between paragraphs (Fasih 2.22); nil in either: the voice's own pauses.
     var pauses = AudioConversion.Pauses.standard { didSet { save() } }
@@ -80,7 +84,7 @@ final class ConvertModel {
                        pausesKey = "convertPauses"
 
     /// The saved choices, or the app's own voice settings the first time; a voice no longer installed is replaced by
-    /// the app's voice.
+    /// the app's voice, a voice for other languages by Automatic.
     func prepare(settings: FasihSettings) {
         if !loadedSaved {
             // read before anything is saved (each assignment saves them all once `loadedSaved` is set)
@@ -96,11 +100,26 @@ final class ConvertModel {
                 ?? .standard
             loadedSaved = true
         }
-        if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == voice.voice }) && !NeuralHost.shared.isArabicVoice(voice.voice) {
+        refreshVoices(settings: settings)
+    }
+
+    /// The Phonon voices looked at again (one installed or removed since), and the voices chosen checked against what
+    /// is installed.
+    func refreshVoices(settings: FasihSettings) {
+        PhononHost.shared.refresh()
+        let phonon = PhononHost.shared.voices
+        if phonon != phononVoices { phononVoices = phonon }
+        guard loadedSaved else { return }
+        func isArabicPhonon(_ v: String) -> Bool { phonon.contains { $0.id == v && $0.isArabic } }
+        if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == voice.voice }) && !NeuralHost.shared.isArabicVoice(voice.voice)
+            && !isArabicPhonon(voice.voice) {
             voice.voice = settings.voice
         }
-        // 2.2: an English neural secondary voice that was deleted: Automatic
+        // 2.2: an English neural secondary voice that was deleted: Automatic; 2.23: a Phonon one too
         if let sv = voice.secondaryVoice, sv.hasPrefix(NeuralVoiceInfo.prefix), NeuralHost.shared.voice(sv) == nil {
+            voice.secondaryVoice = nil
+        }
+        if let sv = voice.secondaryVoice, sv.hasPrefix(PhononVoiceInfo.prefix), !phonon.contains(where: { $0.id == sv && !$0.isArabic }) {
             voice.secondaryVoice = nil
         }
     }
@@ -223,9 +242,12 @@ final class ConvertModel {
 
         let thread = Thread {
             let result: Result<AudioConversion.Summary, Error>
+            // the voice chosen, when it could not start and another read instead
+            var fallback: (voice: String, standIn: String)?
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                // the voice library is read here, off the main thread; a neural voice (2.2) with its own renderers
+                // the voice library is read here, off the main thread; a neural voice (2.2) with its own renderers; a
+                // Phonon voice (2.23) through Fasih's engines, as the app speaks it
                 let factory: PieceRendererFactory = NeuralVoiceInfo.parse(voice.voice) != nil
                     ? try NeuralRendererFactory(voice: voice, settings: settings, vocoder: settings.neuralVocoder)
                     : EngineRendererFactory(voice: voice, settings: settings)
@@ -239,6 +261,7 @@ final class ConvertModel {
                     }
                     try writer.finish()
                     result = .success(summary)
+                    fallback = (factory as? EngineRendererFactory)?.fallback
                 } catch {
                     writer.abandon()
                     throw error
@@ -247,9 +270,10 @@ final class ConvertModel {
                 try? FileManager.default.removeItem(at: folder)
                 result = .failure(job.isCancelled ? ConversionError.cancelled : error)
             }
+            let fellBack = fallback
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    ConvertModel.shared.finish(result, url: url, title: title, format: file.format, job: job)
+                    ConvertModel.shared.finish(result, url: url, title: title, format: file.format, job: job, fallback: fellBack)
                 }
             }
         }
@@ -277,7 +301,7 @@ final class ConvertModel {
     }
 
     private func finish(_ result: Result<AudioConversion.Summary, Error>, url: URL, title: String, format: AudioFileFormat,
-                        job: Job) {
+                        job: Job, fallback: (voice: String, standIn: String)? = nil) {
         guard job === self.job else { return }
         self.job = nil
         isConverting = false
@@ -288,6 +312,11 @@ final class ConvertModel {
             activity.end(success: true)
             AccessibilityNotification.Announcement(
                 String(localized: "Conversion complete. \(Self.duration(summary.audioSeconds)) of audio.")).post()
+            // 2.23: the voice chosen could not start (a Phonon model that does not load): the engine had another read
+            if let fallback {
+                problem = Problem(title: String(localized: "Couldn’t Load “\(voiceName(fallback.voice))”"),
+                                  message: String(localized: "The text was read with “\(voiceName(fallback.standIn))” instead."))
+            }
         case .failure(let error):
             progress = nil
             activity.end(success: false)
@@ -297,6 +326,13 @@ final class ConvertModel {
                 problem = Problem(title: String(localized: "Couldn’t Convert Text"), message: Self.message(converting: error))
             }
         }
+    }
+
+    /// A voice's name as the voice menu shows it.
+    private func voiceName(_ id: String) -> String {
+        if let v = phononVoices.first(where: { $0.id == id }) { return VoiceDescriptions.arabicInterface ? v.nameArabic : v.name }
+        if let v = NeuralHost.shared.voice(id) { return v.displayName }
+        return VoiceLibrary.shared.arabicVoices.first { $0.name == id }?.displayName ?? id
     }
 
     static func message(converting error: Error) -> String {
