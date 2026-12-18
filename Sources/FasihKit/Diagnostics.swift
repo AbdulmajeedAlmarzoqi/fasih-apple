@@ -132,6 +132,7 @@ public enum Diagnostics {
             + "full case \(s.fullCaseEndings), proofreading \(s.proofreading), emojis \(s.readEmojis), trim \(s.trimLeadingSilence), "
             + "reading switches \(readingSwitches(s)), app rate \(s.rate) pitch \(s.pitch) volume \(s.volume) boost \(s.rateBoost), "
             + "vocoder \(s.neuralVocoder ?? "automatic"), "
+            + "Phonon own diacritics \(s.phononOwnDiacritics) final vowels \(s.phononFinalVowels) variation \(s.phononVariation), "
             + "quality \(s.engineQuality.stamp.split(whereSeparator: \.isNewline).joined(separator: " "))"
     }
 
@@ -152,10 +153,11 @@ public enum Diagnostics {
         let user = (mine ?? userVoices).entries.map(\.detail)
         let catalog = library.installedCatalogVoices.map { "\($0.languageID)-\($0.voiceID) \($0.version)" }
         let neural = NeuralHost.shared.store.installedItems.map(\.id)
+        let phonon = PhononHost.shared.store.installedModels().map { "\($0.key) \($0.built)\($0.isCompiled ? "" : " (not compiled)")" }
         let languages = LanguagePacks.installed.map { "\($0.id) \($0.version)" }
         func list(_ a: [String]) -> String { a.isEmpty ? "none" : a.joined(separator: ", ") }
         return "built-in \(list(library.bundledVoices.map(\.id))); store \(list(store)); user \(list(user)); "
-            + "catalog \(list(catalog)); neural \(list(neural)); languages \(list(languages)); "
+            + "catalog \(list(catalog)); neural \(list(neural)); Phonon \(list(phonon)); languages \(list(languages)); "
             + "dictionary \(PronunciationDictionary.shared.entries.count) entries"
     }
 
