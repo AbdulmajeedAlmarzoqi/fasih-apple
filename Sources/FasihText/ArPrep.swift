@@ -58,6 +58,8 @@ public enum ArPrep {
     /// `_waqf_word`: classical pause on one word: the final short vowel or tanween goes;
     /// -atun/-atin/-atan -> -ah; -an (tanween fath + alif) -> -aa.
     static func waqfWord(_ w: String) -> String {
+        // 2.23: the final fatha of اللَّهُمَّ is part of the word, not a case ending
+        if rxMarksClass.sub("", w) == "\u{0627}\u{0644}\u{0644}\u{0647}\u{0645}" { return w }
         if rxTanAlif.search(w) != nil { return rxTanAlifSub.sub("\u{064E}\u{0627}", w) }
         if rxTanYa.search(w) != nil { return rxTanYaSub.sub("\u{064E}\u{0649}", w) }  // فَتًى -> فَتَى
         if rxTehMarbuta.search(w) != nil { return rxTehMarbuta.sub("\u{0629}", w) }
@@ -165,8 +167,10 @@ public enum ArPrep {
                 pos = m.end()
                 continue
             }
-            if prevWord && w.pyStartsWith(alef) {
-                w = wasla + rxLeadingMarks.sub("", w.py(1))
+            // 2.23: a word already written with the wasla (ٱللَّه, as the fixed-word table writes it) joins too: the
+            // sukun before it takes its helping vowel (مِنَ ٱللَّه) and a long vowel before it is shortened (عَلَى ٱللَّه)
+            if prevWord && (w.pyStartsWith(alef) || w.pyStartsWith(wasla)) {
+                if w.pyStartsWith(alef) { w = wasla + rxLeadingMarks.sub("", w.py(1)) }
                 if let last { out[last] = shortBeforeWasl(helpingVowel(out[last])) }
             }
             out.append(gap)

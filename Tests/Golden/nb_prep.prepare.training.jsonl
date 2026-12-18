@@ -2,32 +2,32 @@
 {"in": "105", "out": "hundre og fem"}
 {"in": "1999", "out": "nitten nittini"}
 {"in": "2026", "out": "to tusen og tjueseks"}
-{"in": "17. mai", "out": "sytten, mai"}
-{"in": "kl. 14.30", "out": "kl, fjorten komma tre null"}
+{"in": "17. mai", "out": "syttende mai"}
+{"in": "kl. 14.30", "out": "klokka fjorten tretti"}
 {"in": "3,50 kr", "out": "tre kroner og femti øre"}
 {"in": "1 250", "out": "tusen to hundre og femti"}
-{"in": "f.eks.", "out": "f,eks."}
+{"in": "f.eks.", "out": "for eksempel"}
 {"in": "5 %", "out": "fem prosent"}
-{"in": "Den 17.05.2026 er nasjonaldagen.", "out": "Den sytten komma null fem,to tusen og tjueseks er nasjonaldagen."}
-{"in": "Den 1.1. og den 31.12.1999 og 32.1.2000.", "out": "Den en komma en, og den trettien komma en to,nitten nittini og trettito komma en,to tusen."}
-{"in": "Den 3. mars, den 21. juni og den 30. desember.", "out": "Den tre, mars, den tjueen, juni og den tretti, desember."}
-{"in": "Klokka 08:00 og kl. 9.05 og kl. 23.59 og 25.00 og 12.75.", "out": "Klokka åtte  og kl, ni komma null fem og kl, tjuetre komma fem ni og tjuefem komma null null og tolv komma sju fem."}
+{"in": "Den 17.05.2026 er nasjonaldagen.", "out": "Den syttende mai to tusen og tjueseks er nasjonaldagen."}
+{"in": "Den 1.1. og den 31.12.1999 og 32.1.2000.", "out": "Den en.en, og den trettiførste desember nitten nittini og trettito.en.to tusen."}
+{"in": "Den 3. mars, den 21. juni og den 30. desember.", "out": "Den tredje mars, den tjueførste juni og den trettiende desember."}
+{"in": "Klokka 08:00 og kl. 9.05 og kl. 23.59 og 25.00 og 12.75.", "out": "Klokka åtte  og klokka ni fem og klokka tjuetre femtini og tjuefem.null og tolv.syttifem."}
 {"in": "Prisen er 1 299,50 kr eller 15 NOK eller 3 kr.", "out": "Prisen er tusen to hundre og nittini kroner og femti øre eller femten kroner eller tre kroner."}
 {"in": "Det koster 12,00 kr og 100 € og 2 500 €.", "out": "Det koster tolv kroner og null øre og hundre euro og to tusen fem hundre euro."}
 {"in": "Renten er 3,5 % og 100% sikkert.", "out": "Renten er tre komma fem prosent og hundre prosent sikkert."}
 {"in": "Byen har 1 234 567 innbyggere og 3,14159 som tall.", "out": "Byen har en million to hundre og trettifire tusen fem hundre og sekstisju innbyggere og tre komma en fire en fem ni som tall."}
 {"in": "Tallet 1234567890 og 987654321012 og 1234567890123.", "out": "Tallet en milliard to hundre og trettifire millioner fem hundre og sekstisju tusen åtte hundre og nitti og ni hundre og åttisju milliarder seks hundre og femtifire millioner tre hundre og tjueen tusen og tolv og 1234567890123."}
 {"in": "I 1100, 1150, 1999, 2000, 1099 og 2100.", "out": "I elleve hundre, elleve femti, nitten nittini, to tusen, tusen og nittini og to tusen hundre."}
-{"in": "osv. dvs. bl.a. nr. 4 og ca. 10 km, mv. pga. evt. iflg. Dr. Hansen og Prof. Berg.", "out": "osv, dvs, bl,a, nr, fire og ca, ti kilometer, mv, pga, evt, iflg, Dr, Hansen og Prof, Berg."}
+{"in": "osv. dvs. bl.a. nr. 4 og ca. 10 km, mv. pga. evt. iflg. Dr. Hansen og Prof. Berg.", "out": "og så videre det vil si blant annet nummer fire og cirka ti kilometer, med videre på grunn av eventuelt ifølge doktor Hansen og professor Berg."}
 {"in": "Han kjørte 80 km/t med 70 kg, 3 cm og 5 mm.", "out": "Han kjørte åtti kilometer i timen med sytti kilo, tre centimeter og fem millimeter."}
-{"in": "f. eks. og bl. a. og f.eks", "out": "f, eks, og bl, a, og f,eks"}
+{"in": "f. eks. og bl. a. og f.eks", "out": "for eksempel og blant annet og f.eks"}
 {"in": "Tallene 101, 111, 200, 999, 1001, 10000, 100000, 1000000, 1000001, 1000100.", "out": "Tallene hundre og en, hundre og elleve, to hundre, ni hundre og nittini, tusen og en, ti tusen, hundre tusen, en million, en million og en, en million hundre."}
 {"in": "Han teller 0, 1, 2, 10, 11, 12, 19, 20, 21, 30, 99, 100.", "out": "Han teller null, en, to, ti, elleve, tolv, nitten, tjue, tjueen, tretti, nittini, hundre."}
-{"in": "Det er 1.000.000.000 og 1 999 999 999 999 og 2 000 000 000 000.", "out": "Det er 1,000,000,000 og 1 999 999 999 999 og 2 000 000 000 000."}
+{"in": "Det er 1.000.000.000 og 1 999 999 999 999 og 2 000 000 000 000.", "out": "Det er 1.000.000.000 og 1 999 999 999 999 og 2 000 000 000 000."}
 {"in": "Summen er 123 456 789 012 345 678 kr.", "out": "Summen er 123 456 789 012 345 678 kr."}
-{"in": "Ordenstall: 0. mai, 19. mai, 20. mai, 22. mai, 99. mai, 100. mai, 101. mai.", "out": "Ordenstall: null, mai, nitten, mai, tjue, mai, tjueto, mai, nittini, mai, hundre, mai, hundre og en, mai."}
-{"in": "Det skjedde 7.6.1905 og 9.4.1940.", "out": "Det skjedde sju komma seks,nitten fem og ni komma fire,nitten førti."}
-{"in": "Han leste 1.5 bøker og 1.50 sider.", "out": "Han leste en komma fem bøker og en komma fem null sider."}
-{"in": "Tallet ٣٤٥ og datoen ١٢.٣.٢٠٢٦.", "out": "Tallet tre hundre og førtifem og datoen tolv komma tre,to tusen og tjueseks."}
+{"in": "Ordenstall: 0. mai, 19. mai, 20. mai, 22. mai, 99. mai, 100. mai, 101. mai.", "out": "Ordenstall: nullte mai, nittende mai, tjuende mai, tjueandre mai, nittiniende mai, hundrede mai, hundre og ende mai."}
+{"in": "Det skjedde 7.6.1905 og 9.4.1940.", "out": "Det skjedde sjuende juni nitten fem og niende april nitten førti."}
+{"in": "Han leste 1.5 bøker og 1.50 sider.", "out": "Han leste en.fem bøker og en femti sider."}
+{"in": "Tallet ٣٤٥ og datoen ١٢.٣.٢٠٢٦.", "out": "Tallet tre hundre og førtifem og datoen tolvte mars to tusen og tjueseks."}
 {"in": "Prisen er 1 250 kr og 2 500 kr", "out": "Prisen er en to hundre og femti kroner og to fem hundre kroner"}
 {"in": "Byen har 12 345 678 innbyggere og 1 250,5 meter", "out": "Byen har tolv millioner tre hundre og førtifem tusen seks hundre og syttiåtte innbyggere og tusen to hundre og femti komma fem meter"}

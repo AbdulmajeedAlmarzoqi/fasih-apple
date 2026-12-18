@@ -138,6 +138,11 @@ final class EngineDigestTests: XCTestCase {
         ("Aseel", "وَبِٱلْكِتَابِ، فَبِٱللَّهِ، وَكَٱلْبَيْتِ، وَالِدٌ وَبَالِغٌ."),
         ("Bdl", "Open Monday to Friday, closed on Saturdays and Sundays."),
         ("Bilingual", "ٱلْمَوْعِدُ يَوْمَ Wednesday أَوْ Thursday."),
+        // Fasih 2.23: Qur'anic spellings, the wasl alif after the article's lam, li- and a doubled lam before the article,
+        // a sukun on a long vowel's letter, al-ilah, and the name of God (tallahi, allahumma at a pause)
+        ("Aseel", "مُوسَىٰ وَٱلصَّلَوٰةُ وَٱلزَّكَوٰةُ، فِى ٱلَّذِى هِىَ لِلنَّبِىِّ، وَٱلرِّبَوٰا."),
+        ("Aseel", "الِاسْتِخْدَامُ لِذَلِكَ لِّلنَّاسِ وَلِلرَّسُولِ، يَقُوْلُ فِيْهِ الْإِلَهُ."),
+        ("Aseel", "تَاللَّهِ، اللَّهُمَّ."),
     ]
 
     /// The data with the voices the texts use: a bilingual voice (Aseel's model, language ArabicEnglish) and a

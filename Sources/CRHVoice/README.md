@@ -19,8 +19,8 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `rhvoice/src/core/world` | WORLD (Masanori Morise, BSD: `LICENSE-WORLD.txt`) from Fasih's `engine/world`, placed in `src/core/world` as Fasih's BUILD-NOTES.md says |
 | `rhvoice/src/third-party/utf8`, `rhvoice/src/third-party/rapidxml` | utfcpp and RapidXml (Boost Software License / MIT) from the same RHVoice commit |
 | `boost/boost` | The 440 Boost 1.79 headers the engine includes (only `boost/algorithm/string.hpp`, from `voice.cpp`, and what it pulls in), from RHVoice's boost submodules at the commits that RHVoice commit records. Boost Software License: `boost/LICENSE_1_0.txt` |
-| `rhvoice/patches/rhvoice-portability.patch`, `rhvoice-world-vocoder.patch`, `rhvoice-language-features.patch`, `rhvoice-skip-bad-words.patch`, `rhvoice-bilingual.patch`, `rhvoice-question-intonation.patch`, `rhvoice-compounds.patch` | Fasih 2.22 ([riadassoum/Fasih](https://github.com/riadassoum/Fasih) at `d849ae6`, GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), applied in `unit/build_engine.sh`'s order (vendor.sh stops when that order changes) and kept for reference |
-| `rhvoice/src/core/us_core.cpp`, `us_engine_impl.cpp`, `rhvoice/src/include/core/us_*.hpp` | Fasih 2.22's unit-selection engine (`unit/src` at `d849ae6`, Riad Assoum, GPL-2.0-or-later), placed as Fasih's `unit/build_engine.sh` places it |
+| `rhvoice/patches/rhvoice-portability.patch`, `rhvoice-world-vocoder.patch`, `rhvoice-language-features.patch`, `rhvoice-skip-bad-words.patch`, `rhvoice-bilingual.patch`, `rhvoice-question-intonation.patch`, `rhvoice-compounds.patch` | Fasih 2.22 ([riadassoum/Fasih](https://github.com/riadassoum/Fasih) at `d849ae6`, unchanged in 2.23 at `8216663`; GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), applied in `unit/build_engine.sh`'s order (vendor.sh stops when that order changes) and kept for reference |
+| `rhvoice/src/core/us_core.cpp`, `us_engine_impl.cpp`, `rhvoice/src/include/core/us_*.hpp` | Fasih 2.23's unit-selection engine (`unit/src` at `8216663`, Riad Assoum, GPL-2.0-or-later), placed as Fasih's `unit/build_engine.sh` places it |
 | `rhvoice/src/core/miniz` | miniz (MIT) from Fasih's `unit/src/miniz` |
 | `rhvoice/src/third-party/sonic` | sonic (Bill Cox, Apache-2.0: `COPYING`) at RHVoice's submodule commit `ba331411f17702e01f6c2d7016eefebaa695871f`; it changes premium voices' rate and pitch |
 | `rhvoice/patches/fasih-apple-msd-bounds.patch` | This project's fix to `src/hts_engine/HTS_pstream.c`, applied after Fasih's patches (see below) |
@@ -33,11 +33,12 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `port/FasihLabels.cpp`, `port/FasihLabels.h` | The voice trainer's labeller: RHVoice's `src/utils/make-hts-labels.cpp` (Olga Yakovleva, GPL-2.0-or-later) in the engine, the same labels without its command line (`fasih_labels_write`) |
 | `port/FasihUsage.cpp`, `port/FasihUsage.h` | The voice trainer's pruning statistics: Fasih's `unit/src/us_usage.cpp` (`fasih-us-usage`) as `fasih_units_usage`, the sentences in parallel |
 | `rhvoice/patches/fasih-apple-mgc-capture.patch`, `port/FasihCapture.h` | This project's callback for the spectrum the engine generates (`fasih_mgc_capture`, per thread), for the voice trainer's modulation-spectrum postfilter; the original trainer has the engine write it to the file `RHVOICE_DUMP_MGC` names, for the whole process |
+| `rhvoice/patches/fasih-apple-shared-english.patch` | This project's reading of the English language's dictionary by a bilingual language that carries none of its own (see below) |
 
 Premium voices' recordings are Opus packets, decoded by libopus 1.5.2 (`Sources/COpus`, built with
 `FASIH_US_OPUS`).
 
-Fasih's seven patches apply cleanly (`git apply`) to the base commit, in this order, and this project's four after
+Fasih's seven patches apply cleanly (`git apply`) to the base commit, in this order, and this project's five after
 them:
 
 - `rhvoice-portability.patch`: two tclap copy constructors newer compilers refuse (tclap is not vendored: only
@@ -89,6 +90,11 @@ them:
   part that depends on the next sound computed once per sound and tanh as a ratio of polynomials (the same units are
   chosen). Measured on macOS with Khaled Premium and the test texts of `PremiumLatencyTests`: the same audio, sample
   for sample, with only the last two changes; a sentence with its network on is chosen in 151 ms instead of 195.
+  Fasih 2.23 (`34274c1`): the name of God's heavy lam has no phone of its own, so in a text's "l l aa h" after a or u
+  the lam and long a are chosen only among the voice's own recordings of the name (a recorded "l l aa h" after a or
+  u), never from another word's thin lam (al-, li-llah). Measured with Khaled Premium (458 recordings of the name) and
+  `PremiumLatencyTests`: only the text with the name sounds different; the others are the same, sample for sample, and
+  the first sound comes as soon as before.
 - `fasih-apple-mapped-units.patch` (premium voices): the unit-selection engine read `units.bin` into memory and built
   from it, at every load, the unit table (120 bytes a unit), its candidate indexes with a copy of each unit's context,
   the pitch marks (16 bits a mark in `marks.bin`, 32 in memory) and the recordings' packet offsets. For Bassam Premium
@@ -111,6 +117,13 @@ them:
   map again. The map is a `mapped_file`, as 2.2's other mappings are (2.2 now releases its own audio mapping too, which
   this patch did before). Measured on macOS with Khaled Premium, before and after 2.2: the voice loads in 0.006 s, adds
   1.0 MB of footprint and 38.8 MB of resident (clean) pages, and 11.7-11.8 MB of footprint after speaking, both times.
+  2.23: the voice's recordings of the name of God (above) are found by reading every unit at the first sentence, and
+  marked in a byte per unit (0.5 MB for Khaled Premium, 1 MB for Bassam, written in the speech extension). Here only
+  the units the index files under the name's first lam (l, first half, after a or u) whose context bytes say that l
+  and then aa follow are tested, each with upstream's own test, and the units found are kept as a sorted list (2,748
+  ids, 11 KB, for Khaled Premium's 458 recordings of the name): the same units, so the same audio
+  (`Fasih223Tests`; `FASIH_NAME_UNITS_SCAN=1` reads every unit as upstream does, and `FASIH_PROFILE` logs what was
+  found). A voice without those context features is read whole, as upstream reads it.
 - `fasih-apple-join-net.patch` (Fasih 2.2's Voice networks): a premium voice may learn a small network from its own
   recordings that adds to each join's cost how unlike the speaker the sound after the join goes. It is kept in
   `join.fasihnet` beside the voice (a 48-byte header: `FJN1`, version, unit and phone counts, a stamp of the unit
@@ -143,6 +156,13 @@ them:
   limit (about 375 MB on iOS, which a premium voice, about 190 MB, and French together went past: the system ended
   the extension). Measured on macOS with the app's languages: after English 48 MB, after French 71 MB instead of
   158; French loads in 0.1 s. `MappedFSTTests` checks that they speak sample for sample as Fasih's own files.
+- `fasih-apple-shared-english.patch` (Fasih 2.23): the bilingual language's English dictionary (`en/cmulex.fst` and
+  `cmulex.lts`) is the English language's own, byte for byte. Fasih's add-on now carries it once and writes the
+  bilingual copy the first time it starts; an app bundle cannot be written, so `prepare_resources.sh` leaves the copy
+  out (about 14 MB, 5 MB of the download) and a bilingual language (one with an `en` folder) without one reads the
+  English language's beside it (`../English`); other languages (French, British English) are not bilingual and read
+  no English dictionary, as before. The same file, so the same sound (`MappedFSTTests`, `Fasih223Tests`), and when both languages are in
+  use they share its pages.
 - `fasih-apple-msd-bounds.patch`: when an utterance continues from a previous part, `HTS_PStreamSet_create` read
   the MSD flag of window frames before the first frame (or past the last) without checking the range, one byte
   outside the array. The byte was whatever lay there, and a process crashed (EXC_BAD_ACCESS) when the array

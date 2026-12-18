@@ -203,10 +203,15 @@ final class ReferenceTests: XCTestCase {
         // the app rebuilds units.bin from it: everything but the join features is the voice's own
         let rebuilt = try UnitTable.unpackQuantized(q)
         XCTAssertEqual(rebuilt.count, units.count)
-        let h = 28 + 4 * 13 + 20 * 300 + (66596 + 7) / 8, rec = 16 + 19 + 2 * 14
+        // the counts from the table's header (units, utterances, join dimensions, contexts): the fixed fields of each
+        // unit (16 bytes and its contexts) after the shared part
+        func u32(_ o: Int) -> Int { units.withUnsafeBytes { Int(UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: o, as: UInt32.self))) } }
+        let nu = u32(8), nutt = u32(12), jd = u32(16), nc = u32(20)
+        let h = 28 + 4 * jd + 20 * nutt + (nu + 7) / 8, rec = 16 + nc + 2 * (jd + 1)
+        XCTAssertLessThanOrEqual(h + nu * rec, units.count)
         XCTAssertEqual(rebuilt.prefix(h), units.prefix(h))
         var fixedSame = true
-        for i in 0..<66596 where rebuilt[(h + i * rec)..<(h + i * rec + 35)] != units[(h + i * rec)..<(h + i * rec + 35)] { fixedSame = false; break }
+        for i in 0..<nu where rebuilt[(h + i * rec)..<(h + i * rec + 16 + nc)] != units[(h + i * rec)..<(h + i * rec + 16 + nc)] { fixedSame = false; break }
         XCTAssertTrue(fixedSame)
         start = Date()
         let db = try Level.match(TrainingRoot(ref.root), voice: voice, name: "Test", language: .arabic)

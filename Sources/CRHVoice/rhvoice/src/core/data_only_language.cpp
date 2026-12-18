@@ -150,8 +150,18 @@ namespace RHVoice
     try
       {
         const std::string en=path::join(info_.get_data_path(),"en");
-        en_lex_fst.reset(new fst(path::join(en,"cmulex.fst")));
-        try { en_lts.reset(new lts(path::join(en,"cmulex.lts"))); } catch(const io::open_error& e) {}
+        // Fasih for Apple: the English dictionary of a bilingual language (one with an en folder) is the English
+        // language's own, byte for byte, and the app carries it once (as Fasih 2.23's add-on does, which writes the
+        // bilingual copy when it first starts): without a copy of its own, the language reads the English language's
+        // beside it
+        const auto shared=[&](const std::string& name)
+          {
+            const std::string own=path::join(en,name);
+            if(path::isfile(own)||!path::isdir(en)) return own;
+            return path::join(path::join(path::join(info_.get_data_path(),".."),"English"),name);
+          };
+        en_lex_fst.reset(new fst(shared("cmulex.fst")));
+        try { en_lts.reset(new lts(shared("cmulex.lts"))); } catch(const io::open_error& e) {}
         try { en_lseq_fst.reset(new fst(path::join(en,"lseq.fst"))); } catch(const io::open_error& e) {}
       }
     catch(const io::open_error& e)

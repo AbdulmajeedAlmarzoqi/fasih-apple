@@ -34,8 +34,9 @@ UNIT=$FASIH/unit/src
 #   unit-pool       a voice folder with units.bin gets the unit-selection engine
 #   compact-fst     the languages' FSTs in less memory than their files, or mapped
 #   mgc-capture     the generated spectrum to a callback, for the voice trainer
+#   shared-english  a bilingual language without its own English dictionary reads the English language's
 OWN_PATCHES=(fasih-apple-msd-bounds.patch fasih-apple-unit-pool.patch fasih-apple-compact-fst.patch
-             fasih-apple-mgc-capture.patch)
+             fasih-apple-mgc-capture.patch fasih-apple-shared-english.patch)
 # and to the unit-selection engine once placed:
 #   mapped-units    the unit table, its indexes, pitch marks and packet offsets mapped from units.map
 #   join-net        the join network mapped from join.fasihnet, and never learned in the speaking process

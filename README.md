@@ -104,7 +104,7 @@ libimobiledevice).
 
 The golden files in `Tests/Golden` come from Fasih's original Python, run outside NVDA by
 `Tools/reference/build_reference.sh` and `Tools/golden/make_goldens.sh`.
-`Tools/rawi/verify_rawi.py` checks CRawi against ONNX Runtime.
+`Tools/rawi/verify_rawi.py` checks CRawi against Fasih's own Rawi engine (`rawi_native.c`) on the same weight file.
 
 ## Licences
 

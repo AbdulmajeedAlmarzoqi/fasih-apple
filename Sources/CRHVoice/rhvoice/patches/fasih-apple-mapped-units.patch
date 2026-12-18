@@ -1,5 +1,5 @@
 diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index 02309e2..d8aa974 100644
+index 790e0c2..a3dae6e 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
 @@ -110,7 +110,7 @@ namespace fasih_us
@@ -213,7 +213,7 @@ index 02309e2..d8aa974 100644
        {
          auto& v=kv.second;
          if(v.size()>400)
-@@ -711,17 +746,40 @@ namespace fasih_us
+@@ -711,43 +746,104 @@ namespace fasih_us
              v.swap(s);
            }
        }
@@ -247,9 +247,7 @@ index 02309e2..d8aa974 100644
 -  const uint8_t* voice::candidate_ctx(const std::vector<uint32_t>& pool) const
 +
 +  view<uint32_t> voice::flat_index::find(uint64_t key) const
-   {
--    auto it=pool_ctx.find(&pool);
--    return it==pool_ctx.end()?nullptr:it->second.data();
++  {
 +    auto it=std::lower_bound(keys.begin(),keys.end(),key);
 +    if(it==keys.end()||*it!=key) return {};
 +    const size_t i=size_t(it-keys.begin());
@@ -257,24 +255,93 @@ index 02309e2..d8aa974 100644
 +  }
 +
 +  const uint8_t* voice::candidate_ctx(view<uint32_t> pool) const
-+  {
+   {
+-    auto it=pool_ctx.find(&pool);
+-    return it==pool_ctx.end()?nullptr:it->second.data();
 +    if(const uint8_t* c=index.ctx_of(pool,nc)) return c;
 +    return index_wide.ctx_of(pool,nc);
    }
  
-   int voice::phone_id(const std::string& p) const
-@@ -747,13 +805,169 @@ namespace fasih_us
+   // 2.23: the heavy lam of the name of God has no phone of its own, so it is found in the recordings by its sounds
++  // fasih-apple: not by reading every unit, which in a mapped table is every page of it (about 67 MB for Khaled Premium)
++  // at the first sentence: only the units the index files under the name's first lam (l, first half, after a or u) whose
++  // context bytes say that l and then aa follow are tested, each as upstream tests every unit, so the same units are
++  // marked; they are kept as a sorted list. A voice without those context features is read whole, as upstream does;
++  // FASIH_NAME_UNITS_SCAN=1 reads it whole too (the tests compare the two).
+   void voice::mark_name_units() const
+   {
+-    name_mark.assign(u.size(),0);
++    name_ids.clear();
+     const int L=phone_id("l"),A=phone_id("a"),UU=phone_id("u"),AA=phone_id("aa"),HH=phone_id("h");
+     if(L<0||A<0||AA<0||HH<0) return;
+     const int pat[8]={L,L,L,L,AA,AA,HH,HH};
+-    for(size_t i=1;i+8<=u.size();++i)
++    auto is_name=[&](size_t i)
+       {
+-        if(u[i].phone!=uint32_t(L)||u[i].half!=0) continue;
++        if(i<1||i+8>u.size()||u[i].phone!=uint32_t(L)||u[i].half!=0) return false;
+         bool ok=true;
+         for(int k=0;k<8&&ok;++k) ok=u[i+k].phone==uint32_t(pat[k])&&u[i+k].half==(k&1)&&u[i+k].utt==u[i].utt&&(k==0||contiguous(u,int64_t(i+k-1),int64_t(i+k)));
+         const unit& pv=u[i-1];
+-        ok=ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU)));
+-        if(!ok) continue;
+-        for(int k=0;k<6;++k) name_mark[i+k]=1;
+-        name_any=true;
++        return ok&&pv.utt==u[i].utt&&contiguous(u,int64_t(i-1),int64_t(i))&&(pv.phone==uint32_t(A)||(UU>=0&&pv.phone==uint32_t(UU)));
++      };
++    int kp=-1,kn=-1,knn=-1;
++    for(int k=0;k<nc&&k<int(ctxdefs.size());++k)
++      {
++        if(ctxdefs[k].name=="prev_name") kp=k;
++        else if(ctxdefs[k].name=="next_name") kn=k;
++        else if(ctxdefs[k].name=="next_next_name") knn=k;
++      }
++    auto value=[&](int k,const char* name){ if(k<0) return -1; auto it=ctxdefs[k].vals.find(name); return it==ctxdefs[k].vals.end()?-1:it->second; };
++    const int cl=value(kn,"l"), caa=value(knn,"aa");
++    const char* scan=std::getenv("FASIH_NAME_UNITS_SCAN");
++    const bool indexed=kp>=0&&cl>=0&&caa>=0&&!(scan&&std::string(scan)=="1");
++    std::vector<uint32_t> first;
++    if(indexed)
++      {
++        for(int prev: {A,UU})
++          {
++            if(prev<0) continue;
++            const view<uint32_t> list=index.find(key3(L,0,prev));
++            const uint8_t* cx=index.ctx_of(list,nc);
++            for(size_t j=0;j<list.size();++j)
++              if((!cx||(cx[j*size_t(nc)+size_t(kn)]==cl&&cx[j*size_t(nc)+size_t(knn)]==caa))&&is_name(list[j])) first.push_back(list[j]);
++          }
++      }
++    else
++      for(size_t i=1;i+8<=u.size();++i) if(is_name(i)) first.push_back(uint32_t(i));
++    for(uint32_t i: first) for(uint32_t k=0;k<6;++k) name_ids.push_back(i+k);
++    std::sort(name_ids.begin(),name_ids.end());
++    name_ids.erase(std::unique(name_ids.begin(),name_ids.end()),name_ids.end());
++    name_any=!first.empty();
++    if(std::getenv("FASIH_PROFILE"))
++      {
++        uint64_t h=1469598103934665603ULL;
++        for(uint32_t id: name_ids) h=(h^id)*1099511628211ULL;
++        std::fprintf(stderr,"name units: %zu recordings of the name, %zu units, by %s (%016llx)\n",first.size(),name_ids.size(),
++                     indexed?"the index":"every unit",(unsigned long long)h);
+       }
+   }
+ 
+   bool voice::name_unit(uint32_t id) const
+   {
+     std::call_once(name_once,[this]{ mark_name_units(); });
+-    return id<name_mark.size()&&name_mark[id];
++    return std::binary_search(name_ids.begin(),name_ids.end(),id);
+   }
+ 
+   bool voice::has_name_units() const
+@@ -779,13 +875,169 @@ namespace fasih_us
      return arg;
    }
  
 -  const std::vector<uint32_t>& voice::candidates(int phone,int half,int neighbour) const
 +  view<uint32_t> voice::candidates(int phone,int half,int neighbour) const
-   {
--    auto it=index.find(key3(phone,half,neighbour));
--    if(it!=index.end()&&it->second.size()>=8) return it->second;
--    auto jt=index_wide.find(key3(phone,half,-2));
--    if(it!=index.end()&&!it->second.empty()&&(jt==index_wide.end())) return it->second;
--    return jt==index_wide.end()?empty:jt->second;
++  {
 +    auto exact=index.find(key3(phone,half,neighbour));
 +    if(exact.size()>=8) return exact;
 +    auto wide=index_wide.find(key3(phone,half,-2));
@@ -320,7 +387,12 @@ index 02309e2..d8aa974 100644
 +  }
 +
 +  bool voice::map_current(const std::string& dir)
-+  {
+   {
+-    auto it=index.find(key3(phone,half,neighbour));
+-    if(it!=index.end()&&it->second.size()>=8) return it->second;
+-    auto jt=index_wide.find(key3(phone,half,-2));
+-    if(it!=index.end()&&!it->second.empty()&&(jt==index_wide.end())) return it->second;
+-    return jt==index_wide.end()?empty:jt->second;
 +    std::ifstream f(join_path(dir,"units.map"),std::ios::binary);
 +    map_header h;
 +    if(!f.read((char*)&h,sizeof(h))||std::memcmp(h.magic,"FSUM0001",8)!=0||h.revision!=MAP_REVISION||h.unit_size!=sizeof(unit))
@@ -439,7 +511,7 @@ index 02309e2..d8aa974 100644
    }
  
    const int16_t* voice::samples(uint64_t pos) const {return pcm+pos;}
-@@ -1779,14 +1993,8 @@ namespace fasih_us
+@@ -1826,14 +2078,8 @@ namespace fasih_us
      const uint32_t MAGIC=0x314E4A46;   // "FJN1"
      const uint32_t VERSION=1;
  
@@ -457,7 +529,7 @@ index 02309e2..d8aa974 100644
  
    namespace
 diff --git a/src/include/core/us_core.hpp b/src/include/core/us_core.hpp
-index 7ccd288..31bd630 100644
+index ce8f5a8..3248089 100644
 --- a/src/include/core/us_core.hpp
 +++ b/src/include/core/us_core.hpp
 @@ -18,6 +18,21 @@ namespace fasih_us
@@ -523,7 +595,7 @@ index 7ccd288..31bd630 100644
      int16_t sample(uint64_t pos) const;
      // samples [a,b) (global positions inside recording utt) as floats in [-1,1)
      void read(uint32_t utt,uint64_t a,uint64_t b,float* out) const;
-@@ -167,6 +193,7 @@ namespace fasih_us
+@@ -171,6 +197,7 @@ namespace fasih_us
      ~voice();
    private:
      void load_units(const std::string& path);
@@ -531,7 +603,7 @@ index 7ccd288..31bd630 100644
      void load_audio(const std::string& path);
      void load_layout(const std::string& path);
      void load_context(const std::string& path);
-@@ -213,11 +240,14 @@ namespace fasih_us
+@@ -217,18 +244,21 @@ namespace fasih_us
      mutable std::atomic<bool> net_on{false}, net_started{false};
      mutable std::atomic<long long> net_checked{-100000};
      mutable std::mutex net_mutex;
@@ -549,7 +621,15 @@ index 7ccd288..31bd630 100644
      std::vector<std::pair<uint64_t,uint32_t>> utts;
    public:
      std::vector<float> utt_pace, utt_lf0;   // log phones per second, log median F0
-@@ -230,10 +260,22 @@ namespace fasih_us
+   private:
+     std::vector<std::string> phones;
+     std::unordered_map<std::string,int> phone_ids;
+-    mutable std::vector<uint8_t> name_mark; mutable std::once_flag name_once; mutable bool name_any{false};
++    mutable std::vector<uint32_t> name_ids; mutable std::once_flag name_once; mutable bool name_any{false};   // fasih-apple: a sorted list
+     void mark_name_units() const;
+     struct field {std::string name,left,right;};
+     std::vector<field> layout;
+@@ -236,10 +266,22 @@ namespace fasih_us
      std::vector<ctxdef> ctxdefs;
      int f_name{-1}, f_prev{-1}, f_next{-1};
      int k_prev{-1}, k_next{-1}, pau_prev{-1}, pau_next{-1};
@@ -576,7 +656,7 @@ index 7ccd288..31bd630 100644
      weights w;
      // audio: memory-mapped or read into memory
      mapped_file audio_file;
-@@ -245,7 +287,7 @@ namespace fasih_us
+@@ -251,7 +293,7 @@ namespace fasih_us
      uint32_t opa_frame{480}, opa_la{0};
      struct opa_utt{uint64_t off; uint32_t frames, samples; uint64_t first_off;};
      int opa_version{1};

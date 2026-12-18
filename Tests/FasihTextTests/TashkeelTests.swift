@@ -6,7 +6,7 @@ final class TashkeelTests: XCTestCase {
     static let models = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources/Models")
 
-    static let rawi = RawiDiacritizer(modelURL: models.appendingPathComponent("rawi_fasih.bin"),
+    static let rawi = RawiDiacritizer(modelURL: models.appendingPathComponent("rawi_fasih.rawn"),
                                       vocabURL: models.appendingPathComponent("rawi_vocab.json"))
     static let barq = BarqDiacritizer(modelURL: models.appendingPathComponent("barq.tash"))
 

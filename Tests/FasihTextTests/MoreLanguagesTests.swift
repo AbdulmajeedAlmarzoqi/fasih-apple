@@ -48,6 +48,10 @@ final class MoreLanguagesTests: XCTestCase {
         try Golden.check("de_prep.prepare.driver", DePrep.prepare)
         try Golden.check("nb_prep.prepare.driver", NbPrep.prepare)
         try Golden.check("tr_prep.prepare.driver", TrPrep.prepare)
+        // 2.23: ordinals, thousands and decimals beside sentence ends
+        try Golden.check("de_prep.prepare.driver.v223", DePrep.prepare)
+        try Golden.check("nb_prep.prepare.driver.v223", NbPrep.prepare)
+        try Golden.check("tr_prep.prepare.driver.v223", TrPrep.prepare)
     }
 
     // MARK: - where the Python raises: the text is spoken unchanged
