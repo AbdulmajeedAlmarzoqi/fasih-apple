@@ -65,6 +65,11 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     public var diacritizerMovedToRawiBarq = true
     /// Start speaking without leading silence.
     public var trimLeadingSilence = true
+    /// The longest piece of a sentence given to a voice at once, in characters (Fasih 2.23's `pieceLimit`, "Longest
+    /// piece of a sentence"): every voice, compact, premium and neural, in the app, in VoiceOver and in Convert to Audio.
+    /// A longer sentence is cut at a sentence end, a comma or a space. 0: every sentence whole, however long (speech may
+    /// then take longer to start). 0...4000, in steps of 50 in Settings.
+    public var pieceLimit = FasihSettings.defaultPieceLimit
     /// Check for updates automatically (once a day), and offer beta versions.
     public var checkForUpdatesAutomatically = true
     public var includeBetas = false
@@ -87,6 +92,11 @@ public struct FasihSettings: Codable, Equatable, Sendable {
             diagnosticsUntil = nil
         }
     }
+
+    public static let defaultPieceLimit = Segmentation.defaultPieceLimit
+    public static let pieceLimits = 0...4000
+    /// Settings change `pieceLimit` by this much (upstream's `minStep`).
+    public static let pieceLimitStep = 50
 
     public init() {}
 
@@ -126,6 +136,8 @@ public struct FasihSettings: Codable, Equatable, Sendable {
             diacritizerMovedToRawiBarq = true
         }
         trimLeadingSilence = v(.trimLeadingSilence, d.trimLeadingSilence)
+        // absent before 2.23: 400, as before
+        pieceLimit = min(Self.pieceLimits.upperBound, max(Self.pieceLimits.lowerBound, v(.pieceLimit, d.pieceLimit)))
         checkForUpdatesAutomatically = v(.checkForUpdatesAutomatically, d.checkForUpdatesAutomatically)
         includeBetas = v(.includeBetas, d.includeBetas)
         lastUpdateCheck = (try? c.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)) ?? nil
@@ -164,6 +176,7 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         o.secondaryVoice = secondaryVoice
         o.pipeline = pipelineOptions
         o.trimLeadingSilence = trimLeadingSilence
+        o.pieceLimit = pieceLimit
         o.params = forSystem ? .system(rateBoost: voiceOverRateBoost)
                              : .nvda(rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost)
         return o

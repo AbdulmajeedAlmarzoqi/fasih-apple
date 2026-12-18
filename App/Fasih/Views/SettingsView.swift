@@ -15,6 +15,7 @@ struct SettingsView: View {
         PairedSections {
             VoiceSettingsSection(settings: $model.settings)
             SpeechSettingsSection(settings: $model.settings)
+            SentenceSettingsSection(settings: $model.settings)
             QualitySettingsSection(settings: $model.settings)
         } secondary: {
             ReadingSettingsSection(settings: $model.settings)
@@ -105,6 +106,22 @@ struct SpeechSettingsSection: View {
             Text("Speech in This App").headerStyle()
         } footer: {
             Text("These settings apply only to speech in Fasih. VoiceOver uses its own speaking rate, pitch and volume.")
+                .footnoteStyle()
+        }
+    }
+}
+
+/// Fasih 2.23's "Longest piece of a sentence" (`pieceLimit`): how long a piece of a long sentence every voice is given at
+/// once, in the app, in VoiceOver and in Convert to Audio. Beside the app's speech settings, as in NVDA's Speech settings,
+/// with a footer that says it applies to VoiceOver too.
+struct SentenceSettingsSection: View {
+    @Binding var settings: FasihSettings
+
+    var body: some View {
+        Section {
+            PieceLimitStepper(value: $settings.pieceLimit)
+        } footer: {
+            Text("Fasih voices read longer sentences in parts, split at a comma or a space, in this app and in VoiceOver. With No Limit, each sentence is read whole, but speech may take longer to start.")
                 .footnoteStyle()
         }
     }
@@ -348,6 +365,7 @@ struct MacSettingsView: View {
                 pane("Speech") {
                     VoiceSettingsSection(settings: $model.settings)
                     SpeechSettingsSection(settings: $model.settings)
+                    SentenceSettingsSection(settings: $model.settings)
                     Section {
                         Button("Reset Settings…") { confirmReset = true }
                     }
@@ -441,6 +459,60 @@ struct PercentSlider: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(Text(percent))
+        .accessibilityAdjustableAction(adjust)
+        #endif
+    }
+}
+
+/// The longest piece of a sentence: No Limit (0) to 4,000 characters, in steps of 50, as upstream's setting.
+///
+/// iPhone and iPad: one adjustable element (swipe up or down), its value spoken ("400 Characters"), as `PercentSlider`.
+/// Mac: the native stepper beside its value, labeled, with the value as VoiceOver's (VO-Up and VO-Down).
+struct PieceLimitStepper: View {
+    @Binding var value: Int
+
+    private static var title: LocalizedStringKey { "Maximum Sentence Length" }
+    private let range = FasihSettings.pieceLimits
+    private let step = FasihSettings.pieceLimitStep
+
+    private var valueText: String {
+        value == 0 ? String(localized: "No Limit") : String(localized: "\(value) Characters")
+    }
+
+    private func adjust(_ direction: AccessibilityAdjustmentDirection) {
+        switch direction {
+        case .increment: value = min(range.upperBound, (value / step) * step + step)
+        case .decrement: value = max(range.lowerBound, ((value + step - 1) / step) * step - step)
+        @unknown default: break
+        }
+    }
+
+    var body: some View {
+        #if os(macOS)
+        LabeledContent {
+            HStack(spacing: 8) {
+                Text(valueText)
+                    .monospacedDigit()
+                    .foregroundStyle(.fasihSecondary)
+                    .accessibilityHidden(true)   // the stepper's own value says it
+                Stepper(value: $value, in: range, step: step) { Text(Self.title) }
+                    .labelsHidden()
+                    .accessibilityValue(Text(valueText))
+            }
+        } label: {
+            Text(Self.title)
+        }
+        #else
+        Stepper(value: $value, in: range, step: step) {
+            HStack {
+                Text(Self.title)
+                Spacer()
+                Text(valueText).monospacedDigit().foregroundStyle(.fasihSecondary)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(Self.title))
+        .accessibilityValue(Text(valueText))
         .accessibilityAdjustableAction(adjust)
         #endif
     }

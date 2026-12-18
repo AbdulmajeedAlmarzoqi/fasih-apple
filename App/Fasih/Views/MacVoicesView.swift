@@ -842,22 +842,4 @@ struct MacVoicesMenu: View {
         }
     }
 }
-/// Finds the window a view is in, for what SwiftUI doesn't do itself (widening it for the inspector).
-private struct WindowReader: NSViewRepresentable {
-    let found: (NSWindow?) -> Void
-
-    func makeNSView(context: Context) -> ReaderView { ReaderView(found: found) }
-    func updateNSView(_ view: ReaderView, context: Context) {}
-
-    final class ReaderView: NSView {
-        let found: (NSWindow?) -> Void
-        init(found: @escaping (NSWindow?) -> Void) { self.found = found; super.init(frame: .zero) }
-        required init?(coder: NSCoder) { nil }
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            let window = window
-            DispatchQueue.main.async { [found] in found(window) }
-        }
-    }
-}
 #endif

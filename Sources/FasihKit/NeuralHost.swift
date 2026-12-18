@@ -172,11 +172,11 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
     }
 
     public func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
-                      shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
+                      pieceLimit: Int, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
         guard let info = self.voice(voice) else { throw NeuralError.notInstalled(voice) }
         let s = try speaker(for: info)
         let result = try s.speak(text, speaker: info.speaker, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
-                                 outputRate: sampleRate, shouldStop: shouldStop, audio: audio)
+                                 outputRate: sampleRate, pieceLimit: pieceLimit, shouldStop: shouldStop, audio: audio)
         if !result.failures.isEmpty {
             // the kind of failure only (a case's values may hold the symbols being read)
             let kind = result.failures.first.map { String($0.prefix { $0 != "(" && $0 != ":" }) } ?? "-"

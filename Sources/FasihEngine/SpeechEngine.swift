@@ -51,6 +51,10 @@ public struct SpeakOptions: Sendable {
     public var trimLeadingSilence = true
     /// Base prosody, as RHVoice synth params (see `SynthParams`).
     public var params = SynthParams()
+    /// The longest piece of a sentence given to a voice at once, in characters (Fasih 2.23's `piece_limit`): a longer
+    /// sentence is cut at a sentence end, a comma or a space (`Segmentation.sentences`; a neural voice's own pieces too).
+    /// 0: every sentence whole, however long.
+    public var pieceLimit = Segmentation.defaultPieceLimit
     public init() {}
 }
 
@@ -432,7 +436,8 @@ public final class SpeechEngine: @unchecked Sendable {
             if let language = neuralLanguage(voice), let neural = neuralVoices {
                 // 2.2: a neural voice's segment (`_neural_say`)
                 if neuralVoiceStarts(voice, neural) {
-                    speakNeural(voice: voice, items: items, provider: neural, params: params, player: player)
+                    speakNeural(voice: voice, items: items, provider: neural, params: params, pieceLimit: options.pieceLimit,
+                                player: player)
                     return
                 }
                 // 2.21: an English neural voice that cannot start (its text reader or model missing or damaged): its text
@@ -645,11 +650,13 @@ public final class SpeechEngine: @unchecked Sendable {
                 // is installed; otherwise, and for Arabic, the script decides
                 setLanguage(l)
                 continue
-            case .text(let text) where !charMode && (text.pyLen > 300 || Segmentation.sentences(text).count > 1):
+            case .text(let text) where !charMode
+                && (text.pyLen > 300 || Segmentation.sentences(text, limit: options.pieceLimit).count > 1):
                 // a long text is prepared and spoken sentence by sentence: speech starts after
                 // the first one, and a cancel stops the work at the next sentence. 2.21: the next sentence is
-                // diacritized while this one is spoken, so the voice goes on to it without waiting for its harakat
-                let pieces = Segmentation.sentences(text).filter { !ArabicPipeline.isInvisibleOnly($0) }
+                // diacritized while this one is spoken, so the voice goes on to it without waiting for its harakat.
+                // 2.23: a sentence longer than the user's limit is cut further (0: none)
+                let pieces = Segmentation.sentences(text, limit: options.pieceLimit).filter { !ArabicPipeline.isInvisibleOnly($0) }
                 var ahead: PreparedAhead?
                 for (n, piece) in pieces.enumerated() {
                     if cancel.isCancelled { return }
@@ -915,9 +922,10 @@ public final class SpeechEngine: @unchecked Sendable {
     /// (the voice makes its pieces and the pauses between them), then the mark is reported; the sound is already
     /// levelled and limited (upstream's `raw`), so it goes to the sink at the utterance's volume only, past the output
     /// stage and the silence gate. Commands other than marks and pauses are left out, as upstream does. A voice that
-    /// cannot speak its text is heard as the short tone of a refused message, and its marks are still reported.
+    /// cannot speak its text is heard as the short tone of a refused message, and its marks are still reported. 2.23: the
+    /// voice cuts its text into pieces of at most `pieceLimit` characters (the user's; 0: whole sentences).
     private func speakNeural(voice: String, items: [SpeechItem], provider: NeuralVoiceProvider, params: SynthParams,
-                             player: Player) {
+                             pieceLimit: Int, player: Player) {
         let prosody = NeuralProsodyRequest(params)
         var text = ""
         func flush() {
@@ -927,7 +935,7 @@ public final class SpeechEngine: @unchecked Sendable {
             Self.messageObserver?(voice, t)
             do {
                 try provider.speak(t, voice: voice, rate: prosody.rate, pitch: prosody.pitch, volume: prosody.volume,
-                                   rateBoost: prosody.rateBoost, sampleRate: sampleRate,
+                                   rateBoost: prosody.rateBoost, sampleRate: sampleRate, pieceLimit: pieceLimit,
                                    shouldStop: { player.cancel.isCancelled }) { player.playRaw($0) }
             } catch {
                 player.refusalCue()
