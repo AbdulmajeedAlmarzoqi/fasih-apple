@@ -26,6 +26,21 @@ loud, as fast at the same rate, with the same tonal balance.
 - Voice ids: `phonon:<model>:<name>`, as upstream's (`phonon:ar:Bilal`, `phonon:base:Captain Silas Blackwater`). The
   system's identifiers: `com.abdulmajeedalmarzoqi.fasih.voice.phonon.<model>.<name>`.
 
+## The catalogue and the install
+
+`PhononCatalog` (`PhononCatalogData.swift`, made by `Tools/phonon/make_catalog.py` from the bundles and their zips) pins
+the 11 models the app offers: each a zip named after its bundle (`phonon-40m-<key>-coreml.zip`, `multilingual` for the
+base model), an asset of this project's release `phonon-voices`
+(`https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases/download/phonon-voices/<zip>`), with the zip's size and
+SHA-256 and its bundle.json's SHA-256 and export stamp; and Gradium's catalogue entries of their 165 voices. The app
+downloads a zip with its Downloader (SHA-256 checked), then FasihKit's `PhononInstaller` checks and unpacks it into a
+hidden folder of the store (bundle.json must be the pinned one; the zip may hold only the files it lists, each checked
+against its SHA-256), compiles it there on the CPU and removes its `.mlpackage` folders (129 MB for Arabic), puts it in
+place in one step, saves its voices' details and removes its calibrations; then loads it once on the Neural Engine
+(`prepare`) and measures its voices in the background (`PhononHost.calibrate(_:)`). An installed model whose bundle.json
+is not the pinned one is offered as an update (`needsUpdate`). App/Fasih/Model/PhononVoiceStore.swift is the app's side;
+a development build downloads from another folder with `-FasihPhononVoicesURL file:///…/export/`.
+
 ## The app's part
 
 ```swift
