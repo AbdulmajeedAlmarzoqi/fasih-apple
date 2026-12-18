@@ -8,7 +8,8 @@ Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices
 - Train your own Fasih voice on Mac from your recordings, as a compact or premium voice
 - Sync the voices you train or install with your other devices using iCloud
 - Neural voices: download optional Arabic neural voices by nipponjo. Neural voices are for noncommercial use only
-- Voice Networks: a premium voice can learn from its own recordings to join them more naturally
+- The info button next to each voice shows its details: size, version, source and license, with its actions in one place
+- Voice Networks: a premium voice can learn from its own recordings to join them more naturally. In its details, compare it with and without the network, or delete what it learned
 - Premium voices start speaking sooner and no longer pause after the first syllables
 - Premium voices say the name of God from their own recordings of it
 - Premium voices keep their natural timbre when you change the pitch
@@ -21,6 +22,7 @@ Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices
 
 - Save a document, book or pasted text as an MP3, M4A, WAV or Opus file, with the voice, rate and pitch you choose
 - Choose the pause between sentences and between paragraphs
+- Listen to the file before you share it
 - Supports text, Word, OpenDocument, RTF, EPUB, FictionBook, HTML, Markdown and PDF files
 - Converting continues while you use other apps, and after your device sleeps
 
@@ -84,7 +86,8 @@ Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices
 - درِّب صوتًا خاصًا بك في فصيح على Mac من تسجيلاتك، صوتًا مدمجًا أو ممتازًا
 - زامِن الأصوات التي تدرّبها أو تثبّتها مع أجهزتك الأخرى باستخدام iCloud
 - الأصوات العصبية: نزِّل أصواتًا عربية عصبية اختيارية من nipponjo، وهي للاستخدام غير التجاري فقط
-- شبكات الأصوات: يمكن للصوت الممتاز أن يتعلّم من تسجيلاته وصلها بطريقة أكثر طبيعية
+- يعرض زر المعلومات بجانب كل صوت تفاصيله: الحجم والإصدار والمصدر والترخيص، مع إجراءاته في مكان واحد
+- شبكات الأصوات: يمكن للصوت الممتاز أن يتعلّم من تسجيلاته وصلها بطريقة أكثر طبيعية. ومن تفاصيله قارن نطقه بالشبكة ودونها، أو احذف ما تعلّمه
 - تبدأ الأصوات الممتازة النطق أسرع، ولم تعد تتوقف بعد المقاطع الأولى
 - تنطق الأصوات الممتازة لفظ الجلالة من تسجيلاتها له
 - تحتفظ الأصوات الممتازة بنبرتها الطبيعية عند تغيير طبقة الصوت
@@ -97,6 +100,7 @@ Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices
 
 - احفظ المستند أو الكتاب أو النص الملصق في ملف MP3 أو M4A أو WAV أو Opus، بالصوت والسرعة وطبقة الصوت التي تختارها
 - اختر طول الوقفة بين الجمل وبين الفقرات
+- استمع إلى الملف قبل مشاركته
 - يدعم ملفات النص وWord وOpenDocument وRTF وEPUB وFictionBook وHTML وMarkdown وPDF
 - يستمر التحويل أثناء استخدامك تطبيقات أخرى، وبعد خمول جهازك
 

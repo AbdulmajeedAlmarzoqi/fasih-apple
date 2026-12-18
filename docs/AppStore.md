@@ -85,11 +85,12 @@ The name and subtitle are searched already, so their words are left out.
   Fasih 2.2 brings voice training on Mac, Convert to Audio, optional neural voices, three new languages and more natural reading of Arabic.
 
   • Train your own Fasih voice on Mac from your recordings, as a compact or premium voice
-  • Convert to Audio saves a document, book or pasted text as an MP3, M4A, WAV or Opus file, with the pauses you choose
+  • Convert to Audio saves a document, book or pasted text as an MP3, M4A, WAV or Opus file, with the pauses you choose, and lets you listen before you share it
   • Download optional Arabic neural voices by nipponjo, for noncommercial use only
   • Sync the voices you train or install with your other devices using iCloud
   • Fasih can now read German, Norwegian and Turkish, and downloads each language with its voices
-  • Voice Networks help premium voices join their recordings more naturally
+  • The info button next to each voice shows its details and actions
+  • Voice Networks help premium voices join their recordings more naturally. In a voice’s details, compare it with and without its network, or delete what it learned
   • Premium voices start speaking sooner, keep their natural timbre when you change the pitch, and questions rise at the end
   • Proofreading reads diacritics exactly as written, for lessons, poetry and the Qur’an
   • Text in the Qur’anic (Uthmani) spelling and the name of God are read more accurately
@@ -107,11 +108,12 @@ The name and subtitle are searched already, so their words are left out.
   يقدّم فصيح 2.2 تدريب الأصوات على Mac، والتحويل إلى صوت، وأصواتًا عصبية اختيارية، وثلاث لغات جديدة، وقراءة أكثر طبيعية للعربية.
 
   • درِّب صوتًا خاصًا بك في فصيح على Mac من تسجيلاتك، صوتًا مدمجًا أو ممتازًا
-  • يحفظ «التحويل إلى صوت» المستند أو الكتاب أو النص الملصق في ملف MP3 أو M4A أو WAV أو Opus، بالوقفات التي تختارها
+  • يحفظ «التحويل إلى صوت» المستند أو الكتاب أو النص الملصق في ملف MP3 أو M4A أو WAV أو Opus، بالوقفات التي تختارها، ويمكنك الاستماع إليه قبل مشاركته
   • نزِّل أصواتًا عربية عصبية اختيارية من nipponjo، للاستخدام غير التجاري فقط
   • زامِن الأصوات التي تدرّبها أو تثبّتها مع أجهزتك الأخرى باستخدام iCloud
   • أصبح فصيح يقرأ الألمانية والنرويجية والتركية، وينزّل كل لغة مع أصواتها
-  • تساعد «شبكات الأصوات» الأصوات الممتازة على وصل تسجيلاتها بطريقة أكثر طبيعية
+  • يعرض زر المعلومات بجانب كل صوت تفاصيله وإجراءاته
+  • تساعد «شبكات الأصوات» الأصوات الممتازة على وصل تسجيلاتها بطريقة أكثر طبيعية، ومن تفاصيل الصوت قارن نطقه بالشبكة ودونها، أو احذف ما تعلّمه
   • تبدأ الأصوات الممتازة النطق أسرع، وتحتفظ بنبرتها الطبيعية عند تغيير طبقة الصوت، ويرتفع الصوت في آخر السؤال
   • يقرأ «تدقيق التشكيل» الحركات كما كُتبت تمامًا، للدروس والشعر والقرآن الكريم
   • قراءة أدق للرسم العثماني ولفظ الجلالة
