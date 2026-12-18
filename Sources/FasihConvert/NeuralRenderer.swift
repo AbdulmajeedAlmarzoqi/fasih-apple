@@ -22,6 +22,8 @@ public final class NeuralRendererFactory: PieceRendererFactory, @unchecked Senda
     let latin: EngineRendererFactory
     let pipeline: ArabicPipeline
     let pipelineOptions: ArabicPipeline.Options
+    /// The longest piece of a sentence the neural voices read at once (2.23: the user's; 0: whole sentences).
+    let pieceLimit: Int
 
     /// `voice.voice` is a neural voice's id; `vocoder` the vocoder chosen (nil: the first installed, Vocos 22 kHz before
     /// 44 kHz). Throws `ConversionError.voiceUnavailable` when the voice or a vocoder is not installed. Reads the voice
@@ -49,6 +51,7 @@ public final class NeuralRendererFactory: PieceRendererFactory, @unchecked Senda
                                                             rate: voice.rate, pitch: voice.pitch, volume: voice.volume,
                                                             rateBoost: voice.rateBoost), settings: settings)
         pipelineOptions = settings.speakOptions(forSystem: false).pipeline
+        pieceLimit = settings.pieceLimit
         pipeline = SynthesisHost.shared.textPipeline()
         let dict = PronunciationDictionary.shared
         pipeline.setUserDictionary(dict.entries.map { ($0.original, $0.replacement) }, stamp: dict.stamp)
@@ -91,12 +94,12 @@ final class NeuralRenderer: PieceRenderer {
             guard !run.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
             if run.isArabic {
                 try arabic.speak(run.text, speaker: factory.speaker, rate: v.rate, pitch: v.pitch, volume: v.volume,
-                                 rateBoost: v.rateBoost, outputRate: factory.sampleRate, shouldStop: { cancel.isCancelled },
-                                 audio: output)
+                                 rateBoost: v.rateBoost, outputRate: factory.sampleRate, pieceLimit: factory.pieceLimit,
+                                 shouldStop: { cancel.isCancelled }, audio: output)
             } else if let english, let e = factory.english {
                 try english.speak(run.text, speaker: e.speaker, rate: v.rate, pitch: v.pitch, volume: v.volume,
-                                  rateBoost: v.rateBoost, outputRate: factory.sampleRate, shouldStop: { cancel.isCancelled },
-                                  audio: output)
+                                  rateBoost: v.rateBoost, outputRate: factory.sampleRate, pieceLimit: factory.pieceLimit,
+                                  shouldStop: { cancel.isCancelled }, audio: output)
             } else {
                 if latin == nil { latin = try factory.latin.makeRenderer() }
                 try latin?.render(run.text, cancel: cancel, output: output)

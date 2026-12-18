@@ -16,7 +16,8 @@ public struct NeuralSpeechResult: Equatable, Sendable {
 }
 
 /// A neural voice's model and vocoder, speaking text: upstream's `Engine.speak` and the driver's `_neural_say` (the
-/// text in pieces of at most 400 characters, 380 ms between sentences, 160 ms after a piece cut at a comma).
+/// text in pieces of at most the user's limit, 400 characters unless changed, 380 ms between sentences, 160 ms after a
+/// piece cut at a comma).
 ///
 /// Arabic text is Fasih's diacritized text, as the Arabic pipeline gives it (`ArabicPipeline.process`, then the
 /// Arabic runs of `Segmentation.splitByScript`): upstream's driver gives the neural voice that, and its front end
@@ -104,9 +105,11 @@ public final class NeuralSpeaker: @unchecked Sendable {
     /// Speaks a text (what the driver gathers between two index marks): in pieces, with the pauses upstream puts
     /// between them, the sound given to `audio` as it is made, at `outputRate` or the vocoder's rate. A piece the
     /// voice cannot read is skipped, as upstream does; the error is thrown only when no piece could be read.
+    /// `pieceLimit` (2.23): the longest piece of a sentence read at once, the user's (`NeuralArabic.pieces`); 0: every
+    /// sentence whole.
     @discardableResult
     public func speak(_ text: String, speaker: Int, rate: Int = 50, pitch: Int = 50, volume: Int = 50,
-                      rateBoost: Bool = false, outputRate: Int? = nil, shouldStop: () -> Bool = { false },
+                      rateBoost: Bool = false, outputRate: Int? = nil, pieceLimit: Int = 400, shouldStop: () -> Bool = { false },
                       audio: (UnsafeBufferPointer<Int16>) -> Void) throws -> NeuralSpeechResult {
         guard speaker >= 0, speaker < max(1, model.speakers.count) else {
             throw NeuralError.notInstalled(NeuralVoiceInfo.id(model: model.id, speaker: speaker))
@@ -120,7 +123,7 @@ public final class NeuralSpeaker: @unchecked Sendable {
         let params = parameters(speaker: speaker, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
                                 outputRate: outputRate)
         let rateOut = outputRate ?? voice.sampleRate
-        let pieces = NeuralArabic.pieces(t)
+        let pieces = NeuralArabic.pieces(t, limit: max(0, pieceLimit))
         var lastError: Error?
         for (k, piece) in pieces.enumerated() {
             if shouldStop() {

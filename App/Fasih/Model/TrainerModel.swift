@@ -19,6 +19,8 @@ final class TrainerModel {
     var notice: Notice?
     /// The scan started last: the result of an earlier one, for other recordings, is dropped (2.2, T-03).
     private var scanGeneration = 0
+    /// The window the trainer is shown in: a new stage is said only while it is in front, as upstream's trainer says it.
+    let progressWindow = ProgressWindow()
 
     struct Notice: Equatable {
         var title: String
@@ -328,7 +330,11 @@ final class TrainerModel {
                 self.statuses[job.id] = s
                 if s.stage != lastStage, s.state == .running, !s.stage.isEmpty {
                     lastStage = s.stage
-                    AccessibilityNotification.Announcement(Self.stageName(s.stage)).post()
+                    // only while the trainer is in front (upstream: `IsActive()`), so a training of hours does not
+                    // interrupt work in another app or window; its end is said wherever you are
+                    if self.progressWindow.isInFront {
+                        AccessibilityNotification.Announcement(Self.stageName(s.stage)).post()
+                    }
                 }
             }
         }

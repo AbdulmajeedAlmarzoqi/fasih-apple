@@ -355,6 +355,39 @@ final class ConversionTests: XCTestCase {
         XCTAssertEqual(AudioConversion.Pauses.standard, .init(sentence: nil, paragraph: 600))
     }
 
+    /// 2.23's "Longest piece of a sentence": with a pause between sentences, a sentence is cut as the voice cuts it when it
+    /// reads, at the user's limit (`_sentences`; 0: whole); without one, the pieces are `book_text`'s, whatever the limit
+    /// (each voice then cuts its piece at the limit itself: `EngineRendererFactory` and `NeuralRendererFactory` take it from
+    /// the settings).
+    func testThePieceLimitCutsLongSentences() throws {
+        let clauses = ["ذهب الطالب إلى المكتبة في الصباح الباكر", "وقرأ كتابا طويلا عن تاريخ العلوم عند العرب",
+                       "ثم كتب ملخصا لما تعلمه في دفتره الصغير"]
+        let sentence = (clauses + clauses + clauses + clauses).joined(separator: "، ") + "."
+        let text = sentence + " هذه جملة قصيرة بعدها تكفي للقراءة."
+        let pauses = AudioConversion.Pauses(sentence: 300, paragraph: 600)
+        let factory = StandInFactory(workers: 1)
+        func pieces(_ limit: Int) -> [String] {
+            AudioConversion(text: text, factory: factory, pauses: pauses, pieceLimit: limit).pieces.map(\.text)
+        }
+        XCTAssertEqual(pieces(0), [sentence, "هذه جملة قصيرة بعدها تكفي للقراءة."])
+        XCTAssertEqual(pieces(400), AudioConversion(text: text, factory: factory, pauses: pauses).pieces.map(\.text), "the default")
+        for limit in [100, 400] {
+            let want = Segmentation.sentences(text, limit: limit).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            XCTAssertEqual(pieces(limit), want, "limit \(limit)")
+            XCTAssertLessThanOrEqual(pieces(limit).map(\.unicodeScalars.count).max() ?? 0, limit)
+        }
+        XCTAssertGreaterThan(pieces(100).count, pieces(400).count)
+        XCTAssertGreaterThan(pieces(400).count, 2)
+        // without a pause between sentences: book_text's pieces (at most 600 characters), the same for every limit
+        let plain = AudioConversion(text: text, factory: factory, pauses: .standard, pieceLimit: 0).pieces
+        XCTAssertEqual(plain, AudioConversion(text: text, factory: factory, pauses: .standard, pieceLimit: 100).pieces)
+        XCTAssertEqual(plain, TextPieces.split(text))
+        // the settings carry the limit to every voice of a conversion
+        var settings = FasihSettings()
+        settings.pieceLimit = 150
+        XCTAssertEqual(settings.speakOptions(forSystem: false).pieceLimit, 150)
+    }
+
     /// tests/test_convert.py's `fake_run`: the silence between sentences and paragraphs, as chosen. (As before, none
     /// after the last piece.)
     func testPauses() throws {

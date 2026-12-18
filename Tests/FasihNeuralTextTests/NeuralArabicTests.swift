@@ -86,7 +86,9 @@ final class NeuralArabicFixtureTests: XCTestCase {
         }
     }
 
-    /// `_neural_pieces` (pieces as code-point offsets into the text) and the pause after each piece.
+    /// `_neural_pieces` (pieces as code-point offsets into the text) and the pause after each piece. The fixture's
+    /// limit 0 is 2.2's, which cut a sentence after every character; 2.23 reads it as no limit (upstream 7c0ef2f): those
+    /// texts are read whole, sentence by sentence, as with a limit longer than they are (and `testPieceLimit`).
     func testPieces() {
         let entries = Self.fixture["pieces"] as! [[Any]]
         var long = 0
@@ -95,6 +97,11 @@ final class NeuralArabicFixtureTests: XCTestCase {
             let offsets = e[2] as! [Int], pauses = e[3] as! String
             let scalars = Array(text.unicodeScalars)
             if scalars.count > 400 { long += 1 }
+            if limit == 0 {
+                let whole = NeuralArabic.pieces(text, limit: scalars.count + 1)
+                XCTAssertEqual(NeuralArabic.pieces(text, limit: 0).map { Array($0.unicodeScalars) }, whole.map { Array($0.unicodeScalars) })
+                continue
+            }
             let want = stride(from: 0, to: offsets.count, by: 2).map { String(scalars: scalars[offsets[$0]..<offsets[$0 + 1]]) }
             let got = NeuralArabic.pieces(text, limit: limit)
             XCTAssertEqual(got.count, want.count, "limit \(limit): " + Self.show(String(text.prefix(60))))
@@ -110,6 +117,34 @@ final class NeuralArabicFixtureTests: XCTestCase {
         for e in Self.fixture["pause"] as! [[Any]] {
             XCTAssertEqual(NeuralArabic.pauseMilliseconds(afterPiece: e[0] as! String), e[1] as! Int, Self.show(e[0] as! String))
         }
+    }
+
+    /// 2.23's "Longest piece of a sentence" (upstream 7c0ef2f): `_neural_pieces(text, limit)` with the user's limit, 0 for
+    /// whole sentences, against upstream's function on long sentences (Tests/Golden, Tools/golden/make_goldens.sh), and
+    /// upstream's own checks (tests/test_phonon.py).
+    func testPieceLimit() throws {
+        let golden = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Golden")
+        for limit in [0, 100, 400] {
+            let data = try Data(contentsOf: golden.appendingPathComponent("driver.neural_pieces.limit\(limit).v223.jsonl"))
+            var count = 0
+            for line in data.split(separator: UInt8(ascii: "\n")) {
+                let c = try JSONSerialization.jsonObject(with: Data(line)) as! [String: Any]
+                let text = c["in"] as! String, want = c["out"] as! [String]
+                let got = NeuralArabic.pieces(text, limit: limit)
+                XCTAssertTrue(got.count == want.count && zip(got, want).allSatisfy { Self.same($0, $1) },
+                              "limit \(limit): " + Self.show(String(text.prefix(60))) + " gives \(got.map(\.unicodeScalars.count)), want \(want.map(\.unicodeScalars.count))")
+                count += 1
+            }
+            XCTAssertGreaterThan(count, 250)
+        }
+        let long = String(repeating: "\u{0643}\u{0644}\u{0645}\u{0629} ", count: 200) + "\u{0646}\u{0647}\u{0627}\u{064A}\u{0629}."
+        let second = "\u{062C}\u{0645}\u{0644}\u{0629} \u{062B}\u{0627}\u{0646}\u{064A}\u{0629}."
+        // a long sentence is cut at the limit the user set
+        XCTAssertLessThanOrEqual(NeuralArabic.pieces(long, limit: 400).map(\.unicodeScalars.count).max() ?? 0, 401)
+        // 0 leaves every sentence whole, however long
+        XCTAssertEqual(NeuralArabic.pieces(long + " " + second, limit: 0), [long, second])
+        XCTAssertLessThanOrEqual(NeuralArabic.pieces(long, limit: 100).map(\.unicodeScalars.count).max() ?? 0, 101)
     }
 
     func testLongFinalNaa() {

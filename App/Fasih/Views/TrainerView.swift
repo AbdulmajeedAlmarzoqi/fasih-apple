@@ -22,6 +22,8 @@ struct TrainerView: View {
             }
         }
         .navigationTitle("Voice Training")
+        // a new stage is said only while this is in front
+        .progressWindow(trainer.progressWindow)
         // Train New Voice… in the File menu: a new voice, unless one is being set up already
         .onChange(of: model.menuCommand, initial: true) { _, command in
             guard command == .trainVoice else { return }
