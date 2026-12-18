@@ -132,7 +132,7 @@ final class NeuralRoutingTests: XCTestCase {
         XCTAssertEqual(fake.calls.map(\.text), expected)
     }
 
-    /// 2.23's Longest Sentence Piece (`piece_limit`): a sentence longer than the user's limit is prepared and spoken in
+    /// 2.23's "Longest piece of a sentence" (`piece_limit`): a sentence longer than the user's limit is prepared and spoken in
     /// pieces of at most that many characters (`_sentences`), and the neural voice is given the limit for its own pieces
     /// (`_neural_pieces`); 0 gives the voice every sentence whole. RHVoice's voices follow the same limit.
     func testThePieceLimitIsTheUsers() throws {

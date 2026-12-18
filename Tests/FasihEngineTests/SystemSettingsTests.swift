@@ -26,7 +26,7 @@ final class SystemSettingsTests: XCTestCase {
         XCTAssertEqual(s.engineQuality.clarity, 70)
     }
 
-    /// 2.23's Longest Sentence Piece: settings written before it get 400, as the voices were given before; a value out
+    /// 2.23's "Longest piece of a sentence": settings written before it get 400, as the voices were given before; a value out
     /// of range is brought within 0...4000; the app's speech and the system's (VoiceOver, read by the speech extension
     /// from the same file) both carry it to the engine.
     func testPieceLimitSetting() throws {

@@ -119,7 +119,7 @@ final class NeuralArabicFixtureTests: XCTestCase {
         }
     }
 
-    /// 2.23's Longest Sentence Piece (upstream 7c0ef2f): `_neural_pieces(text, limit)` with the user's limit, 0 for
+    /// 2.23's "Longest piece of a sentence" (upstream 7c0ef2f): `_neural_pieces(text, limit)` with the user's limit, 0 for
     /// whole sentences, against upstream's function on long sentences (Tests/Golden, Tools/golden/make_goldens.sh), and
     /// upstream's own checks (tests/test_phonon.py).
     func testPieceLimit() throws {

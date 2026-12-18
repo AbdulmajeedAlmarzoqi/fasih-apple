@@ -51,7 +51,7 @@ public enum NeuralArabic {
     /// points) cut after the last comma (، or ,) of its first `limit` characters when that
     /// comma is at least a third of the way in, else after the last space there, else after
     /// `limit + 1` characters, as in the Python. The driver strips the text first. 2.23: `limit` is the user's
-    /// (Longest Sentence Piece); 0 leaves every sentence whole.
+    /// ("Longest piece of a sentence"); 0 leaves every sentence whole.
     public static func pieces(_ text: String, limit: Int = 400) -> [String] {
         precondition(limit >= 0, "limit cannot be negative")
         var out: [String] = []

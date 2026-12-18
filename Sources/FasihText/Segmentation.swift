@@ -98,7 +98,7 @@ public enum Segmentation {
     /// were trained one sentence per recording; deep into a long utterance some lose their
     /// pitch). A piece shorter than `shortest` joins the next; one over `limit` characters is cut
     /// further, at a sentence end, a comma or a space (`sentenceGroups` with half the limit as
-    /// its size, at least 50). 2.23: `limit` is the user's (Longest Sentence Piece); 0 leaves
+    /// its size, at least 50). 2.23: `limit` is the user's ("Longest piece of a sentence"); 0 leaves
     /// every sentence whole.
     public static func sentences(_ text: String, shortest: Int = 25, limit: Int = defaultPieceLimit) -> [String] {
         let sc = text.scalars

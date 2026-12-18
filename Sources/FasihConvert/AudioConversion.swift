@@ -119,7 +119,7 @@ public final class AudioConversion: @unchecked Sendable {
 
     /// Text cut into pieces (`TextPieces`), after the line ends are made Unix ones; into sentences when there is a pause
     /// between them, a sentence longer than `pieceLimit` cut further as the voice cuts it when it reads (2.23: the
-    /// user's Longest Sentence Piece; 0: whole sentences).
+    /// user's "Longest piece of a sentence"; 0: whole sentences).
     public convenience init(text: String, factory: PieceRendererFactory, workers: Int? = nil, pauses: Pauses = .standard,
                             pieceLimit: Int = Segmentation.defaultPieceLimit) {
         let unix = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")

@@ -355,7 +355,7 @@ final class ConversionTests: XCTestCase {
         XCTAssertEqual(AudioConversion.Pauses.standard, .init(sentence: nil, paragraph: 600))
     }
 
-    /// 2.23's Longest Sentence Piece: with a pause between sentences, a sentence is cut as the voice cuts it when it
+    /// 2.23's "Longest piece of a sentence": with a pause between sentences, a sentence is cut as the voice cuts it when it
     /// reads, at the user's limit (`_sentences`; 0: whole); without one, the pieces are `book_text`'s, whatever the limit
     /// (each voice then cuts its piece at the limit itself: `EngineRendererFactory` and `NeuralRendererFactory` take it from
     /// the settings).
