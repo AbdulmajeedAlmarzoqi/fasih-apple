@@ -57,6 +57,10 @@ public final class TrainingJob: @unchecked Sendable, Identifiable {
         public var pack = ""
         public var packSize = 0
         public var sampleFailed = false
+        /// 2.23: a training that stopped before its recordings were prepared, for want of space: the bytes it needs and
+        /// the bytes free (nil otherwise).
+        public var spaceNeeded: Int64?
+        public var spaceAvailable: Int64?
         public var heartbeat = Date()
         public init() {}
     }
@@ -109,10 +113,21 @@ public final class TrainingJob: @unchecked Sendable, Identifiable {
         }.sorted { $0.1 > $1.1 }.map(\.0)
     }
 
+    /// The start of a job's id from the voice's name (fasih_trainer.py): its Latin letters and digits, lowercase, a hyphen
+    /// for each run of anything else. 2.23: at most 20 characters, and "voice" for a name with no Latin letters or digits,
+    /// which gave an id starting with "-" (long names gave long, deep work paths).
+    static func slug(_ name: String) -> String {
+        let latin = name.unicodeScalars.map { c in
+            c.isASCII && (c.properties.isAlphabetic || c.properties.numericType == .decimal) ? String(c).lowercased() : "-"
+        }.joined()
+        let short = String(latin.split(separator: "-").joined(separator: "-").prefix(20))
+            .split(separator: "-").joined(separator: "-")
+        return short.isEmpty ? "voice" : short
+    }
+
     /// A new job: its id from the name, the quality and the time ("bassam-premium-20261214-101500").
     public static func create(_ settings: Settings, rows: [Recordings.Row], sources: [URL]) throws -> TrainingJob {
-        let slug = settings.name.lowercased().unicodeScalars.map { ("a"..."z").contains($0) || ("0"..."9").contains($0) ? String($0) : "-" }.joined()
-            .split(separator: "-").joined(separator: "-")
+        let slug = slug(settings.name)
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd-HHmmss"
         // 2.2 (T-09): unique even for two starts in the same second
@@ -248,6 +263,8 @@ public final class TrainingRun: @unchecked Sendable {
     private var stageStart = Date(), runStart = Date(), elapsedBefore = 0.0, lastSave = Date.distantPast
     /// Told of every status change (on a background thread).
     public var onStatus: (@Sendable (TrainingJob.Status) -> Void)?
+    /// The free space of a folder's volume (tests give their own).
+    var availableSpace: (URL) -> Int64? = TrainingRun.availableSpace
 
     public init(_ job: TrainingJob) { self.job = job }
 
@@ -292,6 +309,7 @@ public final class TrainingRun: @unchecked Sendable {
         statusLock.lock()
         current = s0
         current.state = .running; current.error = ""; current.eta = nil
+        current.spaceNeeded = nil; current.spaceAvailable = nil
         elapsedBefore = s0.elapsed; runStart = Date()
         statusLock.unlock()
         update({ _ in }, save: true)
@@ -311,6 +329,8 @@ public final class TrainingRun: @unchecked Sendable {
             var work = job.work
             try? work.setResourceValues(exclude)
             let rows = try job.rows()
+            // 2.23 (job.py check_space): a full disk used to show as a stage failing with an obscure message, hours in
+            if !TrainingRoot.ok(root.textTSV) { try Self.checkSpace(rows, in: job.work, available: availableSpace) }
             let log: @Sendable (String) -> Void = { [job] in job.log($0) }
             let progress: @Sendable (String, Int, Int) -> Void = { [weak self] stage, a, b in self?.enter(stage, a, b) }
             let cancelled: @Sendable () -> Bool = { [stopFlag] in stopFlag.value }
@@ -356,9 +376,45 @@ public final class TrainingRun: @unchecked Sendable {
             job.log("stopped")
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            update({ s in s.state = .failed; s.error = message; s.eta = nil }, save: true)
+            let space = error as? NotEnoughSpace
+            update({ s in
+                s.state = .failed; s.error = message; s.eta = nil
+                s.spaceNeeded = space?.needed; s.spaceAvailable = space?.available
+            }, save: true)
             job.log("failed: \(message)")
         }
+    }
+
+    /// job.py check_space: not enough free space for the training (about 2 GB and three times the recordings).
+    public struct NotEnoughSpace: LocalizedError, Equatable {
+        public let needed: Int64
+        public let available: Int64
+        public let folder: String
+        public var errorDescription: String? {
+            let gb = Double(1 << 30)
+            return String(format: "not enough free space: training needs about %.1f GB in %@ and %.1f GB is free",
+                          Double(needed) / gb, folder, Double(available) / gb)
+        }
+    }
+
+    /// job.py check_space: training needs about 2 GB plus three times the recordings, checked before they are
+    /// prepared. The space is what the system can make free for a task the user asked for (purgeable files included);
+    /// nothing is checked where the recordings or the volume cannot be measured.
+    static func checkSpace(_ rows: [Recordings.Row], in folder: URL, available: (URL) -> Int64?) throws {
+        var total: Int64 = 0
+        for r in rows {
+            if let n = (try? FileManager.default.attributesOfItem(atPath: r.audio.path))?[.size] as? NSNumber { total += n.int64Value }
+        }
+        let need = 2 * (1 << 30) + 3 * total
+        guard let free = available(folder) else { return }
+        if free < need { throw NotEnoughSpace(needed: need, available: free, folder: folder.path) }
+    }
+
+    static func availableSpace(_ folder: URL) -> Int64? {
+        guard let v = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]) else {
+            return nil
+        }
+        return v.volumeAvailableCapacityForImportantUsage ?? v.volumeAvailableCapacity.map(Int64.init)
     }
 
     static func size(of folder: URL) -> Int {

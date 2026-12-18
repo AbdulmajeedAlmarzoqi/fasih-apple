@@ -93,12 +93,139 @@ final class TrainerUnitTests: XCTestCase {
         XCTAssertEqual(BiPrep.trainingText("لِلْEnglish teachers"), "لِلْ English teachers")
         XCTAssertEqual(BiPrep.trainingText("كتبتُ الرسالةَ في Word ثم أرسلتها!"), "كتبتُ ٱلرسالةَ فِي Word ثم أرسلتها!")
         XCTAssertEqual(TrainingText.sentence("Hello there. How are you? Fine!", .english), "Hello there, How are you, Fine!")
-        XCTAssertEqual(TrainingText.sentence("One. Two... three", .english), "One, Two, three")
+        // 2.23 (sentence_ends.py): a stop before a lowercase word is not a sentence end
+        XCTAssertEqual(TrainingText.sentence("One. Two... three", .english), "One, Two... three")
         XCTAssertEqual(TrainingText.sentence("Bonjour. Comment ça va ? Très bien.", .french), "Bonjour, Comment ça va , Très bien.")
         XCTAssertEqual(TrainingText.sentence("Il a 3 chats.", .french), "Il a trois chats.")
         XCTAssertEqual(TrainingText.sentence("ذَهَبَ الوَلَدُ إلى المَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.", .arabic), "ذَهَبَ ٱلوَلَدُ إلى ٱلمَدرَسَةِ، ثُمَّ عادَ، نَعَم.")
         XCTAssertEqual(TrainingText.sentence("قالَ: اِسْتَمِعْ! هذا مُهِمٌّ", .arabic), "قالَ: اِسْتَمِعْ، هذا مُهِمٌّ")
         XCTAssertEqual(TrainingText.alignedSentence("ذَهَبَ الوَلَدُ إلى المَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.", .arabic), "ذَهَبَ ٱلوَلَدُ إلى ٱلمَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.")
+    }
+
+    /// scripts/sentence_ends.py (2.23), which make_ssml.py and full_labels.py share: the original's results for the same
+    /// lines (abbreviations, initials, digits on both sides, what may start a sentence, and casefold's lengths).
+    func testSentenceEndsAsTheOriginal() {
+        func same(_ a: String, _ b: String, _ m: String) {
+            XCTAssertTrue(a.unicodeScalars.elementsEqual(b.unicodeScalars), "\(m): got «\(a)», want «\(b)»")
+        }
+        for (line, want) in [
+            ("Hello there. How are you? Fine!", "Hello there, How are you, Fine!"),
+            ("Mr. Smith arrived at 5 p.m. today. He left.", "Mr. Smith arrived at 5 p.m. today, He left."),
+            ("He met J. Smith. Then he left.", "He met J. Smith, Then he left."),
+            ("See Fig. 3. It shows e.g. Data. Done.", "See Fig. 3, It shows e.g. Data, Done."),
+            ("It was 5. 6 is next.", "It was 5. 6 is next."),
+            ("Vol. II. The end.", "Vol. II, The end."),
+            ("straße. Wir", "straße, Wir"), ("STRASSE. Das", "STRASSE, Das"), ("ß. A", "ß, A"), ("İ. A", "İ, A"),
+            ("Hello. \"Quote\" here. (Bracket) too. «Guillemets» yes.", "Hello, \"Quote\" here, (Bracket) too, «Guillemets» yes."),
+            ("He said: no. No way. Etc. And so on.", "He said: no. No way, Etc. And so on."),
+            ("A.B.C. Next one.", "A.B.C. Next one."), ("Done.  Two spaces.", "Done,  Two spaces."), ("End!? Next.", "End, Next."),
+        ] {
+            same(SentenceEnds.endsToCommas(line), want, line)
+            same(TrainingText.sentence(line, .english), want, line)
+        }
+        for (line, want) in [
+            ("ذَهَبَ الوَلَدُ إلى المَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.", "ذَهَبَ ٱلوَلَدُ إلى ٱلمَدرَسَةِ، ثُمَّ عادَ، نَعَم."),
+            ("قالَ: اِسْتَمِعْ! هذا مُهِمٌّ", "قالَ: اِسْتَمِعْ، هذا مُهِمٌّ"),
+            ("قال د. أحمد. ثم ذهب.", "قال د. أحمد، ثم ذهب."),
+            ("العدد ٣. ٤ بعده.", "العدد ٣. ٤ بعده."),
+            ("اقرأ الفقرة 5. 6 بعدها.", "اقرأ ٱلفقرة 5. 6 بعدها."),
+            ("انتهى. Hello there.", "انتهى، Hello there."),
+            ("انتهى۔ بعد", "انتهى، بعد"), ("سؤال؟ «جواب»", "سؤال، «جواب»"), ("جملة. ،ثم", "جملة، ،ثم"),
+        ] {
+            same(TrainingText.sentence(line, .arabic), want, line)
+        }
+        same(TrainingText.sentence("M. Dupont est là. Il parle.", .french), "Monsieur Dupont est là, Il parle.", "French")
+    }
+
+    /// fasih_trainer.py's job id (2.23): the name's Latin letters and digits, at most 20, or "voice".
+    func testJobIDs() {
+        for (name, want) in [("Bassam", "bassam"), ("رياض", "voice"), ("My Very Long Voice Name Here", "my-very-long-voice-n"),
+                             ("  -Ali- Premium-", "ali-premium"), ("Ré mi", "r-mi"), ("abcdefghijklmnopqrs-tuv", "abcdefghijklmnopqrs"),
+                             ("Ahmad 2", "ahmad-2"), ("İlker Ö", "lker"), ("", "voice")] {
+            XCTAssertEqual(TrainingJob.slug(name), want, name)
+        }
+    }
+
+    /// A second of a tone at 24 kHz, as a recording the user chose.
+    func tone(_ url: URL, seconds: Double, hz: Double = 440) throws {
+        let n = Int(seconds * 24000)
+        try WAV.write((0..<n).map { Int16(12000 * sin(2 * .pi * hz * Double($0) / 24000)) }, rate: 24000, to: url)
+    }
+
+    /// job.py _convert (2.23): a prepared recording is used again only while its source is the same file; one edited or
+    /// replaced since is prepared again, and one prepared by an earlier version (no stamp) is used again.
+    func testEditedRecordingsArePreparedAgain() throws {
+        let dir = try folder(), src = dir.appendingPathComponent("rec.wav"), root = TrainingRoot(dir.appendingPathComponent("train"))
+        let rows = [Recordings.Row(id: "u00001", audio: src, text: "نَصٌّ")]
+        func seconds() throws -> Double { try XCTUnwrap(CorpusLine.read(root.textTSV).first).seconds }
+        func edit(_ s: Double, _ date: Date) throws {
+            try tone(src, seconds: s)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: src.path)
+            try FileManager.default.removeItem(at: root.textTSV)        // stopped before the recordings were all prepared
+        }
+        try tone(src, seconds: 1)
+        _ = try Recordings.run(rows, into: root)
+        XCTAssertEqual(try seconds(), 1, accuracy: 0.001)
+        let side = root.wav("u00001").appendingPathExtension("src")
+        XCTAssertEqual(try String(contentsOf: side, encoding: .utf8), Recordings.stamp(src))
+        // the same source: the prepared recording is used as it is
+        try WAV.write([Int16](repeating: 500, count: 12000), rate: 24000, to: root.wav("u00001"))
+        try FileManager.default.removeItem(at: root.textTSV)
+        _ = try Recordings.run(rows, into: root)
+        XCTAssertEqual(try seconds(), 0.5, accuracy: 0.001)
+        // edited since: prepared again
+        try edit(1.5, Date(timeIntervalSince1970: 1_800_000_000))
+        _ = try Recordings.run(rows, into: root)
+        XCTAssertEqual(try seconds(), 1.5, accuracy: 0.001)
+        // prepared by an earlier version, which kept no stamp: used again
+        try FileManager.default.removeItem(at: side)
+        try edit(2, Date(timeIntervalSince1970: 1_800_000_100))
+        _ = try Recordings.run(rows, into: root)
+        XCTAssertEqual(try seconds(), 1.5, accuracy: 0.001)
+        // the stamps never count as recordings
+        XCTAssertEqual(TrainingRoot.count(root.wavs, ".wav"), 1)
+    }
+
+    /// job.py check_space (2.23): about 2 GB and three times the recordings must be free before they are prepared; the
+    /// training fails at once, saying how much is needed and free, and prepares nothing.
+    func testFreeSpaceIsCheckedFirst() throws {
+        let home = try folder()
+        TrainingJob.overrideHome = home
+        addTeardownBlock { TrainingJob.overrideHome = nil }
+        let src = home.appendingPathComponent("rec.wav")
+        try tone(src, seconds: 1)
+        let size = Int64(try XCTUnwrap(try src.resourceValues(forKeys: [.fileSizeKey]).fileSize))
+        let rows = [Recordings.Row(id: "u00001", audio: src, text: "نَصٌّ")]
+        var settings = TrainingJob.Settings()
+        settings.name = "رياض"
+        let job = try TrainingJob.create(settings, rows: rows, sources: [])
+        XCTAssertTrue(job.id.hasPrefix("voice-compact-"), job.id)
+        let run = TrainingRun(job)
+        run.availableSpace = { _ in 1 << 30 }
+        run.run()
+        let st = job.status
+        XCTAssertEqual(st.state, .failed)
+        XCTAssertEqual(st.spaceNeeded, 2 * (1 << 30) + 3 * size)
+        XCTAssertEqual(st.spaceAvailable, 1 << 30)
+        XCTAssertEqual(st.error, "not enough free space: training needs about 2.0 GB in \(job.work.path) and 1.0 GB is free")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: job.root.wavs.path))
+        // enough space, or a volume that cannot be measured: no complaint
+        XCTAssertNoThrow(try TrainingRun.checkSpace(rows, in: home, available: { _ in 3 << 30 }))
+        XCTAssertNoThrow(try TrainingRun.checkSpace(rows, in: home, available: { _ in nil }))
+        XCTAssertNotNil(TrainingRun.availableSpace(home))
+    }
+
+    /// 2.23 (ascii_path.py) gives Windows' label maker 8.3 paths, as it read an Arabic user name as question marks. Here
+    /// the labeller runs in the app and is given UTF-8 paths, which macOS opens whatever their letters: a training under
+    /// a folder with an Arabic name is labelled.
+    func testLabelsUnderAnArabicFolderName() throws {
+        let root = TrainingRoot(try folder().appendingPathComponent("رياض أسوم/تدريب", isDirectory: true))
+        try TrainingRoot.makeDirectory(root.corpus)
+        try CorpusLine.write([CorpusLine(id: "u00001", seconds: 1.5, text: "ذَهَبَ الوَلَدُ إلى المَدْرَسَةِ."),
+                              CorpusLine(id: "u00002", seconds: 1.2, text: "عادَ إلى البَيْتِ.")], to: root.textTSV)
+        try Labels.make(root, .arabic)
+        XCTAssertEqual(try root.readIDs(), ["u00001", "u00002"])
+        XCTAssertEqual(TrainingRoot.count(root.lab0, ".lab"), 2)
     }
 
     func testNpyHeaderAsNumpy() {

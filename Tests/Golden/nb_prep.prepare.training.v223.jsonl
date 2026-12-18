@@ -1,4 +1,6 @@
-{"in": "Han kom på 2. plass. Det var bra.", "out": "Han kom på to, plass, Det var bra."}
+{"in": "Han kom på 2. plass. Det var bra.", "out": "Han kom på to. plass, Det var bra."}
 {"in": "Det koster 1.250 kroner. Virkelig.", "out": "Det koster tusen to hundre og femti kroner, Virkelig."}
 {"in": "Den 17. mai er nasjonaldagen.", "out": "Den syttende mai er nasjonaldagen."}
 {"in": "Verdien er 1.5 meter.", "out": "Verdien er en.fem meter."}
+{"in": "Dr. Hansen kom i går. Han gikk hjem.", "out": "doktor Hansen kom i går, Han gikk hjem."}
+{"in": "Det koster 1.250 kroner, ca. 100 Euro. Ja.", "out": "Det koster tusen to hundre og femti kroner, cirka hundre Euro, Ja."}

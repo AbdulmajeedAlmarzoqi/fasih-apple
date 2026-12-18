@@ -94,6 +94,9 @@ public enum DePrep {
     static let rxPercent = re(#"\s?%"#)
     static let rxOneMillion = re(#"\b1\s+(Million|Milliarde)\b"#)
     static let rxDecimal = re(#"\b(\d{1,3}(?:\.\d{3})+|\d+),(\d+)\b"#)
+    /// 2.23: a decimal written with a point (1.5 kg, 3.75): any number of digits after it but a group of three, which is a
+    /// thousands dot (1.250)
+    static let rxPointDecimal = re(#"(?<![\d.])(\d+)\.(\d{1,2}|\d{4,})(?![\d.])"#)
     static let rxThousands = re(#"\b\d{1,3}(?:\.\d{3})+\b"#)
     static let rxCardinal = re(#"\b\d{1,12}\b"#)
 
@@ -136,9 +139,13 @@ public enum DePrep {
         text = rxPercent.sub(" Prozent", text)
         text = rxOneMillion.sub(#"eine \1"#, text)
         // decimal comma, thousands dots: 3,5 / 1.000.000
-        text = rxDecimal.sub(text, guarded { m in
+        func decimal(_ m: PyMatch) throws -> String {
             "\(number(try num(m.group(1)!))) Komma \(m.group(2)!.unicodeScalars.map { units[Int($0.properties.numericValue ?? 0)] }.joined(separator: " "))"
-        })
+        }
+        text = rxDecimal.sub(text, guarded(decimal))
+        try guarded.check()
+        // 2.23: a decimal written with a point; it was read "eins.fünf"
+        text = rxPointDecimal.sub(text, guarded(decimal))
         try guarded.check()
         text = rxThousands.sub(text, guarded { m in number(try num(m.value)) })
         try guarded.check()

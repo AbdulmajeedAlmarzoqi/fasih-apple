@@ -427,6 +427,13 @@ final class TrainerModel {
                 return [String(localized: "The voice was built, but it makes no sound."),
                         String(localized: "Its voice pack is kept. See the log for details.")]
             }
+            // 2.23: the free space is checked before the recordings are prepared
+            if let need = s.spaceNeeded, let free = s.spaceAvailable {
+                let needed = ByteCountFormatter.string(fromByteCount: need, countStyle: .file)
+                let available = ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
+                return [String(localized: "There isn’t enough storage."),
+                        String(localized: "Training needs about \(needed), and \(available) is available. Free up storage, then resume.")]
+            }
             return [String(localized: "Training failed. \(s.error)"),
                     String(localized: "Resume to try again. See the log for details.")]
         case .stopped, .interrupted:
