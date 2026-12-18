@@ -38,6 +38,14 @@ public final class ArabicPipeline: @unchecked Sendable {
         /// chosen (Rawi reads a word from the sentence around it). Off only to test Rawi on short text
         /// (`FASIH_SHORT_TEXT_BARQ=0` in the add-on).
         public var shortTextBarq = true
+        /// `standard_spelling` (2.23): set by the driver when the Arabic voice is a Phonon voice, whose model was trained
+        /// on ordinary spelling and reads فِي ٱلْ as said: a long vowel before hamzat al-wasl keeps its written letter,
+        /// where Fasih's own voices are given the spoken short vowel (`ArPrep.markWasl(_:shorten:)`).
+        public var standardSpelling = false
+        /// `skip_diacritizer` (2.23): set by the driver when the Arabic voice is a Phonon voice set to read with its own
+        /// diacritics: no diacritizer (Rawi, Barq) and none of the words it would vowel (`_fixed_words`); the harakat the
+        /// writer put, the user's dictionary, numbers, light case, the pausal ending and the phrase breaks stay.
+        public var skipDiacritizer = false
         public init() {}
     }
 
@@ -168,11 +176,11 @@ public final class ArabicPipeline: @unchecked Sendable {
     }
 
     /// `preload`: loads the diacritizer so the first utterance is not slow (and the pause
-    /// model and fixed words).
+    /// model and fixed words). Not the diacritizer when it is left out (`skipDiacritizer`).
     public func preload(options: Options) {
         _ = pauseModel()
         _ = fixedTable()
-        if let b = backend(options.diacritizer) {
+        if !options.skipDiacritizer, let b = backend(options.diacritizer) {
             _ = Tashkeel.diacritizeStrict("بسم", backend: b)
         }
         _ = pbt.ready
@@ -532,6 +540,12 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let latinWithAccents = re("[A-Za-z][\u{0300}-\u{036F}]+")
     static let arabicAny = re("[\u{0600}-\u{06FF}]")
 
+    /// `_mark_wasl` (2.23): hamzat al-wasl, a long vowel before it kept as written for a Phonon voice
+    /// (`Options.standardSpelling`).
+    static func markWasl(_ options: Options) -> (String) -> String {
+        { ArPrep.markWasl($0, shorten: !options.standardSpelling) }
+    }
+
     /// `_step`: a stage's result, or the text unchanged when it produced nothing.
     @inline(__always)
     static func step(_ fn: (String) -> String, _ text: String) -> String {
@@ -560,7 +574,7 @@ public final class ArabicPipeline: @unchecked Sendable {
         if Self.invisible.search(text) != nil || text.pyContains(Self.tatweel) {
             let new = Self.cleanInvisible(text)
             if new != text && new.pyStrip.isEmpty { return new }
-            if Self.invisibleNames.values.contains(new) { return Self.engineSafe(Self.step(ArPrep.markWasl, new)) }
+            if Self.invisibleNames.values.contains(new) { return Self.engineSafe(Self.step(Self.markWasl(options), new)) }
             text = new
         }
         // 2.2: the user's entries first, then the default rules, each on the text as written: what an entry produced is
@@ -577,7 +591,7 @@ public final class ArabicPipeline: @unchecked Sendable {
             }
             if name != out {
                 // a name is said on its own, so in its pausal form (شَدَّة, not شَدَّةٌ)
-                return Self.engineSafe(Self.step(ArPrep.markWasl, Self.step(ArPrep.pausalEnding, Self.alifFatha(name))))
+                return Self.engineSafe(Self.step(Self.markWasl(options), Self.step(ArPrep.pausalEnding, Self.alifFatha(name))))
             }
         }
         if options.readEmojis { out = Self.step(pbt.replaceEmojis, out) }
@@ -594,7 +608,7 @@ public final class ArabicPipeline: @unchecked Sendable {
                    let indic = Unicode.Scalar(0x0660 + v - 0x30) {
                     let name = Self.step(pbt.getSingleCharName, String(indic))
                     if name != String(indic) {
-                        return Self.engineSafe(Self.step(ArPrep.markWasl, Self.step(ArPrep.pausalEnding, Self.alifFatha(name))))
+                        return Self.engineSafe(Self.step(Self.markWasl(options), Self.step(ArPrep.pausalEnding, Self.alifFatha(name))))
                     }
                 }
                 let num = ArabicTextNormalizer.normalize(out, options: options.textnorm)
@@ -1046,7 +1060,7 @@ public final class ArabicPipeline: @unchecked Sendable {
         out = Self.abd.sub("\\1 ", out)        // names written joined: عبدالله -> عبد الله
         out = Self.step({ ArabicTextNormalizer.normalize($0, options: options.textnorm) }, out)
         if pbt.isPreDiacritizedSpelling(out) {
-            return Self.step(ArPrep.markWasl, Self.alifMarks(Self.alifFatha(out)))
+            return Self.step(Self.markWasl(options), Self.alifMarks(Self.alifFatha(out)))
         }
         out = Self.step(Self.tanweenPre, out)
         let authored = Self.authored(out)
@@ -1056,7 +1070,9 @@ public final class ArabicPipeline: @unchecked Sendable {
             if (0x0621...0x064A).contains(c.value) { letters += 1 } else if Self.isMark(c) { marks += 1 }
         }
         let vowelled = letters > 3 && Double(marks) >= 0.6 * Double(letters)
-        if diacritize, let backend = backend(options.diacritizer) {
+        // 2.23: a Phonon voice that reads with its own diacritics: no diacritizer, and none of the words it would vowel
+        let own = options.skipDiacritizer
+        if diacritize, !own, let backend = backend(options.diacritizer) {
             let (bare, had) = Self.stripLoneTanween(out)
             // 2.2 (O-09): fewer than 8 Arabic words go to Barq when Rawi or Rawi + Barq is chosen
             let short: (() -> DiacritizerBackend?)? = options.shortTextBarq && options.diacritizer != .barq
@@ -1070,7 +1086,9 @@ public final class ArabicPipeline: @unchecked Sendable {
         out = Self.step(Self.tanweenPost, out)
         let proofing = options.proofreading     // 2.2: the writer's harakat exactly as written
         if diacritize && !vowelled && !proofing {
-            out = Self.step({ self.fixedWords($0, authored: authored) }, out)
+            if !own {
+                out = Self.step({ self.fixedWords($0, authored: authored) }, out)
+            }
             out = Self.step({ self.phraseBreaks($0, longRunBreaks: options.longRunBreaks) }, out)
         }
         if !options.fullCase && !vowelled && !proofing {
@@ -1085,7 +1103,7 @@ public final class ArabicPipeline: @unchecked Sendable {
             out = Self.step(ArPrep.pausalEnding, out)
             out = Self.step(Self.tanweenPost, out)
         }
-        return Self.step(ArPrep.markWasl, out)
+        return Self.step(Self.markWasl(options), out)
     }
 
     static let loneLetter = re("\\s*[\u{0621}-\u{064A}][\u{064B}-\u{0652}\u{0670}]+\\s*")

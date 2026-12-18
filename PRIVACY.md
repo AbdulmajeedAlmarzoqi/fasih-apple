@@ -30,6 +30,7 @@ Fasih connects to the internet only to:
 
 - download the voices and languages you choose, and the list of available voices, from the Fasih project's releases on GitHub (github.com) and from the RHVoice voice catalog (rhvoice.kvark.crazedns.ru);
 - download the neural voices you choose from Hugging Face (huggingface.co);
+- download the Phonon voices you choose from this app's releases on GitHub (github.com/AbdulmajeedAlmarzoqi/fasih-apple);
 - get, when it opens, the notes for the installed version from GitHub (api.github.com) to show what’s new;
 - ask the App Store (itunes.apple.com), once a day, whether a newer version of Fasih is available, with only Fasih’s identifier and your region;
 - play, when you ask, the sample published with a voice that has none in the app (from the same releases on GitHub);
@@ -83,6 +84,7 @@ Abdulmajeed Almarzoqi, through the GitHub issues page: https://github.com/Abdulm
 
 - تنزيل الأصوات واللغات التي تختارها، وقائمة الأصوات المتاحة، من إصدارات مشروع فصيح على GitHub ‏(github.com)، ومن فهرس أصوات RHVoice ‏(rhvoice.kvark.crazedns.ru)؛
 - تنزيل الأصوات العصبية التي تختارها من Hugging Face ‏(huggingface.co)؛
+- تنزيل أصوات فونون التي تختارها من إصدارات هذا التطبيق على GitHub ‏(github.com/AbdulmajeedAlmarzoqi/fasih-apple)؛
 - جلب ملاحظات الإصدار المثبّت من GitHub ‏(api.github.com) عند فتحه، ليعرض ما الجديد؛
 - سؤال App Store ‏(itunes.apple.com) مرة يوميًا عن توفّر إصدار أحدث من فصيح، بمعرّف فصيح ومنطقتك فقط؛
 - تشغيل العيّنة المنشورة مع صوت ليست له عيّنة في التطبيق، عند طلبك (من إصدارات GitHub نفسها)؛

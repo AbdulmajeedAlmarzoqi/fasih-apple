@@ -1,0 +1,72 @@
+import Foundation
+
+/// What one piece is spoken with: upstream's 'S' request to phonon_host (`fp_params`).
+public struct PhononRequest: Equatable, Sendable {
+    /// The speed (WSOLA after the pitch's resampling), 0.4...7.5 from `PhononProsody`.
+    public var tempo: Float = 1
+    /// The pitch factor, 0.6...1.6.
+    public var pitch: Float = 1
+    /// Linear gain (the volume and the voice's measured level), at most 15.
+    public var gain: Float = 1
+    /// Tone corrections in dB: below 250 Hz, around 2.5 kHz, above 6 kHz.
+    public var eq: [Float] = [0, 0, 0]
+    /// The longest pause inside a sentence, in seconds.
+    public var maxPause: Float = 0.3
+
+    public init(tempo: Float = 1, pitch: Float = 1, gain: Float = 1, eq: [Float] = [0, 0, 0], maxPause: Float = 0.3) {
+        self.tempo = tempo
+        self.pitch = pitch
+        self.gain = gain
+        self.eq = eq
+        self.maxPause = maxPause
+    }
+}
+
+/// Upstream's `Engine.params` and the driver's pause between pieces (phonon.py, Fasih 2.23): Fasih's 0...100 rate,
+/// pitch and volume (50: the voice's own) and rate boost, mapped as Fasih's other voices follow them, with the voice's
+/// calibration (`PhononCalibration`).
+public enum PhononProsody {
+    /// Rate boost, as for Fasih's other voices (`Engine.BOOST`).
+    public static let boost = 2.3
+    /// The longest pause inside a sentence at rate 50, as Fasih's voices make it (`Engine.PAUSE`, seconds).
+    public static let pause = 0.30
+
+    /// `volume_gain`: the volume on the curve Fasih's voices follow (`neural.volume_gain`).
+    public static func volumeGain(_ volume: Double) -> Double {
+        let v = max(0, min(100, volume))
+        return v < 50 ? 0.25 + 0.015 * v : v / 50
+    }
+
+    /// The speed of Fasih's other voices at this rate: 2^((rate − 50) / 50), times 2.3 with rate boost.
+    public static func speed(rate: Int, rateBoost: Bool) -> Double {
+        pow(2.0, Double(rate - 50) / 50.0) * (rateBoost ? boost : 1.0)
+    }
+
+    /// `Engine.params`: (tempo, pitch factor, gain, longest pause) for a piece.
+    public static func request(rate: Int, pitch: Int, volume: Int, rateBoost: Bool,
+                               calibration: PhononCalibration = .neutral) -> PhononRequest {
+        let speed = Self.speed(rate: rate, rateBoost: rateBoost)
+        let tempo = max(0.4, min(7.5, speed * calibration.pace))
+        let pm = max(0.6, min(1.6, pow(2.0, Double(pitch - 50) / 120.0)))
+        let gain = volumeGain(Double(volume)) * pow(10.0, calibration.gainDB / 20.0)
+        return PhononRequest(tempo: Float(tempo), pitch: Float(pm), gain: Float(min(gain, 15.0)),
+                             eq: calibration.eq.map(Float.init), maxPause: Float(max(0.06, pause / speed)))
+    }
+
+    /// The driver's pause between two pieces (`_neural_pieces`): 380 ms after a sentence, 160 ms after a piece cut at a
+    /// comma or a space; for a Phonon voice it shortens with the rate, as Fasih's own voices' does
+    /// (`PAUSE_FOLLOWS_RATE`): `int(ms / speed)`.
+    public static func pauseMilliseconds(afterPieceMilliseconds ms: Int, rate: Int, rateBoost: Bool) -> Int {
+        Int(Double(ms) / speed(rate: rate, rateBoost: rateBoost))
+    }
+
+    /// The pause as samples at `sampleRate`: `player_rate * ms // 1000`.
+    public static func pauseSamples(milliseconds ms: Int, sampleRate: Int = PhononModel.sampleRate) -> Int {
+        sampleRate * ms / 1000
+    }
+
+    /// `variation` (the setting, -1 or 0...100) as the model's temperature: nil leaves the model's own.
+    public static func temperature(variation: Int) -> Float? {
+        variation < 0 ? nil : Float(min(variation, 200)) / 100
+    }
+}

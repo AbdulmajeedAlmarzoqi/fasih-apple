@@ -150,7 +150,12 @@ public enum ArPrep {
     static let rxLeadingMarks = re("^[" + marks + "]+")
 
     /// `mark_wasl`.
-    public static func markWasl(_ input: String) -> String {
+    public static func markWasl(_ input: String) -> String { markWasl(input, shorten: true) }
+
+    /// `mark_wasl(text, shorten)`: hamzat al-wasl in connected speech. `shorten` false (2.23, for Phonon voices, which
+    /// were trained on ordinary spelling) keeps a long vowel before it as written (فِي ٱلْبَيْتِ, not فِ ٱلْبَيْتِ); the
+    /// helping vowels are given either way (مِنَ ٱلْبَيْتِ).
+    public static func markWasl(_ input: String, shorten: Bool) -> String {
         let text = normalize(input)
         let sc = text.scalars
         func slice(_ a: Int, _ b: Int) -> String { a < b ? String(scalars: sc[a..<b]) : "" }
@@ -171,7 +176,10 @@ public enum ArPrep {
             // sukun before it takes its helping vowel (مِنَ ٱللَّه) and a long vowel before it is shortened (عَلَى ٱللَّه)
             if prevWord && (w.pyStartsWith(alef) || w.pyStartsWith(wasla)) {
                 if w.pyStartsWith(alef) { w = wasla + rxLeadingMarks.sub("", w.py(1)) }
-                if let last { out[last] = shortBeforeWasl(helpingVowel(out[last])) }
+                if let last {
+                    out[last] = helpingVowel(out[last])
+                    if shorten { out[last] = shortBeforeWasl(out[last]) }
+                }
             }
             out.append(gap)
             out.append(w)

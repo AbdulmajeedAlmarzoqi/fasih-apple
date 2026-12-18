@@ -1,0 +1,308 @@
+import CryptoKit
+import FasihPhonon
+import Foundation
+import XCTest
+
+/// CPhonon against upstream's phonon_host.c, sample for sample and block for block: a sequence of requests (the same
+/// chain throughout, so what it learns carries over) on a synthetic signal that has what speech has for the chain
+/// (an onset after near silence, short and long pauses, a fade, loud peaks, the model's closing silence), across
+/// tempo, pitch, gain, tone and pause values, on a fast and on a slow computer (a clock that moves by a fixed step at
+/// every reading, so the hold-back decides the same way every run), with a stop and a refused request.
+///
+/// Always: the output's SHA-256 per request against Fixtures/chain_upstream.json, made from upstream's own C. With
+/// upstream's checkout (FASIH_REPO, or ../upstream/Fasih beside the package): upstream's file is compiled with
+/// Tools/phonon/chain_reference.c and run on the same requests, and the outputs compared sample by sample
+/// (FASIH_PHONON_WRITE_FIXTURE=1 writes the fixture from it).
+final class ChainTests: XCTestCase {
+    struct Case {
+        var text: String
+        var request: PhononRequest
+        /// Nanoseconds the clock moves at each reading (what a frame "takes").
+        var stepNS: Int64 = 1_000_000
+        var stopAtFrame: Int32 = -1
+        var frameSize: UInt32 = 1920
+        var samples: [Float]
+    }
+
+    // MARK: - the signal
+
+    /// A deterministic signal (integer arithmetic only, so it is the same everywhere): segments of near silence and of
+    /// voiced sound (two periodic waves and noise under an envelope).
+    static func signal(seed: UInt32, segments: [(seconds: Double, voiced: Bool, period: Int, peak: Int)]) -> [Float] {
+        var state = seed
+        func noise() -> Int {
+            state = state &* 1_664_525 &+ 1_013_904_223
+            return Int(state >> 16) - 32768
+        }
+        var out: [Float] = []
+        for seg in segments {
+            let n = Int(seg.seconds * 24000)
+            for i in 0..<n {
+                guard seg.voiced else {
+                    out.append(Float(noise() / 1024) / 32768)        // about -60 dBFS
+                    continue
+                }
+                let p = seg.period
+                let saw = (i % p) * 2 * 1000 / p - 1000                 // -1000...1000
+                let q = p * 3 / 7 + 5
+                let tri = abs((i % q) * 4000 / q - 2000) - 1000          // -1000...1000
+                let ramp = min(i, n - 1 - i, 2400)                       // 100 ms in and out
+                let env = ramp * 1000 / 2400                             // 0...1000
+                let v = (saw * 6 + tri * 3 + noise() / 33) * env / 1000 * seg.peak / 10000
+                out.append(Float(max(-32767, min(32767, v))) / 32768)
+            }
+        }
+        return out
+    }
+
+    static func speechLike(seed: UInt32, peak: Int = 16000) -> [Float] {
+        signal(seed: seed, segments: [(0.25, false, 0, 0), (0.6, true, 120, peak), (0.05, false, 0, 0),
+                                      (0.4, true, 96, peak * 9 / 5), (0.7, false, 0, 0), (0.5, true, 150, peak),
+                                      (0.12, false, 0, 0), (0.3, true, 110, peak / 2), (0.8, false, 0, 0)])
+    }
+
+    static let longText = "ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ صَبَاحًا، وَقَرَأَ كِتَابًا جَدِيدًا عَنْ تَارِيخِ المُدُنِ القَدِيمَةِ."
+    static let shortText = "نَعَمْ"
+
+    static func cases() -> [Case] {
+        let a = speechLike(seed: 1), b = speechLike(seed: 7, peak: 26000), c = speechLike(seed: 13, peak: 9000)
+        func r(_ tempo: Float, _ pitch: Float, _ gain: Float, _ eq: [Float] = [0, 0, 0], _ maxPause: Float = 0.3) -> PhononRequest {
+            PhononRequest(tempo: tempo, pitch: pitch, gain: gain, eq: eq, maxPause: maxPause)
+        }
+        return [
+            Case(text: longText, request: r(1, 1, 1), samples: a),
+            Case(text: longText, request: r(1.7, 1, 3.5, [-4, 2, -3], 0.18), samples: b),
+            Case(text: longText, request: r(1, 1.3, 1), samples: c),
+            Case(text: longText, request: r(0.5, 0.7, 2, [9, -9, 9], 0.6), samples: a),
+            Case(text: longText, request: r(2.8, 1.1, 15, [2, 0, -1.5], 0.06), samples: b),
+            Case(text: longText, request: r(4.6, 1, 1, [0, 0, 0], 0.065), samples: c),
+            Case(text: longText, request: r(7.5, 1.6, 0.5, [-12, 12, 0.04], 0.06), samples: a),
+            Case(text: longText, request: r(0.4, 0.6, 1, [0, 0, 0], 0.01), samples: b),
+            Case(text: longText, request: r(1.005, 1, 1), samples: c),
+            // a short text: the early stop in the first long pause, and on a slow computer the word held back whole
+            Case(text: shortText, request: r(1, 1, 1), stepNS: 200_000_000, samples: a),
+            // a computer slower than the speech: the hold-back
+            Case(text: longText, request: r(1, 1, 1), stepNS: 120_000_000, samples: b),
+            Case(text: longText, request: r(2.3, 1.2, 1), stepNS: 60_000_000, samples: c),
+            // stopped at the tenth frame: what was held back is dropped
+            Case(text: longText, request: r(1, 1, 1), stepNS: 150_000_000, stopAtFrame: 10, samples: a),
+            Case(text: longText, request: r(1, 1, 1), stopAtFrame: 30, samples: b),
+            // refused: out of range
+            Case(text: longText, request: r(9, 1, 1), samples: a),
+            Case(text: longText, request: r(1, 1, 17), samples: a),
+            // frames given in other sizes than 80 ms, and Latin text
+            Case(text: "Hello there, 25 friends: this is a test.", request: r(1.3, 0.9, 1.2), frameSize: 1000, samples: c),
+            Case(text: "Bonjour à tous", request: r(1, 1, 1), frameSize: 4096, samples: b),
+            // silence only: nothing starts, the limiter's 240 samples come out
+            Case(text: longText, request: r(1, 1, 1), samples: signal(seed: 3, segments: [(1.0, false, 0, 0)])),
+            Case(text: longText, request: r(1.4, 1, 1), samples: a),
+        ]
+    }
+
+    // MARK: - CPhonon
+
+    /// The output stream as upstream's host writes it: blocks of uint32 count + int16 samples, then uint32 0 (or
+    /// 0xFFFFFFFF for a refused request).
+    static func runOurs(_ cases: [Case]) -> [Data] {
+        let chain = PhononChain()
+        var ns: Int64 = 1000 * 1_000_000_000
+        var step: Int64 = 0
+        chain.setClock {
+            let sec = ns / 1_000_000_000, nsec = ns % 1_000_000_000
+            ns += step
+            return Double(sec) + Double(nsec) * 1e-9
+        }
+        var out: [Data] = []
+        for c in cases {
+            step = c.stepNS
+            var d = Data()
+            func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+            var frame = 0
+            do {
+                let end = try chain.run(c.text, request: c.request, shouldStop: { Int32(frame) == c.stopAtFrame },
+                                        silentFrames: .max, frames: { _, give in
+                    let size = Int(c.frameSize)
+                    var at = 0
+                    while at < c.samples.count {
+                        let n = min(size, c.samples.count - at)
+                        let go = c.samples.withUnsafeBufferPointer { give(UnsafeBufferPointer(rebasing: $0[at..<at + n])) }
+                        if !go { return .stopped }
+                        at += n
+                        frame += 1
+                    }
+                    return .done
+                }, audio: { block in
+                    u32(UInt32(block.count))
+                    d.append(contentsOf: UnsafeRawBufferPointer(block))
+                    return true
+                })
+                _ = end
+                u32(0)
+            } catch {
+                u32(0xFFFF_FFFF)
+            }
+            out.append(d)
+        }
+        return out
+    }
+
+    static func sha256(_ d: Data) -> String { SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() }
+
+    static var fixtureURL: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/chain_upstream.json")
+    }
+
+    func testMatchesUpstreamFixture() throws {
+        let data = try Data(contentsOf: Self.fixtureURL)
+        let want = try JSONDecoder().decode([String].self, from: data)
+        let got = Self.runOurs(Self.cases()).map(Self.sha256)
+        XCTAssertEqual(got.count, want.count)
+        for (k, (g, w)) in zip(got, want).enumerated() {
+            XCTAssertEqual(g, w, "request \(k) differs from upstream's output")
+        }
+    }
+
+    // MARK: - upstream's own C, when its checkout is there
+
+    static var upstream: URL? {
+        let env = ProcessInfo.processInfo.environment["FASIH_REPO"]
+        let repo = env.map { URL(fileURLWithPath: $0) } ?? URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("upstream/Fasih")
+        let host = repo.appendingPathComponent("addon_src/phonon_host/phonon_host.c")
+        return FileManager.default.fileExists(atPath: host.path) ? host.deletingLastPathComponent() : nil
+    }
+
+    /// Upstream's phonon_host.c compiled with the reference harness, once.
+    nonisolated(unsafe) static var builtReference: URL?
+    static func reference() throws -> URL {
+        if let builtReference { return builtReference }
+        guard let dir = upstream else { throw XCTSkip("upstream's checkout not found (set FASIH_REPO)") }
+        let tool = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Tools/phonon/chain_reference.c")
+        let exe = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-chain-reference-\(getpid())")
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
+        p.arguments = ["clang", "-O2", "-ffp-contract=off", "-I", dir.path, tool.path, "-o", exe.path]
+        try p.run()
+        p.waitUntilExit()
+        guard p.terminationStatus == 0 else { throw XCTSkip("the reference could not be compiled") }
+        builtReference = exe
+        return exe
+    }
+
+    static func requestFile(_ cases: [Case]) -> Data {
+        var d = Data("FPRQ".utf8)
+        func put<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        func put(_ f: Float) { put(f.bitPattern) }
+        put(UInt32(cases.count))
+        for c in cases {
+            let t = Array(c.text.utf8)
+            put(UInt32(t.count))
+            d.append(contentsOf: t)
+            let r = c.request
+            for f in [r.tempo, r.pitch, r.gain, r.eq[0], r.eq[1], r.eq[2], r.maxPause] { put(f) }
+            put(c.stepNS)
+            put(c.stopAtFrame)
+            put(c.frameSize)
+            put(UInt32(c.samples.count))
+            for s in c.samples { put(s) }
+        }
+        return d
+    }
+
+    /// Runs upstream's code on the cases; its output split per request.
+    static func runUpstream(_ cases: [Case]) throws -> [Data] {
+        let exe = try reference()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-chain-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let req = dir.appendingPathComponent("requests"), out = dir.appendingPathComponent("out")
+        try requestFile(cases).write(to: req)
+        let p = Process()
+        p.executableURL = exe
+        p.arguments = [req.path, out.path]
+        try p.run()
+        p.waitUntilExit()
+        XCTAssertEqual(p.terminationStatus, 0)
+        let all = try Data(contentsOf: out)
+        var parts: [Data] = []
+        var at = 0
+        func u32() -> UInt32 {
+            let v = all[all.startIndex + at..<all.startIndex + at + 4].withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }
+            return UInt32(littleEndian: v)
+        }
+        while at < all.count {
+            let start = at
+            while true {
+                let n = u32()
+                at += 4
+                if n == 0 || n == 0xFFFF_FFFF { break }
+                at += 2 * Int(n)
+            }
+            parts.append(all[all.startIndex + start..<all.startIndex + at])
+        }
+        return parts
+    }
+
+    /// The blocks of a stream (their sizes) and its samples, to say where two differ.
+    static func decode(_ d: Data) -> (blocks: [Int], samples: [Int16], end: UInt32) {
+        var blocks: [Int] = [], samples: [Int16] = []
+        var at = d.startIndex
+        while at + 4 <= d.endIndex {
+            let n = UInt32(littleEndian: d[at..<at + 4].withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) })
+            at += 4
+            if n == 0 || n == 0xFFFF_FFFF { return (blocks, samples, n) }
+            blocks.append(Int(n))
+            d[at..<at + 2 * Int(n)].withUnsafeBytes { b in samples += b.bindMemory(to: Int16.self).map { Int16(littleEndian: $0) } }
+            at += 2 * Int(n)
+        }
+        return (blocks, samples, 1)
+    }
+
+    static func compare(_ ours: [Data], _ theirs: [Data], file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(ours.count, theirs.count, file: file, line: line)
+        for (k, (o, t)) in zip(ours, theirs).enumerated() where o != t {
+            let a = decode(o), b = decode(t)
+            let first = zip(a.samples, b.samples).enumerated().first { $0.element.0 != $0.element.1 }?.offset
+            XCTFail("request \(k): \(a.samples.count) samples in blocks \(a.blocks.prefix(4))... (end \(a.end)), upstream "
+                    + "\(b.samples.count) in \(b.blocks.prefix(4))... (end \(b.end)); first sample that differs: \(first.map(String.init) ?? "none")",
+                    file: file, line: line)
+        }
+    }
+
+    func testMatchesUpstreamLive() throws {
+        let cases = Self.cases()
+        let theirs = try Self.runUpstream(cases)
+        let ours = Self.runOurs(cases)
+        Self.compare(ours, theirs)
+        // every case says something (or is refused, or stopped before anything was released)
+        XCTAssertTrue(theirs.contains { $0.count > 1000 })
+        if ProcessInfo.processInfo.environment["FASIH_PHONON_WRITE_FIXTURE"] == "1" {
+            let enc = JSONEncoder()
+            enc.outputFormatting = [.prettyPrinted]
+            try enc.encode(theirs.map(Self.sha256)).write(to: Self.fixtureURL)
+        }
+    }
+
+    // MARK: - what the cases show
+
+    /// The chain does what upstream's comments say, on this signal: no silence at either end, the long pause cut to
+    /// max_pause, the speed and the limiter's ceiling.
+    func testChainBehaviour() {
+        let a = Self.speechLike(seed: 1)
+        func run(_ r: PhononRequest, text: String = ChainTests.longText) -> [Int16] {
+            Self.decode(Self.runOurs([Case(text: text, request: r, samples: a)])[0]).samples
+        }
+        let plain = run(PhononRequest())
+        // the 0.25 s of near silence before the onset is gone, but 10 ms of it is kept
+        let firstLoud = plain.firstIndex { abs($0) > 200 } ?? 0
+        XCTAssertLessThan(firstLoud, 24000 / 100 + 2400)
+        // 0.6 + 0.05 + 0.4 + 0.3 (long pause capped) + 0.5 + 0.12 + 0.3 s and the 40 ms fade: about 2.3 s, not 3.7
+        XCTAssertEqual(Double(plain.count) / 24000, 2.31, accuracy: 0.12)
+        let fast = run(PhononRequest(tempo: 2, maxPause: 0.15))
+        XCTAssertEqual(Double(plain.count) / Double(fast.count), 2, accuracy: 0.25)
+        let loud = run(PhononRequest(gain: 15))
+        XCTAssertLessThanOrEqual(loud.map { abs(Int($0)) }.max() ?? 0, Int(0.97 * 32767) + 1)
+    }
+}

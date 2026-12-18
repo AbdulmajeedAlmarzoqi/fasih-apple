@@ -33,6 +33,9 @@ final class NeuralRoutingTests: XCTestCase {
         /// Voices that cannot start (their model or text reader missing or damaged), and how often each was tried.
         var cannotStart: Set<String> = []
         var starts: [String] = []
+        /// Its secondary voices (2.23: they read a language no voice of Fasih's reads).
+        var secondaries: [(voice: String, language: String)] = []
+        func secondaryVoices() -> [(voice: String, language: String)] { secondaries }
 
         func language(of voice: String) -> String? { languages[voice] }
         func warm(_ voice: String) { warmed.append(voice) }

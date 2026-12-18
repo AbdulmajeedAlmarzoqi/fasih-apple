@@ -52,6 +52,34 @@ final class SystemSettingsTests: XCTestCase {
         XCTAssertEqual(SpeakOptions().pieceLimit, 400)
     }
 
+    /// 2.23's Phonon settings: absent in older settings, their defaults (Fasih's diacritizer, the final haraka said, the
+    /// model's own variation); the variation kept within -1...100; own diacritics carried to the engine.
+    func testPhononSettings() throws {
+        let d = FasihSettings()
+        XCTAssertFalse(d.phononOwnDiacritics)
+        XCTAssertTrue(d.phononFinalVowels)
+        XCTAssertEqual(d.phononVariation, -1)
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(d)) as! [String: Any]
+        for k in ["phononOwnDiacritics", "phononFinalVowels", "phononVariation"] {
+            XCTAssertNotNil(json[k], k)
+            json.removeValue(forKey: k)
+        }
+        func decode(_ json: [String: Any]) throws -> FasihSettings {
+            try JSONDecoder().decode(FasihSettings.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+        XCTAssertEqual(try decode(json), d)
+        json["phononVariation"] = 250
+        json["phononOwnDiacritics"] = true
+        json["phononFinalVowels"] = false
+        let s = try decode(json)
+        XCTAssertEqual(s.phononVariation, 100)
+        XCTAssertTrue(s.speakOptions(forSystem: true).phononOwnDiacritics)
+        XCTAssertFalse(s.phononFinalVowels)
+        json["phononVariation"] = -7
+        XCTAssertEqual(try decode(json).phononVariation, -1)
+        XCTAssertFalse(SpeakOptions().phononOwnDiacritics)
+    }
+
     /// Until the voices are written for new quality settings, the engine keeps the old ones.
     func testEngineQualityIsThePreparedOne() {
         var s = FasihSettings()

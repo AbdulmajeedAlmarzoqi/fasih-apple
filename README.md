@@ -27,6 +27,7 @@ every version on the [releases page](https://github.com/AbdulmajeedAlmarzoqi/fas
 | Tools > Fasih > Download voices: Fasih voice packs with Listen, Update available, Remove | Voices and the Voice Store (opened from Voices on iPhone and iPad, a sidebar section on Mac): the same catalogue (Fasih's `voices` release), samples, updates, removal; size, speed, time elapsed and left; checksum checked |
 | Download voices: every RHVoice Voice Manager voice by language | The Voice Store's languages: RHVoice's catalogue voices are listed with Fasih's, under their language |
 | Tools > Fasih > Neural voices (2.2): nipponjo's MixerTTS and FastPitch models and Vocos vocoders, for noncommercial use | Voice Store > Neural Voices: the same downloads, pinned and checked with SHA-256, run with Accelerate instead of ONNX Runtime; for noncommercial use only |
+| Fasih > Phonon voices (2.23): Gradium's Phonon models (Arabic, the model of English, French, German, Spanish and Portuguese, and nine other languages) with their Settings, for noncommercial use | Voice Store > Phonon Voices (Arabic first, then Other Languages): the same models converted to Core ML and published as assets of this project's `phonon-voices` release, pinned (`Sources/FasihPhonon/PhononCatalogData.swift`) and checked with SHA-256 file by file, compiled for the device on download and measured against Fasih's voices in the background. Arabic voices are main voices, the others secondary voices; their settings (own diacritics, final vowel, variation, Measure Voices Again) are in Settings once one is installed. Apple silicon only (none on an Intel Mac); for noncommercial use only |
 | Tools > Fasih > Train a voice (2.2): a compact or premium voice from one speaker's recordings | Voice Training on Mac (File > Train New Voice…): the same stages and voice packs, entirely on the Mac |
 | Tools > Fasih > Voice networks (2.2, premium voices) | The info button next to each voice opens Voice Details: its size, version, source and licence, and for a premium voice its voice network (learn it, compare the voice with and without it, delete it) |
 | German, Norwegian (Bokmål) and Turkish (2.2 language packs) | Downloaded with a voice of the language from the Voice Store |
@@ -72,6 +73,9 @@ Sources/
   CESpeakNG         eSpeak NG 1.52.0's text-to-phonemes code, English only
   FasihESpeak       English text to IPA for the English neural voices, with eSpeak NG's data
   FasihNeural       the neural voices: catalogue, downloads, speakers (app and extension)
+  CPhonon           the port of Fasih's phonon_host.c (pitch, speed, silence, tone, level of each frame)
+  FasihPhonon       the Phonon voices: the pinned catalogue, the store, Gradium's core through its C
+                    interface, the text each voice is given, calibration (Sources/FasihPhonon/README.md)
   CTrainer          the voice trainer's numerical work in C++ (WORLD's analysis, features,
                     alignment, regression trees), ported from numpy, numba and pyworld
   FasihTrainer      Voice Training (the Mac app): corpus, stages and voice packs, as Fasih's
@@ -117,6 +121,7 @@ swift test --filter PipelineTests   # the text pipeline against the original Pyt
 swift test -c release --filter EngineTests   # end to end, with timings; WAVs in .build-wav/
 swift test -c release --filter StressTests   # long texts and numbers, fast navigation, under load
 FASIH_CONVERT_BENCHMARK=1 swift test -c release --filter ConversionBenchmark   # speech per second, memory
+FASIH_PHONON_BUNDLES=<folder of Core ML bundles> swift test --filter FasihPhononTests   # Phonon voices, every language
 ```
 
 On a device, Settings > Diagnostics > Record Diagnostics makes the app and its speech extension
@@ -181,6 +186,12 @@ folders named.
   1.0.0); the Vocos vocoders are MIT (gemelo-ai/vocos, the 44.1 kHz one by patriotyk); no licence is recorded
   for the weights of the English MixerTTS models (trained on LJ Speech, public domain), so they are treated as
   noncommercial too. About lists them as `Sources/FasihNeural/NeuralCatalog.swift` records them.
+- **The Phonon voices** are not part of Fasih or of this repository either: the app downloads them only when asked,
+  from this project's `phonon-voices` release. Gradium's Phonon models are CC BY-NC 4.0, for noncommercial use only;
+  its voices and their catalogue are Apache-2.0; each bundle carries its licences and a NOTICE (the source: OnjLouis's
+  Phonon packs for NVDA; converted to Core ML with Gradium's exporter). Gradium's runtime, the `ptts` Swift package and
+  its compiled core, is MIT or Apache-2.0: its licence texts and the Rust crates in its core, each with its licence,
+  are in `Sources/FasihPhonon/licenses`. Phonon builds on Kyutai's Pocket TTS and Mimi.
 - **Voices**: each has its own licence, given in its description (see Fasih's README). Nabil, Ahmed and Evan
   are for personal, noncommercial use only, and Evan's voice data is IBM's (Embedded ViaVoice). Bdl, the
   English voice, comes with its recordings under the CMU licence (`Resources/FasihData/licenses/Bdl-README.md`).

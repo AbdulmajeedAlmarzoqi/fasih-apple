@@ -30,7 +30,7 @@ struct PrivacyPolicyView: View {
             }
         } secondary: {
             Section {
-                Bulleted("Fasih connects to the internet only to download the voices and languages you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, to download the neural voices you choose from Hugging Face, and to play, when you ask, the sample published with a voice.")
+                Bulleted("Fasih connects to the internet only to download the voices and languages you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, to download the neural voices you choose from Hugging Face and the Phonon voices you choose from this app’s releases on GitHub, and to play, when you ask, the sample published with a voice.")
                 Bulleted("It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.")
                 Bulleted("When it opens, Fasih gets the notes for the installed version from GitHub to show what’s new.")
                 Bulleted("Once a day, Fasih asks the App Store whether a newer version of Fasih is available. The request includes only Fasih’s identifier and your region.")

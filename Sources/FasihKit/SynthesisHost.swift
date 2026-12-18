@@ -17,6 +17,13 @@ public final class SynthesisHost: @unchecked Sendable {
     /// What the last preload loaded (the voice and the engine's generation): the extension's
     /// audio units, several at once, each asked for it.
     private var preloaded: String?
+    /// A downloaded main voice (neural or Phonon) that could not start in this process, and the voice that read instead
+    /// (upstream's missing-voice note): set when it falls back, cleared when it starts again.
+    public private(set) var fallback: (voice: String, standIn: String)? {
+        get { stateLock.lock(); defer { stateLock.unlock() }; return _fallback }
+        set { stateLock.lock(); _fallback = newValue; stateLock.unlock() }
+    }
+    private var _fallback: (voice: String, standIn: String)?
 
     private init() {}
 
@@ -49,8 +56,13 @@ public final class SynthesisHost: @unchecked Sendable {
         let paths = library.resourcePaths(quality: quality)
         let started = Date()
         let e = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: paths, pipeline: pipeline)
-        // 2.2: the neural voices, spoken where their ids are chosen
+        // 2.2: the neural voices, spoken where their ids are chosen; 2.23: the Phonon voices
         e?.neuralVoices = NeuralHost.shared
+        e?.phononVoices = PhononHost.shared
+        e?.voiceFellBack = { [weak self] voice, standIn in self?.fallback = (voice, standIn) }
+        e?.voiceStarted = { [weak self] voice in
+            if self?.fallback?.voice == voice { self?.fallback = nil }
+        }
         Diagnostics.always(.engine, "engine created in \(Int(Date().timeIntervalSince(started) * 1000)) ms with \(e?.voices.count ?? 0) voices, "
             + "footprint \(ProcessMemory.footprintMB) MB")
         // 2.21, 2.22: a neural voice that cannot start, read by another voice
@@ -72,7 +84,10 @@ public final class SynthesisHost: @unchecked Sendable {
             if self.preloaded == key { return }
             let pipeline = self.textPipeline()
             Diagnostics.always(.engine, "preload: text pipeline, footprint \(ProcessMemory.footprintMB) MB")
-            pipeline.preload(options: settings.pipelineOptions)
+            var options = settings.pipelineOptions
+            // 2.23: a Phonon voice that reads with its own diacritics needs no diacritizer
+            options.skipDiacritizer = settings.phononOwnDiacritics && (voice ?? settings.voice).hasPrefix(SpeechEngine.phononPrefix)
+            pipeline.preload(options: options)
             Diagnostics.always(.engine, "preload: \(settings.pipelineOptions.diacritizer.rawValue) warmed, footprint \(ProcessMemory.footprintMB) MB")
             Self.reportNotices(pipeline)
             guard let engine = self.currentEngine(settings: settings) else { return }
@@ -85,8 +100,9 @@ public final class SynthesisHost: @unchecked Sendable {
             let arabic = engine.isArabicVoice(primary) ? "" : Self.resolveMain(settings.voice, in: engine)
             var names: [String] = []
             for v in [primary, arabic, secondary] where !v.isEmpty && !names.contains(v) { names.append(v) }
-            // a neural voice opens only for the voices about to speak (the one used before is closed)
+            // a neural voice opens only for the voices about to speak (the one used before is closed); a Phonon model too
             NeuralHost.shared.keep(only: names)
+            PhononHost.shared.keep(only: names)
             engine.warm(names)
             self.preloaded = key   // only once everything loaded: a preload that failed is tried again
             Diagnostics.always(.engine, "preload: \(names.map { Diagnostics.voice($0) }.joined(separator: ", ")) warmed, "
@@ -128,8 +144,11 @@ public final class SynthesisHost: @unchecked Sendable {
             if let secondaryVoice { options.secondaryVoice = secondaryVoice }
             // Arabic text in an utterance for a voice of another language goes to the user's voice
             options.arabicVoice = Self.resolveMain(settings.voice, in: engine)
-            // 2.2: the neural voices this request may speak with stay open; one the voice changed from is closed
-            NeuralHost.shared.keep(only: [primary, options.arabicVoice ?? "", engine.secondaryVoice(options)])
+            // 2.2: the neural voices this request may speak with stay open; one the voice changed from is closed. 2.23: the
+            // Phonon models too, one per role (a secondary voice chosen for a language marked in the text opens when used)
+            let speaking = [primary, options.arabicVoice ?? "", engine.secondaryVoice(options)]
+            NeuralHost.shared.keep(only: speaking)
+            PhononHost.shared.keep(only: speaking)
             let ready = DispatchTime.now().uptimeNanoseconds
             engine.speak(sequence, primary: primary, options: options, sink: sink, cancel: token)
             Self.reportNotices(engine.pipeline)
@@ -159,6 +178,7 @@ public final class SynthesisHost: @unchecked Sendable {
             self.stateLock.unlock()
             self.preloaded = nil
             NeuralHost.shared.close()
+            PhononHost.shared.close()
             if had { Diagnostics.always(.engine, "engine released (\(reason)): \(ProcessMemory.summary)") }
         }
     }
@@ -171,7 +191,7 @@ public final class SynthesisHost: @unchecked Sendable {
     }
 
     /// A voice the engine has: the one asked for (an Arabic voice, or one of another language
-    /// the system chose for its language, or a neural voice that is installed), else Aseel, Riad, Jamal, else the
+    /// the system chose for its language, or a neural or Phonon voice that is installed), else Aseel, Riad, Jamal, else the
     /// first Arabic voice (the add-on's fallback when a voice is not installed).
     static func resolve(_ name: String, in engine: SpeechEngine) -> String {
         if engine.voices.contains(where: { $0.name == name }) || engine.isNeuralVoice(name) { return name }

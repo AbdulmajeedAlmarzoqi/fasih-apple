@@ -1,6 +1,7 @@
 import FasihEngine
 import FasihKit
 import FasihNeural
+import FasihPhonon
 import SwiftUI
 
 extension Color {
@@ -116,7 +117,8 @@ private struct FoldClearance: ViewModifier {
 }
 #endif
 
-/// The choice of Fasih voice for the app's own speech: Fasih's Arabic voices, then the Arabic neural voices (2.2).
+/// The choice of Fasih voice for the app's own speech: Fasih's Arabic voices, then the Arabic neural voices (2.2), then
+/// the Arabic Phonon voices (2.23).
 struct VoicePicker: View {
     @Binding var selection: String
     @Environment(VoiceStore.self) private var store
@@ -130,15 +132,19 @@ struct VoicePicker: View {
             ForEach(store.neural.arabicVoices) { v in
                 Text("\(v.displayName) (\(Format.neural))").tag(v.id)
             }
+            ForEach(store.phonon.arabicVoices) { v in
+                Text("\(v.displayName) (\(Format.phonon))").tag(v.id)
+            }
         } label: {
             Text("Voice")
         }
-        .id("\(store.revision)-\(store.neural.revision)")
+        .id("\(store.revision)-\(store.neural.revision)-\(store.phonon.revision)")
     }
 }
 
 /// The choice of the voice for text in other languages: Automatic, the voices of other languages, then the English
-/// neural voices (2.2), which are secondary voices only, as upstream offers them.
+/// neural voices (2.2), which are secondary voices only, as upstream offers them, then the Phonon voices of other
+/// languages (2.23), by language.
 struct SecondaryVoicePicker: View {
     @Binding var selection: String?
     @Environment(AppModel.self) private var model
@@ -153,6 +159,25 @@ struct SecondaryVoicePicker: View {
             ForEach(store.neural.englishVoices) { v in
                 Text("\(v.displayName) (\(Format.neural))").tag(Optional(v.id))
             }
+            let phonon = phononVoices
+            if !phonon.isEmpty {
+                Section {
+                    ForEach(phonon) { v in
+                        Text("\(v.displayName) (\(Format.spoken([Format.language(v.language), Format.phonon])))").tag(Optional(v.id))
+                    }
+                } header: {
+                    Text("Phonon Voices")
+                }
+            }
+        }
+    }
+
+    /// The Phonon voices of other languages, by their language's name, then their own.
+    private var phononVoices: [PhononVoiceInfo] {
+        store.phonon.otherVoices.sorted { a, b in
+            let la = Format.language(a.language), lb = Format.language(b.language)
+            if la != lb { return la.localizedStandardCompare(lb) == .orderedAscending }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
     }
 }

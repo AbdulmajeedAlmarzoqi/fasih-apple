@@ -1,9 +1,10 @@
 import Foundation
 
 /// Voices the engine does not speak with RHVoice: Fasih 2.2's optional neural voices, whose ids are upstream's
-/// ("neural:<model>:<speaker>"). FasihKit gives the engine its provider (`NeuralHost`, built on FasihNeural); the engine
-/// routes text to it as upstream's driver does (`_neural_say`): the Arabic runs of the pipeline's text to an Arabic
-/// neural voice, the Latin runs to an English one when it is the secondary voice.
+/// ("neural:<model>:<speaker>"), and Fasih 2.23's Phonon voices ("phonon:<model>:<voice>"). FasihKit gives the engine
+/// their providers (`NeuralHost`, built on FasihNeural; `PhononHost`, built on FasihPhonon); the engine routes text to
+/// them as upstream's driver does (`_neural_say`): the Arabic runs of the pipeline's text to an Arabic voice, the Latin
+/// runs to one of another language when it is the secondary voice.
 public protocol NeuralVoiceProvider: AnyObject {
     /// The language of one of its voices as RHVoice names languages ("ar"; "en_US" for the English models, trained on
     /// American speech), or nil when `voice` is not one of its voices (another voice, or one not installed).
@@ -22,10 +23,15 @@ public protocol NeuralVoiceProvider: AnyObject {
     /// the longest piece of a sentence the voice reads at once (`_neural_pieces`); 0: every sentence whole.
     func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
                pieceLimit: Int, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws
+
+    /// Its installed voices of languages other than Arabic, the secondary voices (2.23: one reads a passage marked as a
+    /// language no voice of Fasih's reads, upstream's `_voice_for_language`).
+    func secondaryVoices() -> [(voice: String, language: String)]
 }
 
 public extension NeuralVoiceProvider {
     func start(_ voice: String) throws {}
+    func secondaryVoices() -> [(voice: String, language: String)] { [] }
 }
 
 /// The prosody a neural voice is given for an utterance: the engine's (RHVoice's) values mapped to Fasih's 0...100

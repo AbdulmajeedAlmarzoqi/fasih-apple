@@ -17,6 +17,8 @@ struct SettingsView: View {
             SpeechSettingsSection(settings: $model.settings)
             SentenceSettingsSection(settings: $model.settings)
             QualitySettingsSection(settings: $model.settings)
+            // 2.23: once a Phonon model is installed
+            PhononSettingsSection(settings: $model.settings)
         } secondary: {
             ReadingSettingsSection(settings: $model.settings)
             VoiceOverSettingsSection(settings: $model.settings)
@@ -375,7 +377,11 @@ struct MacSettingsView: View {
                 pane("Reading") { ReadingSettingsSection(settings: $model.settings) }
             }
             Tab("Voice Quality", systemImage: "slider.horizontal.3") {
-                pane("Voice Quality") { QualitySettingsSection(settings: $model.settings) }
+                pane("Voice Quality") {
+                    QualitySettingsSection(settings: $model.settings)
+                    // 2.23: once a Phonon model is installed
+                    PhononSettingsSection(settings: $model.settings)
+                }
             }
             Tab("VoiceOver", systemImage: "voiceover") {
                 pane("VoiceOver") { VoiceOverSettingsSection(settings: $model.settings) }

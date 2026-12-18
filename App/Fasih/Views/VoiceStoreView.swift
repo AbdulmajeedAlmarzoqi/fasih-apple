@@ -47,11 +47,14 @@ struct VoiceStoreView: View {
                 }
                 // 2.2: the neural voices' models and vocoders, downloaded and deleted here
                 NeuralVoicesSections()
+                // 2.23: the Phonon voices' models, Arabic first
+                PhononStoreSection()
             } else {
                 results(for: query, in: groups)
             }
         }
         .neuralItemDialogs()
+        .phononModelDialogs()
         #if os(iOS)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search Languages or Voices"))
         #else
@@ -98,7 +101,8 @@ struct VoiceStoreView: View {
             }
         }
         NeuralVoicesSections(query: query)
-        if languages.isEmpty && packs.isEmpty && catalog.isEmpty && neural.isEmpty {
+        PhononStoreSection(query: query)
+        if languages.isEmpty && packs.isEmpty && catalog.isEmpty && neural.isEmpty && PhononStoreSection.count(query) == 0 {
             ContentUnavailableView.search(text: search).listRowBackground(Color.clear)
         }
     }
@@ -115,6 +119,7 @@ struct VoiceStoreView: View {
             + groups.flatMap(\.packs).filter { SearchText.matches(query, $0.name, $0.arabicName) }.count
             + Self.catalogVoices(in: groups, matching: query).count
             + NeuralCatalog.items.filter { $0.matches(query) }.count
+            + PhononStoreSection.count(query)
     }
 }
 

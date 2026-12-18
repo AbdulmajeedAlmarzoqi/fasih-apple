@@ -1,0 +1,128 @@
+# FasihPhonon: Fasih 2.23's Phonon voices
+
+Optional voices of Gradium's Phonon (github.com/gradium-ai/xn-ptts), as in upstream Fasih 2.23 (Riad Assoum): one
+Core ML bundle per model, downloaded by the user; Fasih ships none. The Arabic voices are Fasih voices (main voices);
+the voices of other languages are secondary voices. Every voice is brought to Fasih's own voices before it speaks: as
+loud, as fast at the same rate, with the same tonal balance.
+
+## Targets
+
+| Target | What it is |
+|---|---|
+| `ptts` (package `xn-ptts`, 0.9.0) | Gradium's Swift package and its compiled core, `PhononCore.xcframework` (Apple silicon only). FasihPhonon calls the core's C interface (`ptts.h`) as upstream's `phonon_host.c` does. |
+| `CPhonon` | The port of upstream's `phonon_host.c`: the sound of each 80 ms frame (pitch, WSOLA speed, silence gate, tone, level and limiter, the hold-back, the early stop). The same as upstream's own C sample for sample (`ChainTests`, `HostTests.testRealFramesMatchUpstream`). C API: `include/fasih_phonon.h`. `ptts_intel.c`: the Intel half of the Mac app links without the core. |
+| `FasihPhonon` | The Swift API below. Its calls into the core are compiled out on Intel (`#if arch(arm64)`): `PhononModel` throws `PhononError.unsupported` there and no voice is listed. |
+| `FasihKit` | `PhononHost`, the speech engine's provider in the app and the speech extension; `SystemVoices` offers the voices to the system; `FasihSettings` holds the three Phonon settings. |
+
+## Where things are
+
+- The store: `FasihPaths.shared.phononVoices` (`<App Group>/Library/Application Support/Fasih/Phonon`), excluded from
+  backup. One folder per model, named by its key, holding the bundle as Gradium's exporter writes it (`bundle.json`
+  lists every file with its size and SHA-256): `ar`, `fi`, `hi`, `it`, `ja`, `ko`, `nl`, `no`, `pl`, `sv`, and `base`
+  for the model of English, French, German, Spanish and Portuguese (`PhononStore.key(forBundle:)`).
+- Beside them, written by the app only: `voices.json` (Gradium's catalogue entries: language, locale, gender;
+  `PhononStore.saveDetails`, from `voices.jsonl` with `PhononStore.details(fromCatalog:)`) and `calibration.json`
+  (`PhononCalibrationStore`).
+- Voice ids: `phonon:<model>:<name>`, as upstream's (`phonon:ar:Bilal`, `phonon:base:Captain Silas Blackwater`). The
+  system's identifiers: `com.abdulmajeedalmarzoqi.fasih.voice.phonon.<model>.<name>`.
+
+## The catalogue and the install
+
+`PhononCatalog` (`PhononCatalogData.swift`, made by `Tools/phonon/make_catalog.py` from the bundles and their zips) pins
+the 11 models the app offers: each a zip named after its bundle (`phonon-40m-<key>-coreml.zip`, `multilingual` for the
+base model), an asset of this project's release `phonon-voices`
+(`https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases/download/phonon-voices/<zip>`), with the zip's size and
+SHA-256 and its bundle.json's SHA-256 and export stamp; and Gradium's catalogue entries of their 165 voices. The app
+downloads a zip with its Downloader (SHA-256 checked), then FasihKit's `PhononInstaller` checks and unpacks it into a
+hidden folder of the store (bundle.json must be the pinned one; the zip may hold only the files it lists, each checked
+against its SHA-256), compiles it there on the CPU and removes its `.mlpackage` folders (129 MB for Arabic), puts it in
+place in one step, saves its voices' details and removes its calibrations; then loads it once on the Neural Engine
+(`prepare`) and measures its voices in the background (`PhononHost.calibrate(_:)`). An installed model whose bundle.json
+is not the pinned one is offered as an update (`needsUpdate`). App/Fasih/Model/PhononVoiceStore.swift is the app's side;
+a development build downloads from another folder with `-FasihPhononVoicesURL file:///…/export/`.
+
+## The app's part
+
+```swift
+import FasihPhonon
+import FasihKit
+
+let store = PhononStore(folder: FasihPaths.shared.phononVoices)
+
+// Install: put the bundle's files in store.directory(ofModel: key) (download and check each file's size and SHA-256
+// against bundle.json, as PhononModels.download does; then move the folder into place), save the catalogue entries:
+store.saveDetails(PhononStore.details(fromCatalog: voicesJSONL, voices: Set(manifest.voices)))
+// Compile (the app only, off the main thread; the extension never writes the bundle and offers nothing until then).
+// On the CPU it takes about a second; .neuralEngine also compiles for the Neural Engine (7 s on a Mac, once per folder).
+try store.compile(model: key, computeUnit: .neuralEngine)
+// Optional: the .mlpackage folders can be deleted once compiled (123 MB instead of 234 MB a model): still installed.
+PhononHost.shared.refresh()
+
+// Calibrate (optional: PhononHost does it in the background the first time a voice speaks in the app).
+try PhononHost.calibrate(info, store: store)  // about a second a voice; saved for the extension
+// "Measure the voices again" (upstream's button): each is measured again the next time it speaks in the app
+store.calibrations.removeAll(write: { data, url in FasihPaths.shared.writeUnprotected(data, to: url) })
+
+// Lists
+store.installedModels()            // [PhononInstalledModel]: key, languages, voices, built, isCompiled
+PhononHost.shared.voices           // [PhononVoiceInfo] that can speak: id, model, name, nameArabic, language, gender, region
+PhononHost.shared.arabicVoices     // main voices (FasihSettings.voice = id)
+PhononHost.shared.otherVoices      // secondary voices (FasihSettings.secondaryVoice = id)
+store.diskSize(ofModel: key)
+PhononModel.isSupported            // false on an Intel Mac: offer nothing there
+
+// Remove: close it first, then delete the folder and its voices' calibrations.
+PhononHost.shared.close(); try FileManager.default.removeItem(at: store.directory(ofModel: key)); PhononHost.shared.refresh()
+store.calibrations.removeAll(where: { PhononVoiceInfo.parse($0)?.model == key },
+                             write: { d, u in FasihPaths.shared.writeUnprotected(d, to: u) })
+
+// After a main voice could not start in this process (Aseel read instead), until it starts again:
+SynthesisHost.shared.fallback      // (voice, standIn)?
+```
+
+Settings (`FasihSettings`, decoded with their defaults when absent): `phononOwnDiacritics` (false: read with Fasih's
+diacritizer), `phononFinalVowels` (true: say a sentence's final haraka when Fasih keeps it), `phononVariation` (-1:
+the model's own; 0...100).
+
+Convert to Audio (FasihConvert's `ConversionPhononVoices`): a `PhononHost(store:computeUnit: .neuralEngine)` of its
+own as every worker's engine's `phononVoices`, each copy of a model speaking for one worker at a time: on a Mac up to
+three copies (the first on the Neural Engine, the others on the CPU, as the free memory allows; none on the CPU for a
+model silent there), on iPhone and iPad one. A voice never measured is measured before it first speaks, so the whole file
+sounds alike.
+
+## Intel Macs
+
+Fasih for Mac stays universal. The x86_64 half links without Gradium's core: `CPhonon/ptts_intel.c` defines, for
+x86_64 only, the core's functions that the package's Swift code names (each fails, saying Phonon needs Apple silicon),
+and App/project.yml passes `-Xlinker -w` to that half's link only (the linker otherwise notes each of the core's 754
+arm64 objects it ignores there; the arm64 link keeps every warning). The iOS simulator is built for arm64 only.
+Checked: a Release build of FasihMac for arm64 and x86_64 has the core in its arm64 half and the stand-ins in its x86_64
+half, with no new warning.
+
+## How a voice speaks
+
+`SpeechEngine` routes a "phonon:" voice as it routes a neural voice (upstream's `_EXT_PREFIXES`): its text gathered up
+to each index mark, given to `PhononHost.speak`, its sound past the output stage (upstream's `RAW`). For an Arabic
+Phonon voice the pipeline keeps the words as written before hamzat al-wasl (`standardSpelling`) and, with
+`phononOwnDiacritics`, leaves the diacritizer and the fixed words out (`skipDiacritizer`). `PhononSpeaker` then does
+what upstream's `Engine.speak` and the driver's `_neural_pieces` do: pieces of at most the user's limit, 380 ms
+between sentences and 160 ms after a comma (shorter as the rate goes up), each piece given `PhononArabic.prepare`
+(Arabic) or its spaces collapsed (other languages, read by Phonon's own normalizer for their language), the
+parameters of `PhononProsody.request` (upstream's `Engine.params`) with the voice's calibration.
+
+One model per role is open (the main voice's, the secondary voice's), closed when the voices change and under memory
+pressure; in the speech extension on iPhone and iPad only one at a time (`maxOpenModels`), for its memory. The speech extension runs them on the CPU (0.4 s to load, 50x real time on an M5 Pro, about 120 MB),
+the app on the Neural Engine. Gradium's Italian model makes only silence on the CPU: it opens on the Neural Engine
+everywhere, and any model found silent (no sound in its first 1.6 s, `PhononChain.silentFrames`) is opened there
+once; silent there too, the voice is taken as failing: a main voice is replaced by Aseel, a secondary one by Fasih's
+English voice, and it is tried again after a minute (upstream's fallbacks).
+
+## Differences from upstream
+
+- A Japanese or Hindi text's sentences (。！？ । ॥) are pieces of their own: upstream's host took the pause between
+  two such sentences in one piece for the end, and cut the second.
+- Variation set back to -1 sets the model's own temperature again (upstream kept the last one until its host
+  restarted).
+- No GPU setting (Core ML picks the Neural Engine), and no log of the text a voice is given.
+- The spoken notice when the main voice falls back (`_FALLBACK_NOTICE`) is not said, as for the neural voices: the
+  fallback is in the log, and `SynthesisHost.fallback` holds it for the app.

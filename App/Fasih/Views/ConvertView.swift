@@ -9,6 +9,7 @@ struct ConvertView: View {
     /// Text to convert, from Listen.
     var initialText: String?
     @Environment(AppModel.self) private var app
+    @Environment(VoiceStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     private let model = ConvertModel.shared
     @State private var importing = false
@@ -81,7 +82,11 @@ struct ConvertView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             model.preview.isVisible = phase == .active
+            // 2.23: Phonon voices installed or removed meanwhile
+            if phase == .active { model.refreshVoices(settings: app.settings) }
         }
+        .onChange(of: store.revision) { model.refreshVoices(settings: app.settings) }
+        .onChange(of: store.phonon.revision) { model.refreshVoices(settings: app.settings) }
         #if os(macOS)
         // its progress is said only while this window is in front
         .progressWindow(model.progressWindow)
@@ -157,6 +162,7 @@ struct ConvertView: View {
     private var voiceSection: some View {
         @Bindable var model = model
         return Section {
+            // the app's pickers, with the Phonon voices (2.23) as everywhere else in the app
             VoicePicker(selection: $model.voice.voice)
             SecondaryVoicePicker(selection: $model.voice.secondaryVoice)
             PercentSlider(title: "Speaking Rate", value: $model.voice.rate)

@@ -1,0 +1,88 @@
+// CPhonon: the sound of Fasih's Phonon voices (Fasih 2.23), the port of upstream's phonon_host.c (Riad Assoum,
+// addon_src/phonon_host/phonon_host.c). Phonon (Gradium's model) speaks at 24 kHz in frames of 80 ms; each frame goes
+// through the same chain as in upstream's host, with the same code, so the sound is the same sample for sample
+// (Tests/FasihPhononTests/ChainTests.swift, against upstream's own C):
+//   - pitch: Catmull-Rom resampling by p (p > 1 raises the pitch and shortens the sound);
+//   - speed: WSOLA at tempo / p (30 ms frames, 20 ms above 2.5x, so a fast syllable is not skipped);
+//   - silence: none before speech (10 ms kept before the onset), none after it, no pause inside longer than max_pause
+//     (both ends of a long pause kept); the first 40 ms after a word go out at once;
+//   - tone: a low shelf at 250 Hz, a peak at 2.5 kHz (Q 0.9) and a high shelf at 6 kHz, each within +-9 dB;
+//   - level: the gain, then a look-ahead limiter (240 samples, ceiling 0.97);
+//   - the hold-back: the sound is held at the start until what is ready lasts longer than what is left to make will
+//     take, from the frames per letter and the cost of a frame learned so far (a short utterance, under 0.35 s, is held
+//     whole on a computer slower than the speech);
+//   - the early stop: once speech was heard and 0.4 s of the model's own silence followed it, past 70% of the frames
+//     expected, the model is stopped there.
+// What changes: the request loop over stdin/stdout became calls that give the sound to a callback; the state is a
+// struct, so several voices can speak at once (upstream's host is a process per model).
+//
+// One chain per voice (it learns that voice's pace and this device's speed); not safe to use from two threads at once.
+#ifndef FASIH_PHONON_H
+#define FASIH_PHONON_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define FP_RATE 24000
+/// Samples in one frame of the model (80 ms).
+#define FP_FRAME 1920
+
+typedef struct fp_chain fp_chain;
+
+/// One request, as upstream's 'S' message: tempo (the speed, 0.25 to 8), pitch (0.5 to 2), gain (linear, 0 to 16), the
+/// three tone corrections in dB (clamped to +-9), the longest pause inside a sentence in seconds (at least 0.02).
+typedef struct {
+    float tempo;
+    float pitch;
+    float gain;
+    float eq_low_db;
+    float eq_mid_db;
+    float eq_high_db;
+    float max_pause;
+} fp_params;
+
+/// Sound for the caller: 16-bit mono samples at 24 kHz. Return nonzero to stop (the model is stopped at its next frame).
+typedef int (*fp_audio_fn)(void *ctx, const int16_t *samples, int64_t count);
+/// The time in seconds (any origin); tests give their own.
+typedef double (*fp_clock_fn)(void *ctx);
+
+fp_chain *fp_chain_new(void);
+void fp_chain_free(fp_chain *c);
+/// Tests only: the clock the hold-back reads (it is read once at fp_chain_begin and once at every frame).
+void fp_chain_set_clock(fp_chain *c, fp_clock_fn clock, void *ctx);
+/// Forgets what the chain learned (the voice's frames per letter, the cost of a frame): a new voice or model.
+void fp_chain_forget(fp_chain *c);
+
+/// Starts a request for `text` (UTF-8, what the model is given: its letters are counted). 0, or -1 when the parameters
+/// are out of range (upstream's host answers such a request with a failure) or memory ran out.
+int fp_chain_begin(fp_chain *c, const fp_params *p, const char *text, fp_audio_fn audio, void *ctx);
+/// One frame (or several) from the model, as it comes: 1 to go on, 0 to stop the model (the early stop, or the audio
+/// callback asked to stop).
+int fp_chain_frame(fp_chain *c, const float *pcm, size_t n);
+/// Whether the request ended at the early stop (the model was stopped there: not a failure).
+int fp_chain_ended(const fp_chain *c);
+/// Whether the audio callback asked to stop (or memory ran out).
+int fp_chain_failed(const fp_chain *c);
+/// Frames given so far in this request, and whether any held speech (a frame louder than about -44 dBFS): a model that
+/// makes only silence is told by these (FasihPhonon stops it; upstream's host has no such case).
+int64_t fp_chain_frames(const fp_chain *c);
+int fp_chain_heard(const fp_chain *c);
+/// The model finished (or ended at the early stop): the rest of the sound, what was held back, then the limiter's last
+/// 240 samples; what was learned is kept for the next request.
+void fp_chain_finish(fp_chain *c);
+/// The request was stopped or failed: the sound held back is dropped, as upstream drops it.
+void fp_chain_abort(fp_chain *c);
+
+/// Letters of a text, its marks (harakat, Quranic signs, combining accents), spaces and punctuation not counted
+/// (upstream's `letters`).
+int64_t fp_letters(const char *utf8);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

@@ -2,6 +2,7 @@ import AVFAudio
 import FasihEngine
 import FasihKit
 import FasihNeural
+import FasihPhonon
 import FasihText
 import Foundation
 import Observation
@@ -96,9 +97,10 @@ final class AppModel {
     init() {
         settings = SettingsStore.shared.current
         dictionary = PronunciationDictionary.shared.entries
-        // a bundled voice moved to a download in an earlier version, or a removed pack (2.2: or neural voice)
+        // a bundled voice moved to a download in an earlier version, or a removed pack (2.2: or neural voice; 2.23: or
+        // Phonon voice, or one an Intel Mac cannot speak)
         if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == settings.voice })
-            && !NeuralHost.shared.isArabicVoice(settings.voice) {
+            && !NeuralHost.shared.isArabicVoice(settings.voice) && PhononHost.shared.voice(settings.voice)?.isArabic != true {
             settings.voice = "Aseel"
         }
         // voices not yet written for the quality chosen (settings from a version without
