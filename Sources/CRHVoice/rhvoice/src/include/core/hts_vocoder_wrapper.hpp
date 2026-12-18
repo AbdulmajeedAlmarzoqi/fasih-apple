@@ -88,6 +88,7 @@ namespace RHVoice
     void* ws{nullptr};
     int world_fft{1024};
     std::vector<double> world_cos, world_bapw;
+    std::vector<double> world_cos_t, world_soft, world_la, world_d;   // Fasih: tables laid out for speed
     std::deque<std::unique_ptr<world_frame_t>> world_frames;
   };
 }
