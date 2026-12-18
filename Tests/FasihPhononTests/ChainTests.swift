@@ -12,7 +12,7 @@ import XCTest
 ///
 /// Always: the output's SHA-256 per request against Fixtures/chain_upstream.json, made from upstream's own C. With
 /// upstream's checkout (FASIH_REPO, or ../upstream/Fasih beside the package): upstream's file is compiled with
-/// Tools/phonon/chain_reference.c and run on the same requests, and the outputs compared sample by sample, and the
+/// Tools/phonon/chain_reference.c (and upstream's Sonic) and run on the same requests, and the outputs compared sample by sample, and the
 /// timing log's lines word for word (FASIH_PHONON_WRITE_FIXTURE=1 writes the fixture from it).
 final class ChainTests: XCTestCase {
     struct Case {
@@ -469,7 +469,7 @@ final class ChainTests: XCTestCase {
 
     /// Upstream's 'H': waiting, a slow computer (a frame takes 150 ms, 80 ms of speech) holds a long sentence back
     /// until nearly all of it is made; at once (the setting's default), its first sound goes in the frame where the
-    /// speech starts (the fourth: 0.25 s of silence before it). The same sound either way, in both chains.
+    /// speech starts (the fourth: 0.25 s of silence before it). The same sound either way.
     func testHoldModeWaitsOrStartsAtOnce() {
         let b = Self.speechLike(seed: 7)
         let wait = Self.firstSound(Self.longText, b, hold: true, step: 0.15)
