@@ -13,8 +13,10 @@
 //     will take, from the frames per letter learned so far and the steady cost of a frame (the frames after the first,
 //     which carry the model's start-up, blended with what was learned; not the slowest frame); a short utterance, under
 //     0.35 s, is held whole only on a computer slower than the speech, and goes once its sound has stopped for 0.1 s;
-//     a computer near the speech's pace is measured on a few more frames first. With the hold off (upstream's 'H' 0,
-//     the setting's default), the first sound goes as soon as it is made;
+//     a computer near the speech's pace is measured on a few more frames first. 3.0: at least 60 ms is held, and enough
+//     to last through the longest wait for frames learned near the start of sentences; the pace learned is the guess
+//     until three frames past the start-up; the time spent in the audio callback is not counted as the computer's. With
+//     the hold off (upstream's 'H' 0, the setting's default), the first sound goes as soon as it is made;
 //   - the early stop: once speech was heard and 1.5 s of the model's own silence followed it, past 70% of the frames
 //     expected, the model is stopped there (2.23: Phonon pauses 0.5-0.7 s at a comma, which 0.4 s cut, and ends by
 //     itself about 0.25 s after its last word).
@@ -60,12 +62,13 @@ typedef void (*fp_log_fn)(void *ctx, const char *line);
 
 fp_chain *fp_chain_new(void);
 void fp_chain_free(fp_chain *c);
-/// Tests only: the clock the hold-back reads (it is read once at fp_chain_begin, once at every frame, and once more
-/// for the timing log's line when the sound starts, as upstream's host reads it).
+/// Tests only: the clock the hold-back reads, as upstream's host reads it: once at fp_chain_begin, once at every frame,
+/// before and after every block of sound given, and once more for the timing log's line when the sound starts.
 void fp_chain_set_clock(fp_chain *c, fp_clock_fn clock, void *ctx);
 /// The timing log: each line to `log` (NULL: none, the default), as upstream's host writes them to its timing log.
 void fp_chain_set_log(fp_chain *c, fp_log_fn log, void *ctx);
-/// Forgets what the chain learned (the voice's frames per letter, the cost of a frame): a new voice or model.
+/// Forgets what the chain learned (the voice's frames per letter, the cost of a frame, the longest wait for one near the
+/// start of a sentence): a new voice or model.
 void fp_chain_forget(fp_chain *c);
 /// Upstream's 'H' (2.23): 1 (upstream's host until it is told, and a new chain's), a request's sound waits until this
 /// device can keep up with the rest of it, so the speech never breaks; 0, its first sound goes as soon as it is made.
