@@ -110,12 +110,9 @@ pbtcall() { "$ROOT/Tools/reference/build/venv/bin/python" -I -c "$PBT_CALL" "$RO
 for f in get_single_char_name is_pre_diacritized_spelling name_lone_diacritics; do
   run "pbt_textnorm.$f.pbt_chars" $REF call pbt.pbt_textnorm.$f < "$C/pbt_chars.txt"
 done
-for f in normalize_presentation_forms normalize; do
-  run "pbt_textnorm.$f.pbt_forms" $REF call pbt.pbt_textnorm.$f < "$C/pbt_forms.txt"
-done
-for f in normalize fold_digits; do
-  run "pbt_textnorm.$f.pbt_norm" $REF call pbt.pbt_textnorm.$f < "$C/pbt_norm.txt"
-done
+# (2.23 removed pbt_textnorm.normalize, the whole-text pass Fasih never called; ArNorm, which it ran, is still tested)
+run pbt_textnorm.normalize_presentation_forms.pbt_forms $REF call pbt.pbt_textnorm.normalize_presentation_forms < "$C/pbt_forms.txt"
+run pbt_textnorm.fold_digits.pbt_norm $REF call pbt.pbt_textnorm.fold_digits < "$C/pbt_norm.txt"
 for f in ArNorm.normalize LatinTransliterator.transliterate; do
   run "pbt_textnorm.$f.pbt_norm" pbtcall pbt_textnorm $f < "$C/pbt_norm.txt"
 done
