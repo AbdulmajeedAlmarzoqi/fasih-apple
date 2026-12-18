@@ -130,7 +130,7 @@ struct RootView: View {
             }
             .environment(model.trainer)
         }
-        .frame(minWidth: 760, minHeight: 520)
+        .frame(minWidth: max(760, 180 + model.sectionMinWidth), minHeight: 520)
     }
     #else
     private var content: some View {

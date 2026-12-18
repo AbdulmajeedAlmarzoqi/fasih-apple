@@ -34,6 +34,17 @@ struct MacVoicesView: View {
     @State private var importing = false
     /// Voice Details of the selected voice, beside the list (Voices only).
     @State private var showInspector = false
+    /// The width of the languages and the voices (without the inspector), and the window they are in.
+    @State private var contentWidth: CGFloat = 0
+    /// The inspector's width as it is (AppKit keeps it, and narrows the other columns instead).
+    @State private var inspectorShownWidth: CGFloat = 0
+    @State private var window: NSWindow?
+
+    /// The languages' column, and the voices' narrowest and comfortable widths beside the inspector.
+    private static let languagesWidth: CGFloat = 170
+    private static let voicesMinWidth: CGFloat = 380
+    private static let voicesWidthWithInspector: CGFloat = 460
+    private static let inspectorWidth = (min: CGFloat(260), ideal: CGFloat(300), max: CGFloat(440))
 
     private var actions: VoiceActions { VoiceActions(model: model, store: store, speaker: speaker) }
     private var query: String { SearchText.normalize(search) }
@@ -97,9 +108,12 @@ struct MacVoicesView: View {
 
     var body: some View {
         let selected = selected
-        HSplitView {
+        // a fixed language list, not an HSplitView: a split view doesn't give up its width when the inspector
+        // opens, which pushed the columns and the inspector out of the window
+        HStack(spacing: 0) {
             languageList
-                .frame(minWidth: 150, idealWidth: 180, maxWidth: 220)
+                .frame(width: Self.languagesWidth)
+            Divider()
             Group {
                 if showsNeural {
                     MacNeuralItemsView()
@@ -109,8 +123,9 @@ struct MacVoicesView: View {
                     emptyState
                 }
             }
-            .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: Self.voicesMinWidth, maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
         .navigationTitle(mode == .installed ? "Voices" : "Voice Store")
         .navigationSubtitle(showsNeural ? String(localized: "Neural Voices") : selected?.language.displayName ?? "")
         .searchable(text: $search, placement: .toolbar, prompt: Text("Search Languages or Voices"))
@@ -122,8 +137,14 @@ struct MacVoicesView: View {
                     ContentUnavailableView(selection.count > 1 ? "Multiple Voices Selected" : "No Voice Selected", systemImage: "waveform")
                 }
             }
-            .inspectorColumnWidth(min: 280, ideal: 320, max: 440)
+            .inspectorColumnWidth(min: Self.inspectorWidth.min, ideal: Self.inspectorWidth.ideal, max: Self.inspectorWidth.max)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inspectorShownWidth = $0 }
         }
+        // with the inspector open the window can't get narrower than the columns and the inspector need:
+        // AppKit neither widens the window nor narrows the inspector, and pushed them out of the window
+        .onChange(of: sectionMinWidth, initial: true) { _, width in model.sectionMinWidth = width }
+        .onDisappear { model.sectionMinWidth = 0 }
+        .background(WindowReader { window = $0 })
         .toolbar {
             if mode == .store, !showsNeural, selected?.hasPacks == true { filterMenu }
             ToolbarItem {
@@ -133,7 +154,7 @@ struct MacVoicesView: View {
             if mode == .installed {
                 ToolbarItem {
                     Button(showInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.trailing") {
-                        showInspector.toggle()
+                        setInspector(!showInspector)
                     }
                     .help(showInspector ? "Hide Inspector" : "Show Inspector")
                 }
@@ -156,7 +177,7 @@ struct MacVoicesView: View {
                 importing = true
             } else if command == .getInfo {
                 model.menuCommand = nil
-                showInspector.toggle()
+                setInspector(!showInspector)
             }
         }
     }
@@ -171,7 +192,30 @@ struct MacVoicesView: View {
     /// Get Info on a voice: it is selected and its details shown.
     private func showInfo(_ v: MacVoice) {
         selection = [v.id]
-        showInspector = true
+        setInspector(true)
+    }
+
+    /// The narrowest the languages, the voices and the inspector fit in, while the inspector is open.
+    private var sectionMinWidth: CGFloat {
+        guard mode == .installed, showInspector else { return 0 }
+        return Self.languagesWidth + 1 + Self.voicesMinWidth + max(inspectorShownWidth, Self.inspectorWidth.ideal) + 1
+    }
+
+    /// Shows or hides the inspector. Before showing it in a window too narrow for it, widens the window
+    /// (as far as its screen allows, moving it left if it would go past the screen's edge), as Xcode
+    /// does for its inspectors: the voices keep a readable width.
+    private func setInspector(_ on: Bool) {
+        if on, !showInspector, let window, let screen = (window.screen ?? NSScreen.main)?.visibleFrame,
+           !window.styleMask.contains(.fullScreen) {
+            let missing = Self.languagesWidth + 1 + Self.voicesWidthWithInspector + Self.inspectorWidth.ideal - contentWidth
+            if missing > 0 {
+                var frame = window.frame
+                frame.size.width = min(frame.width + missing.rounded(.up), screen.width)
+                frame.origin.x = max(screen.minX, min(frame.minX, screen.maxX - frame.width))
+                window.setFrame(frame, display: true, animate: true)
+            }
+        }
+        showInspector = on
     }
 
     // MARK: - languages
@@ -793,6 +837,24 @@ struct MacVoicesMenu: View {
         if !removable.isEmpty {
             Divider()
             Button("Delete \(removable.count) Voices…", role: .destructive) { onRemove(removable) }
+        }
+    }
+}
+/// Finds the window a view is in, for what SwiftUI doesn't do itself (widening it for the inspector).
+private struct WindowReader: NSViewRepresentable {
+    let found: (NSWindow?) -> Void
+
+    func makeNSView(context: Context) -> ReaderView { ReaderView(found: found) }
+    func updateNSView(_ view: ReaderView, context: Context) {}
+
+    final class ReaderView: NSView {
+        let found: (NSWindow?) -> Void
+        init(found: @escaping (NSWindow?) -> Void) { self.found = found; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let window = window
+            DispatchQueue.main.async { [found] in found(window) }
         }
     }
 }

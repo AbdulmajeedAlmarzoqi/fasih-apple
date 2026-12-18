@@ -77,6 +77,11 @@ final class AppModel {
     /// always enabled, so their shortcuts (⌘N, ⌘O, ⌘S) always work: a menu item enabled
     /// through a focused value stayed disabled for its shortcut until the menu was opened.
     var menuCommand: MenuCommand?
+    #if os(macOS)
+    /// The narrowest the section beside the sidebar can be (Voices with its inspector open): the
+    /// window doesn't get narrower than this, or the inspector would be pushed out of it.
+    var sectionMinWidth: CGFloat = 0
+    #endif
 
     /// The pronunciation dictionary's entries.
     var dictionary: [DictionaryEntry] {
