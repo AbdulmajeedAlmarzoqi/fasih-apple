@@ -25,15 +25,13 @@ final class PBTCorpusTests: XCTestCase {
         try Golden.check("pbt_textnorm.name_lone_diacritics.pbt_chars") { PBTTextNorm.nameLoneDiacritics($0, dictionaries: self.dm) }
     }
 
-    // MARK: presentation forms, normalize
+    // MARK: presentation forms, ArNorm
 
     func testPresentationForms() throws {
         try Golden.check("pbt_textnorm.normalize_presentation_forms.pbt_forms") { PBTTextNorm.normalizePresentationForms($0) }
-        try Golden.check("pbt_textnorm.normalize.pbt_forms") { PBTTextNorm.normalize($0, dictionaries: self.dm) }
     }
 
     func testNormalize() throws {
-        try Golden.check("pbt_textnorm.normalize.pbt_norm") { PBTTextNorm.normalize($0, dictionaries: self.dm) }
         try Golden.check("pbt_textnorm.fold_digits.pbt_norm") { PBTTextNorm.foldDigits($0) }
         try Golden.check("pbt_textnorm.ArNorm.normalize.pbt_norm") { PBTTextNorm.ArNorm.normalize($0, dictionaries: self.dm) }
         try Golden.check("pbt_textnorm.LatinTransliterator.transliterate.pbt_norm") { PBTTextNorm.LatinTransliterator.transliterate($0) }

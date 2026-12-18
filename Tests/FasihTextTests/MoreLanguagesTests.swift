@@ -22,6 +22,9 @@ final class MoreLanguagesTests: XCTestCase {
             ("zum 7. Mal", "zum siebten Mal"), ("der 20. Juni", "der zwanzigste Juni"), ("um 14:30 Uhr", "um vierzehn Uhr dreißig"),
             ("3,50 €", "drei Euro fünfzig"), ("3,5", "drei Komma fünf"), ("5 %", "fünf Prozent"), ("z.B.", "zum Beispiel"),
             ("1 Million", "eine Million"), ("3000000", "drei Millionen"),
+            // 2.23 (932ab75): a decimal written with a point; a group of three after it stays a thousands dot
+            ("Das wiegt 1.5 kg.", "Das wiegt eins Komma fünf Kilogramm."),
+            ("Das kostet 1.250 Euro.", "Das kostet ein tausend zwei hundert fünfzig Euro."),
         ])
     }
 
@@ -52,6 +55,8 @@ final class MoreLanguagesTests: XCTestCase {
         try Golden.check("de_prep.prepare.driver.v223", DePrep.prepare)
         try Golden.check("nb_prep.prepare.driver.v223", NbPrep.prepare)
         try Golden.check("tr_prep.prepare.driver.v223", TrPrep.prepare)
+        // 2.23's audit: German decimals written with a point, beside thousands dots and dates
+        try Golden.check("de_prep.prepare.driver.v223_audit", DePrep.prepare)
     }
 
     // MARK: - where the Python raises: the text is spoken unchanged

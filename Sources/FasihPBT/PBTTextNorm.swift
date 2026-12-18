@@ -4,8 +4,9 @@ import FasihTextSupport
 /// PlanetBlindTech's Arabic text normalization as Fasih ships it (pbt/pbt_textnorm.py):
 /// presentation-form cleanup, names of single characters, detection of pre-diacritized
 /// spellings, the fixes applied after diacritization (tanween, bare hamza, shadda order),
-/// and the module's number / Latin normalizer (`normalize`, `ArNorm`, `Num2WordsAr`,
-/// `LatinTransliterator`).
+/// and the module's number / Latin normalizer (`ArNorm`, `Num2WordsAr`, `LatinTransliterator`). Fasih 2.23
+/// removed the module's `normalize()`, the whole-text pass Fasih never called (the pipeline reads numbers with
+/// ar_textnorm, FasihClarity); none of the app called it either.
 ///
 /// Functions that read the dictionaries take the loaded `DictionaryManager` (the Python
 /// reads dictionary_manager's module globals).
@@ -466,23 +467,5 @@ public enum PBTTextNorm {
             return sukoonTaRx.sub("\\1", text)
         }
         return sukoonDiacRx.sub("\\1\\2\\3", text)
-    }
-
-    // MARK: - normalize
-
-    /// `normalize(text, is_single_char_request)`: tatweel and presentation forms removed,
-    /// Latin words transliterated, then a single character is named (if asked) or numbers,
-    /// dates, times, symbols... are read (`ArNorm.normalize`).
-    public static func normalize(_ text: String, isSingleCharRequest: Bool = false, dictionaries dm: DictionaryManager) -> String {
-        if text.isEmpty || text.pyIsBlank { return text }
-        var t = text.pyReplace("\u{0640}", "")
-        t = normalizePresentationForms(t)
-        t = LatinTransliterator.transliterate(t)
-        if isSingleCharRequest {
-            if let single = singleCharName(t, dm), !single.isEmpty {
-                return single
-            }
-        }
-        return ArNorm.normalize(foldDigits(t), dictionaries: dm)
     }
 }
