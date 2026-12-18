@@ -1,4 +1,5 @@
 import FasihNeural
+import FasihPhonon
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -80,7 +81,25 @@ enum Credits {
                    detail: String(localized: "The voice catalog by Alexander Linkov, used for voices in other languages."),
                    url: nil),
             neural,
+            phonon,
+            Credit(title: "Kyutai",
+                   detail: String(localized: "Pocket TTS and the Mimi codec, on which Gradium’s Phonon builds."),
+                   url: URL(string: "https://github.com/kyutai-labs/pocket-tts")),
+            Credit(title: "OnjLouis",
+                   detail: String(localized: "The Phonon packs for NVDA, from which Fasih’s Phonon models were converted. His Arabic work showed that Phonon reads diacritics."),
+                   url: URL(string: "https://github.com/OnjLouis/phononNVDA")),
         ]
+    }
+
+    /// Fasih 2.23's Phonon voices: Gradium's model, voices and voice catalogue, converted to Core ML, with their licences
+    /// (`PhononCatalog.licenses`), and the notice that they are for noncommercial use only.
+    static var phonon: Credit {
+        let arabic = VoiceDescriptions.arabicInterface
+        let lines = PhononCatalog.licenses.map { "• " + (arabic ? $0.summaryArabic : $0.summary) }
+        return Credit(title: String(localized: "Phonon Voices"),
+                      detail: ([String(localized: "Optional downloads by Gradium, not part of Fasih: the Phonon model, its voices, and its voice catalog, converted to Core ML. For noncommercial use only.")]
+                               + lines).joined(separator: "\n"),
+                      url: URL(string: "https://github.com/gradium-ai/xn-ptts"))
     }
 
     /// Fasih 2.2's neural voices: the models, vocoders and text front end, each with its licence, as the catalogue
