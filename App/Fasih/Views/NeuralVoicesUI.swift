@@ -360,7 +360,7 @@ struct NeuralVoiceRow: View {
     private var details: [String] { [Format.language(voice.language), Format.neural, voice.model.title] }
 
     var body: some View {
-        RowWithInfoButton {
+        HStack(spacing: 4) {
             Button(action: toggleSample) {
                 HStack(spacing: 12) {
                     if !typeSize.isAccessibilitySize {
@@ -397,7 +397,6 @@ struct NeuralVoiceRow: View {
                 Button(playing ? "Stop Sample" : "Play Sample", systemImage: playing ? "stop" : "play") { toggleSample() }
                 if canUse { Button("Use in This App", systemImage: "checkmark.circle") { use() } }
             }
-        } info: {
             VoiceInfoButton(name: voice.displayName, action: onInfo)
         }
     }

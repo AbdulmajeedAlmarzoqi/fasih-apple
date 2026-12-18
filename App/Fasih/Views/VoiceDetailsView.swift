@@ -113,28 +113,6 @@ private struct TipPopover: ViewModifier {
     }
 }
 
-/// A voice's row and its info button: side by side, or at the accessibility text sizes the button under the row, so the
-/// row's text has the whole width.
-struct RowWithInfoButton<Row: View, Info: View>: View {
-    @ViewBuilder var row: Row
-    @ViewBuilder var info: Info
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .trailing, spacing: 0) {
-                row.frame(maxWidth: .infinity, alignment: .leading)
-                info
-            }
-        } else {
-            HStack(spacing: 4) {
-                row
-                info
-            }
-        }
-    }
-}
-
 // MARK: - the page
 
 /// A voice's details (iPhone and iPad: pushed, titled with the voice's name; Mac: the inspector of Voices).

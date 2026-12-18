@@ -65,6 +65,14 @@ final class AccessibilityAuditTests: XCTestCase {
         if issue.auditType == .dynamicType, e.elementType == .staticText, !e.label.isEmpty,
            app.switches.matching(NSPredicate(format: "label == %@", e.label)).count > 0
             || app.buttons.matching(NSPredicate(format: "label == %@", e.label)).count > 0 { return true }
+        // the label or the value of a row (SwiftUI's LabeledContent, read as one element: "Size, 19.5 MB", in Arabic with
+        // its own comma and direction marks), which the system sizes (checked by hand at the largest size: it scales in
+        // full, the label over the value)
+        if issue.auditType == .dynamicType, e.elementType == .staticText, !e.label.isEmpty,
+           app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label != %@ AND (label CONTAINS %@ OR label CONTAINS %@)",
+                                                e.label, e.label, ", ", "، ")).count > 0 {
+            return true
+        }
         if !bar.isNull, e.frame.maxY > bar.minY - 120 { return true }
         // text in the lower part of a screen grows past the tab bar at the largest accessibility
         // sizes, and the audit reports it as only partly scaling (checked by hand at the largest
