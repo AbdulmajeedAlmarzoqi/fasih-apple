@@ -9,7 +9,7 @@ Riad Assoum's blessing; he has no part in making or maintaining it, so questions
 it go to this project's [issues](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/issues).
 
 Based on Fasih for NVDA by Riad Assoum, [github.com/riadassoum/Fasih](https://github.com/riadassoum/Fasih),
-with PlanetBlindTech's Barq diacritizer (by Shamseddin) and their voices Zayd, Reem, Aseel and Leen,
+with PlanetBlindTech's Barq diacritizer (written by Shamseddin, tuned for Fasih by Riad Assoum) and their voices Zayd, Reem, Aseel and Leen,
 the RHVoice engine, and the people who made each voice, as its description says.
 
 **Download:** [Fasih: Arabic Voices on the App Store](https://apps.apple.com/app/id6839130639),
@@ -151,6 +151,9 @@ folders named.
 - **Barq** (Shamseddin, PlanetBlindTech), with its model `Resources/Models/barq.tash`: GPL-3.0-or-later
   (`Sources/CBarq/LICENSE-GPL-3.0.txt`). PlanetBlindTech's rhvoice-arabic (the default pronunciation
   dictionary, the names of emoji and symbols, text cleanup): GPL-3.0.
+- **Elise**, the French voice, trained on the SIWIS French Speech Synthesis Database (Pierre-Edouard Honnet,
+  Alexandros Lazaridis, Philip N. Garner and Junichi Yamagishi, Idiap Research Institute and the University of
+  Edinburgh): CC BY 4.0.
 - **Rawi v3** (TigreGotico), fine-tuned for Fasih by Riad Assoum: Apache-2.0 (`Resources/Models`:
   `LICENSE-Apache-2.0.txt` and `NOTICE`).
 - **num2words** (Taro Ogawa, Savoir-faire Linux and contributors): LGPL-2.1-or-later. **hijridate**
