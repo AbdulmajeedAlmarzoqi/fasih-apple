@@ -300,15 +300,7 @@ final class InstallerTests: XCTestCase {
             throw XCTSkip("no Arabic bundle given (FASIH_PHONON_BUNDLE or FASIH_PHONON_BUNDLES)")
         }
         let pinned = PhononCatalog.arabic
-        let manifest = try XCTUnwrap(PhononBundle.manifest(at: source))
-        // zipped as the release's zip is (in a folder of its name), stored: the pins of bundle.json are the catalogue's
-        let zip = dir.appendingPathComponent(pinned.zipName)
-        let writer = try ZipWriter(url: zip)
-        for f in manifest.files {
-            try writer.addFile(source.appendingPathComponent(f.path), as: "\(pinned.bundleName)/\(f.path)", compress: false)
-        }
-        try writer.addFile(source.appendingPathComponent("bundle.json"), as: "\(pinned.bundleName)/bundle.json", compress: false)
-        try writer.finish()
+        let zip = try zipBundle(source, as: pinned)
 
         var started = Date()
         try PhononInstaller.install(pinned, zip: zip, into: store, write: { data, url in try? data.write(to: url, options: .atomic) })
@@ -347,6 +339,41 @@ final class InstallerTests: XCTestCase {
         try PhononInstaller.remove("ar", store: store)
         XCTAssertTrue(store.installedModels().isEmpty)
         XCTAssertTrue(store.calibrations.all.isEmpty)
+    }
+
+    /// The base model, whose voices' names have accents (Débora, Noémie): installed by the app, its files' names are
+    /// in the form the file system writes them (decomposed), not bundle.json's; every voice is still set by its name.
+    func testInstallsTheBaseBundle() throws {
+        guard let source = Bundles.sources().first(where: { PhononStore.key(forBundle: $0) == "base" }) else {
+            throw XCTSkip("no base bundle given (FASIH_PHONON_BUNDLES)")
+        }
+        let pinned = try XCTUnwrap(PhononCatalog.model("base"))
+        try PhononInstaller.install(pinned, zip: try zipBundle(source, as: pinned), into: store,
+                                    write: { data, url in try? data.write(to: url, options: .atomic) })
+        let host = PhononHost(store: store, computeUnit: .cpu, calibrates: false)
+        XCTAssertEqual(host.voices.count, 107)
+        for id in ["phonon:base:Débora", "phonon:base:Noémie", "phonon:base:Kauã", "phonon:base:Captain Silas Blackwater"] {
+            XCTAssertNoThrow(try host.start(id), id)
+        }
+        var samples = 0
+        try host.speak("Bonjour, je m’appelle Noémie.", voice: "phonon:base:Noémie", rate: 50, pitch: 50, volume: 50,
+                       rateBoost: false, sampleRate: PhononModel.sampleRate, pieceLimit: 400, shouldStop: { false }) { samples += $0.count }
+        XCTAssertGreaterThan(samples, PhononModel.sampleRate / 2)
+        XCTAssertEqual(host.calibrate(host.voices.filter { ["Débora", "Hélène"].contains($0.name) }), 2)
+        host.close()
+    }
+
+    /// A bundle zipped as the release's zip is (in a folder of its name), stored.
+    func zipBundle(_ source: URL, as pinned: PhononCatalogModel) throws -> URL {
+        let manifest = try XCTUnwrap(PhononBundle.manifest(at: source))
+        let zip = dir.appendingPathComponent(pinned.zipName)
+        let writer = try ZipWriter(url: zip)
+        for f in manifest.files {
+            try writer.addFile(source.appendingPathComponent(f.path), as: "\(pinned.bundleName)/\(f.path)", compress: false)
+        }
+        try writer.addFile(source.appendingPathComponent("bundle.json"), as: "\(pinned.bundleName)/bundle.json", compress: false)
+        try writer.finish()
+        return zip
     }
 
     static func sha256(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }

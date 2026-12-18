@@ -89,7 +89,7 @@ public enum PhononCatalog {
         summaryArabic: "نماذج فونون من Gradium: ‏CC BY-NC 4.0، لغير الاستخدام التجاري",
         url: URL(string: "https://creativecommons.org/licenses/by-nc/4.0/")!)
     public static let voicesLicense = PhononLicense(
-        summary: "Phonon voices and their catalogue by Gradium: Apache License 2.0",
+        summary: "Phonon voices and their catalog by Gradium: Apache License 2.0",
         summaryArabic: "أصوات فونون وفهرسها من Gradium: رخصة Apache 2.0",
         url: URL(string: "https://huggingface.co/gradium/phonon-voices")!)
     public static let runtimeLicense = PhononLicense(

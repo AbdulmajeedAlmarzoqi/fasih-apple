@@ -140,12 +140,15 @@ public final class PhononModel: @unchecked Sendable {
     }
     #endif
 
-    /// Sets the voice (one of `voices`): the model is conditioned on it.
+    /// Sets the voice (one of `voices`): the model is conditioned on it. The name is given to the core as the core
+    /// spells it: it lists a bundle's voices by their files' names, which a file system may keep in another Unicode
+    /// form than bundle.json's ("Débora" written by Foundation is decomposed, e + U+0301, and the core compares bytes).
     public func setVoice(_ name: String) throws {
         #if arch(arm64)
+        let coreName = voices.first { $0 == name } ?? name     // Swift compares the canonical forms
         lock.lock()
         defer { lock.unlock() }
-        guard name.withCString({ ptts_set_voice(handle, $0) }) else { throw PhononError.voice(Self.lastError(handle)) }
+        guard coreName.withCString({ ptts_set_voice(handle, $0) }) else { throw PhononError.voice(Self.lastError(handle)) }
         #else
         throw PhononError.unsupported
         #endif
