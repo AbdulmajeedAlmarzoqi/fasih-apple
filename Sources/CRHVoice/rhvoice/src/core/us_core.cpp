@@ -408,6 +408,8 @@ namespace fasih_us
           {
             unit& x=u_mem[i];
             bool shared=(mask[i>>3]>>(i&7))&1;
+            // 2.23: the last unit has no next unit to share its edge with: a damaged file is refused, not read past its end
+            if(shared&&i+1>=nu) throw std::runtime_error("fasih_us: units.bin: the last unit shares an edge");
             if(shared) for(uint32_t k=0;k<=jd;++k) hb[k]=left[i+1][k];
             else f.read((char*)hb.data(),2*(jd+1));
             for(uint32_t k=0;k<jd;++k) x.jr[k]=hb[k]; x.lf0r=h2f(hb[jd]);
@@ -452,6 +454,21 @@ namespace fasih_us
         if(opa_utts[i].off>map_size||table>map_size-opa_utts[i].off) throw std::runtime_error("fasih_us: audio.opa is truncated");
       }
     for(auto& x: utts) n_samples=std::max<uint64_t>(n_samples,x.first+x.second);
+    if(opa_version==1)
+      {
+        // 2.23: version 1 keeps 32-bit packet offsets: each recording's must rise and stay inside the file, as version 2's
+        for(auto& x: opa_utts)
+          {
+            const unsigned char* tab=opa+x.off; const uint64_t data=x.off+4*(uint64_t(x.frames)+1);
+            uint32_t prev=0;
+            for(uint32_t i=0;i<=x.frames;++i)
+              {
+                uint32_t o; std::memcpy(&o,tab+4*size_t(i),4);
+                if(o<prev||data+o>map_size) throw std::runtime_error("fasih_us: audio.opa is truncated");
+                prev=o;
+              }
+          }
+      }
     if(opa_version==2)
       {
         // packet offsets from the 16-bit sizes, once (units.map holds them: then only where each recording starts;
@@ -580,6 +597,8 @@ namespace fasih_us
   void voice::read_mel(uint32_t utt,int64_t f0,int64_t f1,float* out) const
   {
     auto m=decode_mel(utt); const int64_t T=mel_recs[utt].T;
+    if(T<=0||!m||m->size()<size_t(T)*100)
+      { if(f1>f0) std::fill(out,out+size_t(f1-f0)*100,0.0f); return; }    // 2.23: a recording with no frames is silence
     for(int64_t f=f0;f<f1;++f)
       {
         int64_t g=std::min<int64_t>(std::max<int64_t>(f,0),T-1);
@@ -2427,6 +2446,31 @@ namespace fasih_us
         if(seen>=0&&net_file_seen.exchange(seen)!=seen) return true;
       }
     return false;
+  }
+
+  // 2.23: background learning threads are owned, not detached: when the engine is closed (Fasih switched off, NVDA
+  // quitting) they are told to stop between steps and waited for, so none runs on after its DLL is unloaded
+  static std::mutex g_net_threads_mutex;
+  static std::vector<std::thread> g_net_threads;
+  static std::atomic<bool> g_net_stop{false};
+
+  void voice::start_background_net(std::shared_ptr<const voice> v)
+  {
+    std::lock_guard<std::mutex> lock(g_net_threads_mutex);
+    if(g_net_stop.load()) return;
+    g_net_threads.emplace_back([v]{ v->train_join_net(true); });
+  }
+
+  void voice::stop_background_nets()
+  {
+    std::vector<std::thread> t;
+    {
+      std::lock_guard<std::mutex> lock(g_net_threads_mutex);
+      g_net_stop.store(true);
+      t.swap(g_net_threads);
+    }
+    for(auto& x: t) if(x.joinable()) x.join();
+    g_net_stop.store(false);
   }
 
   void voice::train_join_net(bool may_build) const

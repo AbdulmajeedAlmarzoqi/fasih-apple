@@ -246,6 +246,9 @@ namespace fasih_us
     // fasih-apple: only ever loads: the engine never learns a network (minutes of work, and about 200 MB, which the
     // speech extension does not have); the app learns it (port/FasihLearn.h, join_net::build) and writes join.fasihnet
     void train_join_net(bool may_build=true) const;
+    // 2.23: learning in the background on a thread of its own, which stop_background_nets() stops and waits for
+    static void start_background_net(std::shared_ptr<const voice> v);
+    static void stop_background_nets();
     // reads the switch (at most every 2 s); true when the network should now be loaded or built (once)
     // fasih-apple: and again, while the switch is on and nothing is loaded, when join.fasihnet appears or changes
     bool update_net_switch() const;      // loads join.fasihnet, or builds it (about a minute, once)

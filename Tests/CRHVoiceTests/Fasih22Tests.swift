@@ -90,8 +90,20 @@ final class Fasih22Tests: XCTestCase {
         try h.close()
     }
 
-    /// A premium voice whose files are cut short is refused when it loads (Fasih 2.2: "a damaged Premium voice is
-    /// refused when it loads"): RHVoice_speak returns 0 with no sound, and nothing crashes, where it read past the
+    /// A version 3 units.bin (shared right edges as a bitmask) whose last unit is marked as sharing its right edge with
+    /// the next unit, which it does not have.
+    private static func shareLastEdge(_ file: URL) throws {
+        var d = try Data(contentsOf: file)
+        guard d.prefix(8) == Data("FSUV0003".utf8) else { throw XCTSkip("units.bin is not version 3") }
+        func u32(_ at: Int) -> Int { Int(d.subdata(in: at..<(at + 4)).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian) }
+        let units = u32(8), recordings = u32(12), jd = u32(16)
+        let mask = 8 + 20 + 4 * jd + 20 * recordings   // magic, header, spectral spreads, the recordings' table
+        d[mask + (units - 1) / 8] |= UInt8(1 << ((units - 1) % 8))
+        try d.write(to: file)
+    }
+
+    /// A premium voice whose files are cut short (or, Fasih 2.23, whose units.bin is damaged inside) is refused when it
+    /// loads (Fasih 2.2: "a damaged Premium voice is refused when it loads"): RHVoice_speak returns 0 with no sound, and nothing crashes, where it read past the
     /// files before. A units.map made before the damage is not used (its stamp holds the files' sizes and times).
     /// The intact voice, mapped or not, speaks.
     func testDamagedPremiumVoiceIsRefused() throws {
@@ -107,6 +119,8 @@ final class Fasih22Tests: XCTestCase {
             ("units.bin cut", { try Self.truncate($0.appendingPathComponent("units.bin"), toFraction: 0.7) }),
             ("units.bin cut, map before", { try Self.writeMap($0); try Self.truncate($0.appendingPathComponent("units.bin"), toFraction: 0.99) }),
             ("audio.opa empty", { try Self.truncate($0.appendingPathComponent("audio.opa"), toFraction: 0) }),
+            // Fasih 2.23: the last unit's right edge marked as shared with a next unit there is not (read past the table)
+            ("units.bin last edge shared", { try Self.shareLastEdge($0.appendingPathComponent("units.bin")) }),
         ]
         var folders: [URL] = []
         defer { for f in folders { try? FileManager.default.removeItem(at: f) } }

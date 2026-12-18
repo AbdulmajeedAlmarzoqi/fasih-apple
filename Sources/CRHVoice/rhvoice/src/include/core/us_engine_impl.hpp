@@ -19,6 +19,7 @@ namespace RHVoice
   {
   public:
     explicit us_engine_impl(const voice_info& info);
+    ~us_engine_impl() override;
     bool supports_quality(quality_t q) const override;
 
   private:
