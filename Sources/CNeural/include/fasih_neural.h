@@ -4,7 +4,7 @@
 // fn_voice is the port of upstream Fasih's neural_host.c (Riad Assoum, PlanetBlindTech), with its request loop turned
 // into a call that gives its sound to a callback: the vocoder runs in blocks of 32, 64, 128, then 256 frames with 32
 // frames of context on each side; sound is held back at the start until what is ready outlasts 1.3x the projected
-// time of the rest; Sonic (upstream: WSOLA) speeds speech beyond what the model's pace does well (tempo 1.5 to 4)
+// time of the rest; Sonic (2.23; WSOLA before) speeds speech beyond what the model's pace does well (tempo 1.5 to 4)
 // without changing its pitch; a look-ahead limiter keeps peaks under 97% of full scale; the trailing silence is trimmed. What it adds: the
 // models run here with Accelerate instead of ONNX Runtime (nn.h), and the sound can be resampled to another rate (the
 // speech extension's 24 kHz).
@@ -24,7 +24,7 @@ typedef struct fn_voice fn_voice;
 
 /// One request, as neural_host's 'S' message: pace (the model's own speed, 1 = normal), speaker (0..3 for the Arabic
 /// models), pitch_mul / pitch_add (the model's pitch inputs), denoise (the vocoder's denoiser, 0.025 in Fasih), gain
-/// (linear; the speaker's measured gain and the volume), tempo (Sonic, or upstream's WSOLA, used above 1.01 and below 4).
+/// (linear; the speaker's measured gain and the volume), tempo (Sonic, used above 1.01 and below 4).
 typedef struct {
     float pace;
     int32_t speaker;
@@ -57,10 +57,6 @@ typedef struct {
 /// (256 for 22 kHz Vocos, 512 for 44 kHz) and sample rate. NULL on failure, with the reason in err.
 fn_voice *fn_voice_open(const char *model, const char *vocoder, int32_t hop, int32_t sample_rate, char *err, size_t errlen);
 void fn_voice_close(fn_voice *v);
-/// Fasih: the speed beyond the model's pace changed by Sonic, as Fasih's own voices change theirs (the default), or, with
-/// `on`, by upstream's WSOLA (for the tests that compare with upstream's neural_host sample for sample). Takes effect at
-/// the next request.
-void fn_voice_use_upstream(fn_voice *v, int on);
 int32_t fn_voice_sample_rate(const fn_voice *v);
 /// Bytes of weights used where they lie in the mapped files, and bytes copied into memory (an unprepared model's).
 void fn_voice_weights(const fn_voice *v, uint64_t *mapped, uint64_t *copied);

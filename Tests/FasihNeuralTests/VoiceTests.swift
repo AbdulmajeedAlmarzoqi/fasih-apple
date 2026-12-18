@@ -105,41 +105,33 @@ final class VoiceTests: XCTestCase {
             let d = try Data(contentsOf: RunnerTests.fixtures.appendingPathComponent(name))
             return d.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
         }
-        // upstream's neural_host with ONNX Runtime 1.32 on these ids: speaker 2 at rate 50, then rate 100 with
-        // Rate boost (pace 1.5, the rest by WSOLA, as upstream's: Fasih's Sonic is set aside for the comparison)
-        sp.voice.useUpstreamSpeed(true)
-        defer { sp.voice.useUpstreamSpeed(false) }
+        // upstream's neural_host with ONNX Runtime 1.32 on these ids: speaker 2 at rate 50, sample for sample
         let normal = try samples(sp, Self.sentence, speaker: 1)
         let want = try fixture("upstream_mixer80_vocos22_speaker1.pcm")
         XCTAssertEqual(normal.count, want.count)
         XCTAssertGreaterThan(Self.snr(normal, want), 50)
+        // and at rate 100 with Rate boost (pace 1.5, the rest by the speed changer): recorded with 2.2's WSOLA, which
+        // upstream replaced by Sonic in 46b2691 (as here), so the same length, not the same samples
         let fast = try samples(sp, Self.sentence, speaker: 1, rate: 100, boost: true)
         let wantFast = try fixture("upstream_mixer80_vocos22_speaker1_rate100_boost.pcm")
-        XCTAssertEqual(fast.count, wantFast.count)
-        XCTAssertGreaterThan(Self.snr(fast, wantFast), 50)
+        XCTAssertEqual(Double(fast.count) / Double(wantFast.count), 1, accuracy: 0.03)
+        XCTAssertGreaterThan(fast.map { abs(Int($0)) }.max() ?? 0, 3000)
     }
 
-    /// Above the model's own pace, the speed is Sonic's, as Fasih's own voices': as long as upstream's WSOLA makes it,
-    /// with other samples (WSOLA's fixed slices are heard as a choppy voice at a screen reader's rates); at the model's
-    /// pace alone (no speed-up) the same samples.
+    /// Above the model's own pace (1.5), Sonic makes the rest of the speed: a sentence at speed s lasts what it lasts at
+    /// the pace alone (rate 79: speed 1.49) times 1.49 / s.
     func testSonicSpeedsBeyondTheModelsPace() throws {
         let sp = try speaker("mixer80", "vocos22")
-        defer { sp.voice.useUpstreamSpeed(false) }
-        // speeds 1.74, 2 and 4.6: the model's pace makes 1.5 of each, Sonic the rest
+        let atPace = try samples(sp, Self.sentence, speaker: 1, rate: 79)
+        let pace = pow(2, 29.0 / 50)
+        // speeds 1.74, 2 and 4.6
         for (rate, boost) in [(90, false), (100, false), (100, true)] {
-            sp.voice.useUpstreamSpeed(false)
-            let sonic = try samples(sp, Self.sentence, speaker: 1, rate: rate, boost: boost)
-            sp.voice.useUpstreamSpeed(true)
-            let wsola = try samples(sp, Self.sentence, speaker: 1, rate: rate, boost: boost)
-            XCTAssertEqual(Double(sonic.count) / Double(wsola.count), 1, accuracy: 0.03, "rate \(rate) boost \(boost)")
-            XCTAssertNotEqual(sonic, wsola, "rate \(rate) boost \(boost)")
-            XCTAssertGreaterThan(sonic.map { abs(Int($0)) }.max() ?? 0, 3000)
+            let speed = pow(2, Double(rate - 50) / 50) * (boost ? NeuralProsody.rateBoost : 1)
+            let out = try samples(sp, Self.sentence, speaker: 1, rate: rate, boost: boost)
+            XCTAssertEqual(Double(out.count) / Double(atPace.count), pace / speed, accuracy: 0.05 * pace / speed,
+                           "rate \(rate) boost \(boost)")
+            XCTAssertGreaterThan(out.map { abs(Int($0)) }.max() ?? 0, 3000)
         }
-        // speed 1.41: the model's pace alone
-        sp.voice.useUpstreamSpeed(false)
-        let plain = try samples(sp, Self.sentence, speaker: 1, rate: 75)
-        sp.voice.useUpstreamSpeed(true)
-        XCTAssertEqual(plain, try samples(sp, Self.sentence, speaker: 1, rate: 75))
     }
 
     func testTwentyFourKilohertzForTheSpeechExtension() throws {
