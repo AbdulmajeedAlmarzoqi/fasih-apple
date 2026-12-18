@@ -56,7 +56,6 @@ final class TrainerModel {
     func job(_ id: String) -> TrainingJob? { jobs.first { $0.id == id } }
     func status(_ id: String) -> TrainingJob.Status { statuses[id] ?? TrainingJob.Status() }
     func isRunning(_ id: String) -> Bool { runs[id] != nil }
-    var anyRunning: Bool { !runs.isEmpty }
 
     // ------------------------------------------------------------ a new voice
 

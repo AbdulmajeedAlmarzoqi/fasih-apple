@@ -32,9 +32,6 @@ enum DeviceKind: Sendable {
         }
     }
 
-    /// True where VoiceOver is set up in the Settings app (iPhone, iPad).
-    var usesSettingsApp: Bool { self != .mac }
-
     /// True on an iPhone or iPad with a Home button. These are the models that run iOS and
     /// iPadOS 18, Fasih's earliest release: iPhone SE (2nd and 3rd generation), iPad (7th to
     /// 9th generation), iPad Air (3rd generation) and iPad mini (5th generation). Apple makes

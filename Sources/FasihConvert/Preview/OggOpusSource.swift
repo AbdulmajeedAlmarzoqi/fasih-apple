@@ -142,7 +142,9 @@ final class OggOpusSource: PreviewSource {
             nextPageOffset = page.end
             time = page.granule
             droppingFragment = true
+            #if DEBUG
             if ProcessInfo.processInfo.environment["FASIH_DEBUG_OGG"] != nil { print("[ogg] seek \(frame): from \(from), page at \(page.offset)..\(page.end) granule \(page.granule)") }
+            #endif
         } else {
             nextPageOffset = dataStart
             time = startGranule
@@ -301,7 +303,9 @@ final class OggOpusSource: PreviewSource {
         }
         packets = complete
         packetIndex = 0
+        #if DEBUG
         if ProcessInfo.processInfo.environment["FASIH_DEBUG_OGG"] != nil { print("[ogg] page at \(page.offset) granule \(page.granule) packets \(complete.count) time \(time)") }
+        #endif
         return true
     }
 

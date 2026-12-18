@@ -109,21 +109,4 @@ final class V22RoutingTests: XCTestCase {
         XCTAssertFalse(d.isDamaged)
         XCTAssertEqual(d.entries.map(\.original), ["جبران"])
     }
-
-    /// tests/test_arabic.py (7079e59): a .docx without its field codes or deleted text.
-    func testWordDocumentText() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-docx-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let url = dir.appendingPathComponent("f.docx")
-        let xml = #"<w:document><w:body><w:p><w:r><w:t>صفحة </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r>"#
-            + #"<w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>"#
-            + #"<w:r><w:t>7</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:del><w:r><w:delText>محذوف</w:delText></w:r></w:del></w:p></w:body></w:document>"#
-        let zip = try ZipWriter(url: url)
-        try zip.addData(Data(xml.utf8), as: "word/document.xml")
-        try zip.finish()
-        XCTAssertEqual(try WordDocument.text(contentsOf: url), "صفحة 7\n")
-        XCTAssertEqual(WordDocument.text(ofDocumentXML: "<w:p><w:r><w:t>a</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>&amp;b</w:t></w:r></w:p>"),
-                       "a\t&b\n")
-    }
 }

@@ -2,12 +2,11 @@
 .build/
 .swiftpm/
 DerivedData/
-*.xcodeproj/xcuserdata/
-*.xcworkspace/xcuserdata/
+**/*.xcodeproj/xcuserdata/
+**/*.xcworkspace/xcuserdata/
 Tools/reference/build/
 build/
 *.o
 .build-*/
-.build-wav/
-.build-tools/
 Tests/Corpus/diacritized*.generated.txt
+*.xcresult

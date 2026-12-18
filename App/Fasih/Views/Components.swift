@@ -116,18 +116,6 @@ private struct FoldClearance: ViewModifier {
 }
 #endif
 
-/// A rounded panel.
-struct Card<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        content
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.fasihCard, in: .rect(cornerRadius: 22))
-    }
-}
-
 /// The choice of Fasih voice for the app's own speech: Fasih's Arabic voices, then the Arabic neural voices (2.2).
 struct VoicePicker: View {
     @Binding var selection: String

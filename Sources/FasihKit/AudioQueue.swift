@@ -174,13 +174,6 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
             + "\(markers.count) markers left, ended after \((DispatchTime.now().uptimeNanoseconds - createdAt) / 1_000_000) ms"
     }
 
-    /// Frames the system has read so far.
-    public var framesDelivered: Int {
-        os_unfair_lock_lock(lock)
-        defer { os_unfair_lock_unlock(lock) }
-        return framesRead
-    }
-
     public var isFinished: Bool {
         os_unfair_lock_lock(lock)
         defer { os_unfair_lock_unlock(lock) }
