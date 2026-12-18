@@ -827,6 +827,16 @@
         }
       }
     },
+    "Accuracy": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الدقة"
+          }
+        }
+      }
+    },
     "Acknowledgments": {
       "localizations": {
         "ar": {
@@ -3806,12 +3816,42 @@
         }
       }
     },
+    "Learned by an earlier version of Fasih. Learn it again to use it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعلّمها إصدار سابق من فصيح. أعِد تعلّمها لاستخدامها."
+          }
+        }
+      }
+    },
+    "Learned for an earlier version of this voice. Learn it again to use it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعلّمها الصوت في إصدار سابق منه. أعِد تعلّمها لاستخدامها."
+          }
+        }
+      }
+    },
     "Learned on %@": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تم التعلّم في %@"
+          }
+        }
+      }
+    },
+    "Learning “%@”": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تعلّم «%@»"
           }
         }
       }
@@ -4225,6 +4265,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "الشبكة مفعّلة"
+          }
+        }
+      }
+    },
+    "Network Out of Date": {
+      "comment": "A premium voice's row: its voice network is on, but out of date and not used until it learns again",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الشبكة غير محدَّثة"
           }
         }
       }
@@ -4767,6 +4818,17 @@
         }
       }
     },
+    "Out of Date": {
+      "comment": "A voice network's status: learned by an earlier version of Fasih, or for an earlier version of the voice, and not used",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير محدَّثة"
+          }
+        }
+      }
+    },
     "Packaging Voice": {
       "localizations": {
         "ar": {
@@ -4920,6 +4982,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تتطلب أصوات فونون جهاز Mac مزوّدًا بشريحة Apple."
+          }
+        }
+      }
+    },
+    "Phonon voices start speaking only when this device can keep up with the whole sentence, so speech never breaks. Speech may start later.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تبدأ أصوات فونون النطق إلا عندما يستطيع هذا الجهاز مواكبة الجملة كاملة، فلا ينقطع الكلام، وقد يتأخر بدؤه."
           }
         }
       }
@@ -8182,6 +8254,16 @@
         }
       }
     },
+    "Wait Before Speaking": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الانتظار قبل النطق"
+          }
+        }
+      }
+    },
     "WAV isn’t compressed.": {
       "localizations": {
         "ar": {
@@ -8654,6 +8736,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” جاهز."
+          }
+        }
+      }
+    },
+    "%@ (%@ without network)": {
+      "comment": "Voice Details: how often a voice network picks the recording that really follows, and how often the plain comparison does",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ (%2$@ without network)"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@ دون الشبكة)"
           }
         }
       }
