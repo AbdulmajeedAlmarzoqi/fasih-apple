@@ -43,7 +43,9 @@ OWN_PATCHES=(fasih-apple-msd-bounds.patch fasih-apple-unit-pool.patch fasih-appl
 #   mapped-units    the unit table, its indexes, pitch marks and packet offsets mapped from units.map
 #   join-net        the join network mapped from join.fasihnet, and never learned in the speaking process
 #   kept-candidates each sound's candidates, kept for the search, hold no more memory than they take
-UNIT_PATCHES=(fasih-apple-mapped-units.patch fasih-apple-join-net.patch fasih-apple-kept-candidates.patch)
+#   pausal-h-cut    FASIH_PAUSAL_H_CUT=1 cuts a pausal h in 10 ms as before 2.23 (for the tests that compare the two)
+UNIT_PATCHES=(fasih-apple-mapped-units.patch fasih-apple-join-net.patch fasih-apple-kept-candidates.patch
+              fasih-apple-pausal-h-cut.patch)
 for p in "${OWN_PATCHES[@]}" "${UNIT_PATCHES[@]}"; do cp "$HERE/rhvoice/patches/$p" "$WORK/$p"; done
 VERSION=1.19.2   # getVersionFromGit("RHVOICE" "1.19.2") in RHVoice's CMakeLists.txt at $BASE
 

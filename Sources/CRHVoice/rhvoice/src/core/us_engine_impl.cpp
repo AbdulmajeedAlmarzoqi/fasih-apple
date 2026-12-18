@@ -366,7 +366,8 @@ namespace RHVoice
               {
                 const auto tp3=std::chrono::steady_clock::now();
                 auto ms=[](auto a,auto b){ return std::chrono::duration<double,std::milli>(b-a).count(); };
-                std::fprintf(po,"piece %zu units, %.0f ms into the message: select %.1f ms, joining %.1f ms (of which intonation plan %.1f ms), neural smoothing %.1f ms%s\n",a1-a0,fasih_us::prof_ms()-t_msg,ms(tp0,tp1),ms(tp1,tp2),pitch_plan_ms,ms(tp2,tp3),psola_pitch?", PSOLA on":", PSOLA off");
+                std::fprintf(po,"piece %zu units, %.0f ms into the message: select %.1f ms, joining %.1f ms (of which intonation plan %.1f ms), neural smoothing %.1f ms%s%s\n",a1-a0,fasih_us::prof_ms()-t_msg,ms(tp0,tp1),ms(tp1,tp2),pitch_plan_ms,ms(tp2,tp3),psola_pitch?", PSOLA on":", PSOLA off",
+                             db->join_model()?", voice network used":(db->join_ready()?", voice network learned but off":", no voice network"));
               }
             spoken_audio.insert(spoken_audio.end(),out.begin(),out.end());
             if(spoken_audio.size()>8192) spoken_audio.erase(spoken_audio.begin(),spoken_audio.end()-8192);

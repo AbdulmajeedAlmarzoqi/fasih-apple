@@ -7,7 +7,8 @@ import XCTest
 /// spellings, the wasl alif after the article's lam, li- before a dagger-alif word, the article after a doubled lam, a
 /// sukun on a long vowel's letter, al-ilah, tallahi, allahumma at a pause, glides), with the languages the app carries
 /// (their FSTs mapped) and with Fasih's own files (FASIH_REPO at 2.23 or later); the premium voices' name of God
-/// (34274c1), its lam and long a only from the voice's own recordings of it; and the English dictionary carried once.
+/// (34274c1), its lam and long a only from the voice's own recordings of it; the English dictionary carried once; and
+/// a premium voice's pausal h, which dies away (15d015c).
 final class Fasih223Tests: XCTestCase {
     override func setUp() {
         super.setUp()
@@ -141,6 +142,75 @@ final class Fasih223Tests: XCTestCase {
         for (k, text) in texts.enumerated() {
             XCTAssertFalse(audio[0][k].isEmpty, text)
             XCTAssertEqual(audio[0][k], audio[1][k], "the same units, so the same audio: \(text)")
+        }
+    }
+
+    /// A pausal h (1cf0513, 15d015c): a word ending in ة or ه said before a pause, whose h comes from inside a word in
+    /// the recordings, dies away over the whole h instead of a 10 ms cut that sounded like a hamza (نُقْطَأ).
+    /// FASIH_PAUSAL_H_CUT=1 (fasih-apple-pausal-h-cut.patch) cuts it as before, in the same engine: the audio is the same
+    /// up to the h, and only the h's end differs, fading over more than the old 10 ms and quieter (the speed stage after
+    /// it may make the sentence a few milliseconds longer or shorter); a sentence ending in another sound is the same,
+    /// sample for sample. Opt-in: FASIH_PREMIUM_VOICE.
+    func testAPausalHDiesAway() throws {
+        guard let path = ProcessInfo.processInfo.environment["FASIH_PREMIUM_VOICE"] else { throw XCTSkip("set FASIH_PREMIUM_VOICE") }
+        let layout: DataLayout
+        do { layout = try DataLayout() } catch { throw XCTSkip("Fasih's data not found at \(Paths.fasih.path) (set FASIH_REPO)") }
+        defer { layout.remove() }
+        let source = URL(fileURLWithPath: path)
+        let name = try Fasih22Tests.voiceName(source)
+        let folder = try PremiumLatencyTests.voiceCopy(source, tag: "pausal-h")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // a ta marbuta at a pause as Fasih's pausal ending leaves it (ArPrep.waqfWord: the bare ة, which the grammar
+        // reads h), and a final ه
+        let ending = ["نُقْطَة.", "ذَهَبْتُ إِلَى ٱلْمَدْرَسَة.", "هَذِهِ مَسْأَلَةٌ مُهِمَّة.", "سَأَلْتُ عَنْهُ فَلَمْ أَجِدْهْ."]
+        let others = ["ذَهَبَ ٱلْوَلَدُ إِلَى ٱلْبَيْتْ.", "قَرَأْتُ ٱلْكِتَابَ كُلَّهُ أَمْسْ."]
+        // the labeller's phones: the first texts end in h before the pause, the others don't
+        let phones = try Self.phones(ending + others, language: layout.languages.appendingPathComponent("Arabic"),
+                                     voice: layout.voices.appendingPathComponent("Aseel"))
+        for (text, p) in zip(ending + others, phones) {
+            XCTAssertEqual(p.last == "h", ending.contains(text), "\(text): \(p.joined(separator: " "))")
+        }
+        let e = try XCTUnwrap(Engine(dataPath: layout.data.path, configPath: layout.config.path, resourcePaths: [folder.path]))
+        func say(_ text: String, cut: Bool) -> Capture {
+            if cut { setenv("FASIH_PAUSAL_H_CUT", "1", 1) } else { unsetenv("FASIH_PAUSAL_H_CUT") }
+            defer { unsetenv("FASIH_PAUSAL_H_CUT") }
+            let r = e.speak(text, voice: name)
+            XCTAssertEqual(r.ok, 1, text)
+            return r.capture
+        }
+        func rms(_ s: ArraySlice<Int16>) -> Double {
+            s.isEmpty ? 0 : (s.reduce(0.0) { $0 + Double($1) * Double($1) } / Double(s.count)).squareRoot()
+        }
+        for text in ending {
+            let new = say(text, cut: false), old = say(text, cut: true)
+            let sr = Int(new.sampleRate), a = new.samples, b = old.samples
+            let n = min(a.count, b.count)
+            guard let first = (0..<n).first(where: { a[$0] != b[$0] }) ?? (a.count != b.count ? n : nil) else {
+                XCTFail("the h fades as before: \(text)"); continue
+            }
+            // the last sound of each (a pause of silence follows)
+            let endA = try XCTUnwrap(a.lastIndex { $0 != 0 }) + 1, endB = try XCTUnwrap(b.lastIndex { $0 != 0 }) + 1
+            let span = Double(max(endA, endB) - first) * 1000 / Double(sr)
+            XCTAssertGreaterThan(span, 15, "it dies away over more than the old 10 ms: \(text)")
+            XCTAssertLessThan(span, 400, "only the h's end differs: \(text)")
+            XCTAssertEqual(Double(a.count - b.count) * 1000 / Double(sr), 0, accuracy: 25, "about as long: \(text)")
+            // in 5 ms frames from where they part: the old cut keeps the h loud until it stops; the new one dies away.
+            // Where the old h is last at half its level or more, the new one is under half its own, and over the 30 ms
+            // up to there it is much quieter than the old
+            let frame = 5 * sr / 1000
+            func level(_ x: [Int16], _ k: Int) -> Double { k < x.count ? rms(x[k..<min(x.count, k + frame)]) : 0 }
+            let frames = (max(a.count, b.count) - first) / frame
+            let loud = try XCTUnwrap((0..<frames).last { level(b, first + $0 * frame) >= 0.5 * level(b, first) })
+            XCTAssertLessThan(level(a, first + loud * frame), 0.5 * level(a, first), "it has died away: \(text)")
+            let window = (first + max(0, loud - 5) * frame)..<(first + (loud + 1) * frame)
+            func part(_ x: [Int16]) -> ArraySlice<Int16> { x[min(x.count, window.lowerBound)..<min(x.count, window.upperBound)] }
+            let quieter = rms(part(a)) / max(1, rms(part(b)))
+            XCTAssertLessThan(quieter, 0.7, text)
+            print(String(format: "[pausal h] %@: the last %.0f ms differ (%+.1f ms long); the old cut's h loud for %d ms, where the new one "
+                         + "is %.2f as loud", text, span, Double(a.count - b.count) * 1000 / Double(sr), (loud + 1) * 5, quieter))
+        }
+        for text in others {
+            XCTAssertEqual(say(text, cut: false).samples, say(text, cut: true).samples, "no pausal h, the same sound: \(text)")
         }
     }
 

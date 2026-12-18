@@ -10,7 +10,8 @@ import XCTest
 ///                         median time to the first sound and to the end over five runs, the seconds of speech and a
 ///                         fingerprint of the samples (FNV-1a), which two engines that choose the same units share
 ///   FASIH_JOIN_NET        optional: the voice's join.fasihnet; else one is learned once (a minute or more) and kept in
-///                         .build-rhvoice-work, so every engine compared chooses with the same network
+///                         .build-rhvoice-work (named with the network files' version: one of an earlier Fasih is
+///                         learned again), so every engine compared chooses with the same network
 /// Run alone, in release: swift test -c release --filter PremiumLatencyTests
 final class PremiumLatencyTests: XCTestCase {
     static let texts = [
@@ -50,7 +51,8 @@ final class PremiumLatencyTests: XCTestCase {
     /// The network every engine compared uses: FASIH_JOIN_NET, or one learned once and kept.
     static func network(_ source: URL) throws -> URL {
         if let p = ProcessInfo.processInfo.environment["FASIH_JOIN_NET"] { return URL(fileURLWithPath: p) }
-        let kept = Paths.wav.deletingLastPathComponent().appendingPathComponent("bench-\(try Fasih22Tests.voiceName(source)).fasihnet")
+        let kept = Paths.wav.deletingLastPathComponent()
+            .appendingPathComponent("bench-\(try Fasih22Tests.voiceName(source)).v\(FASIH_JOIN_NET_VERSION).fasihnet")
         if FileManager.default.fileExists(atPath: kept.path) { return kept }
         let folder = try voiceCopy(source, tag: "learn")
         defer { try? FileManager.default.removeItem(at: folder) }

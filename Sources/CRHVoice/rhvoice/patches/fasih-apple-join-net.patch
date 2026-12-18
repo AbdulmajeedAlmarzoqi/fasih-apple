@@ -1,5 +1,5 @@
 diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index 9264e4f..c6ca26d 100644
+index 4703377..076784a 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
 @@ -1397,8 +1397,7 @@ namespace fasih_us
@@ -12,7 +12,7 @@ index 9264e4f..c6ca26d 100644
              }
          }
      };
-@@ -2197,6 +2196,12 @@ namespace fasih_us
+@@ -2206,6 +2205,12 @@ namespace fasih_us
      uint64_t stamp(const voice& v){ return v.join_stamp(); }
    }
  
@@ -25,7 +25,7 @@ index 9264e4f..c6ca26d 100644
    namespace
    {
      // tanh as a ratio of two polynomials, within about a millionth of std::tanh and several times faster
-@@ -2240,7 +2245,11 @@ namespace fasih_us
+@@ -2249,7 +2254,11 @@ namespace fasih_us
      const int ni=NZ+NP+1;
      const int ph=(phone>=0&&phone<nphones)?phone:nphones;
      const float* c=&pbias[(size_t(ph)*2+(half?1:0))*NH];
@@ -38,7 +38,7 @@ index 9264e4f..c6ca26d 100644
      float h[NH];
      for(int i=0;i<NH;++i)
        {
-@@ -2260,6 +2269,37 @@ namespace fasih_us
+@@ -2269,6 +2278,37 @@ namespace fasih_us
  
    bool join_net::load(const voice& v,const std::string& file)
    {
@@ -76,7 +76,7 @@ index 9264e4f..c6ca26d 100644
      std::ifstream f=open_try(file,std::ios::binary);
      if(!f) return false;
      uint32_t hd[4]; uint64_t st=0; double sc=0, a0=0, a1=0;
-@@ -2419,6 +2459,7 @@ namespace fasih_us
+@@ -2431,6 +2471,7 @@ namespace fasih_us
            }
        }
      // 3. every unit's two codes
@@ -84,7 +84,7 @@ index 9264e4f..c6ca26d 100644
      ze.resize(n*NZ); zs.resize(n*NZ);
      { float x[NI], h[NH]; for(size_t i=0;i<n;++i){ input(i,1,x); jnet::fwd(enc[1],x,h,&ze[i*NZ]); input(i,0,x); jnet::fwd(enc[0],x,h,&zs[i*NZ]); } }
      prep();
-@@ -2489,6 +2530,17 @@ namespace fasih_us
+@@ -2501,6 +2542,17 @@ namespace fasih_us
      const bool on=file_exists(join_path(folder,"join.on"));
      net_on.store(on);
      if(on&&!net_started.exchange(true)) return true;
@@ -102,11 +102,12 @@ index 9264e4f..c6ca26d 100644
      return false;
    }
  
-@@ -2524,12 +2576,15 @@ namespace fasih_us
+@@ -2542,13 +2594,17 @@ namespace fasih_us
      const std::string file=join_path(folder,"join.fasihnet");
      try
        {
--        if(net.load(*this,file)) { if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"join net: loaded (%.1f%% vs %.1f%%)\n",100*net.acc_net,100*net.acc_raw); return; }
+-        if(net.load(*this,file)) { if(std::FILE* po=prof_out()) std::fprintf(po,"voice network of %s loaded: picks the right piece %.1f%% of the time, %.1f%% without it\n",folder.c_str(),100*net.acc_net,100*net.acc_raw); return; }
+-        if(std::FILE* po=prof_out()) std::fprintf(po,"voice network of %s: %s\n",folder.c_str(),file_exists(file)?"learned by an older Fasih or for other recordings, learned again":"not learned yet");
 -        if(!may_build) return;
 -#ifdef _WIN32
 -        SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
@@ -117,14 +118,16 @@ index 9264e4f..c6ca26d 100644
 +        }
  #endif
 -        net.build(*this,file,[](double){ return !g_net_stop.load(); });
-+        if(net.load(*this,file)) { if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"join net: loaded (%.1f%% vs %.1f%%)\n",100*net.acc_net,100*net.acc_raw); return; }
-+        // fasih-apple: never learned here (may_build is not used): the app learns it (port/FasihLearn.h)
++        if(net.load(*this,file)) { if(std::FILE* po=prof_out()) std::fprintf(po,"voice network of %s loaded: picks the right piece %.1f%% of the time, %.1f%% without it\n",folder.c_str(),100*net.acc_net,100*net.acc_raw); return; }
++        // fasih-apple: never learned here (may_build is not used): the app learns it (port/FasihLearn.h), and the file
++        // it writes is loaded at the next look at the switch
++        if(std::FILE* po=prof_out()) std::fprintf(po,"voice network of %s: %s\n",folder.c_str(),file_exists(file)?"learned by an older Fasih or for other recordings, not used until the app learns it again":"not learned yet");
 +        (void)may_build;
        }
      catch(...) {}
    }
 diff --git a/src/core/us_engine_impl.cpp b/src/core/us_engine_impl.cpp
-index f8f6f3f..a36748f 100644
+index 920bea2..6b04841 100644
 --- a/src/core/us_engine_impl.cpp
 +++ b/src/core/us_engine_impl.cpp
 @@ -156,10 +156,9 @@ namespace RHVoice

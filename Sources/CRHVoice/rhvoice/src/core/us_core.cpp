@@ -1789,6 +1789,7 @@ namespace fasih_us
     std::vector<piece> segs;
     std::vector<size_t> mid_joins;
     std::vector<uint32_t> first_u,last_u;
+    const int h_phone=v.phone_id("h");
     double pending_pause=0; bool pause_flag=!sm.open_start;
     for(size_t i=0;i<sel.units.size();++i)
       {
@@ -2003,6 +2004,16 @@ namespace fasih_us
                 if(before<1e-4||after>0.35*before) ext=0;
               }
             int64_t f=ext?ext:std::min<int64_t>(sr/100,int64_t(s.b-s.a)/2);   // no release: a 10 ms fade, gentle on fricatives
+            // fasih-apple: FASIH_PAUSAL_H_CUT=1 cuts it in 10 ms as before 2.23, for the tests that compare the two
+            const char* h_cut=std::getenv("FASIH_PAUSAL_H_CUT");
+            if(!ext&&!(h_cut&&h_cut[0]=='1')&&h_phone>=0&&v.units()[last_u[i]].phone==h_phone)
+              {
+                // 2.23: a pausal h (the ة or ه of a word said with a pause after it) taken from inside a word (أنّهُ) is
+                // voiced and loud there; cut in 10 ms it is heard as a hamza (نُقْطَأ). It dies away over the whole h, as
+                // a breath does.
+                const auto& U=v.units()[last_u[i]];
+                f=std::max<int64_t>(f,std::min<int64_t>(int64_t(s.b-s.a),2*int64_t(U.end-U.start)));
+              }
             if(f<1) f=1;
             int64_t a=int64_t(s.b)-(ext?0:f);
             if(ext==0)
@@ -2194,7 +2205,7 @@ namespace fasih_us
     };
 
     const uint32_t MAGIC=0x314E4A46;   // "FJN1"
-    const uint32_t VERSION=1;
+    const uint32_t VERSION=2;          // 2.23: learned longer; a network learned before is learned again
 
     // computed with the unit table (table_stamp), or kept in units.map: the same hash, without reading a mapped table
     uint64_t stamp(const voice& v){ return v.join_stamp(); }
@@ -2419,7 +2430,10 @@ namespace fasih_us
     jnet::grad ge[2], gp; ge[0].zero(enc[0]); ge[1].zero(enc[1]); gp.zero(pred);
     std::vector<float> gpv(phone_vec.size(),0);
     jnet::opt oe[2], op; jnet::adam opv;
-    const size_t steps_total=std::min<size_t>(300000,(pairs.size()-n_test)*3);
+    // 2.23: four passes over the voice's joins, up to 3 million examples (was 300,000: under one pass for every Premium
+    // voice). Measured on Khaled Premium: the real next unit is picked first among 8 in 95.0% of held-out joins, against
+    // 92.2% before; learned once, in the background, in about four minutes on a laptop.
+    const size_t steps_total=std::min<size_t>(3000000,(pairs.size()-n_test)*4);
     const int B=32;
     float lr=0.002f;
     int t=0;
@@ -2551,8 +2565,14 @@ namespace fasih_us
   // 2.23: background learning threads are owned, not detached: when the engine is closed (Fasih switched off, NVDA
   // quitting) they are told to stop between steps and waited for, so none runs on after its DLL is unloaded
   static std::mutex g_net_threads_mutex;
-  static std::vector<std::thread> g_net_threads;
   static std::atomic<bool> g_net_stop{false};
+  // a learning thread still running when the library is unloaded without the engine being closed first (a program
+  // quitting) is told to stop and waited for here, instead of the process being aborted for a thread left running
+  struct net_threads: std::vector<std::thread>
+  {
+    ~net_threads(){ g_net_stop.store(true); for(auto& x: *this) if(x.joinable()) x.join(); }
+  };
+  static net_threads g_net_threads;
 
   void voice::start_background_net(std::shared_ptr<const voice> v)
   {
@@ -2567,7 +2587,7 @@ namespace fasih_us
     {
       std::lock_guard<std::mutex> lock(g_net_threads_mutex);
       g_net_stop.store(true);
-      t.swap(g_net_threads);
+      t.swap(static_cast<std::vector<std::thread>&>(g_net_threads));
     }
     for(auto& x: t) if(x.joinable()) x.join();
     g_net_stop.store(false);
@@ -2586,8 +2606,10 @@ namespace fasih_us
           if(::stat(file.c_str(),&st)==0) net_file_seen.store((long long)(st.st_size)*1000003LL+(long long)(st.st_mtime));
         }
 #endif
-        if(net.load(*this,file)) { if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"join net: loaded (%.1f%% vs %.1f%%)\n",100*net.acc_net,100*net.acc_raw); return; }
-        // fasih-apple: never learned here (may_build is not used): the app learns it (port/FasihLearn.h)
+        if(net.load(*this,file)) { if(std::FILE* po=prof_out()) std::fprintf(po,"voice network of %s loaded: picks the right piece %.1f%% of the time, %.1f%% without it\n",folder.c_str(),100*net.acc_net,100*net.acc_raw); return; }
+        // fasih-apple: never learned here (may_build is not used): the app learns it (port/FasihLearn.h), and the file
+        // it writes is loaded at the next look at the switch
+        if(std::FILE* po=prof_out()) std::fprintf(po,"voice network of %s: %s\n",folder.c_str(),file_exists(file)?"learned by an older Fasih or for other recordings, not used until the app learns it again":"not learned yet");
         (void)may_build;
       }
     catch(...) {}

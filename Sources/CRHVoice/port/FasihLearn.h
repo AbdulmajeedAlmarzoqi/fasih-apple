@@ -7,6 +7,11 @@
 extern "C" {
 #endif
 
+/* The version of the network files the engine reads and writes (jnet::VERSION in us_core.cpp; JoinNetworkTests checks
+   that a learned file says it). Fasih 2.23 made it 2: a network learned before (version 1) is not used, and is learned
+   again. */
+#define FASIH_JOIN_NET_VERSION 2
+
 /* fasih_join_net_learn's results. */
 enum {
     FASIH_LEARN_DONE = 0,        /* join.fasihnet written, and the engine loads it */
@@ -20,9 +25,10 @@ enum {
    fasih-us-learn does (join_net::build): every unit's sound measured from its recordings, the network trained from a
    fixed seed for a fixed number of steps, then checked on held-out joins. When it does better than the plain join
    cost, join.fasihnet is written beside the voice (to join.fasihnet.part, then renamed, so a half-written file is never
-   read). The same voice gives the same file every time. Takes one to three minutes and, for a large voice, about
-   200 MB: run it in the app, never in the speech extension.
-   progress(fraction from 0 to 1, user) is called now and then from the calling thread (may be NULL); returning 0 from
+   read). The same voice gives the same file every time. Takes a minute or two on a Mac (Fasih 2.23: four passes over
+   the voice's joins) and, for a large voice, about 200 MB: run it in the app, never in the speech extension.
+   progress(fraction from 0 to 1, user) is called now and then from the calling thread (may be NULL), the fraction
+   going as the time does (each of the learner's stages weighed by its work); returning 0 from
    it, or *cancel (may be NULL) becoming nonzero, stops the work. accuracy_net and accuracy_plain (may be NULL) get the
    held-out accuracies: how often the real next unit ranked first among 8 of the same sound, by the network and by
    plain mel distance. Returns one of the FASIH_LEARN_ values; error gets a message unless the result is DONE. */
@@ -35,6 +41,9 @@ int fasih_join_net_learn(const char* voice_data_dir, int (*progress)(double frac
    accuracy_plain (may be NULL) get the held-out accuracies it was learned with. Loads the voice's unit table:
    call it in the app. */
 int fasih_join_net_valid(const char* voice_data_dir, double* accuracy_net, double* accuracy_plain);
+
+/* The same check for a network file anywhere (one copied from iCloud, before it takes the voice's own place). */
+int fasih_join_net_valid_file(const char* voice_data_dir, const char* file, double* accuracy_net, double* accuracy_plain);
 
 #ifdef __cplusplus
 }
