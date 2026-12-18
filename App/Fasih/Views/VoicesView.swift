@@ -16,6 +16,8 @@ struct VoicesView: View {
     @State private var confirmRemove: RemovableVoice?
     @State private var search = ""
     @State private var importing = false
+    /// The voice whose details are open (its info button).
+    @State private var details: VoiceRef?
 
     var body: some View {
         let query = SearchText.normalize(search)
@@ -58,6 +60,7 @@ struct VoicesView: View {
         .task { if !store.catalogLoaded { await store.loadFasihCatalog() } }
         .task(id: query) { await SearchAnnouncement.results(resultCount(query, groups), for: query) }
         .removeVoiceDialog($confirmRemove)
+        .navigationDestination(item: $details) { VoiceDetailsView(voice: $0) }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Install a Voice from a File", systemImage: "square.and.arrow.down.on.square") { importing = true }
@@ -89,11 +92,13 @@ struct VoicesView: View {
         if !voices.isEmpty || !neural.isEmpty || !catalog.isEmpty {
             Section {
                 ForEach(voices, id: \.installedRowID) { voice in
-                    InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) }
+                    InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) } onInfo: { details = .fasih(voice.id) }
                 }
-                ForEach(neural) { NeuralVoiceRow(voice: $0) }
+                ForEach(neural) { voice in
+                    NeuralVoiceRow(voice: voice) { details = .neural(voice.id) }
+                }
                 ForEach(catalog, id: \.key) { voice in
-                    InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) }
+                    InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) } onInfo: { details = .catalog(voice.key) }
                 }
             } header: {
                 Text("Voices").headerStyle()
@@ -120,6 +125,8 @@ struct InstalledLanguageView: View {
     @Environment(\.saveVoices) private var saveVoices
     @State private var confirmRemove: RemovableVoice?
     @State private var confirmRemoveAll: [RemovableVoice]?
+    /// The voice whose details are open (its info button).
+    @State private var details: VoiceRef?
     /// Select: several downloaded voices are saved or deleted together (the add-on's checked voices).
     @State private var selecting = false
     @State private var selected: Set<String> = []
@@ -160,15 +167,20 @@ struct InstalledLanguageView: View {
                     }
                 } else {
                     Section {
+                        // the premium voices' tip points to the first one's info button
+                        let tipped = group.voices.first(where: \.isPremium)?.id
                         // ids unique across sections: an installed voice and its pack share an id,
                         // and a Mac list reuses rows with the same id
                         ForEach(group.voices, id: \.installedRowID) { voice in
-                            InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) }
+                            InstalledVoiceRow(voice: voice, onRemove: { confirmRemove = .pack($0) },
+                                              onInfo: { details = .fasih(voice.id) }, showsTip: voice.id == tipped)
                         }
                         // 2.2: the neural voices, deleted with their model in the Voice Store
-                        ForEach(group.neuralVoices) { NeuralVoiceRow(voice: $0) }
+                        ForEach(group.neuralVoices) { voice in
+                            NeuralVoiceRow(voice: voice) { details = .neural(voice.id) }
+                        }
                         ForEach(group.catalogVoices, id: \.key) { voice in
-                            InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) }
+                            InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) } onInfo: { details = .catalog(voice.key) }
                         }
                     } header: {
                         Text("\(group.count) Voices").headerStyle()
@@ -211,6 +223,7 @@ struct InstalledLanguageView: View {
         .onChange(of: store.revision) { selected = selected.intersection(Set(choices.map(\.id))) }
         .removeVoiceDialog($confirmRemove)
         .removeVoicesDialog($confirmRemoveAll)
+        .navigationDestination(item: $details) { VoiceDetailsView(voice: $0) }
     }
 }
 
@@ -361,13 +374,18 @@ private struct RemoveVoiceDialog: ViewModifier {
 
 /// A voice the user has. Activating the row plays a few words in that voice (again: stops
 /// them). An Arabic voice can be made the voice Fasih speaks with in this app (VoiceOver's own
-/// voice is chosen in its settings); a downloaded voice can be updated and deleted.
+/// voice is chosen in its settings); a downloaded voice can be updated and deleted. Its info
+/// button (ⓘ), a separate element after the row, opens its details.
 struct InstalledVoiceRow: View {
     let voice: FasihVoice
     let onRemove: (VoicePack) -> Void
+    let onInfo: () -> Void
+    /// The row the premium voices' tip points to (the first premium voice of the list).
+    var showsTip = false
     @Environment(\.saveVoices) private var saveVoices
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
+    @Environment(VoiceNetworks.self) private var networks
     @Environment(Speaker.self) private var speaker
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -379,17 +397,25 @@ struct InstalledVoiceRow: View {
     private var phase: VoiceStore.Phase { store.phases[voice.id] ?? .idle }
     private var busy: Bool { store.isBusy(voice.id) }
     private var playing: Bool { speaker.isPlayingSample(of: voice.name) }
+    /// A premium voice's network in brief ("Network On", "Learning… 40%").
+    private var network: VoiceDetails.NetworkBadge? { pack.flatMap { $0.isPremium ? networks.badge($0) : nil } }
 
     private var details: [String] {
-        [Format.language(voice.language), Format.gender(voice.gender)]
-            + (voice.isPremium ? [Format.voiceKind(premium: true)] : [])
-            + (voice.bundled ? [String(localized: "Included")] : [])
+        Format.tags(VoiceDetails.rowTags(voice: voice, language: true, network: network))
     }
 
     var body: some View {
+        HStack(spacing: 4) {
+            row
+            VoiceInfoButton(name: voice.displayName, tip: showsTip ? VoiceNetworkTip() : nil, action: onInfo)
+        }
+    }
+
+    /// Everything but the info button: one element for VoiceOver.
+    private var row: some View {
         VStack(alignment: .leading, spacing: 8) {
             if typeSize.isAccessibilitySize {
-                // the text across the whole row, the buttons under it (no avatar)
+                // the text across the row, the buttons under it (no avatar)
                 Button(action: toggleSample) { info.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
                     .buttonStyle(.plain)
                 HStack {
@@ -419,7 +445,7 @@ struct InstalledVoiceRow: View {
         .accessibilityLabel(Text(voice.displayName))
         .accessibilityValue(Text(spokenValue))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAddTraits(isDownloading ? .updatesFrequently : [])
+        .accessibilityAddTraits(isDownloading || isLearning ? .updatesFrequently : [])
         .accessibilityHint(playing ? Text("Stops the sample.") : Text("Plays a sample."))
         .accessibilityAction { toggleSample() }
         .accessibilityActions { accessibilityActionList }
@@ -430,6 +456,7 @@ struct InstalledVoiceRow: View {
     }
 
     private var isDownloading: Bool { if case .downloading = phase { true } else { false } }
+    private var isLearning: Bool { if case .learning = network { true } else { false } }
 
     /// The name, the details, the description, and what is special about the voice.
     private var info: some View {
@@ -452,7 +479,7 @@ struct InstalledVoiceRow: View {
 
     /// VoiceOver's actions, most used first and Delete last. VoiceOver lists the actions of a
     /// group in the opposite order they are declared in (as it does a row's swipe actions), so
-    /// they are declared last to first.
+    /// they are declared last to first. More Info, as the info button after the row.
     @ViewBuilder
     private var accessibilityActionList: some View {
         switch phase {
@@ -463,6 +490,7 @@ struct InstalledVoiceRow: View {
             if let pack, let saveVoices { Button("Save Voice") { saveVoices([pack]) } }
             if let update { Button("Update") { store.install(update, quality: model.settings.engineQuality) } }
         }
+        Button("More Info", action: onInfo)
         if canUse { Button("Use in This App") { use() } }
     }
 
@@ -477,8 +505,8 @@ struct InstalledVoiceRow: View {
         ])
     }
 
-    /// The buttons a sighted user sees: Update (or Cancel while updating), and a menu of the
-    /// other actions.
+    /// The buttons a sighted user sees beside the info button: Update (or Cancel while
+    /// updating). The other actions are in the voice's details and its context menu.
     @ViewBuilder
     private var trailingControls: some View {
         switch phase {
@@ -491,24 +519,6 @@ struct InstalledVoiceRow: View {
             if let update {
                 Button("Update") { store.install(update, quality: model.settings.engineQuality) }
                     .buttonStyle(.bordered).controlSize(.small)
-            }
-            if canUse || pack != nil {
-                Menu {
-                    actions
-                } label: {
-                    Label("More", systemImage: "ellipsis.circle")
-                        .labelStyle(.iconOnly)
-                        .font(.title3)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(.rect)
-                }
-                .menuStyle(.button)
-                .buttonStyle(.borderless)
-                .menuIndicator(.hidden)
-                .fixedSize()
-            } else {
-                // the play symbols of all rows line up
-                Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
             }
         }
     }
@@ -548,10 +558,11 @@ struct InstalledVoiceRow: View {
 }
 
 /// A downloaded RHVoice voice (another language). Activating it says the voice's name and its
-/// language's name, in its language.
+/// language's name, in its language; its info button opens its details.
 struct InstalledCatalogVoiceRow: View {
     let voice: CatalogVoiceInfo
     let onRemove: () -> Void
+    let onInfo: () -> Void
     @Environment(Speaker.self) private var speaker
     @Environment(VoiceStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -561,7 +572,7 @@ struct InstalledCatalogVoiceRow: View {
     private var details: [String] { [voice.languageDisplayName, "RHVoice"] + [store.unavailableNote(voice)].compactMap { $0 } }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 4) {
             Button(action: toggleSample) {
                 HStack(spacing: 12) {
                     if !typeSize.isAccessibilitySize {
@@ -582,33 +593,22 @@ struct InstalledCatalogVoiceRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            Menu {
-                Button("Delete", systemImage: "trash", role: .destructive, action: onRemove)
-            } label: {
-                Label("More", systemImage: "ellipsis.circle")
-                    .labelStyle(.iconOnly)
-                    .font(.title3)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(.rect)
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(voice.voiceName))
+            .accessibilityValue(Text(Format.spoken(details + [playing ? String(localized: "Playing") : nil])))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(playing ? Text("Stops the sample.") : Text("Plays a sample."))
+            .accessibilityAction { toggleSample() }
+            .accessibilityActions {
+                Button("Delete", action: onRemove)
+                Button("More Info", action: onInfo)
             }
-            .menuStyle(.button)
-            .buttonStyle(.borderless)
-            .menuIndicator(.hidden)
-            .fixedSize()
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(voice.voiceName))
-        .accessibilityValue(Text(Format.spoken(details + [playing ? String(localized: "Playing") : nil])))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(playing ? Text("Stops the sample.") : Text("Plays a sample."))
-        .accessibilityAction { toggleSample() }
-        .accessibilityActions {
-            Button("Delete", action: onRemove)
-        }
-        .contextMenu {
-            Button(playing ? "Stop Sample" : "Play Sample", systemImage: playing ? "stop" : "play") { toggleSample() }
-            Button("Delete", systemImage: "trash", role: .destructive, action: onRemove)
+            .contextMenu {
+                Button(playing ? "Stop Sample" : "Play Sample", systemImage: playing ? "stop" : "play") { toggleSample() }
+                Button("Delete", systemImage: "trash", role: .destructive, action: onRemove)
+            }
+            VoiceInfoButton(name: voice.voiceName, action: onInfo)
         }
     }
 

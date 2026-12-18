@@ -15,6 +15,7 @@ final class VoiceSyncModel {
     nonisolated static let containerID = "iCloud.com.abdulmajeedalmarzoqi.fasih"
     private static let enabledKey = "iCloudVoiceSync"
     private static let excludedKey = "iCloudVoiceSyncExcluded"
+    private static let excludedNetworksKey = "iCloudVoiceSyncExcludedNetworks"
 
     enum State: Equatable {
         case off
@@ -31,6 +32,8 @@ final class VoiceSyncModel {
     private(set) var usage: Int64 = 0
     /// The voices in iCloud, by key (`VoiceSync.key`).
     private(set) var synced: Set<String> = []
+    /// The premium voices whose network is in iCloud, by key.
+    private(set) var syncedNetworks: Set<String> = []
 
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private var folder: VoiceSync.Folder?
@@ -47,6 +50,13 @@ final class VoiceSyncModel {
     private var excluded: Set<String> {
         get { Set(UserDefaults.standard.stringArray(forKey: Self.excludedKey) ?? []) }
         set { UserDefaults.standard.set(newValue.sorted(), forKey: Self.excludedKey) }
+    }
+
+    /// Networks removed from this device only: not downloaded again, nor switched by the other devices, until the voice
+    /// learns its network here again.
+    private var excludedNetworks: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: Self.excludedNetworksKey) ?? []) }
+        set { UserDefaults.standard.set(newValue.sorted(), forKey: Self.excludedNetworksKey) }
     }
 
     func attach(_ model: AppModel) {
@@ -96,6 +106,31 @@ final class VoiceSyncModel {
         }
     }
 
+    // MARK: - voice networks
+
+    /// Whether deleting a premium voice's network should ask "this device or all devices".
+    func isNetworkSynced(_ pack: VoicePack) -> Bool { enabled && syncedNetworks.contains(VoiceSync.key(pack: pack.id)) }
+
+    /// A network deleted from this device only: the other devices keep theirs, and it is not downloaded here again.
+    func networkDeletedHere(_ pack: VoicePack) {
+        var ex = excludedNetworks
+        ex.insert(VoiceSync.key(pack: pack.id))
+        excludedNetworks = ex
+    }
+
+    /// A network deleted from all devices: its removal goes to iCloud (each device deletes its copy), with its file and
+    /// switch there.
+    func networkDeletedEverywhere(_ pack: VoicePack) {
+        let key = VoiceSync.key(pack: pack.id)
+        guard VoiceSync.isSafe(key) else { return }
+        syncedNetworks.remove(key)
+        var ex = excludedNetworks
+        ex.remove(key)
+        excludedNetworks = ex
+        guard let folder else { return }
+        Task.detached(priority: .userInitiated) { try? folder.removeNetwork(key) }
+    }
+
     // MARK: - starting and stopping
 
     private func start() {
@@ -126,6 +161,7 @@ final class VoiceSyncModel {
         accountObserver = nil
         state = .off
         synced = []
+        syncedNetworks = []
     }
 
     private func stopWatching() {
@@ -331,29 +367,48 @@ final class VoiceSyncModel {
 
     /// Voice Networks: a network learned on one device goes to iCloud, the voice on another device takes it (once it is
     /// checked against that copy of the voice), and each voice's switch follows the latest change, wherever it was made.
+    /// A network deleted from all devices is deleted here (unless it was learned here again since); one removed from this
+    /// device only is left out here until the voice learns it again.
     private func reconcileNetworks(_ listed: [Listed], folder: VoiceSync.Folder) async {
         guard let model else { return }
         let premium = model.voiceStore.installed.values.filter(\.isPremium).map(\.id)
-        guard !premium.isEmpty else { return }
-        let changed = VoiceNetworks.changedDates()
         let files = listed.filter { $0.folder == "Networks" && $0.url.pathExtension == "fasihnet" }
         let switches = listed.filter { $0.folder == "Networks" && $0.url.pathExtension == "json" }
+        let removalFiles = listed.filter { $0.folder == "RemovedNetworks" && $0.url.pathExtension == "json" }
         let fileByKey = Dictionary(files.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
-        let read = await Task.detached(priority: .utility) { () -> (local: [VoiceSync.LocalNetwork], remote: [String: VoiceSync.NetworkInfo]) in
+        // removals not on this device yet: their voices are left alone until they are here
+        let pending = Set(removalFiles.filter { !$0.current }.map(\.key))
+        syncedNetworks = Set(fileByKey.keys)
+        guard !premium.isEmpty else { return }
+        let changed = VoiceNetworks.changedDates()
+        let excluded = excludedNetworks
+        let read = await Task.detached(priority: .utility) {
+            () -> (local: [VoiceSync.LocalNetwork], remote: [String: VoiceSync.NetworkInfo], removals: [VoiceSync.NetworkRemoval]) in
             var remote: [String: VoiceSync.NetworkInfo] = [:]
             for s in switches {
                 guard s.current else { try? FileManager.default.startDownloadingUbiquitousItem(at: s.url); continue }
                 if let info = try? folder.readSwitch(s.url) { remote[s.key] = info }
             }
+            var removals: [VoiceSync.NetworkRemoval] = []
+            for r in removalFiles {
+                guard r.current else { try? FileManager.default.startDownloadingUbiquitousItem(at: r.url); continue }
+                if let removal = try? folder.readNetworkRemoval(r.url) { removals.append(removal) }
+            }
             let local = premium.map { id -> VoiceSync.LocalNetwork in
                 let d = VoiceNetworks.data(id), key = VoiceSync.key(pack: id)
                 return VoiceSync.LocalNetwork(key: key, hasNetwork: JoinNetwork.isValid(in: d), enabled: JoinNetwork.isEnabled(in: d),
-                                              changed: changed[key])
-            }
-            return (local, remote)
+                                              changed: changed[key], learned: JoinNetwork.fileInfo(in: d)?.learned)
+            }.filter { !pending.contains($0.key) }
+            return (local, remote, removals)
         }.value
-        let plan = VoiceSync.networkPlan(local: read.local, remoteFiles: Set(fileByKey.keys), remoteSwitches: read.remote)
+        let plan = VoiceSync.networkPlan(local: read.local, remoteFiles: Set(fileByKey.keys), remoteSwitches: read.remote,
+                                         removals: read.removals, excluded: excluded)
+        syncedNetworks.formUnion(plan.uploadNetwork)
+        syncedNetworks.subtract(read.removals.map(\.key).filter { !plan.clearRemovals.contains($0) })
         guard !plan.isEmpty else { return }
+        if !plan.include.isEmpty { excludedNetworks = excludedNetworks.subtracting(plan.include) }
+        // deleted from all devices on another device
+        for key in plan.remove { model.voiceNetworks.removedElsewhere(key: key) }
         for (key, on) in plan.applySwitch {
             if let info = read.remote[key] { model.voiceNetworks.applySwitch(on, key: key, changed: info.changed) }
         }
@@ -361,6 +416,8 @@ final class VoiceSyncModel {
         do {
             try await Task.detached(priority: .utility) {
                 func id(_ key: String) -> String { String(key.dropFirst("pack-".count)) }
+                // learned again after a removal: the removal goes first, so no device deletes the new copy
+                for key in plan.clearRemovals { try folder.clearNetworkRemoval(key) }
                 for key in plan.uploadNetwork {
                     try folder.uploadNetwork(key, from: VoiceNetworks.data(id(key)).appendingPathComponent(JoinNetwork.fileName))
                 }

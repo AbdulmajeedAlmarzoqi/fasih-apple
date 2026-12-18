@@ -6,6 +6,11 @@ struct FasihApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // the premium voices' tip (Voice Details); before any view asks for it
+        VoiceNetworkTip.configure()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -121,6 +126,10 @@ struct FasihCommands: Commands {
             Divider()
             Button("Convert to Audio…") { openWindow(id: ConvertWindow.id) }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
+            Divider()
+            // the selected voice's details, in Voices' inspector (as Finder's Get Info)
+            Button("Get Info") { model.menuCommand = .getInfo }
+                .keyboardShortcut("i", modifiers: .command)
         }
         CommandGroup(replacing: .importExport) {
             Button("Import Dictionary…") { model.menuCommand = .importDictionary }

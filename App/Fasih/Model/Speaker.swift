@@ -29,6 +29,8 @@ final class Speaker {
     private(set) var sampleLoading = false
     @ObservationIgnored private var configurationObserver: NSObjectProtocol?
     @ObservationIgnored private var otherAudioObserver: NSObjectProtocol?
+    /// Audio made elsewhere being played (`play(_:)`): told whether it was heard to the end.
+    @ObservationIgnored private var playing: (utterance: Int, done: CheckedContinuation<Bool, Never>)?
 
     init() {
         engine.attach(player)
@@ -102,6 +104,28 @@ final class Speaker {
         }
     }
 
+    /// Plays audio the engine made elsewhere (24 kHz, 16-bit mono: Voice Networks' comparison) as the app's own speech:
+    /// it stops whatever else plays in the app, and stops when something else starts. Returns true once it has been
+    /// heard to the end, false when it was stopped.
+    func play(_ samples: [Int16]) async -> Bool {
+        stop()
+        guard !samples.isEmpty else { return true }
+        start()
+        utterance += 1
+        let id = utterance
+        isSpeaking = true
+        let sink = PlayerSink(player: player, format: format)
+        self.sink = sink
+        sink.write(samples)
+        return await withCheckedContinuation { done in
+            playing = (id, done)
+            sink.whenPlayed { [weak self] in
+                Task { @MainActor in self?.finish(id) }
+            }
+            watch(id, sink: sink)
+        }
+    }
+
     /// The end of utterance `id` (ignored if another one has started since).
     private func finish(_ id: Int) {
         guard utterance == id, isSpeaking else { return }
@@ -109,6 +133,10 @@ final class Speaker {
         sampleVoice = nil
         watchdog?.cancel()
         watchdog = nil
+        if let p = playing, p.utterance == id {
+            playing = nil
+            p.done.resume(returning: true)
+        }
     }
 
     /// After synthesis: ends the utterance if the engine or the player has stopped, or once the
@@ -154,6 +182,10 @@ final class Speaker {
         sampleVoice = nil
         sampleLoading = false
         isSpeaking = false
+        if let p = playing {
+            playing = nil
+            p.done.resume(returning: false)
+        }
     }
 
     /// Plays a recorded sample (a voice pack's Listen button).
