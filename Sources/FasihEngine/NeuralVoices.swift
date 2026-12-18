@@ -49,7 +49,7 @@ public struct NeuralProsodyRequest: Equatable, Sendable {
         self.rateBoost = rateBoost
     }
 
-    /// The fastest a neural voice is asked to speak, before rate boost (2.3x): its model goes up to 1.5x, WSOLA up to
+    /// The fastest a neural voice is asked to speak, before rate boost (2.3x): its model goes up to 1.5x, Sonic up to
     /// 4x more (beyond that it does nothing), and the English models are 1.15x slower to begin with.
     static let maximumSpeed = 5.0
     static let minimumSpeed = 0.25

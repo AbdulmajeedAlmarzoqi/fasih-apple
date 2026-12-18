@@ -79,7 +79,7 @@ public final class NeuralSpeaker: @unchecked Sendable {
     }
 
     /// The request for a speaker at Fasih's 0...100 settings (upstream's `Engine.speak`): the model's pace scaled
-    /// for its language, at most 1.5 (WSOLA does the rest), and the speaker's measured gain.
+    /// for its language, at most 1.5 (Sonic does the rest), and the speaker's measured gain.
     public func parameters(speaker: Int, rate: Int = 50, pitch: Int = 50, volume: Int = 50, rateBoost: Bool = false,
                            outputRate: Int? = nil) -> NeuralParameters {
         var (pace, tempo, pitchMul, gain) = NeuralProsody.parameters(rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost)

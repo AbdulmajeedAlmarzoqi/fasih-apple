@@ -105,8 +105,9 @@ let package = Package(
 
         // Neural voices (Fasih 2.2): nipponjo's MixerTTS / FastPitch acoustic models and Vocos vocoders, downloaded
         // by the user. CNeural runs their ONNX graphs with Accelerate, the weights mapped from an aligned copy of
-        // the model (clean memory), and holds the port of upstream's neural_host (block scheduling, WSOLA, limiter).
-        .target(name: "CNeural", path: "Sources/CNeural",
+        // the model (clean memory), and holds the port of upstream's neural_host (block scheduling, limiter); the speed
+        // beyond the model's pace by Sonic (CSonic), as Fasih's own voices, upstream's WSOLA kept for the comparison.
+        .target(name: "CNeural", dependencies: ["CSonic"], path: "Sources/CNeural",
                 cSettings: [.define("ACCELERATE_NEW_LAPACK"), .unsafeFlags(["-O3"])],
                 linkerSettings: [.linkedFramework("Accelerate")]),
         // eSpeak NG (GPL-3.0), English only: the English neural voices' phonemes (IPA).
@@ -138,7 +139,10 @@ let package = Package(
         // level, the hold-back); FasihPhonon loads a bundle through ptts's C interface (PhononCore), gives each voice
         // the text upstream gives it, and matches it to Fasih's own voices (PhononCalibrator). On an Intel Mac there is
         // no Phonon: CPhonon/ptts_intel.c lets the universal app link (App/project.yml), FasihPhonon is compiled out.
-        .target(name: "CPhonon", path: "Sources/CPhonon"),
+        .target(name: "CPhonon", dependencies: ["CSonic"], path: "Sources/CPhonon"),
+        // Sonic (Apache 2.0), the speed changer of Fasih's own voices, as RHVoice vendors it, compiled under names of its
+        // own (fasih_sonic*) for the Phonon chain and the neural voices, beside RHVoice's copy.
+        .target(name: "CSonic", path: "Sources/CSonic"),
         .target(name: "FasihPhonon", dependencies: ["CPhonon", "FasihTextSupport", "FasihNeuralText",
                                                     .product(name: "ptts", package: "xn-ptts")],
                 path: "Sources/FasihPhonon", exclude: ["README.md", "licenses"], linkerSettings: [.linkedFramework("Accelerate")]),

@@ -12,7 +12,7 @@ public struct NeuralParameters: Equatable, Sendable {
     public var denoise: Float = 0.025
     /// Linear gain: the speaker's measured gain times the volume (`NeuralSpeaker` computes it).
     public var gain: Float = 1
-    /// WSOLA's speed-up above the model's pace: used when above 1.01 and below 4.
+    /// The speed-up above the model's pace (Sonic; upstream's WSOLA with `useUpstreamSpeed`): used above 1.01 and below 4.
     public var tempo: Float = 1
     /// nil: the vocoder's own rate (22050 or 44100); otherwise the sound is resampled (the extension's 24000).
     public var outputRate: Int?
@@ -29,7 +29,7 @@ public struct NeuralParameters: Equatable, Sendable {
 
 /// Fasih 2.2's mapping of its 0...100 settings to a neural voice (upstream's `Engine.params`). The speed is that of
 /// Fasih's other voices at the same rate: 2^((rate - 50) / 50), and Rate boost makes it 2.3x faster again. The
-/// model's own pace goes up to 1.5x (it slurs beyond), the rest is WSOLA's, which keeps the pitch and the voice.
+/// model's own pace goes up to 1.5x (it slurs beyond), the rest is Sonic's, which keeps the pitch and the voice.
 public enum NeuralProsody {
     public static let maximumPace = 1.5
     public static let rateBoost = 2.3
@@ -92,6 +92,15 @@ public final class NeuralVoice: @unchecked Sendable {
     }
 
     deinit { fn_voice_close(handle) }
+
+    /// Fasih's speed beyond the model's pace, Sonic, as Fasih's own voices change theirs (false, the default), or
+    /// upstream's WSOLA (true), for the tests that compare the sound with upstream's neural_host: WSOLA's fixed slices are
+    /// heard as a choppy voice at a screen reader's faster rates.
+    public func useUpstreamSpeed(_ on: Bool) {
+        lock.lock()
+        fn_voice_use_upstream(handle, on ? 1 : 0)
+        lock.unlock()
+    }
 
     /// Bytes of weights used in place (mapped) and copied into memory.
     public var weights: (mapped: UInt64, copied: UInt64) {

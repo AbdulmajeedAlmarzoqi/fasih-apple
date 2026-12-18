@@ -3,7 +3,7 @@
 // through the same chain as in upstream's host, with the same code, so the sound is the same sample for sample
 // (Tests/FasihPhononTests/ChainTests.swift, against upstream's own C), but for the speed changer (below):
 //   - pitch: Catmull-Rom resampling by p (p > 1 raises the pitch and shortens the sound);
-//   - speed: tempo / p by Sonic, as Fasih's own voices (RHVoice's copy, sonic_unit.c), not by upstream's WSOLA (30 ms
+//   - speed: tempo / p by Sonic, as Fasih's own voices (CSonic, RHVoice's copy), not by upstream's WSOLA (30 ms
 //     frames, 20 ms above 2.5x), which is heard as a choppy voice at VoiceOver's rates; upstream's WSOLA is kept for
 //     the tests that compare with upstream (fp_chain_use_upstream);
 //   - silence: none before speech (10 ms kept before the onset), none after it, no pause inside longer than max_pause

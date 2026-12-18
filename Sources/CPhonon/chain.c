@@ -4,8 +4,7 @@
 // for x86-64), so the sound is the same sample for sample on every Mac and iPhone.
 #pragma STDC FP_CONTRACT OFF
 #include "fasih_phonon.h"
-#include "sonic_names.h"
-#include "../CRHVoice/rhvoice/src/third-party/sonic/sonic.h"
+#include <fasih_sonic.h>
 
 #include <math.h>
 #include <stdlib.h>
@@ -30,7 +29,7 @@ struct fp_chain {
     struct {
         double tempo; int N, Hs, D; float *win, *ola;
         float *in; int64_t in_len, in_cap, in_base, k, prev;
-        sonicStream sn;                             /* Fasih: Sonic, unless upstream_speed */
+        fasih_sonic_stream sn;                      /* Fasih: Sonic, unless upstream */
     } ws;
     /* Fasih: the chain as upstream's, sample for sample (1: its tests compare with upstream), or Fasih's (0, the
      * default): the speed changed by Sonic, not WSOLA, and the early stop only after a silence no pause inside a
@@ -113,12 +112,12 @@ static int ws_start(fp_chain *c, double tempo) {
      * heard as a choppy voice, more so as the speed goes up (VoiceOver's rates reach 3.7 and more), while Sonic drops or
      * repeats whole pitch periods, found in the sound itself. Near 1 the sound is left as it is, as upstream does. */
     if (!c->upstream) {
-        if (c->ws.sn) { sonicDestroyStream(c->ws.sn); c->ws.sn = NULL; }
+        if (c->ws.sn) { fasih_sonicDestroyStream(c->ws.sn); c->ws.sn = NULL; }
         if (tempo > 0.99 && tempo < 1.01) return 1;
-        c->ws.sn = sonicCreateStream(RATE, 1);
+        c->ws.sn = fasih_sonicCreateStream(RATE, 1);
         if (!c->ws.sn) { c->failed = 1; return 0; }
-        sonicSetSpeed(c->ws.sn, (float)tempo);
-        sonicSetQuality(c->ws.sn, 1);
+        fasih_sonicSetSpeed(c->ws.sn, (float)tempo);
+        fasih_sonicSetQuality(c->ws.sn, 1);
         return 1;
     }
     c->ws.N = (int)(RATE * (tempo > 2.5 ? 0.020 : 0.030)) & ~1;
@@ -138,19 +137,19 @@ static void ws_run(fp_chain *c, const float *x, int64_t n, int final, Buf *out) 
         if (!c->ws.sn) { c->failed = 1; return; }
         for (int64_t i = 0; i < n; ) {                  /* Sonic takes an int count */
             int k = (int)(n - i > 1 << 20 ? 1 << 20 : n - i);
-            if (!sonicWriteFloatToStream(c->ws.sn, (float *)(x + i), k)) { c->failed = 1; return; }
+            if (!fasih_sonicWriteFloatToStream(c->ws.sn, (float *)(x + i), k)) { c->failed = 1; return; }
             i += k;
         }
-        if (final && !sonicFlushStream(c->ws.sn)) { c->failed = 1; return; }
+        if (final && !fasih_sonicFlushStream(c->ws.sn)) { c->failed = 1; return; }
         int avail;
-        while ((avail = sonicSamplesAvailable(c->ws.sn)) > 0) {
+        while ((avail = fasih_sonicSamplesAvailable(c->ws.sn)) > 0) {
             if (out->n + avail > out->cap) {
                 int64_t cap = (out->n + avail) * 2 + 4096;
                 float *d = realloc(out->d, sizeof(float) * cap);
                 if (!d) { c->failed = 1; return; }
                 out->d = d; out->cap = cap;
             }
-            int got = sonicReadFloatFromStream(c->ws.sn, out->d + out->n, avail);
+            int got = fasih_sonicReadFloatFromStream(c->ws.sn, out->d + out->n, avail);
             if (got <= 0) break;
             out->n += got;
         }
@@ -460,7 +459,7 @@ fp_chain *fp_chain_new(void) {
 void fp_chain_free(fp_chain *c) {
     if (!c) return;
     free(c->rs.in.d); free(c->ws.win); free(c->ws.ola); free(c->ws.in);
-    if (c->ws.sn) sonicDestroyStream(c->ws.sn);
+    if (c->ws.sn) fasih_sonicDestroyStream(c->ws.sn);
     free(c->sg.quiet.d); free(c->sg.part.d); free(c->held); free(c->pcm);
     free(c->rq.a.d); free(c->rq.b.d); free(c->rq.c.d);
     free(c);

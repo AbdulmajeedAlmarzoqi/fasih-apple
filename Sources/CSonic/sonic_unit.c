@@ -1,0 +1,31 @@
+// CSonic: RHVoice's vendored Sonic, compiled under the names in include/fasih_sonic.h.
+#include "../CRHVoice/units/third_party_warnings.h"
+#define sonicCreateStream fasih_sonicCreateStream
+#define sonicDestroyStream fasih_sonicDestroyStream
+#define sonicWriteFloatToStream fasih_sonicWriteFloatToStream
+#define sonicWriteShortToStream fasih_sonicWriteShortToStream
+#define sonicWriteUnsignedCharToStream fasih_sonicWriteUnsignedCharToStream
+#define sonicReadFloatFromStream fasih_sonicReadFloatFromStream
+#define sonicReadShortFromStream fasih_sonicReadShortFromStream
+#define sonicReadUnsignedCharFromStream fasih_sonicReadUnsignedCharFromStream
+#define sonicFlushStream fasih_sonicFlushStream
+#define sonicSamplesAvailable fasih_sonicSamplesAvailable
+#define sonicGetSpeed fasih_sonicGetSpeed
+#define sonicSetSpeed fasih_sonicSetSpeed
+#define sonicGetPitch fasih_sonicGetPitch
+#define sonicSetPitch fasih_sonicSetPitch
+#define sonicGetRate fasih_sonicGetRate
+#define sonicSetRate fasih_sonicSetRate
+#define sonicGetVolume fasih_sonicGetVolume
+#define sonicSetVolume fasih_sonicSetVolume
+#define sonicGetChordPitch fasih_sonicGetChordPitch
+#define sonicSetChordPitch fasih_sonicSetChordPitch
+#define sonicGetQuality fasih_sonicGetQuality
+#define sonicSetQuality fasih_sonicSetQuality
+#define sonicGetSampleRate fasih_sonicGetSampleRate
+#define sonicSetSampleRate fasih_sonicSetSampleRate
+#define sonicGetNumChannels fasih_sonicGetNumChannels
+#define sonicSetNumChannels fasih_sonicSetNumChannels
+#define sonicChangeFloatSpeed fasih_sonicChangeFloatSpeed
+#define sonicChangeShortSpeed fasih_sonicChangeShortSpeed
+#include "../CRHVoice/rhvoice/src/third-party/sonic/sonic.c"

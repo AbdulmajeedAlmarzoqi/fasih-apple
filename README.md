@@ -67,13 +67,15 @@ Sources/
                     language packs, voice networks, iCloud sync, diagnostics, What's New and
                     the App Store check
   CNeural           the neural voices' ONNX graphs computed with Accelerate (no ONNX Runtime),
-                    and the port of Fasih's neural host (block scheduling, WSOLA, limiter)
+                    and the port of Fasih's neural host (block scheduling, limiter; the speed by Sonic)
   FasihNeuralText   the neural voices' Arabic front end: Fasih's neural.py, and Nawar Halabi's
                     phonetiser as nipponjo's tts_arabic adapts it
   CESpeakNG         eSpeak NG 1.52.0's text-to-phonemes code, English only
   FasihESpeak       English text to IPA for the English neural voices, with eSpeak NG's data
   FasihNeural       the neural voices: catalogue, downloads, speakers (app and extension)
   CPhonon           the port of Fasih's phonon_host.c (pitch, speed, silence, tone, level of each frame)
+  CSonic            Sonic, RHVoice's speed changer, under its own names: the speed of the Phonon
+                    and neural voices, as Fasih's own voices change theirs
   FasihPhonon       the Phonon voices: the pinned catalogue, the store, Gradium's core through its C
                     interface, the text each voice is given, calibration (Sources/FasihPhonon/README.md)
   CTrainer          the voice trainer's numerical work in C++ (WORLD's analysis, features,
