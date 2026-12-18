@@ -198,14 +198,60 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
         lock.unlock()
         guard started else { return }
         let store = self.store
-        DispatchQueue.global(qos: .utility).async {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
             do {
                 let c = try Self.calibrate(info, store: store)
                 Diagnostics.log(.engine, "Phonon voice \(info.id) measured: gain \(c.gainDB) dB, pace \(c.pace), tone \(c.eq)")
+                self?.measured(info.id)
             } catch {
+                // not tried again in this process: a voice that cannot be measured keeps the neutral calibration
                 Diagnostics.error(.engine, "Phonon voice \(info.id) could not be measured: \(Diagnostics.describe(error))")
             }
         }
+    }
+
+    /// A voice measured: measured again when its calibration is removed ("Measure Voices Again", a new export).
+    private func measured(_ id: String) {
+        lock.lock()
+        calibrating.remove(id)
+        lock.unlock()
+    }
+
+    /// Measures, one after another, the voices of `voices` that have no calibration yet and are not being measured,
+    /// each model opened once on the CPU for all its voices (the app, after installing a model or "Measure Voices
+    /// Again"), so that no voice is measured as it first speaks, and the speech extension has every calibration.
+    /// Stops between two voices once `isCancelled`. Returns how many were measured.
+    @discardableResult
+    public func calibrate(_ voices: [PhononVoiceInfo], isCancelled: () -> Bool = { false }) -> Int {
+        var done = 0
+        var models: [String] = []
+        for v in voices where !models.contains(v.model) { models.append(v.model) }
+        for model in models {
+            var speaker: PhononSpeaker?
+            for info in voices where info.model == model {
+                if isCancelled() { return done }
+                guard store.calibrations.calibration(of: info.id) == nil else { continue }
+                lock.lock()
+                let started = calibrating.insert(info.id).inserted
+                lock.unlock()
+                guard started else { continue }
+                do {
+                    if speaker == nil {
+                        speaker = try PhononSpeaker(folder: store.directory(ofModel: model), language: info.language,
+                                                    computeUnit: Self.computeUnit(forModel: model, rule: .cpu), compile: false)
+                    }
+                    let c = try PhononCalibrator.calibrate(speaker: speaker!, voice: info.name, language: info.language,
+                                                           gender: info.gender)
+                    store.calibrations.save(c, for: info.id) { data, url in FasihPaths.shared.writeUnprotected(data, to: url) }
+                    measured(info.id)
+                    done += 1
+                } catch {
+                    Diagnostics.error(.engine, "Phonon voice \(info.id) could not be measured: \(Diagnostics.describe(error))")
+                    if speaker == nil { break }     // the model does not open: none of its voices can be measured
+                }
+            }
+        }
+        return done
     }
 
     /// Measures a voice and saves its calibration (the app: it writes the App Group), with a model of its own on the CPU,

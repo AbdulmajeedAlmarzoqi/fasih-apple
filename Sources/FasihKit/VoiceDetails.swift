@@ -1,8 +1,10 @@
 import FasihNeural
+import FasihPhonon
 import Foundation
 
 /// What the app's Voice Details shows of a voice, and what a voice's row says of it: which facts apply to each kind of
-/// voice (from its pack, RHVoice's catalogue or the neural catalogue), and a premium voice's network in brief. These are
+/// voice (from its pack, RHVoice's catalogue, the neural catalogue or the Phonon catalogue), and a premium voice's network
+/// in brief. These are
 /// the facts only; the app says them in the interface's language.
 public enum VoiceDetails {
     public enum Kind: Equatable, Sendable {
@@ -14,6 +16,8 @@ public enum VoiceDetails {
         case neural
         /// A voice of RHVoice's catalogue (other languages).
         case rhvoice
+        /// One of Fasih 2.23's Phonon voices (a voice of a downloaded Phonon model).
+        case phonon
     }
 
     /// Where the voice came from.
@@ -28,6 +32,8 @@ public enum VoiceDetails {
         case rhvoice
         /// Fasih's neural voices, downloaded from their authors' repositories.
         case neural
+        /// Gradium's Phonon voices.
+        case gradium
     }
 
     public enum License: Equatable, Sendable {
@@ -44,6 +50,8 @@ public enum VoiceDetails {
         case version(String)
         /// A neural voice's model ("MixerTTS").
         case model(NeuralItem)
+        /// A Phonon voice's model, by its key ("ar", "base"): the languages it reads.
+        case phononModel(String)
         case source(Source)
         case author(String)
         case license(License)
@@ -55,7 +63,7 @@ public enum VoiceDetails {
         public var bilingual: Bool
         /// The language's code ("ar", "en", "de").
         public var language: String
-        /// "male" or "female"; nil when not known (RHVoice's and the neural voices).
+        /// "male" or "female"; nil when not known (RHVoice's and the neural voices, and Gradium's character voices).
         public var gender: String?
         public var rows: [Row]
         /// Only premium voices learn a network: the Voice Network section.
@@ -93,6 +101,18 @@ public enum VoiceDetails {
         rows.append(.source(.neural))
         if !voice.model.licenses.isEmpty { rows.append(.license(.noncommercial(voice.model.licenses))) }
         return Facts(kind: .neural, bilingual: false, language: voice.language, gender: nil, rows: rows, isDeletable: false)
+    }
+
+    /// A Phonon voice: a voice of its model, which takes `size` on this device for all its voices. Its licence is its
+    /// model's (CC BY-NC 4.0: not for commercial use); its gender is Gradium's catalogue's (none for a character voice).
+    public static func facts(phonon voice: PhononVoiceInfo, size: Int64?) -> Facts {
+        var rows: [Row] = []
+        if let size { rows.append(.size(size)) }
+        rows.append(.phononModel(voice.model))
+        rows.append(.source(.gradium))
+        rows.append(.license(.stated(PhononCatalog.licenseName)))
+        return Facts(kind: .phonon, bilingual: false, language: voice.language, gender: voice.gender, rows: rows,
+                     isDeletable: false)
     }
 
     /// A voice of RHVoice's catalogue, with its language's code when known.
