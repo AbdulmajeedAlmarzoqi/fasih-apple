@@ -27,9 +27,32 @@ public final class FasihPaths: @unchecked Sendable {
     /// makes the folders and writes the files.
     public static let isExtension = Bundle.main.bundleURL.pathExtension == "appex"
 
-    /// For tests and command-line tools: the folders to use instead of the bundle's.
-    public static var overrideBundleData: URL?
-    public static var overrideSupport: URL?
+    /// For tests and command-line tools: the folders to use instead of the bundle's. Setting one takes effect at once,
+    /// even after the paths were first read (they were kept from the first read, so a test that set its folder after
+    /// another test had read them worked on the real App Group).
+    public static var overrideBundleData: URL? { didSet { shared.forgetPaths() } }
+    public static var overrideSupport: URL? { didSet { shared.forgetPaths() } }
+
+    /// Whether this process runs tests (XCTest or Swift Testing, under SwiftPM or Xcode): then the user's App Group and
+    /// Application Support are never used, even when no test set a folder, so no test can change or delete the voices,
+    /// settings or diagnostics of the person running it.
+    public static let isRunningTests: Bool = {
+        let env = ProcessInfo.processInfo.environment
+        return NSClassFromString("XCTestCase") != nil || env["XCTestConfigurationFilePath"] != nil
+            || env["XCTestBundlePath"] != nil || ProcessInfo.processInfo.processName == "xctest"
+            || ProcessInfo.processInfo.processName.hasSuffix("PackageTests")
+    }()
+
+    /// Forgets the folders computed so far: the next read computes them again from the overrides.
+    private func forgetPaths() {
+        onceLock.lock()
+        _resources = nil
+        _supportDirectory = nil
+        onceLock.unlock()
+        subLock.lock()
+        subFolders = [:]
+        subLock.unlock()
+    }
 
     /// The folder holding FasihData, Models and Text.
     public var resources: URL { once(\._resources, makeResources) }
@@ -79,6 +102,9 @@ public final class FasihPaths: @unchecked Sendable {
         let base: URL
         if let o = Self.overrideSupport {
             base = o
+        } else if Self.isRunningTests {
+            // never the real App Group under tests: a folder of this process's own
+            base = fm.temporaryDirectory.appendingPathComponent("fasih-tests-default-\(getpid())", isDirectory: true)
         } else if let group = fm.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup) {
             base = group.appendingPathComponent("Library/Application Support/Fasih", isDirectory: true)
         } else {

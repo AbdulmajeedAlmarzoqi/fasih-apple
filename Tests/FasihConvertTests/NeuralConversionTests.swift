@@ -74,7 +74,14 @@ final class NeuralConversionTests: XCTestCase {
     /// One of Fasih's voices with an English neural voice as its secondary voice: each worker's engine has the neural
     /// voices installed in the App Group (`NeuralHost`), and the English goes to the neural voice, as in the app.
     func testAFasihVoiceWithAnEnglishNeuralSecondaryVoice() throws {
-        let store = try installed(["en-mixer80", "vocos22"], in: NeuralStore(folder: FasihPaths.shared.neuralVoices))
+        // the App Group's folder as the app reads it, which under tests is always a temporary one: never the voices of
+        // the person running the tests (this test once removed them)
+        let folder = FasihPaths.shared.neuralVoices
+        let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
+        guard folder.resolvingSymlinksInPath().path.hasPrefix(temporary) else {
+            return XCTFail("the neural voices' folder is not a temporary one: \(folder.path)")
+        }
+        let store = try installed(["en-mixer80", "vocos22"], in: NeuralStore(folder: folder))
         defer { for item in store.installedItems { try? store.remove(item) } }
         let lock = NSLock()
         var voices: [String] = []
