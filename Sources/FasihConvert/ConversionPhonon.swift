@@ -56,7 +56,8 @@ public final class ConversionPhononVoices: NeuralVoiceProvider, @unchecked Senda
                 maxCopies: Int = ConversionPhononVoices.defaultMaxCopies,
                 neuralEngineOnly: Set<String> = PhononHost.neuralEngineModels,
                 memoryAllows: @escaping (Int) -> Bool = { ConversionWorkers.memoryAllows(extraMB: $0) }) {
-        host = PhononHost(store: store, computeUnit: computeUnit, calibrates: false, maxOpenModels: 2, reading: { reading })
+        host = PhononHost(store: store, computeUnit: computeUnit, calibrates: false, maxOpenModels: 2, logsTiming: false,
+                          reading: { reading })
         self.reading = reading
         self.maxCopies = max(1, maxCopies)
         self.neuralEngineOnly = neuralEngineOnly

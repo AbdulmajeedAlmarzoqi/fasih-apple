@@ -28,6 +28,10 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     /// How many models may be open at once: one per role (2), as upstream; 1 in the speech extension on iPhone and iPad,
     /// whose memory a second model (about 120 MB each on the CPU) would take past what the system allows it.
     public let maxOpenModels: Int
+    /// Whether each piece's lines of upstream's timing log (when its sound starts and why, what it took; numbers only,
+    /// never the text) go to the detailed diagnostics while they are on: the speech's host, not a conversion's, whose
+    /// thousands of pieces would push everything else out of the diagnostics file.
+    public let logsTiming: Bool
     private let reading: () -> PhononReading
     private let lock = NSLock()
     private var listed: [PhononVoiceInfo] = []
@@ -47,12 +51,13 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     public init(store: PhononStore = PhononStore(folder: FasihPaths.shared.phononVoices),
                 computeUnit: PhononComputeUnit = PhononHost.defaultComputeUnit,
                 calibrates: Bool = !FasihPaths.isExtension,
-                maxOpenModels: Int = NeuralHost.isSystemVoiceProcess ? 1 : 2,
+                maxOpenModels: Int = NeuralHost.isSystemVoiceProcess ? 1 : 2, logsTiming: Bool = true,
                 reading: @escaping () -> PhononReading = PhononHost.settingsReading) {
         self.store = store
         self.computeUnit = computeUnit
         self.calibrates = calibrates
         self.maxOpenModels = max(1, maxOpenModels)
+        self.logsTiming = logsTiming
         self.reading = reading
     }
 
@@ -296,10 +301,13 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
         // Phonon speaks at 24 kHz, the engine's rate (`SpeechEngine.sampleRate`)
         guard sampleRate == PhononModel.sampleRate else { throw PhononError.parameters }
         let reading = self.reading()
+        // 2.23: upstream's timing log ("phonon: sound starts 212 ms into the sentence, ..."), in the detailed diagnostics
+        // (whether they are on, read once a text)
+        let log: ((String) -> Void)? = logsTiming && Diagnostics.isOn ? { Diagnostics.log(if: true, .engine, $0) } : nil
         let result = try withSpeaker(info) { s in
             try s.speak(text, voice: info.name, language: info.language, rate: rate, pitch: pitch, volume: volume,
                         rateBoost: rateBoost, reading: reading, calibration: calibration, pieceLimit: pieceLimit,
-                        shouldStop: shouldStop, audio: audio)
+                        shouldStop: shouldStop, log: log, audio: audio)
         }
         if !result.failures.isEmpty {
             // the kind of failure only, never the text

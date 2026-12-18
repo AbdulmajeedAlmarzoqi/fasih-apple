@@ -139,6 +139,40 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(s.chain.hold)
     }
 
+    /// 2.23's timing log: with detailed diagnostics on, each piece's lines (when its sound starts and why, what it took)
+    /// are in the diagnostics, numbers only; with them off none, and never from a conversion's host.
+    func testTimingLogInDiagnostics() throws {
+        let store = try Bundles.store(compiling: "ar")
+        var on = FasihSettings()
+        on.detailedDiagnostics = true
+        SettingsStore.shared.save(on)
+        defer { SettingsStore.shared.save(FasihSettings()) }
+        func phonon() -> [String] {
+            DiagnosticsFile.shared.flush()
+            return DiagnosticsFile.shared.lines().filter { $0.contains("phonon: ") }
+        }
+        let before = phonon().count
+        let text = "ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ. ثُمَّ عَادَ إِلَى البَيْتِ."
+        func say(_ host: PhononHost) throws {
+            try host.speak(text, voice: "phonon:ar:Bilal", rate: 50, pitch: 50, volume: 50, rateBoost: false,
+                           sampleRate: 24000, pieceLimit: 400, shouldStop: { false }) { _ in }
+        }
+        try say(Self.host(store))
+        let lines = Array(phonon().dropFirst(before))
+        XCTAssertEqual(lines.count, 4, "two pieces, two lines each: \(lines)")
+        XCTAssertEqual(lines.filter { $0.contains("phonon: sound starts ") && $0.hasSuffix(" ms held back") }.count, 2)
+        XCTAssertEqual(lines.filter { $0.contains(" frames made in ") && $0.hasSuffix("x as fast as spoken)") }.count, 2)
+        for line in lines {
+            XCTAssertTrue(line.contains("\tengine\t"), line)
+            XCTAssertFalse(line.unicodeScalars.contains { $0.value >= 0x0600 && $0.value <= 0x06FF }, line)
+        }
+        try say(PhononHost(store: store, computeUnit: .cpu, calibrates: false, logsTiming: false, reading: { PhononReading() }))
+        XCTAssertEqual(phonon().count, before + 4, "a conversion's host logs nothing")
+        SettingsStore.shared.save(FasihSettings())
+        try say(Self.host(store))
+        XCTAssertEqual(phonon().count, before + 4, "diagnostics off: nothing")
+    }
+
     /// A stop is heard at the next frame: the call returns at once.
     func testStop() throws {
         let store = try Bundles.store(compiling: "ar")

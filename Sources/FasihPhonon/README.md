@@ -125,6 +125,11 @@ speech's pace is measured on eight frames first; a letter or a short word (under
 when the device truly cannot keep up, and goes once its sound has stopped for 0.1 s, not after the model's closing
 silence. With the hold off its first sound goes as soon as it is made.
 
+Upstream's timing log (FASIH_PROFILE_FILE) is the detailed diagnostics here: while they are on, `PhononHost` puts each
+piece's two lines in them, as upstream writes them (`phonon: sound starts 212 ms into the sentence, 4 of about 57
+frames made, ...` and `phonon: 60 letters, 47 frames made in 380 ms (9.9x as fast as spoken)`): numbers only, never
+the text. A conversion's host logs none (`logsTiming`), so its thousands of pieces do not push the rest out.
+
 One model per role is open (the main voice's, the secondary voice's), closed when the voices change and under memory
 pressure; in the speech extension on iPhone and iPad only one at a time (`maxOpenModels`), for its memory. The speech extension runs them on the CPU (0.4 s to load, 50x real time on an M5 Pro, about 120 MB),
 the app on the Neural Engine. Gradium's Italian model makes only silence on the CPU: it opens on the Neural Engine
