@@ -1154,12 +1154,12 @@
         }
       }
     },
-    "Barq 3, the tashkeel engine by PlanetBlindTech, written by Shamseddin. GPL-3.0.": {
+    "Barq 3, the tashkeel engine Shamseddin wrote at PlanetBlindTech, tuned for Fasih by Riad Assoum. GPL-3.0.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "برق 3، محرك التشكيل من كوكب المكفوفين التقني، من برمجة شمس الدين (Shamseddin). الترخيص: GPL-3.0."
+            "value": "برق 3، محرك التشكيل الذي برمجه شمس الدين (Shamseddin) في كوكب المكفوفين التقني، وضبطه رياض أَسُّوم لفصيح. الترخيص: GPL-3.0."
           }
         }
       }
@@ -2718,6 +2718,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "المنقضي: %@"
+          }
+        }
+      }
+    },
+    "Elise": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إليز"
           }
         }
       }
@@ -6692,6 +6702,16 @@
         }
       }
     },
+    "The French voice, trained on the SIWIS French Speech Synthesis Database by Pierre-Edouard Honnet, Alexandros Lazaridis, Philip N. Garner and Junichi Yamagishi (Idiap Research Institute and the University of Edinburgh). CC BY 4.0.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصوت الفرنسي، دُرِّب على قاعدة بيانات SIWIS الفرنسية لتركيب الكلام، من إعداد Pierre-Edouard Honnet وAlexandros Lazaridis وPhilip N. Garner وJunichi Yamagishi ‏(معهد Idiap للأبحاث وجامعة إدنبرة). الترخيص: CC BY 4.0."
+          }
+        }
+      }
+    },
     "The list of voices couldn’t be updated. Check your internet connection. The voices known to this version of Fasih are shown.": {
       "localizations": {
         "ar": {
@@ -7108,6 +7128,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "تدريب النماذج، الجولة الثانية"
+          }
+        }
+      }
+    },
+    "Training needs about %@, and %@ is available. Free up storage, then resume.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Training needs about %1$@, and %2$@ is available. Free up storage, then resume."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحتاج التدريب إلى نحو %1$@، والمتاح %2$@. أفرغ بعض المساحة، ثم استأنف التدريب."
           }
         }
       }
