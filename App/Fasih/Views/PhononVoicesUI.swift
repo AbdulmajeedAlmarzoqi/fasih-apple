@@ -302,7 +302,7 @@ struct PhononModelRow: View {
         .contextMenu { menu }
     }
     #else
-    /// Its compiling for this device, after the download: no button meanwhile.
+    /// Being installed and compiled for this device, after the download: no button meanwhile.
     private var settingUp: Bool {
         switch phase {
         case .installing, .preparing: true
