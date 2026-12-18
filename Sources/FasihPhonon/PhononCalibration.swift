@@ -97,8 +97,9 @@ public struct PhononReference: Equatable, Sendable {
     public var speakingSeconds: Double?
     public var bands: [Double]
 
-    /// Upstream's references (upstream's phonon_reference.json at bfc7d59), which Fasih for Apple's own voices measure
-    /// the same as within 0.1 dB and 0.05 s (PhononReferenceTests measures them through this engine).
+    /// Upstream's references (upstream's phonon_reference.json at bfc7d59), kept: Fasih for Apple's own voices measure
+    /// the same through this engine, within 0.1 dB of loudness, 0.02 s of speaking time and 0.2 dB in each band
+    /// (FasihPhononTests' ReferenceTests, the port of tools/phonon_reference.py).
     public static let all: [String: PhononReference] = [
         "ar": PhononReference(voice: "Aseel+Riad", gender: "male", lufs: -19.54, speakingSeconds: 9.69, bands: [-6.02, -12.13, -24.38]),
         "en": PhononReference(voice: "Bdl", gender: "male", lufs: -23.06, speakingSeconds: 8.1, bands: [-4.51, -12.51, -19.58]),
