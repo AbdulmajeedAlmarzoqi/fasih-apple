@@ -21,6 +21,13 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES
     ENABLE_HARDENED_RUNTIME: YES
     DEAD_CODE_STRIPPING: YES
+    # Phonon voices: Gradium's compiled core (PhononCore.xcframework, from the ptts package) is built for Apple silicon
+    # only. The Mac app stays universal: in its x86_64 half the core is not there (FasihPhonon is compiled out and
+    # Sources/CPhonon/ptts_intel.c stands in for the functions the package's Swift code names), and the linker's note for
+    # each of the core's arm64 objects it ignores there (hundreds) is silenced in that half's link only. The simulator
+    # is built for Apple silicon only (no Xcode that builds this project runs on an Intel Mac).
+    "OTHER_LDFLAGS[sdk=macosx*][arch=x86_64]": "$(inherited) -Xlinker -w"
+    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 packages:
   FasihKit:
     path: ..
