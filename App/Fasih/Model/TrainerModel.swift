@@ -432,8 +432,8 @@ final class TrainerModel {
             if let need = s.spaceNeeded, let free = s.spaceAvailable {
                 let needed = ByteCountFormatter.string(fromByteCount: need, countStyle: .file)
                 let available = ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
-                return [String(localized: "Not enough storage. Training needs about \(needed); \(available) is available."),
-                        String(localized: "Free up storage, then resume.")]
+                return [String(localized: "There isn’t enough storage."),
+                        String(localized: "Training needs about \(needed), and \(available) is available. Free up storage, then resume.")]
             }
             return [String(localized: "Training failed. \(s.error)"),
                     String(localized: "Resume to try again. See the log for details.")]
