@@ -415,8 +415,13 @@ enum G2P {
     }
 
     /// The words `_fix_allah_diacritics` looks at: runs of Arabic letters and marks (2.23: the tatweel too, which the
-    /// letters' range holds already; the wasla ٱ is no longer one of them).
-    static let rxAllahWord = re("[\u{0621}-\u{064A}\u{064B}-\u{0652}\u{0670}\u{0640}]+")
+    /// letters' range holds already).
+    ///
+    /// Not upstream's: 954851b also dropped the wasla ٱ from these letters, so ٱللَّهِ, as the Qur'an writes it, was cut
+    /// after its ٱ and the rest read as لِلَّهِ: ٱلِلَّهِ, a kasra on the article's lam (قُلْ هُوَ ٱلِلَّهُ أَحَدٌ). ٱ stays one
+    /// of them, as before 954851b: a word written with it is no skeleton of the name and is left as written (the fixed
+    /// words and the wasl rules read it). Tools/reference/build_reference.sh makes the reference read the same.
+    static let rxAllahWord = re("[\u{0621}-\u{064A}\u{064B}-\u{0652}\u{0670}\u{0671}\u{0640}]+")
     /// The name's skeletons: [wa|fa]? [a]? [bi|ta|ka]? + allah (+ mim); [wa|fa]? + lillah; ya + allah.
     static let rxAllahCore = re("^((?:[\u{0648}\u{0641}])?(?:\u{0623})?(?:[\u{0628}\u{062A}\u{0643}])?)(\u{0627}\u{0644}\u{0644}\u{0647})(\u{0645}?)$"
                                 + "|^((?:[\u{0648}\u{0641}])?\u{0644})(\u{0644}\u{0647})$|^(\u{064A}\u{0627})(\u{0627}?\u{0644}\u{0644}\u{0647})$")

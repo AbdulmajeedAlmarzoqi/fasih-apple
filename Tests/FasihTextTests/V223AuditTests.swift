@@ -55,6 +55,33 @@ final class V223AuditTextTests: XCTestCase {
         assertSame(G2P.fixAllahDiacritics("الإله اللهو"), "الإله اللهو", "words merely holding the letters")
     }
 
+    /// Whether `text` holds these code points in a row (String's own search compares whole characters, a letter with
+    /// its marks).
+    static func holds(_ text: String, _ part: String) -> Bool {
+        let t = Array(text.unicodeScalars), p = Array(part.unicodeScalars)
+        guard p.count <= t.count else { return false }
+        return (0...(t.count - p.count)).contains { t[$0..<($0 + p.count)].elementsEqual(p) }
+    }
+
+    /// Not upstream's (G2P.rxAllahWord): the name as the Qur'an writes it, with the wasla, is left as written, as before
+    /// 954851b; upstream bf60fdb cuts it after its ٱ and reads ٱلِلَّهِ, a kasra on the article's lam.
+    func testTheNameWrittenWithTheWaslaIsLeftAsWritten() {
+        let kasraOnTheArticle = "\u{0671}\u{0644}\u{0650}\u{0644}"     // ٱلِل
+        for s in ["ٱللَّهِ", "مِنْ ٱللَّهِ", "وَٱللَّهُ أَعْلَمُ.", "بِٱللَّهِ", "فَٱللَّهُ", "قُلْ هُوَ ٱللَّهُ أَحَدٌ", "ٱللَّهُمَّ"] {
+            assertSame(G2P.fixAllahDiacritics(s), s, s)
+        }
+        var o = ArabicPipeline.Options()
+        o.diacritizer = .rawi
+        for s in ["قُلْ هُوَ ٱللَّهُ أَحَدٌ", "مِنْ ٱللَّهِ", "وَٱللَّهُ أَعْلَمُ.", "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"] {
+            for proofreading in [false, true] {
+                o.proofreading = proofreading
+                let out = PipelineTests.pipeline.process(s, options: o)
+                XCTAssertFalse(Self.holds(out, kasraOnTheArticle), "\(s) (proofreading \(proofreading)): \(out)")
+                XCTAssertTrue(Self.holds(out, "\u{0671}\u{0644}\u{0644}"), "\(s) (proofreading \(proofreading)): \(out)")
+            }
+        }
+    }
+
     /// arabic_pipeline's `_ABD` (4c283bb): a joined عبد name is split after a joined و، ف، ب or ل too.
     func testJoinedAbdNames() {
         let split = { (s: String) in ArabicPipeline.abd.sub("\\1 ", s) }

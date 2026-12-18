@@ -22,6 +22,18 @@ cp "$REPO/scripts/ar_prep.py" "$D/arabic/"; touch "$D/arabic/__init__.py" "$D/__
 # Fasih's diacritizer and letter-to-sound modules (real source since 2.0, no longer patches)
 cp "$A"/arabic/*.py "$A/arabic/ar_fixed.tsv" "$A/arabic/ar_pauses.json" "$D/arabic/"
 cp -r "$A/pbt" "$D/pbt"; touch "$D/pbt/__init__.py"
+# Not upstream's (as the app, Sources/FasihText/Tashkeel.swift): Fasih 2.23's 954851b dropped the wasla from the letters
+# _fix_allah_diacritics reads a word of, so the Qur'an's ٱللَّهِ was cut after its ٱ and read ٱلِلَّهِ. ٱ is put back, as
+# before 954851b (a word written with it is left as written). The build stops if upstream's line changes.
+python3 - "$D/arabic/ar_g2p.py" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+old = 'return _re.sub("[\\u0621-\\u064A\\u064B-\\u0652\\u0670\\u0640]+", one, text)'
+if old not in s:
+    sys.exit("build_reference.sh: _fix_allah_diacritics changed upstream; look again at the wasla patch")
+open(p, "w", encoding="utf-8").write(s.replace(old, old.replace("\\u0670\\u0640", "\\u0670\\u0671\\u0640")))
+PY
 cp "$T/rawi/rawi_fasih.rawn" "$T/rawi/vocab.json" "$D/arabic/lib/vowelizers/"
 # Rawi helper: Fasih 2.1's native engine (rawi_native.c, the source of the Windows rawi_host.exe; no onnxruntime)
 # (2.2's rawi_native.c declares two of its kernel switches only where the x86 kernels are built, and fit_kernel uses
