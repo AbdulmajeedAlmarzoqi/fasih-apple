@@ -1,8 +1,8 @@
 diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index bdb9386..eea433f 100644
+index f3ded79..4327623 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
-@@ -110,7 +110,7 @@ namespace fasih_us
+@@ -111,7 +111,7 @@ namespace fasih_us
    }
    float half_to_float(uint16_t h){ return halves().t[h]; }
  
@@ -11,7 +11,7 @@ index bdb9386..eea433f 100644
    {
      return a>=0&&b==a+1&&size_t(b)<U.size()&&U[a].utt==U[b].utt&&U[a].end==U[b].start;
    }
-@@ -155,7 +155,21 @@ namespace fasih_us
+@@ -156,7 +156,21 @@ namespace fasih_us
      p=nullptr; size=0; fh=mh=nullptr;
    }
  
@@ -34,7 +34,7 @@ index bdb9386..eea433f 100644
    {
      folder=dir;
      for(int i=0;i<NC_MAX;++i) w.ctx[i]=0;
-@@ -165,7 +179,10 @@ namespace fasih_us
+@@ -166,7 +180,10 @@ namespace fasih_us
        while(std::getline(f,l)){ if(!l.empty()&&l.back()=='\r') l.pop_back(); if(l.empty()) continue; phone_ids[l]=phones.size(); phones.push_back(l);}
      }
      load_context(join_path(dir,"context.txt"));
@@ -46,7 +46,7 @@ index bdb9386..eea433f 100644
      bool mel=file_exists(join_path(dir,"mel.bin"));
  #ifdef FASIH_US_OPUS
      opus=file_exists(join_path(dir,"audio.opa"));
-@@ -179,12 +196,14 @@ namespace fasih_us
+@@ -180,12 +197,14 @@ namespace fasih_us
      for(auto& x: utts) n_samples=std::max<uint64_t>(n_samples,x.first+x.second);
      if(pcm&&n_samples>map_size/2) throw std::runtime_error("fasih_us: audio.pcm is shorter than units.bin says");
      if(file_exists(join_path(dir,"weights.txt"))) load_weights(join_path(dir,"weights.txt"));
@@ -62,7 +62,7 @@ index bdb9386..eea433f 100644
      {
        std::ifstream af(join_path(dir,"avoid.txt")); std::string l;
        while(std::getline(af,l))
-@@ -195,9 +214,10 @@ namespace fasih_us
+@@ -196,9 +215,10 @@ namespace fasih_us
            if(!std::isfinite(a0)||!std::isfinite(a1)||a0<0||a1<=a0||a0*sr>double(utts[ut].second)) continue;
            a1=std::min(a1,double(utts[ut].second)/sr);
            const uint64_t b=utts[ut].first+uint64_t(a0*sr), e=utts[ut].first+uint64_t(a1*sr);
@@ -74,7 +74,7 @@ index bdb9386..eea433f 100644
      build_index();
      {
        // 2.2: the speaker's average log F0, the centre the join network's pitch inputs work around
-@@ -205,6 +225,7 @@ namespace fasih_us
+@@ -206,6 +226,7 @@ namespace fasih_us
        for(const auto& x: u){ if(x.lf0l>0){sum+=x.lf0l;++cnt;} if(x.lf0r>0){sum+=x.lf0r;++cnt;} }
        mean_lf0=cnt?float(sum/cnt):std::log(120.0f);
      }
@@ -82,7 +82,7 @@ index bdb9386..eea433f 100644
    }
  
    voice::~voice()
-@@ -362,7 +383,7 @@ namespace fasih_us
+@@ -363,7 +384,7 @@ namespace fasih_us
        else r=s|((e+112)<<23)|(m<<13);
        float x; std::memcpy(&x,&r,4); return x;
      };
@@ -91,7 +91,7 @@ index bdb9386..eea433f 100644
      std::vector<uint16_t> hb(jd+1);
      if(uver==3)
        {
-@@ -373,7 +394,7 @@ namespace fasih_us
+@@ -374,7 +395,7 @@ namespace fasih_us
          std::vector<std::array<uint16_t,JD_MAX+1>> left(nu);
          for(uint32_t i=0;i<nu;++i)
            {
@@ -100,7 +100,7 @@ index bdb9386..eea433f 100644
              uint16_t p; uint8_t h,pad; uint32_t ut,a,b;
              std::memcpy(&p,&rec[0],2); h=rec[2]; pad=rec[3]; std::memcpy(&ut,&rec[4],4); std::memcpy(&a,&rec[8],4); std::memcpy(&b,&rec[12],4);
              if(ut>=nutt||a>b||b>utts[ut].second||h>1) throw std::runtime_error("fasih_us: units.bin: a unit outside its recording");
-@@ -385,7 +406,7 @@ namespace fasih_us
+@@ -386,7 +407,7 @@ namespace fasih_us
            }
          for(uint32_t i=0;i<nu;++i)
            {
@@ -109,7 +109,7 @@ index bdb9386..eea433f 100644
              bool shared=(mask[i>>3]>>(i&7))&1;
              // 2.23: the last unit has no next unit to share its edge with: a damaged file is refused, not read past its end
              if(shared&&i+1>=nu) throw std::runtime_error("fasih_us: units.bin: the last unit shares an edge");
-@@ -395,7 +416,7 @@ namespace fasih_us
+@@ -396,7 +417,7 @@ namespace fasih_us
            }
        }
      else
@@ -118,7 +118,7 @@ index bdb9386..eea433f 100644
        {
          uint16_t p; uint8_t h,pad; uint32_t ut,a,b;
          f.read((char*)&p,2); f.read((char*)&h,1); f.read((char*)&pad,1); f.read((char*)&ut,4); f.read((char*)&a,4); f.read((char*)&b,4);
-@@ -408,6 +429,7 @@ namespace fasih_us
+@@ -409,6 +430,7 @@ namespace fasih_us
          f.read((char*)hb.data(),2*(jd+1)); for(uint32_t i=0;i<jd;++i) x.jr[i]=hb[i]; x.lf0r=h2f(hb[jd]);
        }
      if(!f) throw std::runtime_error("fasih_us: truncated units.bin");
@@ -126,7 +126,7 @@ index bdb9386..eea433f 100644
    }
  
    void voice::load_audio(const std::string& path)
-@@ -449,15 +471,25 @@ namespace fasih_us
+@@ -450,15 +472,25 @@ namespace fasih_us
        }
      if(opa_version==2)
        {
@@ -159,7 +159,7 @@ index bdb9386..eea433f 100644
            }
        }
    }
-@@ -581,22 +613,23 @@ namespace fasih_us
+@@ -582,22 +614,23 @@ namespace fasih_us
      if(std::memcmp(magic,"FSPM0002",8)!=0) throw std::runtime_error("bad marks");
      uint32_t n; f.read((char*)&n,4);
      if(n!=utts.size()) throw std::runtime_error("marks do not match");
@@ -188,7 +188,7 @@ index bdb9386..eea433f 100644
    }
  
    void voice::load_models(const std::string& path)
-@@ -702,6 +735,8 @@ namespace fasih_us
+@@ -703,6 +736,8 @@ namespace fasih_us
        for(size_t i=0;i<u.size();i+=7) if(u[i].lf0l>0&&u[i].lf0r>0) f.push_back(0.5f*(u[i].lf0l+u[i].lf0r));
        if(!f.empty()){ std::nth_element(f.begin(),f.begin()+f.size()/10,f.end()); creak_lf0=f[f.size()/10]; }
      }
@@ -197,7 +197,7 @@ index bdb9386..eea433f 100644
      for(uint32_t i=0;i<u.size();++i)
        {
          const unit& x=u[i];
-@@ -715,12 +750,12 @@ namespace fasih_us
+@@ -716,12 +751,12 @@ namespace fasih_us
              // ctx holds the vocabulary id; map back to the phone id
              for(auto& kv: ctxdefs[kfeat].vals) if(kv.second==x.ctx[kfeat]){ auto it=phone_ids.find(kv.first); nb=(it==phone_ids.end())?-1:it->second; break;}
            }
@@ -213,7 +213,7 @@ index bdb9386..eea433f 100644
        {
          auto& v=kv.second;
          if(v.size()>400)
-@@ -730,46 +765,106 @@ namespace fasih_us
+@@ -731,46 +766,106 @@ namespace fasih_us
              v.swap(s);
            }
        }
@@ -340,7 +340,7 @@ index bdb9386..eea433f 100644
    }
  
    bool voice::has_name_units() const
-@@ -801,13 +896,169 @@ namespace fasih_us
+@@ -802,13 +897,169 @@ namespace fasih_us
      return arg;
    }
  
@@ -516,7 +516,7 @@ index bdb9386..eea433f 100644
    }
  
    const int16_t* voice::samples(uint64_t pos) const {return pcm+pos;}
-@@ -1851,14 +2102,8 @@ namespace fasih_us
+@@ -1920,14 +2171,8 @@ namespace fasih_us
      const uint32_t MAGIC=0x314E4A46;   // "FJN1"
      const uint32_t VERSION=1;
  

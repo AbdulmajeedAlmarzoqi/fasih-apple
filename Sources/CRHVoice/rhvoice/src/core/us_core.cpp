@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <random>
 #include <thread>
+#include <exception>
 #include "miniz/miniz.h"
 #ifdef FASIH_US_OPUS
 #include <opus.h>
@@ -1216,13 +1217,14 @@ namespace fasih_us
             if(ok) for(int k=0;k<6;++k) tname[i+k]=1;
           }
       }
-    for(size_t i=0;i<n;++i)
-      {
+    // 2.23: stage 1 of every half-phone (the context scan of its whole pool, the acoustic cost of the best few hundred,
+    // the best few kept) depends on that half-phone alone, so on a long piece the half-phones are shared out among the
+    // processor's cores: the same candidates, in the same order, chosen sooner
+    using scored_t=std::vector<std::pair<double,uint32_t>>;
+    auto stage1=[&](size_t i,scored_t& scored,double& ms_tab,double& ms_scan,double& ms_tc){
         const target& t=T[i];
-        if(t.phone<0) continue;
         auto q0=now();
         const auto& pool=v.candidates(t.phone,t.half,t.neighbour);
-        std::vector<std::pair<double,uint32_t>> scored;
         scored.reserve(pool.size()+64);
         // stage 1: context only, over the whole pool; stage 2: full acoustic cost for the best few hundred
         // the context cost depends only on the target: one table per half-phone, then lookups per candidate
@@ -1264,6 +1266,44 @@ namespace fasih_us
         size_t K=std::min<size_t>(MC>0?size_t(MC):size_t(w.max_cands),scored.size());
         std::partial_sort(scored.begin(),scored.begin()+K,scored.end());
         scored.resize(K);
+        // fasih-apple: and no more room than they take: every half-phone's list is now kept until the search (2.23's
+        // scoring on several cores), which with room for its whole pool held about 2.6 MB more for a long piece of Khaled
+        // Premium, written in the speech extension; the same candidates, in the same order
+        scored.shrink_to_fit();
+      };
+    std::vector<scored_t> pre(n);
+    {
+      std::vector<size_t> todo; for(size_t i=0;i<n;++i) if(T[i].phone>=0) todo.push_back(i);
+      static const unsigned hw=std::thread::hardware_concurrency();
+      static const int SEL_THREADS=std::getenv("FASIH_SELECT_THREADS")?std::atoi(std::getenv("FASIH_SELECT_THREADS")):-1;
+      unsigned nt=SEL_THREADS>=0?unsigned(std::max(1,SEL_THREADS)):(hw>2?std::min(4u,hw-1):1u);
+      if(todo.size()<16) nt=1;                         // a short piece: starting threads would cost more than it saves
+      nt=std::min<unsigned>(nt,unsigned(todo.size()));
+      std::vector<std::array<double,3>> msx(nt,{0,0,0});
+      std::atomic<size_t> next{0};
+      std::vector<std::exception_ptr> err(nt);
+      auto worker=[&](unsigned id){
+        try {
+          for(size_t k;(k=next.fetch_add(1))<todo.size();)
+            stage1(todo[k],pre[todo[k]],msx[id][0],msx[id][1],msx[id][2]);
+        } catch(...) { err[id]=std::current_exception(); next=todo.size(); }
+      };
+      if(nt<=1) worker(0);
+      else
+        {
+          std::vector<std::thread> th;
+          try { for(unsigned id=1;id<nt;++id) th.emplace_back(worker,id); } catch(...) {}
+          worker(0);
+          for(auto& x: th) x.join();
+        }
+      for(auto& e: err) if(e) std::rethrow_exception(e);
+      for(auto& m: msx){ ms_tab+=m[0]; ms_scan+=m[1]; ms_tc+=m[2]; }
+    }
+    for(size_t i=0;i<n;++i)
+      {
+        const target& t=T[i];
+        if(t.phone<0) continue;
+        scored_t scored; scored.swap(pre[i]);
         if(i==0&&prev_unit>=0)
           {
             uint32_t q=uint32_t(prev_unit)+1;
@@ -1611,14 +1651,47 @@ namespace fasih_us
   namespace
   {
     const double JS_PI=3.14159265358979323846;
+    // 2.23: the twiddle factors of each size, made once with the very same recurrence (w*=wl from 1 at the start of
+    // each block), and multiplied without the library's NaN checks: the same numbers to the last bit, about twice as fast
+    struct js_twiddles
+    {
+      std::vector<std::complex<double>> w;    // stage len starts at offset len/2-1
+      js_twiddles(size_t n,bool inv)
+      {
+        w.reserve(n);
+        for(size_t len=2;len<=n;len<<=1)
+          {
+            double ang=2*JS_PI/double(len)*(inv?1:-1); std::complex<double> wl(std::cos(ang),std::sin(ang));
+            std::complex<double> x(1); for(size_t j=0;j<len/2;++j){ w.push_back(x); x*=wl; }
+          }
+      }
+    };
+    const js_twiddles& js_tw(size_t n,bool inv)
+    {
+      static const js_twiddles f512(512,false), i512(512,true);
+      if(n==512) return inv?i512:f512;
+      thread_local std::vector<std::pair<size_t,js_twiddles>> other;
+      for(auto& o: other) if(o.first==(n<<1|size_t(inv))) return o.second;
+      other.emplace_back(n<<1|size_t(inv),js_twiddles(n,inv));
+      return other.back().second;
+    }
     void fft(std::vector<std::complex<double>>& a,bool inv)
     {
       const size_t n=a.size();
       for(size_t i=1,j=0;i<n;++i){ size_t bit=n>>1; for(;j&bit;bit>>=1) j^=bit; j^=bit; if(i<j) std::swap(a[i],a[j]); }
+      const js_twiddles& tw=js_tw(n,inv);
+      double* p=reinterpret_cast<double*>(a.data());
       for(size_t len=2;len<=n;len<<=1)
         {
-          double ang=2*JS_PI/double(len)*(inv?1:-1); std::complex<double> wl(std::cos(ang),std::sin(ang));
-          for(size_t i=0;i<n;i+=len){ std::complex<double> w(1); for(size_t j=0;j<len/2;++j){ auto u=a[i+j], v=a[i+j+len/2]*w; a[i+j]=u+v; a[i+j+len/2]=u-v; w*=wl; } }
+          const std::complex<double>* w=tw.w.data()+(len/2-1); const size_t h=len/2;
+          for(size_t i=0;i<n;i+=len)
+            for(size_t j=0;j<h;++j)
+              {
+                double* u=p+2*(i+j); double* v=p+2*(i+j+h);
+                const double wr=w[j].real(), wi=w[j].imag();
+                const double vr=v[0]*wr-v[1]*wi, vi=v[0]*wi+v[1]*wr, ur=u[0], ui=u[1];
+                u[0]=ur+vr; u[1]=ui+vi; v[0]=ur-vr; v[1]=ui-vi;
+              }
         }
       if(inv) for(auto& x: a) x/=double(n);
     }

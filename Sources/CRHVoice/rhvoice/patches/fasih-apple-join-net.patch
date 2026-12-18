@@ -1,8 +1,8 @@
 diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index eea433f..0c80bb0 100644
+index 4327623..a27fa11 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
-@@ -1339,8 +1339,7 @@ namespace fasih_us
+@@ -1375,8 +1375,7 @@ namespace fasih_us
            if(i+1<n&&T[i+1].phone>=0){ S.nph=T[i+1].phone; S.nh=T[i+1].half; }
            for(size_t k=0;k<c;++k)
              {
@@ -12,7 +12,7 @@ index eea433f..0c80bb0 100644
              }
          }
      };
-@@ -2106,6 +2105,12 @@ namespace fasih_us
+@@ -2175,6 +2174,12 @@ namespace fasih_us
      uint64_t stamp(const voice& v){ return v.join_stamp(); }
    }
  
@@ -25,7 +25,7 @@ index eea433f..0c80bb0 100644
    namespace
    {
      // tanh as a ratio of two polynomials, within about a millionth of std::tanh and several times faster
-@@ -2149,7 +2154,11 @@ namespace fasih_us
+@@ -2218,7 +2223,11 @@ namespace fasih_us
      const int ni=NZ+NP+1;
      const int ph=(phone>=0&&phone<nphones)?phone:nphones;
      const float* c=&pbias[(size_t(ph)*2+(half?1:0))*NH];
@@ -38,7 +38,7 @@ index eea433f..0c80bb0 100644
      float h[NH];
      for(int i=0;i<NH;++i)
        {
-@@ -2169,6 +2178,37 @@ namespace fasih_us
+@@ -2238,6 +2247,37 @@ namespace fasih_us
  
    bool join_net::load(const voice& v,const std::string& file)
    {
@@ -76,7 +76,7 @@ index eea433f..0c80bb0 100644
      std::ifstream f=open_try(file,std::ios::binary);
      if(!f) return false;
      uint32_t hd[4]; uint64_t st=0; double sc=0, a0=0, a1=0;
-@@ -2328,6 +2368,7 @@ namespace fasih_us
+@@ -2397,6 +2437,7 @@ namespace fasih_us
            }
        }
      // 3. every unit's two codes
@@ -84,7 +84,7 @@ index eea433f..0c80bb0 100644
      ze.resize(n*NZ); zs.resize(n*NZ);
      { float x[NI], h[NH]; for(size_t i=0;i<n;++i){ input(i,1,x); jnet::fwd(enc[1],x,h,&ze[i*NZ]); input(i,0,x); jnet::fwd(enc[0],x,h,&zs[i*NZ]); } }
      prep();
-@@ -2398,6 +2439,17 @@ namespace fasih_us
+@@ -2467,6 +2508,17 @@ namespace fasih_us
      const bool on=file_exists(join_path(folder,"join.on"));
      net_on.store(on);
      if(on&&!net_started.exchange(true)) return true;
@@ -102,7 +102,7 @@ index eea433f..0c80bb0 100644
      return false;
    }
  
-@@ -2433,12 +2485,15 @@ namespace fasih_us
+@@ -2502,12 +2554,15 @@ namespace fasih_us
      const std::string file=join_path(folder,"join.fasihnet");
      try
        {

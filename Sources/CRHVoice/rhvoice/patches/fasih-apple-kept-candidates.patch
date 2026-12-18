@@ -1,0 +1,15 @@
+diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
+index a27fa11..4c15d55 100644
+--- a/src/core/us_core.cpp
++++ b/src/core/us_core.cpp
+@@ -1266,6 +1266,10 @@ namespace fasih_us
+         size_t K=std::min<size_t>(MC>0?size_t(MC):size_t(w.max_cands),scored.size());
+         std::partial_sort(scored.begin(),scored.begin()+K,scored.end());
+         scored.resize(K);
++        // fasih-apple: and no more room than they take: every half-phone's list is now kept until the search (2.23's
++        // scoring on several cores), which with room for its whole pool held about 2.6 MB more for a long piece of Khaled
++        // Premium, written in the speech extension; the same candidates, in the same order
++        scored.shrink_to_fit();
+       };
+     std::vector<scored_t> pre(n);
+     {
