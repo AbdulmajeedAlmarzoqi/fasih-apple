@@ -55,6 +55,9 @@ public struct SpeakOptions: Sendable {
     /// sentence is cut at a sentence end, a comma or a space (`Segmentation.sentences`; a neural voice's own pieces too).
     /// 0: every sentence whole, however long.
     public var pieceLimit = Segmentation.defaultPieceLimit
+    /// Fasih 2.23: a Phonon voice as the Arabic voice reads with its own diacritics (`skip_diacritizer`): the text
+    /// pipeline leaves Fasih's diacritizer out for it.
+    public var phononOwnDiacritics = false
     public init() {}
 }
 
@@ -130,17 +133,33 @@ public final class SpeechEngine: @unchecked Sendable {
     }
     private var neural: NeuralVoiceProvider?
     private let neuralLock = NSLock()
+    /// Fasih 2.23's Phonon voices (FasihKit's `PhononHost`), when it has any: a voice whose id starts with "phonon:" and
+    /// that it has is spoken by it, as a neural voice is (upstream treats every downloaded voice alike: `_EXT_PREFIXES`).
+    /// An Arabic one is a main voice; any other a secondary voice, which reads Latin text when chosen as the secondary
+    /// voice, and a passage marked as a language no voice of Fasih's reads.
+    public var phononVoices: NeuralVoiceProvider? {
+        get { neuralLock.lock(); defer { neuralLock.unlock() }; return phonon }
+        set { neuralLock.lock(); phonon = newValue; neuralLock.unlock() }
+    }
+    private var phonon: NeuralVoiceProvider?
     /// When each neural voice last could not start (2.21: it is not tried again for a minute), and the voices whose
     /// failure has been reported since they last worked. The engine's lock is held.
     private var neuralFailedAt: [String: Date] = [:]
     private var neuralFailureReported: Set<String> = []
     /// Problems for the log, never with user text in them (FasihKit's host writes them to its diagnostics).
     public var report: ((String) -> Void)?
+    /// A downloaded main voice (neural or Phonon) that could not start was read by another (`standIn`), and a downloaded
+    /// voice that started again: upstream's missing-voice note (`_note_missing_voice`, cleared by `_clear_missing_note`), for the app to
+    /// show. Called on the engine's thread, the engine's lock held: keep it short.
+    public var voiceFellBack: ((_ voice: String, _ standIn: String) -> Void)?
+    public var voiceStarted: ((_ voice: String) -> Void)?
     /// `_prepare_lock` (2.21): one sentence is prepared at a time, also when one of a stopped utterance is still
     /// finishing ahead.
     private let prepareLock = NSLock()
     /// The ids of the neural voices: upstream's "neural:<model>:<speaker>".
     public static let neuralPrefix = "neural:"
+    /// The ids of the Phonon voices (2.23): upstream's "phonon:<model>:<voice>".
+    public static let phononPrefix = "phonon:"
 
     /// `dataPath`: a writable folder RHVoice may use (it reads `RHVoice.conf` there, if any);
     /// `resourcePaths`: one folder per language and per voice.
@@ -217,14 +236,26 @@ public final class SpeechEngine: @unchecked Sendable {
     /// The language RHVoice lists a voice with ("ar", "en_US", "ar_EN" for a bilingual voice).
     public func language(of voice: String) -> String? { languages[voice] }
 
-    /// The language of a neural voice that is installed ("ar", "en_US"); nil for any other voice.
-    func neuralLanguage(_ voice: String) -> String? {
-        guard voice.hasPrefix(Self.neuralPrefix), let n = neuralVoices else { return nil }
-        return n.language(of: voice)
+    /// What speaks a downloaded voice that runs outside RHVoice (upstream's `_ext`): the neural voices' provider for an id
+    /// starting with "neural:", the Phonon voices' for one starting with "phonon:"; nil for any other voice.
+    func externalProvider(_ voice: String) -> NeuralVoiceProvider? {
+        if voice.hasPrefix(Self.neuralPrefix) { return neuralVoices }
+        if voice.hasPrefix(Self.phononPrefix) { return phononVoices }
+        return nil
     }
 
-    /// Whether `voice` is a neural voice that is installed (2.2).
+    /// The language of a downloaded voice that is installed, a neural voice ("ar", "en_US") or a Phonon voice ("ar",
+    /// "it"...); nil for any other voice.
+    func neuralLanguage(_ voice: String) -> String? {
+        externalProvider(voice)?.language(of: voice)
+    }
+
+    /// Whether `voice` is a downloaded voice that runs outside RHVoice and is installed: a neural voice (2.2) or a Phonon
+    /// voice (2.23).
     public func isNeuralVoice(_ voice: String) -> Bool { neuralLanguage(voice) != nil }
+
+    /// Whether `voice` is a Phonon voice that is installed (2.23).
+    public func isPhononVoice(_ voice: String) -> Bool { voice.hasPrefix(Self.phononPrefix) && neuralLanguage(voice) != nil }
 
     /// A voice's language: RHVoice's, or a neural voice's.
     func voiceLanguage(_ voice: String) -> String? { languages[voice] ?? neuralLanguage(voice) }
@@ -274,7 +305,14 @@ public final class SpeechEngine: @unchecked Sendable {
         if full.contains("_"), let p = others.first(where: { (voiceLanguage($0) ?? "").lowercased() == full }) {
             return p
         }
-        return others.first { (voiceLanguage($0) ?? "").lowercased().prefix(2) == code.prefix(2) }
+        if let p = others.first(where: { (voiceLanguage($0) ?? "").lowercased().prefix(2) == code.prefix(2) }) { return p }
+        // 2.23: no installed voice of that language: a downloaded one (a Phonon voice of Japanese, Italian...) reads it
+        for provider in [neuralVoices, phononVoices].compactMap({ $0 }) {
+            if let v = provider.secondaryVoices().first(where: { Self.languageCode($0.language).prefix(2) == code.prefix(2) }) {
+                return v.voice
+            }
+        }
+        return nil
     }
 
     /// `_fallback_arabic_voice` (2.22): the installed Arabic voice that reads when the main voice, a neural voice, cannot
@@ -294,15 +332,20 @@ public final class SpeechEngine: @unchecked Sendable {
             try provider.start(voice)
         } catch {
             if neuralFailedAt[voice].map({ now.timeIntervalSince($0) > 600 }) ?? true {
-                report?("neural voice \(voice) could not start: \(error)")
+                report?("\(Self.kind(of: voice)) \(voice) could not start: \(error)")
             }
             neuralFailedAt[voice] = now
             return false
         }
         neuralFailedAt[voice] = nil
-        neuralFailureReported.remove(voice)     // it works again: a later failure is reported again
+        if neuralFailureReported.remove(voice) != nil {   // it works again: a later failure is reported again
+            voiceStarted?(voice)
+        }
         return true
     }
+
+    /// What a downloaded voice is called in the log.
+    static func kind(of voice: String) -> String { voice.hasPrefix(phononPrefix) ? "Phonon voice" : "neural voice" }
 
     /// "en" for "en-US", "en_GB" or "EN"; "" for nil.
     static func languageCode(_ lang: String?) -> String {
@@ -418,8 +461,13 @@ public final class SpeechEngine: @unchecked Sendable {
         let bilingual = isBilingual(primary)
         // 2.1: Khaled holds the l of a lone أَلِف so long that it is heard as «اللف» (`lone_alif_tanween`)
         let loneAlifTanween = arabicVoice.lowercased().hasPrefix("khaled")
+        // 2.23: a Phonon voice reading the Arabic text is given its words as written (`standard_spelling`), and with the
+        // setting, only the harakat the writer put (`skip_diacritizer`)
+        let phononArabic = arabicVoice.hasPrefix(Self.phononPrefix)
         func pipelineOptions() -> ArabicPipeline.Options {
             var o = options.pipeline
+            o.standardSpelling = phononArabic
+            o.skipDiacritizer = phononArabic && options.phononOwnDiacritics
             o.loneAlifTanween = loneAlifTanween
             // a long Arabic stretch without punctuation gets a forced breath only with a bilingual voice, whose
             // phrasing was learned on less Arabic and rushed the end of such a stretch (`long_run_breaks`)
@@ -433,8 +481,8 @@ public final class SpeechEngine: @unchecked Sendable {
         }
         func say(_ voice: String, _ items: [SpeechItem], final: Bool) {
             if cancel.isCancelled { return }
-            if let language = neuralLanguage(voice), let neural = neuralVoices {
-                // 2.2: a neural voice's segment (`_neural_say`)
+            if let language = neuralLanguage(voice), let neural = externalProvider(voice) {
+                // 2.2: a neural voice's segment (`_neural_say`); 2.23: a Phonon voice's too
                 if neuralVoiceStarts(voice, neural) {
                     speakNeural(voice: voice, items: items, provider: neural, params: params, pieceLimit: options.pieceLimit,
                                 player: player)
@@ -452,7 +500,8 @@ public final class SpeechEngine: @unchecked Sendable {
                 }
                 if !neuralFailureReported.contains(voice) {
                     neuralFailureReported.insert(voice)
-                    report?("neural voice \(voice) could not start: \(standIn) reads instead")
+                    report?("\(Self.kind(of: voice)) \(voice) could not start: \(standIn) reads instead")
+                    if !english { voiceFellBack?(voice, standIn) }    // the main voice (`_fallback_notice`)
                 }
                 var items = items
                 if english && (languages[standIn] ?? "").lowercased().hasPrefix("en") {
@@ -1081,7 +1130,7 @@ public final class SpeechEngine: @unchecked Sendable {
         let player = Player(sampleRate: sampleRate, sink: sink, cancel: CancelToken())
         for v in voiceNames where !v.isEmpty {
             if neuralLanguage(v) != nil {
-                neuralVoices?.warm(v)   // 2.2: its model and vocoder, read now
+                externalProvider(v)?.warm(v)   // 2.2: its model and vocoder, read now (2.23: a Phonon voice's model)
                 continue
             }
             let text = (languages[v] ?? "ar").hasPrefix("ar") ? "\u{0644}\u{0627}" : "a"

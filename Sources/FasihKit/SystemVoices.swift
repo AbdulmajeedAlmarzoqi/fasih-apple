@@ -1,6 +1,7 @@
 import AVFAudio
 import FasihEngine
 import FasihNeural
+import FasihPhonon
 import Foundation
 
 /// The voices Fasih offers to the system (VoiceOver, Spoken Content, AVSpeechSynthesizer): every
@@ -24,12 +25,15 @@ public enum SystemVoices {
     static let catalogPrefix = "rhvoice."
     /// After `prefix`, for a neural voice (2.2): its model and speaker follow ("neural.mixer128.0").
     static let neuralPrefix = "neural."
+    /// After `prefix`, for a Phonon voice (2.23): its model and name follow ("phonon.ar.Bilal").
+    static let phononPrefix = "phonon."
 
     public static func identifier(for voice: FasihVoice) -> String { prefix + voice.id }
     public static func identifier(for voice: CatalogVoiceInfo) -> String { prefix + catalogPrefix + voice.key }
     public static func identifier(for voice: NeuralVoiceInfo) -> String {
         prefix + neuralPrefix + voice.model.id + "." + String(voice.speaker)
     }
+    public static func identifier(for voice: PhononVoiceInfo) -> String { prefix + phononPrefix + voice.model + "." + voice.name }
 
     /// The engine's name for the voice an identifier from a request stands for (Aseel, Bdl,
     /// a catalogue voice's name), or nil for an identifier that is not one of the user's voices.
@@ -43,6 +47,15 @@ public enum SystemVoices {
             guard let dot = rest.lastIndex(of: "."), let speaker = Int(rest[rest.index(after: dot)...]) else { return nil }
             let voice = NeuralVoiceInfo.id(model: String(rest[..<dot]), speaker: speaker)
             let host = NeuralHost.shared
+            if host.voice(voice) == nil { host.refresh() }   // installed a moment ago
+            return host.voice(voice)?.id
+        }
+        if id.hasPrefix(phononPrefix) {
+            // "phonon.ar.Bilal" -> "phonon:ar:Bilal", when it is installed and compiled
+            let rest = id.dropFirst(phononPrefix.count)
+            guard let dot = rest.firstIndex(of: ".") else { return nil }
+            let voice = PhononVoiceInfo.id(model: String(rest[..<dot]), name: String(rest[rest.index(after: dot)...]))
+            let host = PhononHost.shared
             if host.voice(voice) == nil { host.refresh() }   // installed a moment ago
             return host.voice(voice)?.id
         }
@@ -120,6 +133,7 @@ public enum SystemVoices {
             return p
         }
         out += neuralVoices(arabicNames: ar, version: version)
+        out += phononVoices(arabicNames: ar, version: version)
         for c in library.availableCatalogVoices {
             guard let code = c.languageCode else { continue }
             let info = library.voiceInfo(of: c)
@@ -154,6 +168,32 @@ public enum SystemVoices {
                                                    supportedLanguages: supported)
             p.version = version
             p.voiceSize = host.store.diskSize(of: v.model) + vocoderSize
+            return p
+        }
+    }
+}
+
+/// The Phonon voices (2.23), each under its language: the Arabic ones as Arabic voices (Fasih voices), the others as
+/// voices of their language, as the English neural voices are offered ("Bilal Phonon (Fasih)", "Giulia Phonon
+/// (Fasih)"). Only those installed and compiled; none on an Intel Mac.
+extension SystemVoices {
+    static func phononVoices(arabicNames: Bool, version: String) -> [AVSpeechSynthesisProviderVoice] {
+        let host = PhononHost.shared
+        host.refresh()
+        var sizes: [String: Int64] = [:]
+        return host.voices.map { v in
+            let name = arabicNames ? "\(v.nameArabic) فونون (فصيح)" : "\(v.name) Phonon (Fasih)"
+            let (primary, supported) = languages(code: v.language, region: v.region)
+            let p = AVSpeechSynthesisProviderVoice(name: name, identifier: identifier(for: v), primaryLanguages: [primary],
+                                                   supportedLanguages: supported)
+            switch v.gender {
+            case "female": p.gender = .female
+            case "male": p.gender = .male
+            default: break
+            }
+            p.version = version
+            if sizes[v.model] == nil { sizes[v.model] = host.store.diskSize(ofModel: v.model) }
+            p.voiceSize = sizes[v.model] ?? 0
             return p
         }
     }

@@ -70,6 +70,15 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     /// A longer sentence is cut at a sentence end, a comma or a space. 0: every sentence whole, however long (speech may
     /// then take longer to start). 0...4000, in steps of 50 in Settings.
     public var pieceLimit = FasihSettings.defaultPieceLimit
+    /// Phonon voices (Fasih 2.23, upstream's Phonon settings): a Phonon voice reads with its own diacritics, without
+    /// Fasih's diacritizer (only the harakat the writer put or the dictionary gives reach it; off)...
+    public var phononOwnDiacritics = false
+    /// ...the final haraka of a sentence is said, when Fasih keeps it (Full case endings, or no pausal ending; on)...
+    public var phononFinalVowels = true
+    /// ...and its variation: -1 for the model's own, else 0...100 (the sampling temperature × 100; 0: the same take of
+    /// a text every time).
+    public var phononVariation = -1
+    public static let phononVariations = -1...100
     /// Check for updates automatically (once a day), and offer beta versions.
     public var checkForUpdatesAutomatically = true
     public var includeBetas = false
@@ -138,6 +147,11 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         trimLeadingSilence = v(.trimLeadingSilence, d.trimLeadingSilence)
         // absent before 2.23: 400, as before
         pieceLimit = min(Self.pieceLimits.upperBound, max(Self.pieceLimits.lowerBound, v(.pieceLimit, d.pieceLimit)))
+        // absent before Phonon voices: their defaults
+        phononOwnDiacritics = v(.phononOwnDiacritics, d.phononOwnDiacritics)
+        phononFinalVowels = v(.phononFinalVowels, d.phononFinalVowels)
+        phononVariation = min(Self.phononVariations.upperBound, max(Self.phononVariations.lowerBound,
+                                                                   v(.phononVariation, d.phononVariation)))
         checkForUpdatesAutomatically = v(.checkForUpdatesAutomatically, d.checkForUpdatesAutomatically)
         includeBetas = v(.includeBetas, d.includeBetas)
         lastUpdateCheck = (try? c.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)) ?? nil
@@ -177,6 +191,7 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         o.pipeline = pipelineOptions
         o.trimLeadingSilence = trimLeadingSilence
         o.pieceLimit = pieceLimit
+        o.phononOwnDiacritics = phononOwnDiacritics
         o.params = forSystem ? .system(rateBoost: voiceOverRateBoost)
                              : .nvda(rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost)
         return o
