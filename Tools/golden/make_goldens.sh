@@ -291,6 +291,14 @@ done
 for h in sentences sentence_groups; do
   run "driver.$h.v223" $REF driver $h < "$C/sentences_v223.txt"
 done
+# 2.23 (upstream 7c0ef2f, bfc7d59): the longest piece of a sentence is the user's (piece_limit; 0: whole sentences),
+# for _sentences and for the neural voices' _neural_pieces; 400 is what they did before
+LONG=$(mktemp); cat "$C/long_sentences_v223.txt" "$C/docs_ar.txt" "$C/sentences_v223.txt" > "$LONG"
+for n in 0 100 400; do
+  run "driver.sentences.limit$n.v223" $REF driver sentences --limit $n < "$LONG"
+  run "driver.neural_pieces.limit$n.v223" $REF driver neural_pieces --limit $n < "$LONG"
+done
+rm -f "$LONG"
 
 # --- Fasih 2.23's audit (upstream bf60fdb): Tests/Corpus/*_v223_audit.txt ---
 # the name of God keeping the case ending written on it and with every prefix (وَلِلَّه، فَلِلَّه، أَبِاللَّه، يَاللَّه), joined

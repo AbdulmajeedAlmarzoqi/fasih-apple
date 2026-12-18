@@ -90,10 +90,17 @@ public enum Segmentation {
         return out.filter { !$0.isEmpty }
     }
 
+    /// The longest piece of a sentence given to a voice at once, unless the user chose otherwise (Fasih 2.23's
+    /// `piece_limit`, 400 characters as before).
+    public static let defaultPieceLimit = 400
+
     /// `_sentences`: one sentence per piece, so every sentence is its own utterance (the voices
     /// were trained one sentence per recording; deep into a long utterance some lose their
-    /// pitch). A piece shorter than `shortest` joins the next; one over 400 is cut further.
-    public static func sentences(_ text: String, shortest: Int = 25) -> [String] {
+    /// pitch). A piece shorter than `shortest` joins the next; one over `limit` characters is cut
+    /// further, at a sentence end, a comma or a space (`sentenceGroups` with half the limit as
+    /// its size, at least 50). 2.23: `limit` is the user's (Longest Sentence Piece); 0 leaves
+    /// every sentence whole.
+    public static func sentences(_ text: String, shortest: Int = 25, limit: Int = defaultPieceLimit) -> [String] {
         let sc = text.scalars
         var out: [String] = []
         var start = 0
@@ -109,7 +116,9 @@ public enum Segmentation {
             }
         }
         var res: [String] = []
-        for piece in out { res += piece.pyLen > 400 ? sentenceGroups(piece) : [piece] }
+        for piece in out {
+            res += limit > 0 && piece.pyLen > limit ? sentenceGroups(piece, size: max(50, limit / 2), most: limit) : [piece]
+        }
         return res.filter { !$0.isEmpty }
     }
 }
