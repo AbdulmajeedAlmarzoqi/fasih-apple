@@ -7,7 +7,8 @@ import Foundation
 /// looked at again every few seconds, so an installation or a removal in the app reaches the speech extension.
 ///
 /// One model in memory per role, as upstream keeps them: the Arabic voice's (a main voice) and the secondary voice's (a
-/// voice of another language, which reads Latin text, or a passage marked as its language). A model opens when its voice
+/// voice of another language, which reads Latin text, or a passage marked as its language); in the speech extension on
+/// iPhone and iPad, one at a time (`maxOpenModels`). A model opens when its voice
 /// first speaks (or when the engine's preload warms it) and closes when the voices change (`keep(only:)`), when its
 /// files are removed, or when memory runs short (`close()`).
 ///
@@ -24,6 +25,9 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     /// Whether this process measures voices that have no calibration yet (the app; never the speech extension, which
     /// cannot write the App Group).
     public let calibrates: Bool
+    /// How many models may be open at once: one per role (2), as upstream; 1 in the speech extension on iPhone and iPad,
+    /// whose memory a second model (about 120 MB each on the CPU) would take past what the system allows it.
+    public let maxOpenModels: Int
     private let reading: () -> PhononReading
     private let lock = NSLock()
     private var listed: [PhononVoiceInfo] = []
@@ -43,10 +47,12 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     public init(store: PhononStore = PhononStore(folder: FasihPaths.shared.phononVoices),
                 computeUnit: PhononComputeUnit = PhononHost.defaultComputeUnit,
                 calibrates: Bool = !FasihPaths.isExtension,
+                maxOpenModels: Int = NeuralHost.isSystemVoiceProcess ? 1 : 2,
                 reading: @escaping () -> PhononReading = PhononHost.settingsReading) {
         self.store = store
         self.computeUnit = computeUnit
         self.calibrates = calibrates
+        self.maxOpenModels = max(1, maxOpenModels)
         self.reading = reading
     }
 
@@ -114,16 +120,27 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
         silentOnCPU.contains(model) ? .neuralEngine : Self.computeUnit(forModel: model, rule: computeUnit)
     }
 
-    /// The open model of a voice's role, opened when it is not (the other model of that role closed first).
+    /// The open model of a voice's role, opened when it is not (the other model of that role closed first). The model
+    /// loads outside the lock (up to seconds on the Neural Engine the first time), so the voice list stays answerable.
     func speaker(for info: PhononVoiceInfo) throws -> PhononSpeaker {
-        lock.lock()
-        defer { lock.unlock() }
         let role = Self.role(info)
+        lock.lock()
         let unit = unit(forModel: info.model)
-        if let s = speakers[role], s.model == info.model, s.speaker.model.computeUnit == unit { return s.speaker }
-        speakers[role] = nil
+        if let s = speakers[role], s.model == info.model, s.speaker.model.computeUnit == unit {
+            lock.unlock()
+            return s.speaker
+        }
+        speakers[role] = nil        // closed before the other loads: one model per role in memory
+        if maxOpenModels < 2 { speakers = [:] }
+        lock.unlock()
         let s = try PhononSpeaker(folder: store.directory(ofModel: info.model), language: info.language,
                                   computeUnit: unit, compile: false)
+        lock.lock()
+        defer { lock.unlock() }
+        if let other = speakers[role], other.model == info.model, other.speaker.model.computeUnit == unit {
+            return other.speaker    // opened meanwhile by another caller
+        }
+        if maxOpenModels < 2 { speakers = [:] }
         speakers[role] = (info.model, s)
         return s
     }

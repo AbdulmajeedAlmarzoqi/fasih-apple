@@ -45,6 +45,8 @@ PhononHost.shared.refresh()
 
 // Calibrate (optional: PhononHost does it in the background the first time a voice speaks in the app).
 try PhononHost.calibrate(info, store: store)  // about a second a voice; saved for the extension
+// "Measure the voices again" (upstream's button): each is measured again the next time it speaks in the app
+store.calibrations.removeAll(write: { data, url in FasihPaths.shared.writeUnprotected(data, to: url) })
 
 // Lists
 store.installedModels()            // [PhononInstalledModel]: key, languages, voices, built, isCompiled
@@ -54,8 +56,10 @@ PhononHost.shared.otherVoices      // secondary voices (FasihSettings.secondaryV
 store.diskSize(ofModel: key)
 PhononModel.isSupported            // false on an Intel Mac: offer nothing there
 
-// Remove: close it first, then delete the folder.
+// Remove: close it first, then delete the folder and its voices' calibrations.
 PhononHost.shared.close(); try FileManager.default.removeItem(at: store.directory(ofModel: key)); PhononHost.shared.refresh()
+store.calibrations.removeAll(where: { PhononVoiceInfo.parse($0)?.model == key },
+                             write: { d, u in FasihPaths.shared.writeUnprotected(d, to: u) })
 
 // After a main voice could not start in this process (Aseel read instead), until it starts again:
 SynthesisHost.shared.fallback      // (voice, standIn)?
@@ -89,7 +93,7 @@ between sentences and 160 ms after a comma (shorter as the rate goes up), each p
 parameters of `PhononProsody.request` (upstream's `Engine.params`) with the voice's calibration.
 
 One model per role is open (the main voice's, the secondary voice's), closed when the voices change and under memory
-pressure. The speech extension runs them on the CPU (0.4 s to load, 50x real time on an M5 Pro, about 120 MB),
+pressure; in the speech extension on iPhone and iPad only one at a time (`maxOpenModels`), for its memory. The speech extension runs them on the CPU (0.4 s to load, 50x real time on an M5 Pro, about 120 MB),
 the app on the Neural Engine. Gradium's Italian model makes only silence on the CPU: it opens on the Neural Engine
 everywhere, and any model found silent (no sound in its first 1.6 s, `PhononChain.silentFrames`) is opened there
 once; silent there too, the voice is taken as failing: a main voice is replaced by Aseel, a secondary one by Fasih's

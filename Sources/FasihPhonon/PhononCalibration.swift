@@ -68,14 +68,26 @@ public final class PhononCalibrationStore: @unchecked Sendable {
         cached = decoded.filter { $0.value.v == PhononCalibration.version && $0.value.eq.count == 3 }
     }
 
-    /// Saves a voice's calibration (the app only). `write` puts the file in place (the App Group's unprotected write).
+    /// Saves a voice's calibration, or removes it (nil) (the app only). `write` puts the file in place (the App Group's
+    /// unprotected write).
     public func save(_ calibration: PhononCalibration?, for voice: String,
                      write: (Data, URL) -> Void = { data, url in try? data.write(to: url, options: .atomic) }) {
+        update(write: write) { $0[voice] = calibration }
+    }
+
+    /// Removes the calibrations of the voices `remove` names: every one ("Measure the voices again": each is measured
+    /// again the next time it speaks in the app), or a removed model's (`PhononVoiceInfo.parse($0)?.model == key`).
+    public func removeAll(where remove: (String) -> Bool = { _ in true },
+                          write: (Data, URL) -> Void = { data, url in try? data.write(to: url, options: .atomic) }) {
+        update(write: write) { all in all = all.filter { !remove($0.key) } }
+    }
+
+    private func update(write: (Data, URL) -> Void, _ change: (inout [String: PhononCalibration]) -> Void) {
         lock.lock()
         defer { lock.unlock() }
         reloadIfChanged()
         var all = cached
-        all[voice] = calibration
+        change(&all)
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? enc.encode(all) else { return }

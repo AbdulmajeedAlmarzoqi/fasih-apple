@@ -123,6 +123,11 @@ final class SpeakerTests: XCTestCase {
         // calibrations: saved by the app, read back; another version is ignored
         store.calibrations.save(PhononCalibration(gainDB: 1.5, pace: 0.9, eq: [-1, 0, 0]), for: "phonon:ar:Bilal")
         XCTAssertEqual(PhononCalibrationStore(url: store.calibrations.url).calibration(of: "phonon:ar:Bilal")?.pace, 0.9)
+        store.calibrations.save(PhononCalibration(gainDB: 0, pace: 1, eq: [0, 0, 0]), for: "phonon:it:Giulia")
+        store.calibrations.removeAll { PhononVoiceInfo.parse($0)?.model == "it" }
+        XCTAssertEqual(Array(store.calibrations.all.keys), ["phonon:ar:Bilal"])
+        store.calibrations.removeAll()
+        XCTAssertTrue(store.calibrations.all.isEmpty)
         try Data(#"{"phonon:ar:Asma": {"v": 2, "gain_db": 1, "pace": 1, "eq": [0, 0, 0]}}"#.utf8).write(to: store.calibrations.url)
         XCTAssertNil(PhononCalibrationStore(url: store.calibrations.url).calibration(of: "phonon:ar:Asma"))
     }
