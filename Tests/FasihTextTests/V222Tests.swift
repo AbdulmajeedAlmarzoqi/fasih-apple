@@ -138,7 +138,7 @@ final class V222DiacritizerTests: XCTestCase {
     static let models = PipelineTests.resources.appendingPathComponent("Models")
 
     func rawi() throws -> RawiDiacritizer {
-        try XCTUnwrap(RawiDiacritizer(modelURL: Self.models.appendingPathComponent("rawi_fasih.bin"),
+        try XCTUnwrap(RawiDiacritizer(modelURL: Self.models.appendingPathComponent("rawi_fasih.rawn"),
                                       vocabURL: Self.models.appendingPathComponent("rawi_vocab.json")))
     }
 
@@ -176,7 +176,7 @@ final class V222DiacritizerTests: XCTestCase {
         try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: empty) }
         // Barq cannot load (no barq.tash): Rawi is used, and that is noted once
-        try FileManager.default.copyItem(at: Self.models.appendingPathComponent("rawi_fasih.bin"), to: empty.appendingPathComponent("rawi_fasih.bin"))
+        try FileManager.default.copyItem(at: Self.models.appendingPathComponent("rawi_fasih.rawn"), to: empty.appendingPathComponent("rawi_fasih.rawn"))
         try FileManager.default.copyItem(at: Self.models.appendingPathComponent("rawi_vocab.json"), to: empty.appendingPathComponent("rawi_vocab.json"))
         let noBarq = ArabicPipeline(textResources: PipelineTests.resources.appendingPathComponent("Text"), models: empty)
         XCTAssertEqual(noBarq.backend(.barq)?.id, "rawi")

@@ -95,7 +95,7 @@ public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
     /// Tests: the model gives no answer, as when Rawi fails.
     var notAnswering = false
 
-    /// `modelURL`: rawi_fasih.bin (Tools/rawi/export_rawi.py); `vocabURL`: Rawi's vocab.json.
+    /// `modelURL`: rawi_fasih.rawn (Fasih's RAWN container, third_party/rawi); `vocabURL`: Rawi's vocab.json.
     public init?(modelURL: URL, vocabURL: URL) {
         guard let core = RawiModel(modelURL: modelURL, vocabURL: vocabURL) else { return nil }
         self.core = core

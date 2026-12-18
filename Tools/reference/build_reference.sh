@@ -25,9 +25,12 @@ cp -r "$A/pbt" "$D/pbt"; touch "$D/pbt/__init__.py"
 cp "$T/rawi/rawi_fasih.rawn" "$T/rawi/vocab.json" "$D/arabic/lib/vowelizers/"
 # Rawi helper: Fasih 2.1's native engine (rawi_native.c, the source of the Windows rawi_host.exe; no onnxruntime)
 # (2.2's rawi_native.c declares two of its kernel switches only where the x86 kernels are built, and fit_kernel uses
-# them everywhere: they are declared first on other processors, as the x86 build has them, 0)
+# them everywhere: they are declared first on other processors, as the x86 build has them, 0. 2.23's int8 projection,
+# proj_i8_k and proj_i8_fn, likewise: elsewhere the int8 weights are made float at load, and neither is ever called)
 RN=$OUT/rawi_native.c
-{ printf '#if !((defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__))\nstatic int use_h = 0, upk_w = 0;\n#endif\n'
+{ printf '#if !((defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__))\n#include <stdint.h>\nstatic int use_h = 0, upk_w = 0;\n'
+  printf 'static void (*proj_i8_k)(const int8_t *, const float *, int, int, const float *, int, float *) = 0;\n'
+  printf 'static void proj_i8_fn(const int8_t *Q, const float *s, int rows, int in, const float *X, int n, float *out) { (void)Q; (void)s; (void)rows; (void)in; (void)X; (void)n; (void)out; }\n#endif\n'
   cat "$A/rawi_host/rawi_native.c"; } > "$RN"
 clang -O2 -o "$D/arabic/lib/rawi_host" "$RN" -lm
 echo "-" > "$OUT/ort_lib.txt"   # 2.0's onnxruntime path, no longer used

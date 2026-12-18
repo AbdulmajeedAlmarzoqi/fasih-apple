@@ -69,7 +69,7 @@ public final class ArabicPipeline: @unchecked Sendable {
     private var homographsStorage: EnHomographs?
 
     /// `textResources`: Default-dic.json, emojis.json, ar_fixed.tsv, ar_pauses.json and
-    /// en_homographs.tsv; `models`: rawi_fasih.bin, rawi_vocab.json and barq.tash.
+    /// en_homographs.tsv; `models`: rawi_fasih.rawn, rawi_vocab.json and barq.tash.
     public init(textResources: URL, models: URL) {
         pbt = PBTAdapter(resources: textResources)
         self.models = models
@@ -108,7 +108,7 @@ public final class ArabicPipeline: @unchecked Sendable {
             if kind == .barq, case .some(.some(let b)) = barq { return b }
         }
         if rawi == nil {
-            let r = RawiDiacritizer(modelURL: models.appendingPathComponent("rawi_fasih.bin"),
+            let r = RawiDiacritizer(modelURL: models.appendingPathComponent("rawi_fasih.rawn"),
                                     vocabURL: models.appendingPathComponent("rawi_vocab.json"))
             r?.fallback = { [weak self] in self?.barqLoaded() }
             r?.onLastingFailure = { [weak self] in self?.note(.rawiStandIn) }
