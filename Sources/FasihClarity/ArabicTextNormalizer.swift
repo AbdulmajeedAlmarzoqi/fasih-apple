@@ -252,8 +252,9 @@ public enum ArabicTextNormalizer {
     static let rxWawSpace = pyre(#"(?<![\u0621-\u064A])و\s+(?=\d)"#)
     static let rxUnderscore = pyre(#"(?<=[\u0621-\u064A\w])_(?=[\u0621-\u064A\w])"#)
     /// 2.23: a phone number with a country code (+1) or an area code in brackets ((555)), read digit by digit before the
-    /// range rules see its dashes (+1 (555) 123-4567 was read as a range "...إلى أربعة آلاف...")
-    static let rxDialledNumber = pyre(#"(?<![\w+])(?:\+\d{1,3}[\s\-.]*(?:\(\d{1,4}\)[\s\-.]*)?|\(\d{1,4}\)[\s\-.]*)\d[\d\s\-.]{4,}\d(?!\d)"#)
+    /// range rules see its dashes (+1 (555) 123-4567 was read as a range "...إلى أربعة آلاف..."). 46b2691: an area code
+    /// in brackets without a country code has 2 to 4 digits, so a numbered item before a year range, (3) 2020-2021, is not one.
+    static let rxDialledNumber = pyre(#"(?<![\w+])(?:\+\d{1,3}[\s\-.]*(?:\(\d{1,4}\)[\s\-.]*)?|\(\d{2,4}\)[\s\-.]*)\d[\d\s\-.]{4,}\d(?!\d)"#)
     static let rxSpacedRange = pyre(#"(?<=\d) [-–] (?=\d)"#)
     static let rxVersionWord = pyre(#"((?:ال)?(?:إصدار|اصدار|نسخة|تحديث)\s+|[vV]\s?)(\d+)\.(\d+)(?![\d.])"#)
     static let rxListLetter = pyre(#"(?:(?<=^)|(?<=\n))\s*([أبجدهوزحطي])[).-]\s+"#)
@@ -865,7 +866,8 @@ public enum ArabicTextNormalizer {
             symbol: sym,
             unit: unit,
             amountFirst: pyre(#"(?<![\d.])(\d{1,15}(?:\.\d{1,15})?)\s*"# + esym + (word ? #"(?![\u0621-\u064A])"# : "")),
-            symbolFirst: ["$", "£", "€", "¥"].contains(sym) ? pyre(esym + #"\s*(\d{1,15}(?:\.\d{1,15})?)(?![\d.])"#) : nil)
+            // 2.23 (46b2691): a full stop may follow, as at the end of a sentence ($12.50.); a number's own decimals may not
+            symbolFirst: ["$", "£", "€", "¥"].contains(sym) ? pyre(esym + #"\s*(\d{1,15}(?:\.\d{1,15})?)(?!\d|\.\d)"#) : nil)
     }
 
     /// `_x_currency(t, opts)`
@@ -894,6 +896,10 @@ public enum ArabicTextNormalizer {
         "ريال قطري": "درهم", "ريال عماني": "بيسة", "ليرة لبنانية": "قرش", "ليرة سورية": "قرش",
     ]
 
+    /// `_MINOR_VOWELLED` (46b2691): the minor unit written vowelled, so the diacritizer has nothing to guess (سِنْت, not
+    /// سَنْتَ).
+    static let minorVowelled: [String: String] = ["سنت": "سِنْت", "قرش": "قِرْش", "فلس": "فِلْس", "هللة": "هَلَلَة"]
+
     /// `_amount_words(num, unit, gen)`
     static func amountWords(_ num: String, _ unit: String, gen: Bool = false) throws -> String {
         if num.fastContains(".") {
@@ -908,7 +914,7 @@ public enum ArabicTextNormalizer {
             if let minor = minorUnits[unit], frac.pyLen <= 2 {
                 // cents and the like: the fractional part counts the minor unit, which is named
                 let padded = frac.pyLen < 2 ? frac + String(repeating: "0", count: 2 - frac.pyLen) : frac
-                return "\(w) \(unit) و\(cardinal(padded)) \(minor)"
+                return "\(w) \(unit) و\(cardinal(padded)) \(minorVowelled[minor] ?? minor)"
             }
             // 2.2: more digits than the minor unit has ($0.005), or no minor unit (yen): read as a decimal, never cut
             return "\(cardinalDec(num)) \(unit)"

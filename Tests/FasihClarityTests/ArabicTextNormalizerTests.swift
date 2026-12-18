@@ -144,9 +144,12 @@ final class ArabicTextNormalizerTests: XCTestCase {
         for k in ["phone", "currency", "times", "percent"] {
             try checkNormalize("ar_textnorm.normalize.opt_no_\(k)_v223_audit", Options(overrides: [k: false]))
         }
-        // tests/test_arabic.py (aaa331c)
-        for (src, want) in [("المبلغ 1,500.75 دولار", "المبلغ ألف وخمسمئة دولار وخمسة وسبعون سنت"),
-                            ("السعر 2.50 دولار", "السعر اثنان دولار وخمسون سنت"), ("لدي 3 دولارات", "لدي ثلاثة دولارات"),
+        // tests/test_arabic.py (aaa331c; 46b2691: the minor unit vowelled, a price before a full stop, a numbered item
+        // before a year range)
+        for (src, want) in [("المبلغ 1,500.75 دولار", "المبلغ ألف وخمسمئة دولار وخمسة وسبعون سِنْت"),
+                            ("السعر 2.50 دولار", "السعر اثنان دولار وخمسون سِنْت"),
+                            ("السعر $12.50.", "السعر اثنا عشر دولار وخمسون سِنْت."),
+                            ("(3) 2020-2021", "(ثلاثة) ألفان وعشرون إلى ألفين وواحد وعشرين"), ("لدي 3 دولارات", "لدي ثلاثة دولارات"),
                             ("الساعة 13", "الساعة الواحدة مساء"), ("الساعة 0", "الساعة الثانية عشرة ليلا"),
                             ("الساعة 15:30 ص", "الساعة الثالثة والنصف مساء"),
                             ("الساعة 10:05:30", "الساعة العاشرة وخمس دقائق وثلاثون ثانية صباحا"),
@@ -154,6 +157,8 @@ final class ArabicTextNormalizerTests: XCTestCase {
             XCTAssertEqual(ArabicTextNormalizer.normalize(src), want, src)
         }
         XCTAssertFalse(ArabicTextNormalizer.normalize("اتصل على +1 (555) 123-4567").contains("إلى"), "a phone number, not a range")
+        XCTAssertFalse(ArabicTextNormalizer.normalize("(03) 123 4567").contains("إلى"), "an area code of two digits")
+        XCTAssertFalse(ArabicTextNormalizer.normalize("$12.50.75").contains("دولار"), "a number's own decimals are no price")
         let t0 = Date()
         _ = ArabicTextNormalizer.normalize("الرقم " + String(repeating: "7", count: 20000) + " انتهى")
         XCTAssertLessThan(Date().timeIntervalSince(t0), 3, "20,000 digits in under 3 s")

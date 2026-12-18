@@ -417,10 +417,10 @@ enum G2P {
     /// The words `_fix_allah_diacritics` looks at: runs of Arabic letters and marks (2.23: the tatweel too, which the
     /// letters' range holds already).
     ///
-    /// Not upstream's: 954851b also dropped the wasla ٱ from these letters, so ٱللَّهِ, as the Qur'an writes it, was cut
-    /// after its ٱ and the rest read as لِلَّهِ: ٱلِلَّهِ, a kasra on the article's lam (قُلْ هُوَ ٱلِلَّهُ أَحَدٌ). ٱ stays one
-    /// of them, as before 954851b: a word written with it is no skeleton of the name and is left as written (the fixed
-    /// words and the wasl rules read it). Tools/reference/build_reference.sh makes the reference read the same.
+    /// 954851b dropped the wasla ٱ from these letters, so ٱللَّهِ, as the Qur'an writes it, was cut after its ٱ and the rest
+    /// read as لِلَّهِ: ٱلِلَّهِ, a kasra on the article's lam (قُلْ هُوَ ٱلِلَّهُ أَحَدٌ); 46b2691 (issue #17) put it back, as this
+    /// port had kept it: a word written with it is no skeleton of the name and is left as written (the fixed words and the
+    /// wasl rules read it).
     static let rxAllahWord = re("[\u{0621}-\u{064A}\u{064B}-\u{0652}\u{0670}\u{0671}\u{0640}]+")
     /// The name's skeletons: [wa|fa]? [a]? [bi|ta|ka]? + allah (+ mim); [wa|fa]? + lillah; ya + allah.
     static let rxAllahCore = re("^((?:[\u{0648}\u{0641}])?(?:\u{0623})?(?:[\u{0628}\u{062A}\u{0643}])?)(\u{0627}\u{0644}\u{0644}\u{0647})(\u{0645}?)$"
@@ -475,6 +475,9 @@ enum G2P {
                 // after any prefixes (أَبِٱللَّه too). (لله: the prefix li- is the first lam, so the name is lam and ha.)
                 out.append(pre.isEmpty ? name[0] : "\u{0671}")
                 out.append(name[1])
+            } else if name.count == 3 && pre.count >= 2 && Array(pre.suffix(2)) == ["\u{064A}", "\u{0627}"] {
+                // 46b2691 (issue #20): يا + للّه, the first lam kept, unvowelled (يَاللَّه, not يَالَّه)
+                out.append(name[0])
             }
             // the second lam: shadda and fatha (and a written dagger alif)
             out.append(name[name.count - 2])

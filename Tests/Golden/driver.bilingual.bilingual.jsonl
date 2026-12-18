@@ -6,7 +6,7 @@
 {"in": "أرسلت الرسالة عبر WhatsApp إلى أحمد", "out": [[true, "أَرْسَلَتِ ٱلرِّسَالَةُ عَبَرَ "], [false, "Whats App "], [true, "إِلَى أَحْمَد"]]}
 {"in": "استخدم ChatGPT أو GitHub Copilot", "out": [[true, "اسْتَخْدَمَ "], [false, "Chat G P T "], [true, "أَوْ "], [false, "Git Hub Copilot"]]}
 {"in": "اضغط Ctrl+Alt+Del لإعادة التشغيل", "out": [[true, "اضْغَطْ "], [false, "Control Alt Delete "], [true, "لِإِعَادَةِ ٱلتَّشْغِيل"]]}
-{"in": "السعر $12.50 فقط", "out": [[true, "السِّعْرِ ٱثْنَا عَشَرَ دُولَار وَخَمْسُونَ سُنَّتْ فَقَطْ"]]}
+{"in": "السعر $12.50 فقط", "out": [[true, "السِّعْرِ ٱثْنَا عَشَرَ دُولَار وَخَمْسُونَ سِنّتْ فَقَطْ"]]}
 {"in": "الملف report.pdf جاهز", "out": [[true, "الْمِلَفُّ "], [false, "report dot P D F "], [true, "جَاهِز"]]}
 {"in": "اقرأ ملف README.md أولا", "out": [[true, "اقْرَأْ مِلَفَّ "], [false, "Readme dot M D "], [true, "أَوَّلَا"]]}
 {"in": "صيغة mp3 أفضل من wav", "out": [[true, "صِيغَةُ "], [false, "M P three "], [true, "أَفْضَلَ مِنْ "], [false, "wav"]]}

@@ -39,7 +39,10 @@ final class V223AuditTextTests: XCTestCase {
         for (src, want) in [("لله", "ل\u{0650}ل\u{064E}\u{0651}ه"), ("ولله", "و\u{064E}ل\u{0650}ل\u{064E}\u{0651}ه"),
                             ("الله\u{0650}", "الل\u{064E}\u{0651}ه\u{0650}"), ("أبالله", "أ\u{064E}ب\u{0650}\u{0671}لل\u{064E}\u{0651}ه"),
                             ("اللهم.", "الل\u{064E}\u{0651}ه\u{064F}م\u{064E}\u{0651}."), ("عبدالله", "عبدالله"),
-                            ("الله،", "الل\u{064E}\u{0651}ه،")] {
+                            ("الله،", "الل\u{064E}\u{0651}ه،"),
+                            // 46b2691 (issues #17, #20)
+                            ("يالله", "ي\u{064E}الل\u{064E}\u{0651}ه"),
+                            ("قُلْ هُوَ ٱللَّهُ أَحَدٌ", "قُلْ هُوَ ٱللَّهُ أَحَدٌ"), ("بِٱللَّهِ", "بِٱللَّهِ")] {
             XCTAssertEqual(G2P.fixAllahDiacritics(src), want, src)
         }
         // and code point for code point, as the Python writes them (the shadda before its fatha)
@@ -63,8 +66,8 @@ final class V223AuditTextTests: XCTestCase {
         return (0...(t.count - p.count)).contains { t[$0..<($0 + p.count)].elementsEqual(p) }
     }
 
-    /// Not upstream's (G2P.rxAllahWord): the name as the Qur'an writes it, with the wasla, is left as written, as before
-    /// 954851b; upstream bf60fdb cuts it after its ٱ and reads ٱلِلَّهِ, a kasra on the article's lam.
+    /// G2P.rxAllahWord: the name as the Qur'an writes it, with the wasla, is left as written, as before 954851b; upstream
+    /// bfc7d59 cut it after its ٱ and read ٱلِلَّهِ, a kasra on the article's lam, until 46b2691 (issue #17) put ٱ back.
     func testTheNameWrittenWithTheWaslaIsLeftAsWritten() {
         let kasraOnTheArticle = "\u{0671}\u{0644}\u{0650}\u{0644}"     // ٱلِل
         for s in ["ٱللَّهِ", "مِنْ ٱللَّهِ", "وَٱللَّهُ أَعْلَمُ.", "بِٱللَّهِ", "فَٱللَّهُ", "قُلْ هُوَ ٱللَّهُ أَحَدٌ", "ٱللَّهُمَّ"] {
