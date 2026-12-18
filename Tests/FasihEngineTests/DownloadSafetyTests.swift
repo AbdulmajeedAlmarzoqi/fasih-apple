@@ -3,8 +3,9 @@ import CryptoKit
 import Foundation
 import XCTest
 
-/// Fasih 2.23's downloads (ca5cf03): a file with no hash is refused and every hash given must match, a secure link may
-/// not end on an insecure one, and RHVoice's zips hold data only.
+/// Fasih 2.23's downloads (ca5cf03, c834862): a file with no hash is refused and every hash given must match, a
+/// secure link may not end on an insecure one, RHVoice's zips hold data only, and an online voice sample is capped and
+/// kept in the app's own caches under a name made from its whole link. No network: the samples come from a stub.
 final class DownloadSafetyTests: XCTestCase {
     func folder() throws -> URL {
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-download-tests-\(UUID().uuidString)", isDirectory: true)
@@ -81,5 +82,108 @@ final class DownloadSafetyTests: XCTestCase {
         XCTAssertFalse(refused([entry("a", size: 2 << 30), entry("b", size: 1 << 30)]))
         // a stored member is written as long as its stored bytes
         XCTAssertTrue(refused([ZipArchive.Entry(path: "a", method: 0, compressedSize: (3 << 30) + 1, size: 1, localHeaderOffset: 0, crc: 0)]))
+    }
+
+    // MARK: online samples
+
+    /// Answers every request of a session from `routes` (link -> what it answers), counting them.
+    final class Stub: URLProtocol, @unchecked Sendable {
+        enum Answer { case data(Int, Data), redirect(String) }
+        nonisolated(unsafe) static var routes: [String: Answer] = [:]
+        nonisolated(unsafe) static var requests = 0
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            Self.requests += 1
+            let url = request.url!
+            switch Self.routes[url.absoluteString] {
+            case .data(let status, let body)?:
+                let r = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
+                                        headerFields: ["Content-Type": "audio/wav"])!
+                client?.urlProtocol(self, didReceive: r, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: body)
+                client?.urlProtocolDidFinishLoading(self)
+            case .redirect(let to)?:
+                let r = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": to])!
+                client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: URL(string: to)!), redirectResponse: r)
+                client?.urlProtocolDidFinishLoading(self)
+            case nil:
+                client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
+            }
+        }
+        override func stopLoading() {}
+    }
+
+    func stubbedSession(_ routes: [String: Stub.Answer]) -> URLSession {
+        Stub.routes = routes
+        Stub.requests = 0
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [Stub.self]
+        return URLSession(configuration: config)
+    }
+
+    func wav(_ bytes: Int) -> Data { Data("RIFF".utf8) + Data(repeating: 7, count: bytes - 4) }
+
+    func testAnOnlineSampleIsCachedUnderItsWholeLink() async throws {
+        let cache = try folder()
+        let a = "https://github.com/riadassoum/Fasih/releases/download/voices/nour/sample.wav"
+        let b = "https://github.com/riadassoum/Fasih/releases/download/voices/huda/sample.wav"
+        let session = stubbedSession([a: .data(200, wav(300_000)), b: .data(200, wav(200_000))])
+        let fileA = try await VoiceSamples.fetch(URL(string: a)!, cacheFolder: cache, session: session)
+        let fileB = try await VoiceSamples.fetch(URL(string: b)!, cacheFolder: cache, session: session)
+        // two voices' samples of the same file name are kept apart, under a name no one can guess from the link alone
+        XCTAssertNotEqual(fileA, fileB)
+        XCTAssertEqual(fileA.deletingLastPathComponent().standardizedFileURL, cache.standardizedFileURL)
+        XCTAssertEqual(fileA.lastPathComponent.count, 16 + 4)
+        XCTAssertTrue(fileA.lastPathComponent.hasSuffix(".wav"))
+        XCTAssertEqual(try Data(contentsOf: fileA).count, 300_000)
+        XCTAssertEqual(try Data(contentsOf: fileB).count, 200_000)
+        // the second time, from the caches
+        XCTAssertEqual(Stub.requests, 2)
+        let again = try await VoiceSamples.fetch(URL(string: a)!, cacheFolder: cache, session: session)
+        XCTAssertEqual(again, fileA)
+        XCTAssertEqual(Stub.requests, 2)
+        // nothing but the samples in the caches
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cache.path).sorted(),
+                       [fileA.lastPathComponent, fileB.lastPathComponent].sorted())
+    }
+
+    func testAnOnlineSampleIsCappedAndChecked() async throws {
+        let cache = try folder()
+        let big = "https://example.org/big.wav", notWAV = "https://example.org/page.wav", missing = "https://example.org/gone.wav"
+        let insecure = "https://example.org/moved.wav", plain = "http://example.org/moved.wav"
+        let edge = "https://example.org/edge.wav"
+        let session = stubbedSession([big: .data(200, wav(VoiceSamples.maxSize + 1)), notWAV: .data(200, Data("<html>".utf8)),
+                                      missing: .data(404, Data()), insecure: .redirect(plain), plain: .data(200, wav(1000)),
+                                      edge: .data(200, wav(VoiceSamples.maxSize))])
+        func failure(_ link: String) async -> VoiceSamples.Failure? {
+            do {
+                _ = try await VoiceSamples.fetch(URL(string: link)!, cacheFolder: cache, session: session)
+                return nil
+            } catch {
+                return error as? VoiceSamples.Failure
+            }
+        }
+        let tooLarge = await failure(big), notAWAV = await failure(notWAV), notFound = await failure(missing)
+        let redirected = await failure(insecure), notSecure = await failure(plain)
+        XCTAssertEqual(tooLarge, .tooLarge)
+        XCTAssertEqual(notAWAV, .notAWAV)
+        XCTAssertEqual(notFound, .http(404))
+        XCTAssertEqual(redirected, .notSecure)
+        XCTAssertEqual(notSecure, .notSecure)
+        // nothing is kept of a refused sample; 8 MB is still a sample
+        XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: cache.path)) ?? [], [])
+        let atCap = await failure(edge)
+        XCTAssertNil(atCap)
+    }
+
+    /// Samples cached before 2.23 beside the user's voices are removed; nothing else there is touched.
+    func testOldSamplesAreRemoved() throws {
+        let caches = try folder()
+        for name in ["fasih-sample-sample.wav", "fasih-sample-nour.wav", "synth-debug.json", "Network Comparison"] {
+            try Data().write(to: caches.appendingPathComponent(name))
+        }
+        VoiceSamples.removeOldCache(in: caches)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: caches.path).sorted(), ["Network Comparison", "synth-debug.json"])
     }
 }

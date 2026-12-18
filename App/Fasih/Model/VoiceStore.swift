@@ -92,6 +92,8 @@ final class VoiceStore {
                 try? fm.removeItem(at: folder.appendingPathComponent(name))
             }
         }
+        // 2.23: samples are kept in the app's own caches, no longer beside the user's voices
+        VoiceSamples.removeOldCache(in: FasihPaths.shared.caches)
         let tmp = fm.temporaryDirectory
         for name in (try? fm.contentsOfDirectory(atPath: tmp.path)) ?? []
         where name.hasPrefix("CFNetworkDownload_") || name.hasPrefix("fasih-") || name.hasPrefix("rhvoice-") {
@@ -200,23 +202,10 @@ final class VoiceStore {
 
     /// A voice published after this version of the app plays its sample from the internet
     /// (`sampleUrl`, https only), as the add-on's download window does: downloaded once, checked
-    /// to be a WAV file, and kept in the caches.
+    /// to be a WAV file of at most 8 MB, and kept in the app's own caches (`VoiceSamples`).
     nonisolated static func onlineSample(for pack: VoicePack) async throws -> URL {
         guard let s = pack.sampleUrl, s.hasPrefix("https://"), let url = URL(string: s) else { throw URLError(.badURL) }
-        let fm = FileManager.default
-        let cached = FasihPaths.shared.caches.appendingPathComponent("fasih-sample-" + url.lastPathComponent)
-        if fm.fileExists(atPath: cached.path) { return cached }
-        let (tmp, resp) = try await URLSession.shared.download(for: URLRequest(url: url, timeoutInterval: 20))
-        defer { try? fm.removeItem(at: tmp) }
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        let handle = try FileHandle(forReadingFrom: tmp)
-        let head = try handle.read(upToCount: 4)
-        try handle.close()
-        guard head == Data("RIFF".utf8) else { throw URLError(.cannotDecodeContentData) }
-        try? fm.createDirectory(at: cached.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? fm.removeItem(at: cached)
-        try fm.moveItem(at: tmp, to: cached)
-        return cached
+        return try await VoiceSamples.fetch(url)
     }
 
     // MARK: - Fasih packs
