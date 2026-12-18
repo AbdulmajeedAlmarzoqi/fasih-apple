@@ -1,5 +1,5 @@
 import CryptoKit
-import FasihKit
+@testable import FasihKit
 import FasihPhonon
 import Foundation
 import XCTest
@@ -147,6 +147,57 @@ final class InstallerTests: XCTestCase {
         XCTAssertNotNil(store.calibrations.calibration(of: "phonon:ar:Bilal"))
         XCTAssertTrue(store.voices().isEmpty)
         XCTAssertNoThrow(try PhononInstaller.remove("fi", store: store, write: write), "removing what is not there")
+    }
+
+    /// 2.23: the host lists the installed voices again only when what is installed changed (an install, an update, a
+    /// removal, the voices' details), not each time it looks: listing reads every bundle.json and looks at every file
+    /// it lists. A calibration saved is no such change.
+    func testTheHostListsAgainOnlyWhenTheInstallChanges() throws {
+        let write: PhononInstaller.Writer = { data, url in try? data.write(to: url, options: .atomic) }
+        let host = PhononHost(store: store, computeUnit: .cpu, calibrates: false, reading: { PhononReading() })
+        host.listLifetime = 0
+        XCTAssertEqual(host.voices, [])
+        XCTAssertEqual(host.listings, 1)
+        let stamp = store.installStamp()
+        XCTAssertEqual(store.installStamp(), stamp)
+        let (model, zip) = try makeBundle(key: "fi", languages: ["fi"], voices: ["Aino", "Sami"])
+        try install(model, zip)
+        XCTAssertNotEqual(store.installStamp(), stamp)
+        XCTAssertEqual(host.voices.map(\.id), ["phonon:fi:Aino", "phonon:fi:Sami"])
+        XCTAssertEqual(host.listings, 2)
+        for _ in 0..<5 { _ = host.voice("phonon:fi:Aino") }
+        XCTAssertEqual(host.listings, 2, "nothing changed: not listed again")
+        store.calibrations.save(PhononCalibration(gainDB: 1, pace: 1, eq: [0, 0, 0]), for: "phonon:fi:Aino", write: write)
+        _ = host.voices
+        XCTAssertEqual(host.listings, 2, "a calibration is read on its own")
+        // the voices' details (another language for a voice)
+        store.saveDetails(["Sami": PhononVoiceDetails(language: "fi", locale: "fi-fi", gender: "female")], write: write)
+        XCTAssertEqual(host.voice("phonon:fi:Sami")?.gender, "female")
+        XCTAssertEqual(host.listings, 3)
+        // an update puts another folder in place; compiling in place adds to it
+        let (newer, newerZip) = try makeBundle(key: "fi", languages: ["fi"], voices: ["Aino", "Sami", "Veera"], built: 1_797_000_002)
+        try install(newer, newerZip)
+        XCTAssertEqual(host.voices.count, 3)
+        XCTAssertEqual(host.listings, 4)
+        let before = store.installStamp()
+        try FileManager.default.createDirectory(at: store.directory(ofModel: "fi").appendingPathComponent("extra.mlmodelc"),
+                                                withIntermediateDirectories: true)
+        XCTAssertNotEqual(store.installStamp(), before)
+        _ = host.voices
+        XCTAssertEqual(host.listings, 5)
+        // removed
+        try PhononInstaller.remove("fi", store: store, write: write)
+        XCTAssertEqual(host.voices, [])
+        XCTAssertEqual(host.listings, 6)
+        // refresh() lists at once, whatever the stamp
+        host.refresh()
+        XCTAssertEqual(host.listings, 7)
+        // with the usual lifetime, the store is not even looked at again for 3 s
+        let usual = PhononHost(store: store, computeUnit: .cpu, calibrates: false, reading: { PhononReading() })
+        _ = usual.voices
+        try install(model, zip)
+        XCTAssertEqual(usual.voices, [], "within 3 s: the list kept")
+        XCTAssertEqual(usual.listings, 1)
     }
 
     /// A zip that is not exactly the bundle pinned installs nothing, and leaves nothing behind.

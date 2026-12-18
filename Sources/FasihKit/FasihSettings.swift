@@ -75,10 +75,15 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     public var phononOwnDiacritics = false
     /// ...the final haraka of a sentence is said, when Fasih keeps it (Full case endings, or no pausal ending; on)...
     public var phononFinalVowels = true
-    /// ...and its variation: -1 for the model's own, else 0...100 (the sampling temperature × 100; 0: the same take of
-    /// a text every time).
-    public var phononVariation = -1
+    /// ...its variation: -1 for the model's own, else 0...100 (the sampling temperature × 100; 0: the same take of a text
+    /// every time); 30 by default since 2.23, as upstream (Phonon's own add-on reads with it). Settings saved before keep
+    /// their value, -1 included, as upstream's do...
+    public var phononVariation = 30
     public static let phononVariations = -1...100
+    /// ...and whether a Phonon voice waits before speaking until this device can keep up with the whole sentence, so its
+    /// speech never breaks (2.23, upstream's "Wait before speaking so speech never breaks", `smooth_start`; off: it starts
+    /// as soon as its first sound is made, as Phonon's own add-on does).
+    public var phononWaitBeforeSpeaking = false
     /// Check for updates automatically (once a day), and offer beta versions.
     public var checkForUpdatesAutomatically = true
     public var includeBetas = false
@@ -152,6 +157,8 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         phononFinalVowels = v(.phononFinalVowels, d.phononFinalVowels)
         phononVariation = min(Self.phononVariations.upperBound, max(Self.phononVariations.lowerBound,
                                                                    v(.phononVariation, d.phononVariation)))
+        // absent before 2.23's wait: off, as upstream
+        phononWaitBeforeSpeaking = v(.phononWaitBeforeSpeaking, d.phononWaitBeforeSpeaking)
         checkForUpdatesAutomatically = v(.checkForUpdatesAutomatically, d.checkForUpdatesAutomatically)
         includeBetas = v(.includeBetas, d.includeBetas)
         lastUpdateCheck = (try? c.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)) ?? nil

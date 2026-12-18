@@ -69,4 +69,34 @@ public enum PhononProsody {
     public static func temperature(variation: Int) -> Float? {
         variation < 0 ? nil : Float(min(variation, 200)) / 100
     }
+
+    /// `SHORT_LETTERS` (2.23): a text this short (letters, not marks or spaces) is a letter, a word or two.
+    public static let shortLetters = 12
+    /// `SHORT_VARIATION` (2.23): the temperature such a text is read with when the variation is left to the model.
+    public static let shortVariation: Float = 0.3
+
+    /// `_letters`: the letters and digits of a text, its marks (harakat, the dagger alif), spaces and punctuation not
+    /// counted (Python's `str.isalnum`, character by character).
+    public static func letters(_ text: String) -> Int {
+        var n = 0
+        for c in text.unicodeScalars {
+            if (0x064B...0x065F).contains(c.value) || c.value == 0x0670 { continue }
+            switch c.properties.generalCategory {
+            case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter: n += 1
+            default: if c.properties.numericType != nil { n += 1 }
+            }
+        }
+        return n
+    }
+
+    /// The temperature a piece is read with (upstream's `Engine.speak`, 2.23): the variation's; when the variation is
+    /// left to the model (-1), a letter or a short word (`shortLetters` at most) is read with `shortVariation`, so it
+    /// nearly always starts on the model's first frame instead of after a silence of chance, and a longer text with
+    /// the model's own (nil). `ownTemperature`: the model's own, which is set back after a short text (upstream reads it
+    /// from the model's config, 0.8 when it says none); when it is not known, the model's own is left throughout.
+    public static func temperature(variation: Int, text: String, ownTemperature: Float?) -> Float? {
+        if let t = temperature(variation: variation) { return t }
+        guard ownTemperature != nil, letters(text) <= shortLetters else { return nil }
+        return shortVariation
+    }
 }

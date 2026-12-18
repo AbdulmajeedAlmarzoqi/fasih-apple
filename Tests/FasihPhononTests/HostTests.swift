@@ -1,5 +1,5 @@
 import FasihEngine
-import FasihKit
+@testable import FasihKit
 import FasihPhonon
 import FasihText
 import Foundation
@@ -45,6 +45,14 @@ final class HostTests: XCTestCase {
         }
         let byLanguage = Dictionary(grouping: voices, by: \.language).mapValues(\.count)
         print("PHONON-VOICES \(voices.count) voices: \(byLanguage.sorted { $0.key < $1.key })")
+        // what the host looks at every 3 s (the stamp), and what it reads when that changed (the list)
+        func ms(_ body: () -> Void) -> Double {
+            let t0 = Date()
+            for _ in 0..<20 { body() }
+            return Date().timeIntervalSince(t0) * 1000 / 20
+        }
+        print(String(format: "PHONON-LIST %d models: listing %.2f ms, stamp %.3f ms", store.installedModels().count,
+                     ms { _ = store.voices() }, ms { _ = store.installStamp() }))
         // the default voice of a model is not offered
         XCTAssertFalse(voices.contains { $0.name.lowercased() == "default" })
         XCTAssertTrue(host.secondaryVoices().allSatisfy { $0.language != "ar" })
@@ -118,6 +126,82 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(host.openModels, [])
     }
 
+    /// 2.23 on the model: with the variation left as the model's, a short piece is read with less of it and a long one
+    /// with the model's own again (Gradium's export says its own); a variation that is set is kept; the hold follows the
+    /// setting (starting at once by default).
+    func testShortPieceVariationAndHold() throws {
+        let store = try Bundles.store(compiling: "ar")
+        let s = try PhononSpeaker(folder: store.directory(ofModel: "ar"), language: "ar", computeUnit: .cpu)
+        XCTAssertNotNil(s.ownTemperature)
+        var heard = 0
+        try s.speak("نَعَمْ", voice: "Bilal", language: "ar", reading: PhononReading(variation: -1)) { heard += $0.count }
+        XCTAssertEqual(s.temperature, PhononProsody.shortVariation)
+        XCTAssertFalse(s.chain.hold)
+        XCTAssertGreaterThan(heard, 2400)
+        try s.speak(ChainTests.longText, voice: "Bilal", language: "ar",
+                    reading: PhononReading(variation: -1, waitBeforeSpeaking: true)) { _ in }
+        XCTAssertNil(s.temperature, "the model's own again")
+        XCTAssertTrue(s.chain.hold)
+        try s.speak("نَعَمْ", voice: "Bilal", language: "ar", reading: PhononReading(variation: 70)) { _ in }
+        XCTAssertEqual(s.temperature, 0.7)
+        XCTAssertFalse(s.chain.hold)
+    }
+
+    /// 2.23's timing log: with detailed diagnostics on, each piece's lines (when its sound starts and why, what it took)
+    /// are in the diagnostics, numbers only; with them off none, and never from a conversion's host.
+    func testTimingLogInDiagnostics() throws {
+        let store = try Bundles.store(compiling: "ar")
+        var on = FasihSettings()
+        on.detailedDiagnostics = true
+        SettingsStore.shared.save(on)
+        defer { SettingsStore.shared.save(FasihSettings()) }
+        func phonon() -> [String] {
+            DiagnosticsFile.shared.flush()
+            return DiagnosticsFile.shared.lines().filter { $0.contains("phonon: ") }
+        }
+        let before = phonon().count
+        let text = "ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ. ثُمَّ عَادَ إِلَى البَيْتِ."
+        func say(_ host: PhononHost) throws {
+            try host.speak(text, voice: "phonon:ar:Bilal", rate: 50, pitch: 50, volume: 50, rateBoost: false,
+                           sampleRate: 24000, pieceLimit: 400, shouldStop: { false }) { _ in }
+        }
+        try say(Self.host(store))
+        let lines = Array(phonon().dropFirst(before))
+        XCTAssertEqual(lines.count, 4, "two pieces, two lines each: \(lines)")
+        XCTAssertEqual(lines.filter { $0.contains("phonon: sound starts ") && $0.hasSuffix(" ms held back") }.count, 2)
+        XCTAssertEqual(lines.filter { $0.contains(" frames made in ") && $0.hasSuffix("x as fast as spoken)") }.count, 2)
+        for line in lines {
+            XCTAssertTrue(line.contains("\tengine\t"), line)
+            XCTAssertFalse(line.unicodeScalars.contains { $0.value >= 0x0600 && $0.value <= 0x06FF }, line)
+        }
+        try say(PhononHost(store: store, computeUnit: .cpu, calibrates: false, logsTiming: false, reading: { PhononReading() }))
+        XCTAssertEqual(phonon().count, before + 4, "a conversion's host logs nothing")
+        SettingsStore.shared.save(FasihSettings())
+        try say(Self.host(store))
+        XCTAssertEqual(phonon().count, before + 4, "diagnostics off: nothing")
+    }
+
+    /// A model whose files changed (an update put another in place) is closed when the host next looks at the store,
+    /// so the next sentence opens the new one; one whose files did not change stays open.
+    func testAModelWhoseFilesChangedIsClosed() throws {
+        let store = try Bundles.store(compiling: "ar")
+        let host = Self.host(store)
+        host.listLifetime = 0
+        try host.start("phonon:ar:Bilal")
+        XCTAssertEqual(host.openModels, ["ar"])
+        let listed = host.listings
+        _ = host.voices
+        XCTAssertEqual(host.openModels, ["ar"], "nothing changed")
+        XCTAssertEqual(host.listings, listed)
+        let manifest = store.directory(ofModel: "ar").appendingPathComponent("bundle.json")
+        try Data(contentsOf: manifest).write(to: manifest, options: .atomic)
+        _ = host.voices
+        XCTAssertEqual(host.openModels, [], "its files changed: closed")
+        XCTAssertEqual(host.listings, listed + 1)
+        try host.start("phonon:ar:Bilal")
+        XCTAssertEqual(host.openModels, ["ar"])
+    }
+
     /// A stop is heard at the next frame: the call returns at once.
     func testStop() throws {
         let store = try Bundles.store(compiling: "ar")
@@ -130,7 +214,8 @@ final class HostTests: XCTestCase {
     }
 
     /// The chain on the model's own frames (Bilal, no variation) against upstream's C, over a grid of tempo, pitch,
-    /// gain, tone and pause values, in one sequence (so what the chain learns carries over).
+    /// gain, tone and pause values, in one sequence (so what the chain learns carries over), waiting before speaking
+    /// and at once, on a fast computer, a slow one and one whose first frame carries the model's start-up.
     func testRealFramesMatchUpstream() throws {
         let store = try Bundles.store(compiling: "ar")
         _ = try ChainTests.reference()
@@ -154,7 +239,8 @@ final class HostTests: XCTestCase {
         ]
         for (k, r) in grid.enumerated() {
             for (text, x) in takes {
-                cases.append(ChainTests.Case(text: text, request: r, stepNS: k == 3 ? 150_000_000 : 2_000_000, samples: x))
+                cases.append(ChainTests.Case(text: text, request: r, stepNS: k == 3 || k == 4 ? 150_000_000 : 2_000_000,
+                                             firstStepNS: k == 1 ? 400_000_000 : 0, hold: k != 4, samples: x))
             }
         }
         ChainTests.compare(ChainTests.runOurs(cases), try ChainTests.runUpstream(cases))

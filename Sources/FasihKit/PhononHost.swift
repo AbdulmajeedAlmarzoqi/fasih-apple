@@ -4,7 +4,9 @@ import Foundation
 
 /// Fasih 2.23's Phonon voices as one process speaks them (the app, or the speech extension): the engine's provider for
 /// voices whose id starts with "phonon:", as upstream's `Engine` (phonon.py) is the driver's. The installed voices are
-/// looked at again every few seconds, so an installation or a removal in the app reaches the speech extension.
+/// looked at again every few seconds, so an installation or a removal in the app reaches the speech extension; they are
+/// read again only when what is installed changed (`PhononStore.installStamp`), not before a sentence after a pause, and
+/// a model whose files changed is closed.
 ///
 /// One model in memory per role, as upstream keeps them: the Arabic voice's (a main voice) and the secondary voice's (a
 /// voice of another language, which reads Latin text, or a passage marked as its language); in the speech extension on
@@ -28,10 +30,18 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     /// How many models may be open at once: one per role (2), as upstream; 1 in the speech extension on iPhone and iPad,
     /// whose memory a second model (about 120 MB each on the CPU) would take past what the system allows it.
     public let maxOpenModels: Int
+    /// Whether each piece's lines of upstream's timing log (when its sound starts and why, what it took; numbers only,
+    /// never the text) go to the detailed diagnostics while they are on: the speech's host, not a conversion's, whose
+    /// thousands of pieces would push everything else out of the diagnostics file.
+    public let logsTiming: Bool
     private let reading: () -> PhononReading
     private let lock = NSLock()
     private var listed: [PhononVoiceInfo] = []
     private var listedAt = Date.distantPast
+    /// The store's `installStamp()` when the voices were listed: listed again only when it changed.
+    private var listedStamp: [String]?
+    /// `listLifetime` (tests: 0, the store looked at every time).
+    var listLifetime = PhononHost.listLifetime
     /// The open models by role: the main (Arabic) voice's and the secondary voice's.
     private var speakers: [Role: (model: String, speaker: PhononSpeaker)] = [:]
     private var calibrating: Set<String> = []
@@ -40,19 +50,21 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
 
     enum Role: Hashable { case main, secondary }
 
-    /// How long the list of installed voices is kept before the store is looked at again (upstream: 3 s).
+    /// How long the list of installed voices is kept before the store is looked at again (upstream: 3 s); it is then
+    /// listed again only when what is installed changed (`PhononStore.installStamp`).
     static let listLifetime: TimeInterval = 3
 
     /// `reading`: the settings a voice reads with (`FasihSettings`' Phonon settings), asked at every text.
     public init(store: PhononStore = PhononStore(folder: FasihPaths.shared.phononVoices),
                 computeUnit: PhononComputeUnit = PhononHost.defaultComputeUnit,
                 calibrates: Bool = !FasihPaths.isExtension,
-                maxOpenModels: Int = NeuralHost.isSystemVoiceProcess ? 1 : 2,
+                maxOpenModels: Int = NeuralHost.isSystemVoiceProcess ? 1 : 2, logsTiming: Bool = true,
                 reading: @escaping () -> PhononReading = PhononHost.settingsReading) {
         self.store = store
         self.computeUnit = computeUnit
         self.calibrates = calibrates
         self.maxOpenModels = max(1, maxOpenModels)
+        self.logsTiming = logsTiming
         self.reading = reading
     }
 
@@ -61,8 +73,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
 
     /// The Phonon settings of `SettingsStore.shared`.
     public static func settingsReading() -> PhononReading {
-        let s = SettingsStore.shared.current
-        return PhononReading(finalVowels: s.phononFinalVowels, variation: s.phononVariation)
+        PhononReading(settings: SettingsStore.shared.current)
     }
 
     // MARK: - voices
@@ -71,7 +82,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     public var voices: [PhononVoiceInfo] {
         lock.lock()
         defer { lock.unlock() }
-        if Date().timeIntervalSince(listedAt) > Self.listLifetime { relist() }
+        if Date().timeIntervalSince(listedAt) > listLifetime { relistIfChanged() }
         return listed
     }
 
@@ -92,13 +103,49 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
         lock.unlock()
     }
 
+    /// How many times the installed voices were listed (diagnostics and tests).
+    public var listings: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return listCount
+    }
+    private var listCount = 0
+
+    /// Lock held. 2.23: the store's files are read again only when what is installed changed, not before every
+    /// sentence after a pause (as upstream's install state, cached since 2.23).
+    private func relistIfChanged() {
+        let stamp = store.installStamp()
+        if stamp == listedStamp {
+            listedAt = Date()
+            return
+        }
+        relist(stamp: stamp)
+    }
+
     /// Lock held.
-    private func relist() {
+    private func relist(stamp: [String]? = nil) {
+        // the stamp first: a change made while the store is read is seen at the next look
+        let before = listedStamp
+        listedStamp = stamp ?? store.installStamp()
         listed = PhononModel.isSupported ? store.voices() : []
         listedAt = Date()
-        // a model whose files were removed (or changed) is closed
+        listCount += 1
+        // a model whose files were removed, or changed (an update put another in place), is closed
         let models = Set(listed.map(\.model))
-        for (role, s) in speakers where !models.contains(s.model) { speakers[role] = nil }
+        let was = Self.modelMarks(before), now = Self.modelMarks(listedStamp)
+        for (role, s) in speakers where !models.contains(s.model) || (before != nil && was[s.model] != now[s.model]) {
+            speakers[role] = nil
+        }
+    }
+
+    /// Each model's part of an install stamp, by key.
+    private static func modelMarks(_ stamp: [String]?) -> [String: String] {
+        var out: [String: String] = [:]
+        for line in stamp ?? [] {
+            guard let space = line.firstIndex(of: " ") else { continue }
+            out[String(line[..<space])] = String(line[space...])
+        }
+        return out
     }
 
     // MARK: - open models
@@ -297,10 +344,13 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
         // Phonon speaks at 24 kHz, the engine's rate (`SpeechEngine.sampleRate`)
         guard sampleRate == PhononModel.sampleRate else { throw PhononError.parameters }
         let reading = self.reading()
+        // 2.23: upstream's timing log ("phonon: sound starts 212 ms into the sentence, ..."), in the detailed diagnostics
+        // (whether they are on, read once a text)
+        let log: ((String) -> Void)? = logsTiming && Diagnostics.isOn ? { Diagnostics.log(if: true, .engine, $0) } : nil
         let result = try withSpeaker(info) { s in
             try s.speak(text, voice: info.name, language: info.language, rate: rate, pitch: pitch, volume: volume,
                         rateBoost: rateBoost, reading: reading, calibration: calibration, pieceLimit: pieceLimit,
-                        shouldStop: shouldStop, audio: audio)
+                        shouldStop: shouldStop, log: log, audio: audio)
         }
         if !result.failures.isEmpty {
             // the kind of failure only, never the text
@@ -311,5 +361,13 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
 
     public func secondaryVoices() -> [(voice: String, language: String)] {
         otherVoices.map { ($0.id, $0.language) }
+    }
+}
+
+extension PhononReading {
+    /// The Phonon settings of `settings`: the final vowel, the variation and whether to wait before speaking.
+    public init(settings: FasihSettings) {
+        self.init(finalVowels: settings.phononFinalVowels, variation: settings.phononVariation,
+                  waitBeforeSpeaking: settings.phononWaitBeforeSpeaking)
     }
 }

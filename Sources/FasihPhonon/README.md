@@ -10,9 +10,9 @@ loud, as fast at the same rate, with the same tonal balance.
 | Target | What it is |
 |---|---|
 | `ptts` (package `xn-ptts`, 0.9.0) | Gradium's Swift package and its compiled core, `PhononCore.xcframework` (Apple silicon only). FasihPhonon calls the core's C interface (`ptts.h`) as upstream's `phonon_host.c` does. |
-| `CPhonon` | The port of upstream's `phonon_host.c`: the sound of each 80 ms frame (pitch, speed, silence gate, tone, level and limiter, the hold-back, the early stop). The same as upstream's own C sample for sample (`ChainTests`, `HostTests.testRealFramesMatchUpstream`), but for the speed: Sonic, as Fasih's own voices change theirs (CSonic: RHVoice's copy under names of its own), in place of upstream's WSOLA, which is heard as a choppy voice at VoiceOver's rates and for the early stop, after 1.5 s of silence instead of upstream's 0.4 s, which cut sentences at a comma, where Phonon pauses 0.5-0.7 s (`fp_chain_use_upstream` keeps upstream's for the comparison). C API: `include/fasih_phonon.h`. `ptts_intel.c`: the Intel half of the Mac app links without the core. |
+| `CPhonon` | The port of upstream's `phonon_host.c`: the sound of each 80 ms frame (pitch, speed, silence gate, tone, level and limiter, the hold-back and its mode, upstream's 'H', the early stop, the timing log's lines). The same as upstream's own C (at 46b2691) sample for sample, block for block and line for line (`ChainTests`, `HostTests.testRealFramesMatchUpstream`): the speed by Sonic, as Fasih's own voices change theirs (CSonic: RHVoice's copy under names of its own, the file upstream compiles), and the early stop after 1.5 s of silence, longer than Phonon's pause at a comma (0.5-0.7 s). C API: `include/fasih_phonon.h`. `ptts_intel.c`: the Intel half of the Mac app links without the core. |
 | `FasihPhonon` | The Swift API below. Its calls into the core are compiled out on Intel (`#if arch(arm64)`): `PhononModel` throws `PhononError.unsupported` there and no voice is listed. |
-| `FasihKit` | `PhononHost`, the speech engine's provider in the app and the speech extension; `SystemVoices` offers the voices to the system; `FasihSettings` holds the three Phonon settings. |
+| `FasihKit` | `PhononHost`, the speech engine's provider in the app and the speech extension; `SystemVoices` offers the voices to the system; `FasihSettings` holds the four Phonon settings. |
 
 ## Where things are
 
@@ -66,6 +66,7 @@ store.calibrations.removeAll(write: { data, url in FasihPaths.shared.writeUnprot
 // Lists
 store.installedModels()            // [PhononInstalledModel]: key, languages, voices, built, isCompiled
 PhononHost.shared.voices           // [PhononVoiceInfo] that can speak: id, model, name, nameArabic, language, gender, region
+                                   // (the store looked at every 3 s, its files read again only when installStamp() changed)
 PhononHost.shared.arabicVoices     // main voices (FasihSettings.voice = id)
 PhononHost.shared.otherVoices      // secondary voices (FasihSettings.secondaryVoice = id)
 store.diskSize(ofModel: key)
@@ -82,7 +83,9 @@ SynthesisHost.shared.fallback      // (voice, standIn)?
 
 Settings (`FasihSettings`, decoded with their defaults when absent): `phononOwnDiacritics` (false: read with Fasih's
 diacritizer), `phononFinalVowels` (true: say a sentence's final haraka when Fasih keeps it), `phononVariation` (-1:
-the model's own; 0...100).
+the model's own; 0...100; 30 by default since 2.23, as upstream; settings saved before keep theirs, -1 included, as
+upstream's do), `phononWaitBeforeSpeaking` (2.23, upstream's `smooth_start`; false: a piece starts at once,
+`PhononChain.hold` off). `PhononReading(settings:)` carries the last three to `PhononSpeaker`.
 
 Convert to Audio (FasihConvert's `ConversionPhononVoices`): a `PhononHost(store:computeUnit: .neuralEngine)` of its
 own as every worker's engine's `phononVoices`, each copy of a model speaking for one worker at a time: on a Mac up to
@@ -108,7 +111,25 @@ Phonon voice the pipeline keeps the words as written before hamzat al-wasl (`sta
 what upstream's `Engine.speak` and the driver's `_neural_pieces` do: pieces of at most the user's limit, 380 ms
 between sentences and 160 ms after a comma (shorter as the rate goes up), each piece given `PhononArabic.prepare`
 (Arabic) or its spaces collapsed (other languages, read by Phonon's own normalizer for their language), the
-parameters of `PhononProsody.request` (upstream's `Engine.params`) with the voice's calibration.
+parameters of `PhononProsody.request` (upstream's `Engine.params`) with the voice's calibration, and the temperature
+of `PhononProsody.temperature(variation:text:ownTemperature:)`: the variation's, or, when it is left to the model (-1),
+0.3 for a piece of at most 12 letters (upstream 2.23's `SHORT_VARIATION`, `_letters`), so a letter or a short word
+nearly always starts on the model's first frame, and the model's own for a longer one. Gradium's Core ML exports give
+0.3 as their own temperature, so with them neither this nor the default variation of 30 changes the sound; they matter
+for a model whose own is higher (upstream's runtime reads with 0.8).
+
+When a piece's sound starts (upstream 2.23): the chain holds the sound back at the start only while `PhononChain.hold`
+is on (upstream's 'H' 1). Then a piece starts once this device can keep up with the rest of it, judged on the steady
+cost of a frame (the frames after the first, which carry the model's start-up, blended with what the pieces before
+took), not on the slowest frame, so a brief slowdown no longer makes a long piece wait seconds; a device near the
+speech's pace is measured on eight frames first; a letter or a short word (under 0.35 s of sound) is held whole only
+when the device truly cannot keep up, and goes once its sound has stopped for 0.1 s, not after the model's closing
+silence. With the hold off its first sound goes as soon as it is made.
+
+Upstream's timing log (FASIH_PROFILE_FILE) is the detailed diagnostics here: while they are on, `PhononHost` puts each
+piece's two lines in them, as upstream writes them (`phonon: sound starts 212 ms into the sentence, 4 of about 57
+frames made, ...` and `phonon: 60 letters, 47 frames made in 380 ms (9.9x as fast as spoken)`): numbers only, never
+the text. A conversion's host logs none (`logsTiming`), so its thousands of pieces do not push the rest out.
 
 One model per role is open (the main voice's, the secondary voice's), closed when the voices change and under memory
 pressure; in the speech extension on iPhone and iPad only one at a time (`maxOpenModels`), for its memory. The speech extension runs them on the CPU (0.4 s to load, 50x real time on an M5 Pro, about 120 MB),
@@ -119,8 +140,9 @@ English voice, and it is tried again after a minute (upstream's fallbacks).
 
 ## Differences from upstream
 
-- A Japanese or Hindi text's sentences (。！？ । ॥) are pieces of their own: upstream's host took the pause between
-  two such sentences in one piece for the end, and cut the second.
+- A Japanese or Hindi text's sentences (。！？ । ॥) are pieces of their own, each with the driver's pause after it:
+  upstream's pieces end only at . ! ? ؟ ۔ before a space (until 46b2691 its host's early stop, then at 0.4 s, also
+  took the pause between two such sentences in one piece for the end, and cut the second).
 - Variation set back to -1 sets the model's own temperature again (upstream kept the last one until its host
   restarted).
 - No GPU setting (Core ML picks the Neural Engine), and no log of the text a voice is given.

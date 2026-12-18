@@ -41,6 +41,35 @@ final class SpeakerTests: XCTestCase {
         XCTAssertEqual(PhononProsody.temperature(variation: 0), 0)
     }
 
+    /// 2.23: a letter or a short word is read with less variation when the variation is left to the model (upstream's
+    /// `_letters`, `SHORT_LETTERS` and `SHORT_VARIATION`); a longer text, or a variation that is set, as before; and the
+    /// settings' defaults, upstream's: variation 30, starting at once.
+    func testShortTextVariation() {
+        // upstream's `_letters` (Python's isalnum, harakat and the dagger alif left out), on the same texts
+        let counts: [(String, Int)] = [
+            ("بَ", 1), ("نَعَمْ", 3), ("مَدْرَسَةٌ", 5), ("ٱلرَّحْمَٰنِ", 6), ("Hello, world! 2024", 14), ("はい。", 2), ("é", 1),
+            ("e\u{301}", 1), ("abcdefghijkl", 12), ("abcdefghijklm", 13), ("١٢٣", 3), ("नमस्ते", 4), ("½ ⅔", 2), ("٫", 0),
+            ("ـ", 1), ("«نعم»", 3),
+        ]
+        for (text, n) in counts { XCTAssertEqual(PhononProsody.letters(text), n, text) }
+        XCTAssertEqual(PhononProsody.shortLetters, 12)
+        XCTAssertEqual(PhononProsody.shortVariation, 0.3)
+        func t(_ variation: Int, _ text: String, own: Float? = 0.8) -> Float? {
+            PhononProsody.temperature(variation: variation, text: text, ownTemperature: own)
+        }
+        XCTAssertEqual(t(-1, "نَعَمْ"), 0.3)
+        XCTAssertEqual(t(-1, "abcdefghijkl"), 0.3)
+        XCTAssertNil(t(-1, "abcdefghijklm"), "a longer text: the model's own")
+        XCTAssertNil(t(-1, ChainTests.longText))
+        XCTAssertNil(t(-1, "نَعَمْ", own: nil), "the model's own unknown: it could not be set back")
+        XCTAssertEqual(t(50, "نَعَمْ"), 0.5, "a variation that is set is kept")
+        XCTAssertEqual(t(0, ChainTests.longText), 0)
+        XCTAssertEqual(t(30, ChainTests.longText), 0.3)
+        XCTAssertEqual(PhononReading().variation, 30)
+        XCTAssertTrue(PhononReading().finalVowels)
+        XCTAssertFalse(PhononReading().waitBeforeSpeaking)
+    }
+
     /// The driver's pause between pieces, shorter as the rate goes up (`PAUSE_FOLLOWS_RATE`: int(ms / speed)).
     func testPauses() {
         XCTAssertEqual(PhononProsody.pauseMilliseconds(afterPieceMilliseconds: 380, rate: 50, rateBoost: false), 380)

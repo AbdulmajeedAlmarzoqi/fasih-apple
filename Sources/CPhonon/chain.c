@@ -1,12 +1,13 @@
-// CPhonon: the port of upstream Fasih 2.23's phonon_host.c (Riad Assoum), its sound chain and the hold-back, the same
-// code with its state in a struct (see include/fasih_phonon.h). Each function keeps upstream's name and body; what is
-// written differently is marked. Floating point: no contraction (a*b+c fused), as upstream's builds have none (zig cc
-// for x86-64), so the sound is the same sample for sample on every Mac and iPhone.
+// CPhonon: the port of upstream Fasih 2.23's phonon_host.c (Riad Assoum, at 46b2691), its sound chain and the hold-back,
+// the same code with its state in a struct (see include/fasih_phonon.h). Each function keeps upstream's name and body;
+// what is written differently is marked. Floating point: no contraction (a*b+c fused), as upstream's builds have none
+// (zig cc for x86-64), so the sound is the same sample for sample on every Mac and iPhone.
 #pragma STDC FP_CONTRACT OFF
 #include "fasih_phonon.h"
 #include <fasih_sonic.h>
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -26,15 +27,7 @@ struct fp_chain {
     /* pitch */
     struct { double p, pos; Buf in; int64_t base; } rs;
     /* speed */
-    struct {
-        double tempo; int N, Hs, D; float *win, *ola;
-        float *in; int64_t in_len, in_cap, in_base, k, prev;
-        fasih_sonic_stream sn;                      /* Fasih: Sonic, unless upstream */
-    } ws;
-    /* Fasih: the chain as upstream's, sample for sample (1: its tests compare with upstream), or Fasih's (0, the
-     * default): the speed changed by Sonic, not WSOLA, and the early stop only after a silence no pause inside a
-     * sentence lasts (see fp_chain_frame) */
-    int upstream;
+    struct { double tempo; fasih_sonic_stream so; } ws;
     /* silence */
     struct { int started; Buf quiet, part; double max_pause; float thr; int64_t sent; } sg;
     /* tone */
@@ -47,12 +40,17 @@ struct fp_chain {
     int16_t *pcm; int64_t pcm_cap;
     /* one request */
     struct {
-        float gain; double tempo, t0, spent, worst, last_t; int64_t frames_in, frames_est, quiet_raw, voiced_raw, voiced_frames, letters;
+        float gain; double tempo, t0, spent, worst, last_t, t_first; int64_t first_frames, frames_in, frames_est, quiet_raw, voiced_raw, voiced_frames, letters;
         int ended; Buf a, b, c;
     } rq;
     /* learned from the sentences already spoken: frames of speech for each letter (this voice's pace), and how long
      * this computer takes to make one frame */
     double learned_fpl, learned_per;
+    /* 2.23: 'H': whether a sentence waits until it can no longer break (1, upstream's host until it is told) or starts
+     * at once (0) */
+    int hold_mode;
+    /* 2.23: Fasih's timing log (upstream's FASIH_PROFILE_FILE): its lines go to this callback, when one is set */
+    fp_log_fn log; void *log_ctx;
     fp_audio_fn audio; void *ctx;
     fp_clock_fn clock; void *clock_ctx;
 };
@@ -103,93 +101,33 @@ static void rs_run(fp_chain *c, const float *x, int64_t n, int final, Buf *out) 
     }
 }
 
-/* ---- speed: Sonic (Fasih); upstream's WSOLA (as in neural_host; frames of 30 ms, 20 ms above 2.5x so a fast
- * syllable is not skipped) for the comparison with upstream ---- */
+/* ---- speed: Sonic (upstream's heading still names the WSOLA it replaced) ---- */
+/* 2.23: the speed changed with Sonic (as Fasih's own voices are, quality 1), which drops or repeats whole pitch periods
+ * and stays smooth at a screen reader's faster rates; the 30 ms slices of the WSOLA it replaces were heard as a choppy,
+ * broken-up voice there (reported by Abdulmajeed Almarzoqi). Sonic is CSonic: the copy upstream compiles (RHVoice's,
+ * the same file) under names of its own. Where upstream's host exits as memory runs out, the request stops (failed). */
 static int ws_start(fp_chain *c, double tempo) {
     c->ws.tempo = tempo;
-    /* Fasih: Sonic, as Fasih's own voices change their speed (RHVoice; the premium voices at its higher quality), in
-     * place of upstream's WSOLA: its fixed 20-30 ms slices, spliced where the sound matches best within 5-8 ms, are
-     * heard as a choppy voice, more so as the speed goes up (VoiceOver's rates reach 3.7 and more), while Sonic drops or
-     * repeats whole pitch periods, found in the sound itself. Near 1 the sound is left as it is, as upstream does. */
-    if (!c->upstream) {
-        if (c->ws.sn) { fasih_sonicDestroyStream(c->ws.sn); c->ws.sn = NULL; }
-        if (tempo > 0.99 && tempo < 1.01) return 1;
-        c->ws.sn = fasih_sonicCreateStream(RATE, 1);
-        if (!c->ws.sn) { c->failed = 1; return 0; }
-        fasih_sonicSetSpeed(c->ws.sn, (float)tempo);
-        fasih_sonicSetQuality(c->ws.sn, 1);
-        return 1;
-    }
-    c->ws.N = (int)(RATE * (tempo > 2.5 ? 0.020 : 0.030)) & ~1;
-    c->ws.Hs = c->ws.N / 2; c->ws.D = (int)(RATE * (tempo > 2.5 ? 0.005 : 0.008));
-    free(c->ws.win); free(c->ws.ola);
-    c->ws.win = malloc(sizeof(float) * c->ws.N);
-    c->ws.ola = calloc(c->ws.N, sizeof(float));
-    if (!c->ws.win || !c->ws.ola) { c->failed = 1; return 0; }
-    for (int i = 0; i < c->ws.N; i++) c->ws.win[i] = 0.5f - 0.5f * cosf(2.0f * 3.14159265f * i / c->ws.N);
-    c->ws.in_len = 0; c->ws.in_base = 0; c->ws.k = 0; c->ws.prev = -1;
+    if (c->ws.so) fasih_sonicDestroyStream(c->ws.so);
+    c->ws.so = NULL;
+    if (tempo > 0.99 && tempo < 1.01) return 1;
+    c->ws.so = fasih_sonicCreateStream(RATE, 1);
+    if (!c->ws.so) { c->failed = 1; return 0; }
+    fasih_sonicSetSpeed(c->ws.so, (float)tempo);
+    fasih_sonicSetQuality(c->ws.so, 1);
     return 1;
 }
-static float ws_at(fp_chain *c, int64_t i) { i -= c->ws.in_base; return (i >= 0 && i < c->ws.in_len) ? c->ws.in[i] : 0.0f; }
 static void ws_run(fp_chain *c, const float *x, int64_t n, int final, Buf *out) {
-    if (c->ws.tempo > 0.99 && c->ws.tempo < 1.01) { buf_push(c, out, x, n); return; }
-    if (!c->upstream) {
-        if (!c->ws.sn) { c->failed = 1; return; }
-        for (int64_t i = 0; i < n; ) {                  /* Sonic takes an int count */
-            int k = (int)(n - i > 1 << 20 ? 1 << 20 : n - i);
-            if (!fasih_sonicWriteFloatToStream(c->ws.sn, (float *)(x + i), k)) { c->failed = 1; return; }
-            i += k;
-        }
-        if (final && !fasih_sonicFlushStream(c->ws.sn)) { c->failed = 1; return; }
-        int avail;
-        while ((avail = fasih_sonicSamplesAvailable(c->ws.sn)) > 0) {
-            if (out->n + avail > out->cap) {
-                int64_t cap = (out->n + avail) * 2 + 4096;
-                float *d = realloc(out->d, sizeof(float) * cap);
-                if (!d) { c->failed = 1; return; }
-                out->d = d; out->cap = cap;
-            }
-            int got = fasih_sonicReadFloatFromStream(c->ws.sn, out->d + out->n, avail);
-            if (got <= 0) break;
-            out->n += got;
-        }
-        return;
+    if (!c->ws.so) { buf_push(c, out, x, n); return; }
+    while (n > 0) {
+        int k = n > 65536 ? 65536 : (int)n;
+        if (!fasih_sonicWriteFloatToStream(c->ws.so, (float *)x, k)) { c->failed = 1; return; }
+        x += k; n -= k;
     }
-    if (c->ws.in_len + n > c->ws.in_cap) {
-        int64_t cap = (c->ws.in_len + n) * 2 + 4096;
-        float *d = realloc(c->ws.in, sizeof(float) * cap);
-        if (!d) { c->failed = 1; return; }
-        c->ws.in = d; c->ws.in_cap = cap;
-    }
-    if (n > 0) { memcpy(c->ws.in + c->ws.in_len, x, sizeof(float) * n); c->ws.in_len += n; }
-    for (;;) {
-        int64_t nominal = (int64_t)(c->ws.k * c->ws.Hs * c->ws.tempo);
-        if (!final && nominal + c->ws.D + c->ws.N > c->ws.in_base + c->ws.in_len) break;
-        if (final && nominal >= c->ws.in_base + c->ws.in_len) break;
-        int64_t best = nominal;
-        if (c->ws.prev >= 0) {
-            int64_t nat = c->ws.prev + c->ws.Hs; double bc = -1e30;
-            for (int64_t d = -c->ws.D; d <= c->ws.D; d += 2) {
-                int64_t cand = nominal + d; if (cand < c->ws.in_base) continue;
-                double acc = 0;
-                for (int i = 0; i < c->ws.N; i += 2) acc += (double)ws_at(c, nat + i) * ws_at(c, cand + i);
-                if (acc > bc) { bc = acc; best = cand; }
-            }
-        }
-        for (int i = 0; i < c->ws.N; i++) c->ws.ola[i] += c->ws.win[i] * ws_at(c, best + i);
-        if (!buf_push(c, out, c->ws.ola, c->ws.Hs)) return;
-        memmove(c->ws.ola, c->ws.ola + c->ws.Hs, sizeof(float) * c->ws.Hs);
-        memset(c->ws.ola + c->ws.Hs, 0, sizeof(float) * c->ws.Hs);
-        c->ws.prev = best; c->ws.k++;
-        int64_t keep = (int64_t)(c->ws.k * c->ws.Hs * c->ws.tempo) - c->ws.D - 2;
-        if (c->ws.prev + c->ws.Hs < keep) keep = c->ws.prev + c->ws.Hs;
-        if (keep > c->ws.in_base) {
-            int64_t drop = keep - c->ws.in_base; if (drop > c->ws.in_len) drop = c->ws.in_len;
-            memmove(c->ws.in, c->ws.in + drop, sizeof(float) * (c->ws.in_len - drop));
-            c->ws.in_len -= drop; c->ws.in_base += drop;
-        }
-    }
-    if (final) buf_push(c, out, c->ws.ola, c->ws.Hs);
+    if (final) fasih_sonicFlushStream(c->ws.so);
+    float tmp[4096];
+    int got;
+    while ((got = fasih_sonicReadFloatFromStream(c->ws.so, tmp, 4096)) > 0) buf_push(c, out, tmp, got);
 }
 
 /* ---- silence: none before speech, none after it, and no pause inside longer than max_pause ---- */
@@ -339,6 +277,7 @@ int fp_chain_frame(fp_chain *c, const float *pcm, size_t n) {
     double step = (t - c->rq.last_t) / (double)frames;        /* what each of these frames took */
     c->rq.last_t = t;
     c->rq.spent = t - c->rq.t0;
+    if (c->rq.frames_in == 0) { c->rq.t_first = t; c->rq.first_frames = frames; }   /* the first frames carry the start-up */
     c->rq.frames_in += frames;
     if (c->rq.frames_in > 1 && step > c->rq.worst) c->rq.worst = step;
     chain(c, pcm, (int64_t)n, 0);
@@ -349,13 +288,10 @@ int fp_chain_frame(fp_chain *c, const float *pcm, size_t n) {
         double e = 0; for (size_t i = 0; i < n; i++) e += (double)pcm[i] * pcm[i];
         if (n && sqrt(e / n) > c->sg.thr) { c->rq.voiced_raw += (int64_t)n; c->rq.quiet_raw = 0; c->rq.voiced_frames = c->rq.frames_in; }
         else if (c->rq.voiced_raw) c->rq.quiet_raw += (int64_t)n;
-        /* Fasih: upstream stops at 0.4 s, but Phonon pauses 0.5-0.7 s at a comma, and the model itself ends about a
-         * quarter of a second after the last word: so 0.4 s cut sentences at a comma once 70% of the frames expected
-         * were made (WhatsApp's "message, time, Delivered" lost its last words), and the frames per letter learned from
-         * the cut sentence made it cut sooner. Here it stops only a model that goes on making silence, after longer
-         * than any pause inside a sentence (the silence costs a few frames, and is not heard: the gate trims it). */
-        double stop_after = c->upstream ? 0.40 : 1.50;
-        if (c->rq.voiced_raw && c->rq.quiet_raw >= (int64_t)(stop_after * RATE) && c->rq.frames_in >= c->rq.frames_est * 7 / 10) {
+        /* 2.23: after 1.5 s, not 0.4 s: the model pauses 0.5 to 0.7 s at a comma, which cut a long sentence's last words
+         * (WhatsApp's «...، ١١:٤٥ م، تم التسليم»), and it ends by itself a quarter of a second after its last word, so
+         * only a model that goes on making silence is stopped here (reported by Abdulmajeed Almarzoqi) */
+        if (c->rq.voiced_raw && c->rq.quiet_raw >= (int64_t)(1.5 * RATE) && c->rq.frames_in >= c->rq.frames_est * 7 / 10) {
             c->rq.ended = 1;
             return 0;
         }
@@ -364,16 +300,45 @@ int fp_chain_frame(fp_chain *c, const float *pcm, size_t n) {
         /* what is left will take about this long a frame (the average, or the slowest frame so far if that is slower:
          * the start is the slowest part, and a computer busy with something else slows down); the sound held back must
          * outlast it, with a margin */
+        /* 2.23: the pace of the frames after the first ones (which carry the model's start-up), blended with what was
+         * learned on the sentences before. The slowest single frame no longer decides: one hiccup (another program
+         * busy for a tenth of a second) made a long sentence wait seconds although it was made twice as fast as it
+         * is spoken; the margin below covers such hiccups. */
         double per = c->rq.spent / (double)c->rq.frames_in;
-        if (c->rq.worst > per) per = 0.5 * (per + c->rq.worst);
-        if (c->learned_per > per) per = c->learned_per;
+        if (c->rq.frames_in - c->rq.first_frames >= 3) per = (t - c->rq.t_first) / (double)(c->rq.frames_in - c->rq.first_frames);
+        if (c->learned_per > 0) per = c->rq.frames_in - c->rq.first_frames >= 8 ? 0.7 * per + 0.3 * c->learned_per : 0.5 * (per + c->learned_per);
         double out_per = 0.080 / c->rq.tempo;                 /* seconds of sound one frame gives, after the speed */
+        /* a short text whose sound has stopped for a tenth of a second is said: nothing is left to wait for */
+        int word_done = c->rq.frames_est * out_per < 0.35 && c->rq.voiced_raw > 0 && c->rq.quiet_raw >= (int64_t)(0.10 * RATE);
+        /* 2.23: less where pauses are shortened: what the frames so far gave (once the speech has started) */
+        if (c->rq.frames_in - c->rq.first_frames >= 3) {
+            double got = (double)c->held_n / RATE / (double)c->rq.frames_in;
+            if (got < out_per) out_per = 0.5 * (got + out_per);
+        }
         int64_t left = c->rq.frames_est - c->rq.frames_in; if (left < 0) left = 0;
-        double need = per > 0.9 * out_per ? (per - 0.9 * out_per) * left * 1.25 + 0.05 : 0.0;
+        double need = per > 0.85 * out_per ? (per - 0.85 * out_per) * left * 1.3 + 0.15 : 0.0;
         /* a word or two (under about a third of a second of sound) is held back whole when the computer is slower than
          * the speech: waiting for its last syllable costs less than a break inside it */
-        if (per > 0.9 * out_per && c->rq.frames_est * out_per < 0.35) need = c->rq.frames_est * out_per;
-        if ((double)c->held_n / RATE >= need) release_held(c);
+        if (per > out_per && c->rq.frames_est * out_per < 0.35) {   /* 2.23: only when it truly cannot keep up */
+            need = c->rq.frames_est * out_per;
+            /* the word is over once its sound has stopped after enough of it: then it goes at once, not after the
+             * model's closing silence (which took a short word another quarter of a second or more) */
+            if (word_done) need = 0;
+        }
+        /* a computer near the speech's own pace is measured on a few more frames before the sound starts: the first
+         * ones say too little, and a guess too low there breaks the speech a few seconds in */
+        int sure = word_done || c->rq.frames_in - c->rq.first_frames >= 8 || per < 0.7 * out_per || c->rq.frames_in >= c->rq.frames_est;
+        if (!c->hold_mode) { need = 0; sure = 1; }      /* at once: the first sound goes as soon as it is made */
+        if (sure && (double)c->held_n / RATE >= need) {
+            /* upstream writes the line to its timing log; here it goes to the log callback (Fasih's diagnostics) */
+            if (c->log) {
+                char line[256];
+                snprintf(line, sizeof line, "phonon: sound starts %.0f ms into the sentence, %lld of about %lld frames made, %.1f ms a frame (%.1f ms of sound each), %.0f ms held back",
+                         1000 * (now_s(c) - c->rq.t0), (long long)c->rq.frames_in, (long long)c->rq.frames_est, 1000 * per, 1000 * out_per, 1000.0 * c->held_n / RATE);
+                c->log(c->log_ctx, line);
+            }
+            release_held(c);
+        }
     }
     return !c->failed;
 }
@@ -438,10 +403,19 @@ void fp_chain_finish(fp_chain *c) {
     chain(c, NULL, 0, 1);
     if (!c->started) release_held(c);
     if (c->rq.letters >= 4 && c->rq.voiced_frames > 0) {
-        double fpl = (double)c->rq.voiced_frames / (double)c->rq.letters, per = c->rq.spent / (double)c->rq.frames_in;
+        double fpl = (double)c->rq.voiced_frames / (double)c->rq.letters;
         c->learned_fpl = c->learned_fpl > 0 ? 0.7 * c->learned_fpl + 0.3 * fpl : fpl;
-        /* the cost of a frame rises at once when the computer gets slower, and comes down slowly */
-        c->learned_per = per > c->learned_per ? per : 0.8 * c->learned_per + 0.2 * per;
+        /* the steady cost of a frame (start-up left out); it follows a slower computer faster than a quicker one */
+        if (c->rq.frames_in - c->rq.first_frames >= 3) {
+            double per = (c->rq.last_t - c->rq.t_first) / (double)(c->rq.frames_in - c->rq.first_frames);
+            c->learned_per = c->learned_per <= 0 ? per : per > c->learned_per ? 0.5 * c->learned_per + 0.5 * per : 0.8 * c->learned_per + 0.2 * per;
+        }
+    }
+    if (c->log) {
+        char line[160];
+        snprintf(line, sizeof line, "phonon: %lld letters, %lld frames made in %.0f ms (%.1fx as fast as spoken)", (long long)c->rq.letters,
+                 (long long)c->rq.frames_in, 1000 * c->rq.spent, c->rq.spent > 0 ? c->rq.frames_in * 0.080 / c->rq.spent : 0.0);
+        c->log(c->log_ctx, line);
     }
     c->audio = NULL; c->ctx = NULL;
 }
@@ -453,13 +427,14 @@ void fp_chain_abort(fp_chain *c) {
 
 fp_chain *fp_chain_new(void) {
     fp_chain *c = calloc(1, sizeof *c);
+    if (c) c->hold_mode = 1;                        /* upstream's host waits until it is told otherwise */
     return c;
 }
 
 void fp_chain_free(fp_chain *c) {
     if (!c) return;
-    free(c->rs.in.d); free(c->ws.win); free(c->ws.ola); free(c->ws.in);
-    if (c->ws.sn) fasih_sonicDestroyStream(c->ws.sn);
+    free(c->rs.in.d);
+    if (c->ws.so) fasih_sonicDestroyStream(c->ws.so);
     free(c->sg.quiet.d); free(c->sg.part.d); free(c->held); free(c->pcm);
     free(c->rq.a.d); free(c->rq.b.d); free(c->rq.c.d);
     free(c);
@@ -469,4 +444,8 @@ void fp_chain_set_clock(fp_chain *c, fp_clock_fn clock, void *ctx) { c->clock = 
 
 void fp_chain_forget(fp_chain *c) { c->learned_fpl = 0.0; c->learned_per = 0.0; }
 
-void fp_chain_use_upstream(fp_chain *c, int on) { c->upstream = on != 0; }
+/* upstream's 'H' */
+void fp_chain_set_hold(fp_chain *c, int hold) { c->hold_mode = hold ? 1 : 0; }
+int fp_chain_hold(const fp_chain *c) { return c->hold_mode; }
+
+void fp_chain_set_log(fp_chain *c, fp_log_fn log, void *ctx) { c->log = log; c->log_ctx = ctx; }

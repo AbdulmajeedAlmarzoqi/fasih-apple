@@ -568,7 +568,7 @@ struct PhononVoiceRow: View {
 // MARK: - settings
 
 /// How the Phonon voices read (upstream's Phonon settings), once a Phonon model is installed: their own diacritics, the
-/// final vowel, the variation, and Measure Voices Again. Fasih's own settings (rate, the reading options, the dictionary)
+/// final vowel, the variation, waiting before speaking (2.23), and Measure Voices Again. Fasih's own settings (rate, the reading options, the dictionary)
 /// apply to them as to every Fasih voice.
 struct PhononSettingsSection: View {
     @Binding var settings: FasihSettings
@@ -607,6 +607,12 @@ struct PhononSettingsSection: View {
                 }
             } footer: {
                 Text("How much each reading may differ from the last. At 0, a sentence is read the same way every time.")
+                    .footnoteStyle()
+            }
+            Section {
+                Toggle("Wait Before Speaking", isOn: $settings.phononWaitBeforeSpeaking)
+            } footer: {
+                Text("Phonon voices start speaking only when this device can keep up with the whole sentence, so speech never breaks. Speech may start later.")
                     .footnoteStyle()
             }
             Section {
