@@ -173,7 +173,7 @@ public final class PhononSpeaker: @unchecked Sendable {
         let request = PhononProsody.request(rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
                                             calibration: calibration)
         try prepare(voice: voice, language: language, temperature: PhononProsody.temperature(variation: reading.variation))
-        let pieces = NeuralArabic.pieces(t, limit: max(0, pieceLimit))
+        let pieces = Self.pieces(t, limit: max(0, pieceLimit))
         var lastError: Error?
         for (k, piece) in pieces.enumerated() {
             if shouldStop() {
@@ -184,7 +184,7 @@ public final class PhononSpeaker: @unchecked Sendable {
                 // the model's own pause is trimmed with its trailing silence: between sentences, a pause as long as
                 // the other voices make (shorter after a piece cut at a comma), shorter as the rate goes up
                 let ms = PhononProsody.pauseMilliseconds(
-                    afterPieceMilliseconds: NeuralArabic.pauseMilliseconds(afterPiece: pieces[k - 1]), rate: rate,
+                    afterPieceMilliseconds: Self.pauseMilliseconds(afterPiece: pieces[k - 1]), rate: rate,
                     rateBoost: rateBoost)
                 let zeros = [Int16](repeating: 0, count: PhononProsody.pauseSamples(milliseconds: ms))
                 zeros.withUnsafeBufferPointer(audio)
@@ -218,6 +218,39 @@ public final class PhononSpeaker: @unchecked Sendable {
         }
         if let lastError, result.pieces > 0, result.failures.count == result.pieces { throw lastError }
         return result
+    }
+
+    /// Sentence ends of scripts that write no space after them (Chinese and Japanese 。！？) or other marks (the
+    /// Devanagari danda । ॥).
+    static let otherSentenceEnds: Set<Unicode.Scalar> = ["\u{3002}", "\u{FF01}", "\u{FF1F}", "\u{0964}", "\u{0965}"]
+
+    /// The driver's pieces (`_neural_pieces`: whole sentences, a long one cut at a comma or a space), with the sentences
+    /// of Japanese and Hindi apart too. Not upstream's: its pieces end only at . ! ? ؟ ۔ before a space, so a Japanese
+    /// or Hindi text of two sentences was one piece, and the host's early stop (0.4 s of silence once 70% of the frames
+    /// it expects from the letters were made) took the pause between them for the end: the second sentence was cut. An
+    /// Arabic text has none of these marks, and is cut as upstream cuts it.
+    public static func pieces(_ text: String, limit: Int) -> [String] {
+        var parts: [String] = []
+        var cur = String.UnicodeScalarView()
+        for c in text.unicodeScalars {
+            cur.append(c)
+            if otherSentenceEnds.contains(c) {
+                parts.append(String(cur))
+                cur = String.UnicodeScalarView()
+            }
+        }
+        if !cur.isEmpty { parts.append(String(cur)) }
+        if parts.count == 1 { return NeuralArabic.pieces(text, limit: limit) }
+        return parts.flatMap { NeuralArabic.pieces($0, limit: limit) }
+    }
+
+    /// The pause after a piece (`NeuralArabic.pauseMilliseconds`): 380 ms after a sentence, the sentence ends above
+    /// included; 160 ms after a piece cut at a comma or a space.
+    public static func pauseMilliseconds(afterPiece piece: String) -> Int {
+        if let end = piece.unicodeScalars.reversed().first(where: { !$0.properties.isWhitespace }), otherSentenceEnds.contains(end) {
+            return 380
+        }
+        return NeuralArabic.pauseMilliseconds(afterPiece: piece)
     }
 
     /// What failed, without the values a case may hold (a message could quote the text).
