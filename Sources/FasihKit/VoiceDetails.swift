@@ -163,13 +163,17 @@ public enum VoiceDetails {
         case on
         /// Learning, this far (0...100).
         case learning(percent: Int)
+        /// Switched on, but learned by an earlier Fasih (or for other recordings): not used until it learns again.
+        case outOfDate
     }
 
-    /// Nothing is said of a network that is off or not learned: the row stays short.
+    /// Nothing is said of a network that is off or not learned: the row stays short. One that is on but out of date is
+    /// said, as the voice no longer uses it.
     public static func networkBadge(_ status: JoinNetwork.Status, enabled: Bool) -> NetworkBadge? {
         switch status {
         case .learning(let f): .learning(percent: Int((min(1, max(0, f)) * 100).rounded(.down)))
         case .learned: enabled ? .on : nil
+        case .outdated: enabled ? .outOfDate : nil
         case .notLearned, .notBetter, .failed: nil
         }
     }

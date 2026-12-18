@@ -1,0 +1,15 @@
+diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
+index 0bdfd50..17033ec 100644
+--- a/src/core/us_core.cpp
++++ b/src/core/us_core.cpp
+@@ -2004,7 +2004,9 @@ namespace fasih_us
+                 if(before<1e-4||after>0.35*before) ext=0;
+               }
+             int64_t f=ext?ext:std::min<int64_t>(sr/100,int64_t(s.b-s.a)/2);   // no release: a 10 ms fade, gentle on fricatives
+-            if(!ext&&h_phone>=0&&v.units()[last_u[i]].phone==h_phone)
++            // fasih-apple: FASIH_PAUSAL_H_CUT=1 cuts it in 10 ms as before 2.23, for the tests that compare the two
++            const char* h_cut=std::getenv("FASIH_PAUSAL_H_CUT");
++            if(!ext&&!(h_cut&&h_cut[0]=='1')&&h_phone>=0&&v.units()[last_u[i]].phone==h_phone)
+               {
+                 // 2.23: a pausal h (the ة or ه of a word said with a pause after it) taken from inside a word (أنّهُ) is
+                 // voiced and loud there; cut in 10 ms it is heard as a hamza (نُقْطَأ). It dies away over the whole h, as

@@ -20,7 +20,7 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `rhvoice/src/third-party/utf8`, `rhvoice/src/third-party/rapidxml` | utfcpp and RapidXml (Boost Software License / MIT) from the same RHVoice commit |
 | `boost/boost` | The 440 Boost 1.79 headers the engine includes (only `boost/algorithm/string.hpp`, from `voice.cpp`, and what it pulls in), from RHVoice's boost submodules at the commits that RHVoice commit records. Boost Software License: `boost/LICENSE_1_0.txt` |
 | `rhvoice/patches/rhvoice-portability.patch`, `rhvoice-world-vocoder.patch`, `rhvoice-language-features.patch`, `rhvoice-skip-bad-words.patch`, `rhvoice-bilingual.patch`, `rhvoice-question-intonation.patch`, `rhvoice-compounds.patch`, `rhvoice-fast-vocoder.patch`, `rhvoice-fast-labels.patch` | Fasih 2.22 ([riadassoum/Fasih](https://github.com/riadassoum/Fasih) at `d849ae6`) and 2.23 (`bf60fdb`: the last two; GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), applied in `unit/build_engine.sh`'s order (vendor.sh stops when that order changes) and kept for reference |
-| `rhvoice/src/core/us_core.cpp`, `us_engine_impl.cpp`, `rhvoice/src/include/core/us_*.hpp` | Fasih 2.23's unit-selection engine (`unit/src` at `bf60fdb`, Riad Assoum, GPL-2.0-or-later), placed as Fasih's `unit/build_engine.sh` places it |
+| `rhvoice/src/core/us_core.cpp`, `us_engine_impl.cpp`, `rhvoice/src/include/core/us_*.hpp` | Fasih 2.23's unit-selection engine (`unit/src` at `1cf0513`, unchanged at `46b2691`; Riad Assoum, GPL-2.0-or-later), placed as Fasih's `unit/build_engine.sh` places it |
 | `rhvoice/src/core/miniz` | miniz (MIT) from Fasih's `unit/src/miniz` |
 | `rhvoice/src/third-party/sonic` | sonic (Bill Cox, Apache-2.0: `COPYING`) at RHVoice's submodule commit `ba331411f17702e01f6c2d7016eefebaa695871f`; it changes premium voices' rate and pitch |
 | `rhvoice/patches/fasih-apple-msd-bounds.patch` | This project's fix to `src/hts_engine/HTS_pstream.c`, applied after Fasih's patches (see below) |
@@ -30,7 +30,8 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `rhvoice/patches/fasih-apple-mapped-units.patch`, `port/FasihUnits.cpp`, `port/FasihUnits.h` | This project's mapped unit table for premium voices, applied to the unit-selection engine once placed (see below) |
 | `rhvoice/patches/fasih-apple-join-net.patch` | This project's mapped join network, never learned by the engine, applied after the mapped unit table (see below) |
 | `rhvoice/patches/fasih-apple-kept-candidates.patch` | This project's trim of each sound's kept candidates, applied after the join network (see below) |
-| `port/FasihLearn.cpp`, `port/FasihLearn.h` | The join network's learner: Fasih's `unit/src/us_learn.cpp` (`fasih-us-learn`) as `fasih_join_net_learn` (progress, cancel), and `fasih_join_net_valid`; the learning is the engine's own `join_net::build` |
+| `rhvoice/patches/fasih-apple-pausal-h-cut.patch` | This project's test switch for 2.23's pausal h, applied last (see below) |
+| `port/FasihLearn.cpp`, `port/FasihLearn.h` | The join network's learner: Fasih's `unit/src/us_learn.cpp` (`fasih-us-learn`) as `fasih_join_net_learn` (progress as the time goes, cancel), `fasih_join_net_valid` and `fasih_join_net_valid_file`, and the files' version (`FASIH_JOIN_NET_VERSION`); the learning is the engine's own `join_net::build` |
 | `port/FasihLabels.cpp`, `port/FasihLabels.h` | The voice trainer's labeller: RHVoice's `src/utils/make-hts-labels.cpp` (Olga Yakovleva, GPL-2.0-or-later) in the engine, the same labels without its command line (`fasih_labels_write`) |
 | `port/FasihUsage.cpp`, `port/FasihUsage.h` | The voice trainer's pruning statistics: Fasih's `unit/src/us_usage.cpp` (`fasih-us-usage`) as `fasih_units_usage`, the sentences in parallel |
 | `rhvoice/patches/fasih-apple-mgc-capture.patch`, `port/FasihCapture.h` | This project's callback for the spectrum the engine generates (`fasih_mgc_capture`, per thread), for the voice trainer's modulation-spectrum postfilter; the original trainer has the engine write it to the file `RHVOICE_DUMP_MGC` names, for the whole process |
@@ -115,13 +116,22 @@ them:
   (each sound's context scan, its acoustic cost for the best few hundred, the best few kept) is shared out among up to
   four threads (cores minus one; `FASIH_SELECT_THREADS` sets it), and the join smoothing's FFT keeps its twiddles
   (`7b53194`): the same units, and the same audio, with one thread or four; and the timings `FASIH_PROFILE` logs can
-  go to the file `FASIH_PROFILE_FILE` names (`bf60fdb`; the app sets neither). The threads are safe in the speech
+  go to the file `FASIH_PROFILE_FILE` names (`bf60fdb`; the app sets neither; 2.23 at `1cf0513` adds whether each voice's
+  network was loaded, with its accuracies, or is not learned or out of date, and whether each piece used it). The
+  threads are safe in the speech
   extension: the search runs on the engine's own queue, never on the audio unit's render thread, which only reads what
   is ready; they are started for a long piece and joined before its search, and only read what the voice has loaded.
   A sentence's short first piece stays on one thread, so the first sound comes as soon as before. Upstream's
   background learning thread, stopped when the engine closes (`5de924d`), is never started here (below). Measured on
   macOS with Khaled Premium and `PremiumLatencyTests`: the six texts, with and without the network, are made in 838 ms
   instead of 1026 (about 6% less with one thread: the twiddles alone), the first sound in 5 ms as before.
+  Fasih 2.23 at `1cf0513` (`15d015c`, `b802ac8`): a pausal h (the ة or ه of a word said before a pause) whose unit comes
+  from inside a word, where it is voiced and loud, dies away over the whole h (a fade of up to twice the unit's length)
+  instead of the 10 ms cut that was heard as a hamza (نُقْطَأ); only such endings sound different (`Fasih223Tests`
+  compares them with the old cut, `FASIH_PAUSAL_H_CUT=1`). A voice network learns four passes over the voice's joins,
+  up to 3 million examples instead of 300,000, and its file is version 2: a network learned before (version 1) is not
+  loaded, and the app says it is out of date until the voice learns it again (below). A learning thread still running
+  when the library is unloaded is stopped and waited for (none is ever started here).
 - `fasih-apple-mapped-units.patch` (premium voices): the unit-selection engine read `units.bin` into memory and built
   from it, at every load, the unit table (120 bytes a unit), its candidate indexes with a copy of each unit's context,
   the pitch marks (16 bits a mark in `marks.bin`, 32 in memory) and the recordings' packet offsets. For Bassam Premium
@@ -167,13 +177,22 @@ them:
   `join_net::build` unchanged: a fixed seed and number of steps, one thread, the same held-out test, the file written
   to `join.fasihnet.part` and renamed. The same build learns the same file every time; across builds the floats may
   round differently (the compiler may or may not fuse a multiply and an add): this engine's code built with `-O2`
-  gives exactly the file of Fasih's own `fasih-us-learn` built the same way, while SwiftPM's and Xcode's release
-  builds (`-Os`) learn a slightly different, equally valid one (Khaled Premium: 91.0% held out instead of 91.7%, the
-  plain join cost 57%). Saved voice packs leave `join.fasihnet` and `join.on` out (`JoinNetwork.deviceFiles`).
+  gives exactly the file of Fasih's own `fasih-us-learn` built the same way (2.23, Khaled Premium: 95.6% held out, the
+  plain join cost 57.6%), while SwiftPM's and Xcode's release builds (`-Os`) learn a slightly different, equally valid
+  one (95.2%; before 2.23, 91.0%). Measured on this project's Mac (Apple M5 Pro) with Khaled Premium, `-Os`: 84 s
+  instead of 30 before 2.23 (measuring the units 20 s, learning 62 s instead of 9); `-O2`, 66 s. `build()` reports
+  its stages (measuring to 60%, learning to 97%), which now take a quarter and three quarters of the time:
+  `fasih_join_net_learn` reports the fraction as the time goes instead, each stage weighed by its work (the units
+  measured and coded, the examples learned from, counted as `build()` counts them, at what each cost on that Mac),
+  which only changes the pace of the fraction, not what is learned. Saved voice packs leave `join.fasihnet` and
+  `join.on` out (`JoinNetwork.deviceFiles`).
 - `fasih-apple-kept-candidates.patch` (Fasih 2.23's scoring on several cores): every sound's candidates are now kept
   until the search, and each list kept room for the sound's whole pool: about 2.6 MB more for a long piece of Khaled
   Premium (76 sounds), more for a larger voice, written in the speech extension. The list now takes only the 60 or so
   candidates kept (73 KB for that piece): the same candidates, in the same order.
+- `fasih-apple-pausal-h-cut.patch` (Fasih 2.23's pausal h): `FASIH_PAUSAL_H_CUT=1` cuts a pausal h in 10 ms as the
+  engine did before 2.23, read at each phrase end (as `FASIH_JOIN_SMOOTH` is), so a test can compare the two in one
+  engine. The app never sets it.
 - `fasih-apple-compact-fst.patch`: RHVoice kept every state of a language's FSTs as an object with a vector of its own
   arcs, so a dictionary took about twice its file's size in memory. Fasih 2.1's English dictionary (`cmulex.fst`,
   1.8 → 14 MB) and French one (`g2p.fst`, 31 → 75 MB) would have added about 105 MB to the speech extension. Each part

@@ -306,4 +306,134 @@ final class VoiceSyncNetworkTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.network("pack-k").path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.networkSwitch("pack-k").path))
     }
+
+    /// A switch changed within a second (15:14:15.6) comes back from iCloud in whole seconds (15:14:15): it is the same
+    /// change, and doesn't go up again. (Build 13 wrote it again at every look, on two devices.)
+    func testASwitchIsComparedAsICloudKeepsIt() throws {
+        let made = t0.addingTimeInterval(0.6)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-sync-switch-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = VoiceSync.Folder(root: root)
+        try folder.writeSwitch("pack-k", .init(enabled: true, changed: made))
+        let back = try folder.readSwitch(folder.networkSwitch("pack-k"))
+        XCTAssertEqual(back.changed, t0, "whole seconds in iCloud")
+        let mine = VoiceSync.LocalNetwork(key: "pack-k", hasNetwork: true, enabled: true, changed: made)
+        let plan = VoiceSync.networkPlan(local: [mine], remoteFiles: ["pack-k"], remoteSwitches: ["pack-k": back])
+        XCTAssertTrue(plan.isEmpty, "\(plan)")
+        // a change a second or more later still goes up, and a later one elsewhere still wins
+        let later = VoiceSync.networkPlan(local: [.init(key: "pack-k", hasNetwork: true, enabled: false, changed: t0.addingTimeInterval(1))],
+                                          remoteFiles: ["pack-k"], remoteSwitches: ["pack-k": back])
+        XCTAssertEqual(later.uploadSwitch, ["pack-k"])
+        let elsewhere = VoiceSync.networkPlan(local: [.init(key: "pack-k", hasNetwork: true, enabled: false, changed: t0.addingTimeInterval(-0.5))],
+                                              remoteFiles: ["pack-k"], remoteSwitches: ["pack-k": back])
+        XCTAssertEqual(elsewhere.applySwitch, ["pack-k": true])
+        XCTAssertEqual(VoiceSync.wholeSeconds(made), t0)
+        XCTAssertEqual(VoiceSync.wholeSeconds(.distantPast), .distantPast)
+    }
+
+    // MARK: - Fasih 2.23: networks of version 2
+
+    /// Each version of the network files has its own name in iCloud: version 1 as Fasih 2.2 named it, this version
+    /// with its number, so devices with different versions of Fasih never write over each other's.
+    func testANetworkFileNameSaysItsVersion() {
+        XCTAssertEqual(JoinNetwork.version, 2)
+        XCTAssertEqual(VoiceSync.networkFileName("pack-k"), "pack-k.v2.fasihnet")
+        XCTAssertEqual(VoiceSync.networkFileName("pack-k", version: 1), "pack-k.fasihnet")
+        for (name, key, version) in [("pack-k.v2.fasihnet", "pack-k", 2), ("pack-k.fasihnet", "pack-k", 1),
+                                     ("pack-khaled-premium.v10.fasihnet", "pack-khaled-premium", 10),
+                                     ("pack-k.vx.fasihnet", "pack-k.vx", 1), ("pack-k.v1.fasihnet", "pack-k.v1", 1)] {
+            let f = VoiceSync.networkFile(name)
+            XCTAssertEqual(f?.key, key, name)
+            XCTAssertEqual(f?.version, version, name)
+        }
+        for name in ["pack-k.json", ".v2.fasihnet", "pack k.v2.fasihnet", ".fasihnet"] {
+            XCTAssertNil(VoiceSync.networkFile(name), name)
+        }
+    }
+
+    /// A version 1 network in iCloud (from a device with Fasih 2.2 before 2.23) is never downloaded, and doesn't keep
+    /// this version's from going up; once this version's is up, the version 1 copy is deleted from iCloud.
+    func testANetworkOfAnEarlierFasihInICloudIsNotTakenNorInTheWay() {
+        // nothing here, only version 1 in iCloud: nothing comes down (the engine would not use it)
+        let none = VoiceSync.networkPlan(local: [local("pack-k", network: false, enabled: true, changed: 0)], remoteFiles: [],
+                                         remoteSwitches: ["pack-k": .init(enabled: true, changed: t0)], remoteLegacy: ["pack-k"])
+        XCTAssertTrue(none.isEmpty, "\(none)")
+        // learned here in this version: it goes up beside the version 1 copy, which goes
+        let up = VoiceSync.networkPlan(local: [local("pack-k", network: true, enabled: true, learned: 50, changed: 0)],
+                                       remoteFiles: [], remoteSwitches: ["pack-k": .init(enabled: true, changed: t0)],
+                                       remoteLegacy: ["pack-k"])
+        XCTAssertEqual(up.uploadNetwork, ["pack-k"])
+        XCTAssertEqual(up.removeLegacy, ["pack-k"])
+        XCTAssertTrue(up.uploadSwitch.isEmpty && up.applySwitch.isEmpty, "the switch is the same for every version: \(up)")
+    }
+
+    /// A version 1 network here (learned before 2.23, out of date) takes this version's from iCloud in its place; the
+    /// version 1 copy in iCloud is deleted once, and not again when a device with an earlier Fasih uploads its own again.
+    func testANetworkOutOfDateHereTakesTheNewOne() {
+        let outOfDate = local("pack-k", network: false, enabled: true, learned: 0, changed: 0)
+        let plan = VoiceSync.networkPlan(local: [outOfDate], remoteFiles: ["pack-k"],
+                                         remoteSwitches: ["pack-k": .init(enabled: true, changed: t0)], remoteLegacy: ["pack-k"])
+        XCTAssertEqual(plan.download, ["pack-k"])
+        XCTAssertEqual(plan.removeLegacy, ["pack-k"])
+        XCTAssertTrue(plan.uploadNetwork.isEmpty, "an out-of-date network never goes up")
+        let again = VoiceSync.networkPlan(local: [outOfDate], remoteFiles: ["pack-k"],
+                                          remoteSwitches: ["pack-k": .init(enabled: true, changed: t0)], remoteLegacy: ["pack-k"],
+                                          legacyRemoved: ["pack-k"])
+        XCTAssertEqual(again.download, ["pack-k"])
+        XCTAssertTrue(again.removeLegacy.isEmpty, "deleted once only: \(again)")
+        // the new one here: nothing to do, whatever iCloud still has of version 1
+        let done = VoiceSync.networkPlan(local: [local("pack-k", network: true, enabled: true, learned: 60, changed: 0)],
+                                         remoteFiles: ["pack-k"], remoteSwitches: ["pack-k": .init(enabled: true, changed: t0)],
+                                         remoteLegacy: ["pack-k"], legacyRemoved: ["pack-k"])
+        XCTAssertTrue(done.isEmpty, "\(done)")
+    }
+
+    /// Two devices, one with its network out of date and one that learned it again: neither switch moves (the out-of-date
+    /// one keeps the person's choice, on, until the new network arrives), so nothing goes back and forth through iCloud.
+    func testAnOutOfDateNetworkMovesNoSwitch() {
+        let remote = ["pack-k": VoiceSync.NetworkInfo(enabled: true, changed: t0)]
+        let a = VoiceSync.networkPlan(local: [local("pack-k", network: false, enabled: true, learned: 0, changed: 0)],
+                                      remoteFiles: ["pack-k"], remoteSwitches: remote)
+        let b = VoiceSync.networkPlan(local: [local("pack-k", network: true, enabled: true, learned: 100, changed: 0)],
+                                      remoteFiles: ["pack-k"], remoteSwitches: remote)
+        XCTAssertEqual(a, { var p = VoiceSync.NetworkPlan(); p.download = ["pack-k"]; return p }())
+        XCTAssertTrue(b.isEmpty, "\(b)")
+        // not downloaded yet when the person turns it off here: the change goes up as any other
+        let off = VoiceSync.networkPlan(local: [local("pack-k", network: false, enabled: false, learned: 0, changed: 30)],
+                                        remoteFiles: ["pack-k"], remoteSwitches: remote)
+        XCTAssertEqual(off.uploadSwitch, ["pack-k"])
+        XCTAssertEqual(off.download, ["pack-k"])
+    }
+
+    /// The folder: this version's network under its own name, the version 1 copy left alone until it is deleted, and both
+    /// deleted with a removal from all devices or the voice's.
+    func testTheFolderKeepsEachVersionApart() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-sync-netv2-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = VoiceSync.Folder(root: root)
+        let file = root.appendingPathComponent("local.fasihnet")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data("v2".utf8).write(to: file)
+        try folder.prepare()
+        try Data("v1".utf8).write(to: folder.legacyNetwork("pack-k"))
+        try folder.uploadNetwork("pack-k", from: file)
+        XCTAssertEqual(folder.network("pack-k").lastPathComponent, "pack-k.v2.fasihnet")
+        XCTAssertEqual(try Data(contentsOf: folder.network("pack-k")), Data("v2".utf8))
+        XCTAssertEqual(try Data(contentsOf: folder.legacyNetwork("pack-k")), Data("v1".utf8), "the upload leaves version 1 alone")
+        let copy = root.appendingPathComponent("copy.fasihnet")
+        try folder.copyNetwork("pack-k", to: copy)
+        XCTAssertEqual(try Data(contentsOf: copy), Data("v2".utf8), "this version's comes down")
+        try folder.removeLegacyNetwork("pack-k")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.legacyNetwork("pack-k").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.network("pack-k").path))
+        try folder.removeLegacyNetwork("pack-k")   // already gone: nothing to do
+        // a removal from all devices, and a voice's removal, take every version
+        for remove in [{ try folder.removeNetwork("pack-k", at: self.t0) }, { try folder.remove("pack-k", at: self.t0) }] {
+            try Data("v1".utf8).write(to: folder.legacyNetwork("pack-k"))
+            try folder.uploadNetwork("pack-k", from: file)
+            try remove()
+            XCTAssertFalse(FileManager.default.fileExists(atPath: folder.network("pack-k").path))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: folder.legacyNetwork("pack-k").path))
+        }
+    }
 }

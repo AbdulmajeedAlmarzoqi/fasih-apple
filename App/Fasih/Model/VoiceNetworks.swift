@@ -11,17 +11,26 @@ import AppKit
 
 /// Voice Networks (Fasih 2.2): a premium voice can learn, once, a small network from its own recordings that ranks the
 /// pieces the engine may join by how the speaker really goes from one sound to the next. The app learns it (never the
-/// speech extension, which only loads it), in a minute or so on a Mac and a few on an iPhone; the voice's switch
+/// speech extension, which only loads it), in a minute or two on a Mac and a few on an iPhone; the voice's switch
 /// decides whether the engine uses it, and a network learned on one device reaches the others through iCloud. Each
-/// premium voice's Voice Details shows its network: the switch, learning, a comparison, and deleting what it learned.
+/// premium voice's Voice Details shows its network: the switch, learning, how often it picks the right piece, a
+/// comparison, and deleting what it learned.
+///
+/// Fasih 2.23 learns longer (four passes over the voice's joins) and writes version 2 files: a network learned before
+/// is out of date, which the engine does not use and Voice Details says, until the voice learns it again (here, or on
+/// another device, whose network then comes through iCloud). Learning goes on when the app is put aside (iOS 26: the
+/// system's continued processing; before, it pauses until the app is opened again), and one that was interrupted when
+/// the app was ended starts again at the next launch.
 @MainActor @Observable
 final class VoiceNetworks {
     typealias State = JoinNetwork.Status
 
-    /// A network's file on this device: when it was learned and its size.
+    /// A network's file on this device: when it was learned, its size, and how often it picks the right piece with
+    /// and without it (from its header; nil when it is out of date).
     struct Learned: Equatable {
         var date: Date
         var size: Int64
+        var accuracy: JoinNetwork.Accuracy?
     }
 
     /// The comparison playing (or being prepared) for a voice, and which half is heard.
@@ -35,21 +44,28 @@ final class VoiceNetworks {
     private(set) var enabled: [String: Bool] = [:]
     /// Voices with a network file (valid or not), by id.
     private(set) var files: [String: Learned] = [:]
+    /// Why a voice's network file is out of date, by id.
+    private(set) var outdated: [String: JoinNetwork.Outdated] = [:]
     private(set) var comparison: Comparison?
     @ObservationIgnored private var tokens: [String: CancelToken] = [:]
+    /// What keeps each voice's learning going while the app is put aside.
+    @ObservationIgnored private var activities: [String: ConversionActivity] = [:]
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private var compareTask: Task<Void, Never>?
     /// The last comparison made (the voice, its network's date and the speech settings), heard again at once.
     @ObservationIgnored private var rendered: (key: String, with: [Int16], without: [Int16])?
-    #if os(iOS)
-    @ObservationIgnored private var backgroundTasks: [String: UIBackgroundTaskIdentifier] = [:]
-    #endif
 
     private nonisolated static let changedKey = "voiceNetworkSwitchChanged"
+    /// Voices learning now (by id), kept until learning ends: one still there at launch was interrupted by the app
+    /// being ended, and learns again.
+    private nonisolated static let learningKey = "voiceNetworkLearning"
 
     func attach(_ model: AppModel) {
         self.model = model
-        refresh()
+        Task {
+            await reload()
+            resumeInterrupted()
+        }
     }
 
     /// The premium voices installed on this device.
@@ -65,6 +81,7 @@ final class VoiceNetworks {
     func state(_ pack: VoicePack) -> State { states[pack.id] ?? .notLearned }
     func isEnabled(_ pack: VoicePack) -> Bool { enabled[pack.id] ?? false }
     func file(_ pack: VoicePack) -> Learned? { files[pack.id] }
+    func outdatedReason(_ pack: VoicePack) -> JoinNetwork.Outdated? { outdated[pack.id] }
     func isLearning(_ pack: VoicePack) -> Bool { if case .learning = state(pack) { true } else { false } }
 
     /// A premium voice's network in brief, for its row ("Network On", "Learning… 40%").
@@ -74,26 +91,57 @@ final class VoiceNetworks {
 
     /// Reads each premium voice's switch and network from its folder (voices installed or removed, a network synced).
     func refresh() {
+        Task { await reload() }
+    }
+
+    private func reload() async {
         let ids = voices.map(\.id)
-        Task {
-            // after TipKit is configured (at launch, once the app's model exists)
-            VoiceNetworkTip.premiumVoiceInstalled = !ids.isEmpty
-            let found = await Task.detached(priority: .utility) { () -> [(String, Bool, Bool, Learned?)] in
-                ids.map { id in
-                    let d = Self.data(id)
-                    let file = JoinNetwork.fileInfo(in: d).map { Learned(date: $0.learned, size: $0.size) }
-                    return (id, JoinNetwork.isEnabled(in: d), file != nil && JoinNetwork.isValid(in: d), file)
-                }
-            }.value
-            for (id, on, valid, file) in found {
-                enabled[id] = on
-                files[id] = file
-                if case .learning = states[id] { continue }
-                if valid { states[id] = .learned } else if states[id] == .learned || states[id] == nil { states[id] = .notLearned }
+        // after TipKit is configured (at launch, once the app's model exists)
+        VoiceNetworkTip.premiumVoiceInstalled = !ids.isEmpty
+        let found = await Task.detached(priority: .utility) { () -> [(id: String, on: Bool, condition: JoinNetwork.Condition, file: Learned?)] in
+            ids.map { id in
+                let d = Self.data(id)
+                let condition = JoinNetwork.condition(in: d)
+                var file = JoinNetwork.fileInfo(in: d).map { Learned(date: $0.learned, size: $0.size) }
+                if case .learned(let a) = condition { file?.accuracy = a }
+                return (id, JoinNetwork.isEnabled(in: d), condition, file)
             }
-            // a network already on (switched on before Voice Details, or on another device): the tip has nothing to tell
-            if found.contains(where: { $0.1 }) { VoiceNetworkTip().invalidate(reason: .actionPerformed) }
+        }.value
+        for f in found {
+            enabled[f.id] = f.on
+            files[f.id] = f.file
+            if case .outdated(let why) = f.condition { outdated[f.id] = why } else { outdated[f.id] = nil }
+            if case .learning = states[f.id] { continue }
+            switch f.condition {
+            case .learned: states[f.id] = .learned
+            case .outdated:
+                // a failure to learn it again stays said
+                if case .failed = states[f.id] {} else { states[f.id] = .outdated }
+            case .none:
+                if [.learned, .outdated, nil].contains(states[f.id]) { states[f.id] = .notLearned }
+            }
         }
+        // a network already on (switched on before Voice Details, or on another device): the tip has nothing to tell
+        if found.contains(where: { $0.on }) { VoiceNetworkTip().invalidate(reason: .actionPerformed) }
+    }
+
+    /// Learning that the app's end interrupted (it was put aside, then ended by the system, or quit) starts again, for a
+    /// voice whose switch is still on and which has no network it can use yet.
+    private func resumeInterrupted() {
+        let ids = Set(UserDefaults.standard.stringArray(forKey: Self.learningKey) ?? [])
+        Self.setLearning([])
+        for pack in voices where ids.contains(pack.id) && tokens[pack.id] == nil && isEnabled(pack) {
+            switch state(pack) {
+            case .notLearned, .outdated:
+                Diagnostics.log(.voices, "voice network of \(Diagnostics.voice(pack: pack)): learning again (interrupted)")
+                learn(pack)
+            default: break
+            }
+        }
+    }
+
+    private nonisolated static func setLearning(_ ids: Set<String>) {
+        UserDefaults.standard.set(ids.sorted(), forKey: learningKey)
     }
 
     /// The switch: on learns the network first when the voice has none.
@@ -109,7 +157,7 @@ final class VoiceNetworks {
         if on {
             VoiceNetworkTip().invalidate(reason: .actionPerformed)
             switch state(pack) {
-            case .notLearned, .failed, .notBetter: learn(pack)
+            case .notLearned, .failed, .notBetter, .outdated: learn(pack)
             default: break
             }
         } else if case .learning = state(pack) {
@@ -122,21 +170,19 @@ final class VoiceNetworks {
         guard tokens[pack.id] == nil else { return }
         let token = CancelToken()
         tokens[pack.id] = token
+        let before = state(pack)
         states[pack.id] = .learning(0)
-        let id = pack.id, name = pack.displayName, data = Self.data(pack.id)
+        let id = pack.id, name = pack.displayName, data = Self.data(pack.id), voice = Diagnostics.voice(pack: pack)
+        Self.setLearning(Set(UserDefaults.standard.stringArray(forKey: Self.learningKey) ?? []).union([id]))
         AccessibilityNotification.Announcement(String(localized: "Learning “\(name)”…")).post()
-        #if os(iOS)
-        // learning goes on for a while if the app is put aside; it stops cleanly (nothing written) if iOS ends it
-        backgroundTasks[id] = UIApplication.shared.beginBackgroundTask(withName: "Voice Network") { [weak self] in
-            // the time is up: stop learning and end the task now, before iOS ends the app (the learning loop sees
-            // the cancel and returns without writing anything)
-            token.cancel()
-            MainActor.assumeIsolated {
-                if let t = self?.backgroundTasks.removeValue(forKey: id) { UIApplication.shared.endBackgroundTask(t) }
-            }
-        }
-        #endif
-        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "Learning a voice network")
+        Diagnostics.log(.voices, "voice network of \(voice): learning\(before == .outdated ? " again (out of date)" : "")")
+        // it goes on if the app is put aside (iOS 26: the system's continued processing, which shows its progress and
+        // can cancel it; before, it pauses when the time the system grants runs out, until the app is opened again)
+        let activity = ConversionActivity(.learning)
+        activity.onExpire = { token.cancel() }
+        activity.begin(title: name, status: String(localized: "Voice Network"))
+        activities[id] = activity
+        let started = Date()
         Task {
             let result = await Task.detached(priority: .userInitiated) { () -> Result<JoinNetwork.Outcome, Error> in
                 var last = -1
@@ -147,39 +193,64 @@ final class VoiceNetworks {
                             last = percent
                             Task { @MainActor in
                                 if case .learning = self.states[id] { self.states[id] = .learning(fraction) }
+                                self.activities[id]?.update(fraction: fraction, status: Format.percent(fraction))
                             }
                         }
                         return true
                     }
                 }
             }.value
-            ProcessInfo.processInfo.endActivity(activity)
-            #if os(iOS)
-            if let t = backgroundTasks.removeValue(forKey: id) { UIApplication.shared.endBackgroundTask(t) }
-            #endif
             tokens[id] = nil
+            activities[id] = nil
+            Self.setLearning(Set(UserDefaults.standard.stringArray(forKey: Self.learningKey) ?? []).subtracting([id]))
+            let seconds = Int(Date().timeIntervalSince(started))
+            // what the voice had before: a network it uses, or one out of date (learned by an earlier Fasih)
+            let condition = await Task.detached(priority: .userInitiated) { JoinNetwork.condition(in: data) }.value
             switch result {
-            case .success(.learned):
+            case .success(.learned(let accuracy, let plain)):
+                activity.end(success: true)
                 states[id] = .learned
-                files[id] = JoinNetwork.fileInfo(in: data).map { Learned(date: $0.learned, size: $0.size) }
+                outdated[id] = nil
+                files[id] = JoinNetwork.fileInfo(in: data).map {
+                    Learned(date: $0.learned, size: $0.size, accuracy: JoinNetwork.Accuracy(network: accuracy, plain: plain))
+                }
                 rendered = nil
                 AccessibilityNotification.Announcement(String(localized: "“\(name)” is ready with its network.")).post()
+                Diagnostics.log(.voices, String(format: "voice network of %@: learned in %d s, %.1f%% (%.1f%% without)",
+                                                voice, seconds, 100 * accuracy, 100 * plain))
                 model?.voiceSync.localChanged()
             case .success(.notBetter):
-                // nothing better than the plain join cost: the switch goes back off, as nothing would change
+                // nothing better than the plain join cost: the switch goes back off, as nothing would change; a network
+                // out of date goes too (the engine can't use it)
+                activity.end(success: true)
                 states[id] = .notBetter
+                if case .outdated = condition {
+                    try? FileManager.default.removeItem(at: data.appendingPathComponent(JoinNetwork.fileName))
+                    files[id] = nil
+                    outdated[id] = nil
+                }
                 switchOff(id, data)
                 AccessibilityNotification.Announcement(String(localized: "“\(name)” doesn’t improve with a network.")).post()
+                Diagnostics.log(.voices, "voice network of \(voice): not better than the plain joins, after \(seconds) s")
             case .success(.cancelled):
-                // a network learned before stays as it was; with none, the switch goes back off (it said the voice
-                // uses a network it doesn't have)
-                let learnedBefore = files[id] != nil && JoinNetwork.isValid(in: data)
-                states[id] = learnedBefore ? .learned : .notLearned
-                if !learnedBefore { switchOff(id, data) }
+                // a network learned before stays as it was, and so does one out of date (with the switch as the person
+                // left it, so it learns when asked again); with none, the switch goes back off (it said the voice uses a
+                // network it doesn't have)
+                activity.end(success: false)
+                switch condition {
+                case .learned: states[id] = .learned
+                case .outdated: states[id] = .outdated
+                case .none:
+                    states[id] = .notLearned
+                    switchOff(id, data)
+                }
+                Diagnostics.log(.voices, "voice network of \(voice): learning cancelled after \(seconds) s")
             case .failure(let e):
+                activity.end(success: false)
                 states[id] = .failed(e.localizedDescription)
-                if !(files[id] != nil && JoinNetwork.isValid(in: data)) { switchOff(id, data) }
+                if case .none = condition { switchOff(id, data) }
                 AccessibilityNotification.Announcement(String(localized: "Couldn’t learn the network for “\(name)”.")).post()
+                Diagnostics.error(.voices, "voice network of \(voice): \(Diagnostics.describe(e))")
             }
         }
     }
@@ -208,6 +279,7 @@ final class VoiceNetworks {
         states[pack.id] = .notLearned
         enabled[pack.id] = false
         files[pack.id] = nil
+        outdated[pack.id] = nil
         rendered = nil
         AccessibilityNotification.Announcement(String(localized: "The network of “\(pack.displayName)” was deleted.")).post()
     }
@@ -221,6 +293,7 @@ final class VoiceNetworks {
         states[pack.id] = .notLearned
         enabled[pack.id] = false
         files[pack.id] = nil
+        outdated[pack.id] = nil
         rendered = nil
     }
 
@@ -329,7 +402,8 @@ final class VoiceNetworks {
 
     nonisolated static func markChanged(_ key: String, at date: Date = Date()) {
         var raw = UserDefaults.standard.dictionary(forKey: changedKey) as? [String: Double] ?? [:]
-        raw[key] = date.timeIntervalSince1970
+        // whole seconds, as iCloud's copy keeps it (`VoiceSync.wholeSeconds`)
+        raw[key] = VoiceSync.wholeSeconds(date).timeIntervalSince1970
         UserDefaults.standard.set(raw, forKey: changedKey)
     }
 

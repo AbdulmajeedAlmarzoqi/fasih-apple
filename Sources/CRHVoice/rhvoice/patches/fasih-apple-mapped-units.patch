@@ -1,5 +1,5 @@
 diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index e778c48..9264e4f 100644
+index fdb8ce6..4703377 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
 @@ -133,7 +133,7 @@ namespace fasih_us
@@ -516,9 +516,9 @@ index e778c48..9264e4f 100644
    }
  
    const int16_t* voice::samples(uint64_t pos) const {return pcm+pos;}
-@@ -1942,14 +2193,8 @@ namespace fasih_us
+@@ -1951,14 +2202,8 @@ namespace fasih_us
      const uint32_t MAGIC=0x314E4A46;   // "FJN1"
-     const uint32_t VERSION=1;
+     const uint32_t VERSION=2;          // 2.23: learned longer; a network learned before is learned again
  
 -    uint64_t stamp(const voice& v)
 -    {

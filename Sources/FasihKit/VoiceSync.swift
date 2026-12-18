@@ -8,7 +8,8 @@ import Foundation
 ///   pack beside it, `Voices/KEY.zip` (its unit table, `units.map`, is made again on each device);
 /// - `Removed/KEY.json` for a voice deleted from all devices: each device deletes its copy, unless it was
 ///   installed there again later;
-/// - `Networks/KEY.fasihnet` and `Networks/KEY.json`, a premium voice's join network and its switch, and
+/// - `Networks/KEY.v2.fasihnet` and `Networks/KEY.json`, a premium voice's join network (the version of its file in
+///   its name: `Networks/KEY.fasihnet` is a version 1 network, from Fasih 2.2 before 2.23) and its switch, and
 ///   `RemovedNetworks/KEY.json` for a network deleted from all devices (`networkPlan`).
 ///
 /// A voice deleted from one device only is remembered on that device (`excluded`), and not installed there again;
@@ -128,9 +129,16 @@ public enum VoiceSync {
 
     // MARK: - join networks
 
-    /// A premium voice's join network in iCloud (Fasih 2.2's Voice Networks): `Networks/KEY.fasihnet`, learned once on
-    /// one device and valid on every copy of the same voice, and `Networks/KEY.json`, whether the voice uses it and
+    /// A premium voice's join network in iCloud (Fasih 2.2's Voice Networks): `Networks/KEY.v2.fasihnet`, learned once
+    /// on one device and valid on every copy of the same voice, and `Networks/KEY.json`, whether the voice uses it and
     /// when that was last chosen.
+    ///
+    /// Each version of the network files has a name of its own (`networkFileName`), so devices with different versions
+    /// of Fasih never write over each other's networks: a version 1 network (`KEY.fasihnet`, which Fasih 2.2 before
+    /// 2.23 learned and syncs) is never downloaded here, and never keeps this version's from going up. Once this
+    /// version's is in iCloud, the version 1 copy is deleted from iCloud, once (`NetworkPlan.removeLegacy`): a device
+    /// with an earlier Fasih may upload its copy again, and it is then left alone. The switch is the same for every
+    /// version.
     public struct NetworkInfo: Codable, Equatable, Sendable {
         public var enabled: Bool
         public var changed: Date
@@ -160,8 +168,26 @@ public enum VoiceSync {
         public init(key: String, removed: Date) { self.key = key; self.removed = removed }
     }
 
+    /// The name of a network file of `version` in iCloud's `Networks` folder: `KEY.fasihnet` for version 1 (as Fasih
+    /// 2.2 before 2.23 named it), `KEY.vN.fasihnet` from version 2.
+    public static func networkFileName(_ key: String, version: Int = JoinNetwork.version) -> String {
+        version <= 1 ? key + ".fasihnet" : key + ".v\(version).fasihnet"
+    }
+
+    /// The key and version of a network file in iCloud's `Networks` folder, from its name; nil for any other file.
+    public static func networkFile(_ name: String) -> (key: String, version: Int)? {
+        guard name.hasSuffix(".fasihnet") else { return nil }
+        let base = String(name.dropLast(".fasihnet".count))
+        if let dot = base.lastIndex(of: "."), base[base.index(after: dot)...].hasPrefix("v"),
+           let v = Int(base[base.index(dot, offsetBy: 2)...]), v >= 2 {
+            let key = String(base[..<dot])
+            return isSafe(key) ? (key, v) : nil
+        }
+        return isSafe(base) ? (base, 1) : nil
+    }
+
     public struct NetworkPlan: Equatable, Sendable {
-        /// Networks learned here that iCloud does not have.
+        /// Networks learned here that iCloud does not have (in this version).
         public var uploadNetwork: [String] = []
         /// Switches changed here more recently than iCloud's.
         public var uploadSwitch: [String] = []
@@ -175,6 +201,8 @@ public enum VoiceSync {
         public var clearRemovals: [String] = []
         /// Networks removed from this device only earlier, and learned here again: synced again.
         public var include: [String] = []
+        /// Version 1 networks in iCloud whose voice has this version's there now (or is getting it): deleted from iCloud.
+        public var removeLegacy: [String] = []
         public init() {}
         public var isEmpty: Bool { self == NetworkPlan() }
     }
@@ -185,9 +213,14 @@ public enum VoiceSync {
     /// `pendingSwitches`: switches iCloud has in a version this device hasn't downloaded yet. They are waited for:
     /// taking one for absent would put this device's older switch over another device's newer one, and the two
     /// devices would keep writing over each other.
+    /// `remoteFiles` are the networks iCloud has in this version; `hasNetwork` is a network of this version that fits
+    /// the voice here, so a network learned by an earlier Fasih (here or in iCloud) is neither uploaded nor downloaded,
+    /// and this version's replaces it. `remoteLegacy`: the version 1 networks iCloud has; `legacyRemoved`: those this
+    /// device has deleted from iCloud before, which are not deleted again.
     public static func networkPlan(local: [LocalNetwork], remoteFiles: Set<String>, remoteSwitches: [String: NetworkInfo],
                                    removals: [NetworkRemoval] = [], excluded: Set<String> = [],
-                                   pendingSwitches: Set<String> = []) -> NetworkPlan {
+                                   pendingSwitches: Set<String> = [], remoteLegacy: Set<String> = [],
+                                   legacyRemoved: Set<String> = []) -> NetworkPlan {
         var plan = NetworkPlan()
         var removedAt: [String: Date] = [:]
         for r in removals { removedAt[r.key] = max(removedAt[r.key] ?? r.removed, r.removed) }
@@ -209,13 +242,21 @@ public enum VoiceSync {
                     continue
                 }
             }
+            let uploads = l.hasNetwork && (cleared || !remoteFiles.contains(l.key))
+            // this version's network is in iCloud, or goes up now: the version 1 copy there is deleted (once)
+            if remoteLegacy.contains(l.key) && !legacyRemoved.contains(l.key) && (remoteFiles.contains(l.key) || uploads) {
+                plan.removeLegacy.append(l.key)
+            }
             if excluded.contains(l.key) {
                 guard l.hasNetwork else { continue }
                 plan.include.append(l.key)
             }
-            if l.hasNetwork && (cleared || !remoteFiles.contains(l.key)) { plan.uploadNetwork.append(l.key) }
+            if uploads { plan.uploadNetwork.append(l.key) }
             if !l.hasNetwork && remoteFiles.contains(l.key) { plan.download.append(l.key) }
-            let mine = l.changed ?? .distantPast
+            // as iCloud keeps it: the switch's file has whole seconds, so a change made at 15:14:15.6 comes back as
+            // 15:14:15, and compared as it was made it would look newer than its own copy, and go up again at every
+            // look (seen on two devices with build 13: the same switch written over and over)
+            let mine = Self.wholeSeconds(l.changed ?? .distantPast)
             if pendingSwitches.contains(l.key) {
                 // a newer switch is on its way: decided once it is here
             } else if let r = remoteSwitches[l.key] {
@@ -228,6 +269,11 @@ public enum VoiceSync {
         return plan
     }
 
+    /// A date as the switch's file keeps it (ISO 8601, whole seconds: the fraction is dropped).
+    public static func wholeSeconds(_ date: Date) -> Date {
+        date == .distantPast ? date : Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
+    }
+
     /// The folders in iCloud (or, for tests, anywhere), read and written as iCloud documents are: through a file
     /// coordinator, so a file is never read half written.
     public struct Folder: Sendable {
@@ -236,7 +282,13 @@ public enum VoiceSync {
 
         public var voices: URL { root.appendingPathComponent("Voices", isDirectory: true) }
         public var networks: URL { root.appendingPathComponent("Networks", isDirectory: true) }
-        public func network(_ key: String) -> URL { networks.appendingPathComponent(key + ".fasihnet") }
+        /// A voice's network in this version (`networkFileName`).
+        public func network(_ key: String) -> URL { network(key, version: JoinNetwork.version) }
+        public func network(_ key: String, version: Int) -> URL {
+            networks.appendingPathComponent(VoiceSync.networkFileName(key, version: version))
+        }
+        /// A voice's version 1 network (Fasih 2.2 before 2.23).
+        public func legacyNetwork(_ key: String) -> URL { network(key, version: 1) }
         public func networkSwitch(_ key: String) -> URL { networks.appendingPathComponent(key + ".json") }
         public var removed: URL { root.appendingPathComponent("Removed", isDirectory: true) }
         /// Networks deleted from all devices (a folder of its own: `Removed` holds the voices').
@@ -288,6 +340,7 @@ public enum VoiceSync {
             try? delete(entry(key))
             try? delete(pack(key))
             try? delete(network(key))
+            try? delete(legacyNetwork(key))
             try? delete(networkSwitch(key))
         }
 
@@ -304,14 +357,21 @@ public enum VoiceSync {
         }
 
         /// A voice's network deleted from all devices: its removal written (each device deletes its copy), its file
-        /// and switch deleted from iCloud.
+        /// (in every version) and switch deleted from iCloud.
         public func removeNetwork(_ key: String, at date: Date = Date()) throws {
             precondition(VoiceSync.isSafe(key))
             try prepare()
             let data = try Self.encoder.encode(NetworkRemoval(key: key, removed: date))
             try coordinatedWrite(networkRemoval(key)) { try data.write(to: $0, options: .atomic) }
             try? delete(network(key))
+            try? delete(legacyNetwork(key))
             try? delete(networkSwitch(key))
+        }
+
+        /// A voice's version 1 network deleted from iCloud, once this version's is there (`NetworkPlan.removeLegacy`).
+        public func removeLegacyNetwork(_ key: String) throws {
+            precondition(VoiceSync.isSafe(key))
+            try delete(legacyNetwork(key))
         }
 
         public func clearNetworkRemoval(_ key: String) throws { try delete(networkRemoval(key)) }
