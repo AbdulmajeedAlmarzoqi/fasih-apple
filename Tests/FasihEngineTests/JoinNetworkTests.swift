@@ -73,24 +73,41 @@ final class JoinNetworkTests: XCTestCase {
     }
 
     /// Learning the same voice twice gives the same file (a fixed seed, a fixed number of steps, one thread), which
-    /// the engine accepts; progress goes from 0 to 1; the switch is left as it was.
+    /// the engine accepts; progress goes from 0 to 1, as the time goes; the switch is left as it was. The file is of
+    /// this version (Fasih 2.23's 2), and its header holds the accuracies Voice Details shows.
     func testLearningIsDeterministic() throws {
         let folder = try Self.voiceCopy("deterministic")
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent(JoinNetwork.fileName)
         XCTAssertFalse(JoinNetwork.isPresent(in: folder))
         XCTAssertNil(JoinNetwork.validity(in: folder))
+        XCTAssertEqual(JoinNetwork.condition(in: folder), .none)
         var fractions: [Double] = []
-        let (first, t1) = try Self.learn(folder) { fractions.append($0); return true }
+        var times: [TimeInterval] = []
+        let start = Date()
+        let (first, t1) = try Self.learn(folder) { fractions.append($0); times.append(Date().timeIntervalSince(start)); return true }
         guard case .learned(let accuracy, let plain) = first else { return XCTFail("\(first)") }
         XCTAssertGreaterThan(accuracy, plain, "the network ranks the real next unit first more often")
         XCTAssertEqual(fractions, fractions.sorted(), "progress only goes forward")
         XCTAssertEqual(fractions.last, 1)
+        // the fraction goes as the time does (learning four passes takes most of it, measuring the units a quarter):
+        // a quarter, a half and three quarters are said within a tenth of the time from when they are reached
+        let total = try XCTUnwrap(times.last)
+        for q in [0.25, 0.5, 0.75] {
+            let at = try XCTUnwrap(zip(fractions, times).first { $0.0 >= q }?.1)
+            XCTAssertEqual(at / total, q, accuracy: 0.1, "\(Int(q * 100))% said after \(Int(100 * at / total))% of the time")
+        }
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path + ".part"))
         let sha1 = try Self.sha256(file)
         let valid = try XCTUnwrap(JoinNetwork.validity(in: folder))
         XCTAssertEqual(valid.accuracy, accuracy)
         XCTAssertEqual(valid.plainAccuracy, plain)
+        let header = try XCTUnwrap(JoinNetwork.header(in: folder))
+        XCTAssertEqual(header.version, JoinNetwork.version, "the engine writes the version FasihLearn.h says")
+        XCTAssertEqual(header.version, 2)
+        XCTAssertTrue(header.isCurrent)
+        XCTAssertEqual(header.accuracy, JoinNetwork.Accuracy(network: accuracy, plain: plain), "read from the file, as learned")
+        XCTAssertEqual(JoinNetwork.condition(in: folder), .learned(header.accuracy))
         XCTAssertFalse(JoinNetwork.isEnabled(in: folder), "learning does not switch it on")
 
         try FileManager.default.removeItem(at: file)
@@ -100,6 +117,115 @@ final class JoinNetworkTests: XCTestCase {
         let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
         print(String(format: "[join net] learned twice in %.0f s and %.0f s: %.1f%% held out (plain join cost %.1f%%), %.1f MB, SHA-256 %@",
                      t1, t2, accuracy * 100, plain * 100, Double(size) / 1_048_576, sha1))
+        print("[join net] progress said at " + [0.25, 0.5, 0.75].compactMap { q in
+            zip(fractions, times).first { $0.0 >= q }.map { String(format: "%.0f%%: %.0f%% of the time", q * 100, 100 * $0.1 / total) }
+        }.joined(separator: ", "))
+    }
+
+    /// A network file as `join_net::build` writes its header: version, units, phones, stamp, scale, accuracies.
+    static func header(version: UInt32, units: UInt32 = 100, network: Double = 0.95, plain: Double = 0.58, magic: UInt32 = 0x314E_4A46) -> Data {
+        var d = Data()
+        for v in [magic, version, units, 40] { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        withUnsafeBytes(of: UInt64(1234).littleEndian) { d.append(contentsOf: $0) }
+        for v in [1.0, plain, network] { withUnsafeBytes(of: v.bitPattern.littleEndian) { d.append(contentsOf: $0) } }
+        return d + Data(repeating: 0, count: 64)
+    }
+
+    /// The header, read without the voice: its version, and the accuracies Voice Details shows. A file of version 1
+    /// (learned before Fasih 2.23) is out of date, learned by an earlier Fasih; one of this version that is not the
+    /// voice's (no voice here), or no network at all, is out of date for other recordings.
+    func testTheHeaderSaysTheVersionAndTheAccuracies() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("JoinNetworkTests-header-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent(JoinNetwork.fileName)
+        XCTAssertEqual(JoinNetwork.condition(in: folder), .none)
+        try Self.header(version: 2, network: 0.9523, plain: 0.5763).write(to: file)
+        let h = try XCTUnwrap(JoinNetwork.header(in: folder))
+        XCTAssertEqual(h, JoinNetwork.Header(version: 2, units: 100, phones: 40, accuracy: .init(network: 0.9523, plain: 0.5763)))
+        XCTAssertTrue(h.isCurrent)
+        XCTAssertEqual(JoinNetwork.condition(in: folder), .outdated(.otherRecordings), "not this (missing) voice's")
+        try Self.header(version: 1).write(to: file)
+        XCTAssertEqual(JoinNetwork.header(in: folder)?.version, 1)
+        XCTAssertEqual(JoinNetwork.header(in: folder)?.isCurrent, false)
+        XCTAssertEqual(JoinNetwork.condition(in: folder), .outdated(.earlierFasih))
+        try Self.header(version: 2, magic: 0x1234_5678).write(to: file)
+        XCTAssertNil(JoinNetwork.header(in: folder), "not a network")
+        XCTAssertEqual(JoinNetwork.condition(in: folder), .outdated(.otherRecordings))
+        try Data(Self.header(version: 2).prefix(47)).write(to: file)
+        XCTAssertNil(JoinNetwork.header(in: folder), "too short")
+        // what diagnostics say of it, from the header alone
+        XCTAssertEqual(Diagnostics.network(on: true, present: true, header: h), "on, learned 95.2% (57.6% without)")
+        XCTAssertEqual(Diagnostics.network(on: true, present: true, header: JoinNetwork.Header(version: 1, units: 1, phones: 1, accuracy: .init(network: 0.9, plain: 0.5))),
+                       "on, learned by an earlier Fasih (version 1), not used")
+        XCTAssertEqual(Diagnostics.network(on: false, present: false, header: nil), "off, not learned")
+        XCTAssertEqual(Diagnostics.network(on: false, present: true, header: nil), "off, damaged, not used")
+    }
+
+    /// A network from elsewhere (iCloud) that doesn't fit the voice takes nothing's place: the voice's own file stays,
+    /// and the copy is deleted.
+    func testANetworkThatDoesNotFitReplacesNothing() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("JoinNetworkTests-install-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let own = Self.header(version: 1)
+        try own.write(to: folder.appendingPathComponent(JoinNetwork.fileName))
+        let incoming = folder.appendingPathComponent(JoinNetwork.fileName + ".icloud")
+        try Self.header(version: 2).write(to: incoming)
+        XCTAssertFalse(JoinNetwork.install(incoming, in: folder))
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(JoinNetwork.fileName)), own)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: incoming.path))
+    }
+
+    /// A network learned by an earlier Fasih (version 1, as Fasih 2.2 wrote it before 2.23, here the same network with
+    /// its version changed): the engine doesn't use it (the voice speaks with the plain joins, its switch on), Voice
+    /// Details says it is out of date, and a copy of it from elsewhere never takes the place of this version's. Learned
+    /// again, the voice uses it; and this version's from elsewhere takes the old one's place.
+    func testANetworkOfAnEarlierFasihIsNotUsedUntilItLearnsAgain() throws {
+        let net = try Self.network()
+        var v1 = net
+        v1.replaceSubrange(4..<8, with: withUnsafeBytes(of: UInt32(1).littleEndian) { Data($0) })
+        let old = try Self.voiceCopy("v1", name: "JN Old")
+        let ready = try Self.voiceCopy("v2", name: "JN New")
+        let plain = try Self.voiceCopy("v1-plain", name: "JN No Net")
+        defer { for f in [old, ready, plain] { try? FileManager.default.removeItem(at: f) } }
+        try v1.write(to: old.appendingPathComponent(JoinNetwork.fileName))
+        try net.write(to: ready.appendingPathComponent(JoinNetwork.fileName))
+        for f in [old, ready] { try JoinNetwork.setEnabled(true, in: f) }
+        XCTAssertEqual(JoinNetwork.condition(in: old), .outdated(.earlierFasih))
+        XCTAssertNil(JoinNetwork.validity(in: old))
+        XCTAssertEqual(JoinNetwork.header(in: old)?.isCurrent, false)
+        let s = try speaker([old, ready, plain])
+        let text = try XCTUnwrap(Self.texts.first { s.say($0, "JN New") != s.say($0, "JN No Net") })
+        XCTAssertEqual(s.say(text, "JN Old"), s.say(text, "JN No Net"), "a version 1 network is not used")
+        XCTAssertTrue(JoinNetwork.isEnabled(in: old), "its switch stays as the person left it")
+
+        // a version 1 copy from elsewhere doesn't take this version's place
+        let incoming = ready.appendingPathComponent(JoinNetwork.fileName + ".icloud")
+        try v1.write(to: incoming)
+        XCTAssertFalse(JoinNetwork.install(incoming, in: ready))
+        XCTAssertEqual(try Data(contentsOf: ready.appendingPathComponent(JoinNetwork.fileName)), net)
+        // this version's from elsewhere takes the old one's, with its date (when it was learned)
+        let learned = Date(timeIntervalSince1970: 1_800_000_000)
+        try net.write(to: incoming)
+        try FileManager.default.setAttributes([.modificationDate: learned], ofItemAtPath: incoming.path)
+        let other = try Self.voiceCopy("v2-other", name: "JN Other")
+        defer { try? FileManager.default.removeItem(at: other) }
+        try v1.write(to: other.appendingPathComponent(JoinNetwork.fileName))
+        let incomingOther = other.appendingPathComponent(JoinNetwork.fileName + ".icloud")
+        try FileManager.default.moveItem(at: incoming, to: incomingOther)
+        XCTAssertTrue(JoinNetwork.install(incomingOther, in: other))
+        XCTAssertEqual(JoinNetwork.condition(in: other), .learned(try XCTUnwrap(JoinNetwork.header(of: other.appendingPathComponent(JoinNetwork.fileName))).accuracy))
+        XCTAssertEqual(try XCTUnwrap(JoinNetwork.fileInfo(in: other)).learned.timeIntervalSince1970, learned.timeIntervalSince1970, accuracy: 1)
+
+        // learned again: the engine, which looks at the file every two seconds, takes it
+        let (outcome, time) = try Self.learn(old)
+        guard case .learned = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(JoinNetwork.header(in: old)?.version, JoinNetwork.version)
+        XCTAssertEqual(try Data(contentsOf: old.appendingPathComponent(JoinNetwork.fileName)), net, "the same network as learned anew")
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertEqual(s.say(text, "JN Old"), s.say(text, "JN New"), "learned again, it is used")
+        print(String(format: "[join net] a version 1 network: not used; learned again in %.0f s", time))
     }
 
     /// A stop (progress returning false, or the cancel token) writes nothing.

@@ -9,10 +9,12 @@
 	<array>
 		<string>audio</string>
 	</array>
-	<!-- Convert to Audio: a continued processing task per conversion (BGContinuedProcessingTask, iOS 26) -->
+	<!-- Convert to Audio, and a premium voice learning its network: a continued processing task per conversion or
+	     learning (BGContinuedProcessingTask, iOS 26) -->
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).convert.*</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).learn.*</string>
 	</array>
 </dict>
 </plist>

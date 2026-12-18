@@ -471,14 +471,22 @@ struct VoiceNetworkSection: View {
             if case .failed(let reason) = state {
                 Text(reason).font(.footnote).foregroundStyle(.fasihSecondary)
             }
+            if case .outdated = state {
+                Text(outdatedNote).font(.footnote).foregroundStyle(.fasihSecondary)
+            }
             if case .learned = state {
+                if let accuracy = networks.file(pack)?.accuracy {
+                    // how often it picks the recording that really follows, against the plain comparison (as learned)
+                    LabeledContent("Accuracy") { Text(Format.accuracy(accuracy)).foregroundStyle(.fasihSecondary) }
+                        .accessibilityElement(children: .combine)
+                }
                 if let file = networks.file(pack) {
                     LabeledContent("Size") { Text(Format.bytes(file.size)).foregroundStyle(.fasihSecondary) }
                 }
                 compareButton
             }
             switch state {
-            case .learned, .notBetter, .failed:
+            case .learned, .notBetter, .failed, .outdated:
                 Button("Learn Again") { networks.learn(pack) }
             default:
                 EmptyView()
@@ -523,6 +531,15 @@ struct VoiceNetworkSection: View {
             }
         case .notBetter: String(localized: "Doesn’t Improve This Voice")
         case .failed: String(localized: "Couldn’t Learn")
+        case .outdated: String(localized: "Out of Date", comment: "A voice network's status: learned by an earlier version of Fasih, or for an earlier version of the voice, and not used")
+        }
+    }
+
+    /// Why the network is out of date, and what to do.
+    private var outdatedNote: String {
+        switch networks.outdatedReason(pack) {
+        case .otherRecordings: String(localized: "Learned for an earlier version of this voice. Learn it again to use it.")
+        case .earlierFasih, nil: String(localized: "Learned by an earlier version of Fasih. Learn it again to use it.")
         }
     }
 
@@ -572,6 +589,12 @@ extension Format {
     /// A fraction as the locale writes a percentage ("40%", "٪٤٠"), as the settings' sliders show theirs.
     static func percent(_ fraction: Double) -> String { fraction.formatted(.percent.precision(.fractionLength(0))) }
 
+    /// A voice network's accuracy, against the plain comparison: "95% (58% without network)".
+    static func accuracy(_ a: JoinNetwork.Accuracy) -> String {
+        String(localized: "\(percent(a.network)) (\(percent(a.plain)) without network)",
+               comment: "Voice Details: how often a voice network picks the recording that really follows, and how often the plain comparison does")
+    }
+
     /// Where a voice came from, in the Information section.
     static func source(_ s: VoiceDetails.Source) -> String {
         switch s {
@@ -589,6 +612,7 @@ extension Format {
         switch badge {
         case .on: String(localized: "Network On", comment: "A premium voice's row: its voice network is on")
         case .learning(let percent): String(localized: "Learning… \(Format.percent(Double(percent) / 100))", comment: "A voice network's status: how much it has learned")
+        case .outOfDate: String(localized: "Network Out of Date", comment: "A premium voice's row: its voice network is on, but out of date and not used until it learns again")
         }
     }
 

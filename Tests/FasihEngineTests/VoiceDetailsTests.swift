@@ -105,6 +105,9 @@ final class VoiceDetailsTests: XCTestCase {
         XCTAssertNil(VoiceDetails.networkBadge(.notLearned, enabled: true))
         XCTAssertNil(VoiceDetails.networkBadge(.notBetter, enabled: false))
         XCTAssertNil(VoiceDetails.networkBadge(.failed("x"), enabled: true))
+        // Fasih 2.23: a network learned before is out of date, not used: said while its switch is on
+        XCTAssertEqual(VoiceDetails.networkBadge(.outdated, enabled: true), .outOfDate)
+        XCTAssertNil(VoiceDetails.networkBadge(.outdated, enabled: false))
 
         let premium = pack("khaled-premium", premium: true).voice
         XCTAssertEqual(VoiceDetails.rowTags(voice: premium, language: true, network: .on),

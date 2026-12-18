@@ -6,14 +6,95 @@ import Foundation
 /// recordings, which the engine adds to the cost of each join so the pieces it chooses follow the way the speaker
 /// talks. It lives beside the voice's data, `data/join.fasihnet`, and is used only while the voice's switch,
 /// `data/join.on`, is there (the engine looks at it at most every two seconds). Both are this device's: a saved
-/// voice pack leaves them out. The engine only ever loads the network (mapped, read-only); learning it takes one to
-/// three minutes and, for a large voice, about 200 MB, so the app does it (`learn`), never the speech extension.
+/// voice pack leaves them out. The engine only ever loads the network (mapped, read-only); learning it takes a minute
+/// or two on a Mac, a few on an iPhone, and, for a large voice, about 200 MB, so the app does it (`learn`), never the
+/// speech extension.
+///
+/// Fasih 2.23 learns four passes over the voice's joins, and its files are version 2 (`version`): a network learned
+/// before (version 1) is not used by the engine (`condition` says it is out of date) until the voice learns it again.
 public enum JoinNetwork {
     /// The network's file and the switch, in a premium voice's data folder.
     public static let fileName = "join.fasihnet"
     public static let switchName = "join.on"
     /// Files of the network that belong to this device and are never saved in a voice pack.
     public static let deviceFiles: Set<String> = [fileName, fileName + ".part", switchName]
+
+    /// The version of the network files the engine reads and writes (`FASIH_JOIN_NET_VERSION`).
+    public static let version = Int(FASIH_JOIN_NET_VERSION)
+
+    /// How often the real next unit ranked first among 8 of the same sound on held-out joins, by the network and by the
+    /// plain join cost (as learned, and kept in the file's header).
+    public struct Accuracy: Equatable, Sendable {
+        public var network: Double
+        public var plain: Double
+        public init(network: Double, plain: Double) { self.network = network; self.plain = plain }
+    }
+
+    /// A network file's first 48 bytes: "FJN1", its version, the voice's unit and phone counts, a stamp of its unit
+    /// table, the scale, and the held-out accuracies (`join_net::build` writes them, upstream's Voice networks window
+    /// reads them).
+    public struct Header: Equatable, Sendable {
+        public var version: Int
+        public var units: Int
+        public var phones: Int
+        public var accuracy: Accuracy
+        public var isCurrent: Bool { version == JoinNetwork.version }
+    }
+
+    /// The header of a network file; nil when the file is shorter or is not a network.
+    public static func header(of file: URL) -> Header? {
+        guard let h = try? FileHandle(forReadingFrom: file) else { return nil }
+        defer { try? h.close() }
+        guard let d = try? h.read(upToCount: 48), d.count == 48 else { return nil }
+        func u32(_ o: Int) -> UInt32 { d.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: o, as: UInt32.self) }.littleEndian }
+        func f64(_ o: Int) -> Double { Double(bitPattern: d.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: o, as: UInt64.self) }.littleEndian) }
+        guard u32(0) == 0x314E_4A46 else { return nil }   // "FJN1"
+        return Header(version: Int(u32(4)), units: Int(u32(8)), phones: Int(u32(12)),
+                      accuracy: Accuracy(network: f64(40), plain: f64(32)))
+    }
+
+    public static func header(in data: URL) -> Header? { header(of: data.appendingPathComponent(fileName)) }
+
+    /// Why a network file is there but not used.
+    public enum Outdated: Equatable, Sendable {
+        /// Learned by an earlier Fasih (a file of an older version): learned again, it is used.
+        case earlierFasih
+        /// Learned for other recordings of the voice (an earlier version of it), or damaged.
+        case otherRecordings
+    }
+
+    /// A premium voice's network file, as the engine sees it.
+    public enum Condition: Equatable, Sendable {
+        case none
+        /// One of the voice's present unit table, which the engine uses (while its switch is on).
+        case learned(Accuracy)
+        /// One the engine does not use.
+        case outdated(Outdated)
+    }
+
+    /// What the voice's network file is: none, learned (with its accuracies), or out of date. Loads the voice's unit
+    /// table when there is a file of this version (`validity`): call it off the main thread.
+    public static func condition(in data: URL) -> Condition {
+        guard isPresent(in: data) else { return .none }
+        if let v = validity(in: data) { return .learned(Accuracy(network: v.accuracy, plain: v.plainAccuracy)) }
+        if let h = header(in: data), h.version < version { return .outdated(.earlierFasih) }
+        return .outdated(.otherRecordings)
+    }
+
+    /// Puts a network file from elsewhere (iCloud) in the voice's place, only when it is one of the voice's present unit
+    /// table, which the engine loads: then it replaces the voice's own file in one step, keeping its date (when it was
+    /// learned). Otherwise the voice's own file stays as it was. `incoming` is moved or deleted either way. Loads the
+    /// voice's unit table: call it off the main thread.
+    @discardableResult
+    public static func install(_ incoming: URL, in data: URL) -> Bool {
+        var net = 0.0, plain = 0.0
+        guard fasih_join_net_valid_file(data.path, incoming.path, &net, &plain) == 1,
+              rename(incoming.path, data.appendingPathComponent(fileName).path) == 0 else {
+            try? FileManager.default.removeItem(at: incoming)
+            return false
+        }
+        return true
+    }
 
     public enum Outcome: Equatable, Sendable {
         /// Written: how often the real next unit ranked first among 8 of the same sound on held-out joins, by the
@@ -31,9 +112,10 @@ public enum JoinNetwork {
     }
 
     /// Learns the network of the premium voice whose data folder is `data` and writes `join.fasihnet` there
-    /// (`fasih_join_net_learn`: Fasih's fasih-us-learn, the same file for the same voice every time). Blocks for one
-    /// to three minutes: call it off the main thread. `progress` gets the fraction done (0...1) now and then, on the
-    /// calling thread; returning false stops, as does `cancel`. It does not switch the network on (`setEnabled`).
+    /// (`fasih_join_net_learn`: Fasih's fasih-us-learn, the same file for the same voice every time). Blocks for a
+    /// minute or more (a few on an iPhone): call it off the main thread. `progress` gets the fraction done (0...1, as
+    /// the time goes) now and then, on the calling thread; returning false stops, as does `cancel`. It does not
+    /// switch the network on (`setEnabled`).
     public static func learn(in data: URL, cancel: CancelToken? = nil,
                              progress: (Double) -> Bool = { _ in true }) throws -> Outcome {
         final class Report {
@@ -82,6 +164,8 @@ public enum JoinNetwork {
         /// Learning, this far (0...1).
         case learning(Double)
         case learned
+        /// A network file the engine does not use (`Condition.outdated`): learned again, it is.
+        case outdated
         /// It learned nothing better than the plain join cost: nothing was written.
         case notBetter
         case failed(String)

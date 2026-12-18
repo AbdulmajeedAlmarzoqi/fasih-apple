@@ -156,9 +156,32 @@ public enum Diagnostics {
         let phonon = PhononHost.shared.store.installedModels().map { "\($0.key) \($0.built)\($0.isCompiled ? "" : " (not compiled)")" }
         let languages = LanguagePacks.installed.map { "\($0.id) \($0.version)" }
         func list(_ a: [String]) -> String { a.isEmpty ? "none" : a.joined(separator: ", ") }
+        let networks = packs.filter(\.isPremium).sorted { $0.id < $1.id }.map { p in
+            let data = FasihPaths.shared.packs.appendingPathComponent(p.id).appendingPathComponent("data")
+            return voice(pack: p) + " " + network(on: JoinNetwork.isEnabled(in: data), present: JoinNetwork.isPresent(in: data),
+                                                  header: JoinNetwork.header(in: data))
+        }
         return "built-in \(list(library.bundledVoices.map(\.id))); store \(list(store)); user \(list(user)); "
             + "catalog \(list(catalog)); neural \(list(neural)); Phonon \(list(phonon)); languages \(list(languages)); "
-            + "dictionary \(PronunciationDictionary.shared.entries.count) entries"
+            + "voice networks \(list(networks)); dictionary \(PronunciationDictionary.shared.entries.count) entries"
+    }
+
+    /// A premium voice's network (Voice Details), as the engine will take it: its switch, and its file from its header
+    /// (the version and the held-out accuracies; whether it fits the voice's recordings needs the voice loaded, which
+    /// the engine checks when it loads it). "on, learned 95.2% (57.6% without)", "on, learned by an earlier Fasih
+    /// (version 1), not used", "off, not learned".
+    public static func network(on: Bool, present: Bool, header: JoinNetwork.Header?) -> String {
+        let file: String
+        if !present {
+            file = "not learned"
+        } else if let h = header, h.isCurrent {
+            file = String(format: "learned %.1f%% (%.1f%% without)", 100 * h.accuracy.network, 100 * h.accuracy.plain)
+        } else if let h = header {
+            file = "learned by \(h.version < JoinNetwork.version ? "an earlier" : "another") Fasih (version \(h.version)), not used"
+        } else {
+            file = "damaged, not used"
+        }
+        return (on ? "on, " : "off, ") + file
     }
 
     // MARK: - memory
