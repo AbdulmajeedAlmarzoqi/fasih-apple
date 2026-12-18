@@ -14,6 +14,13 @@ let package = Package(
         .library(name: "FasihConvert", targets: ["FasihConvert"]),
         // Fasih 2.2's optional neural voices (downloaded models): Sources/FasihNeural/README.md.
         .library(name: "FasihNeural", targets: ["FasihNeural"]),
+        // Fasih 2.23's optional Phonon voices (Gradium's model, downloaded): Sources/FasihPhonon/README.md.
+        .library(name: "FasihPhonon", targets: ["FasihPhonon"]),
+    ],
+    dependencies: [
+        // Gradium's Phonon for Apple platforms (MIT or Apache 2.0): its Swift package and its compiled core
+        // (PhononCore.xcframework, Apple silicon only, pinned by the package to its release's checksum).
+        .package(url: "https://github.com/gradium-ai/xn-ptts.git", exact: "0.9.0"),
     ],
     targets: [
         // Python `re` / `str` semantics for the ported code (PyRegex, PyString).
@@ -65,7 +72,8 @@ let package = Package(
         // What the app and its speech extension share: settings and the pronunciation
         // dictionary in the App Group, the voice library, the engine host, system voices.
         // FasihNeural: the neural voices the engine speaks with (NeuralHost), in the app and the speech extension.
-        .target(name: "FasihKit", dependencies: ["FasihEngine", "FasihText", "FasihNeural"], path: "Sources/FasihKit"),
+        // FasihPhonon: the Phonon voices (PhononHost), likewise.
+        .target(name: "FasihKit", dependencies: ["FasihEngine", "FasihText", "FasihNeural", "FasihPhonon"], path: "Sources/FasihKit"),
 
         // The voice trainer's numerical work (the original trainer's numpy, numba and pyworld): WORLD's analysis
         // files (WORLD's shared code comes from CRHVoice), features and alignment. See Sources/CTrainer/README.md.
@@ -123,6 +131,23 @@ let package = Package(
                     path: "Tests/FasihNeuralTextTests", exclude: ["Fixtures"]),
         .testTarget(name: "FasihESpeakTests", dependencies: ["FasihESpeak"], path: "Tests/FasihESpeakTests"),
 
+        // Phonon voices (Fasih 2.23): Gradium's streaming model, downloaded by the user as Core ML bundles, one per
+        // language. CPhonon is the port of upstream's phonon_host.c (the sound of each frame: pitch, speed, silence, tone,
+        // level, the hold-back); FasihPhonon loads a bundle through ptts's C interface (PhononCore), gives each voice
+        // the text upstream gives it, and matches it to Fasih's own voices (PhononCalibrator). On an Intel Mac there is
+        // no Phonon: CPhonon/ptts_intel.c lets the universal app link (App/project.yml), FasihPhonon is compiled out.
+        .target(name: "CPhonon", path: "Sources/CPhonon"),
+        .target(name: "FasihPhonon", dependencies: ["CPhonon", "FasihTextSupport", "FasihNeuralText",
+                                                    .product(name: "ptts", package: "xn-ptts")],
+                path: "Sources/FasihPhonon", exclude: ["README.md"], linkerSettings: [.linkedFramework("Accelerate")]),
+        .testTarget(name: "FasihPhononTests", dependencies: ["FasihPhonon", "CPhonon", "FasihTextSupport", "FasihKit",
+                                                             "FasihEngine", "FasihText"],
+                    path: "Tests/FasihPhononTests", exclude: ["Fixtures"]),
+        // phonon-probe: a Phonon bundle timed (load, voice, first audio, real-time factor, memory); see its main.swift.
+        .executableTarget(name: "phonon-probe",
+                          dependencies: ["FasihPhonon", "FasihText", "FasihNeuralText", .product(name: "ptts", package: "xn-ptts")],
+                          path: "Tools/phonon-probe"),
+
         .testTarget(name: "FasihEngineTests", dependencies: ["FasihEngine", "FasihText", "FasihKit", "FasihNeural"],
                     path: "Tests/FasihEngineTests"),
         .testTarget(name: "FasihTextTests", dependencies: ["FasihText", "FasihTextSupport", "FasihPBT"], path: "Tests/FasihTextTests"),
@@ -135,21 +160,3 @@ let package = Package(
     cLanguageStandard: .c11,
     cxxLanguageStandard: .cxx17
 )
-
-// Phonon voices (upstream Fasih 2.23), a feasibility probe: only with FASIH_PHONON=1, so the app, its extension, the
-// test suite and CI neither see these targets nor fetch Gradium's package (and its 88 MB compiled core). Build them
-// apart from the usual build folder: FASIH_PHONON=1 swift build -c release --scratch-path .build-phonon
-//   FasihPhonon: upstream's prep_arabic (the Arabic text a Phonon voice is given), tested against upstream's own output.
-//   phonon-probe: Gradium's `ptts` Swift package (github.com/gradium-ai/xn-ptts, MIT or Apache 2.0) speaking a Core ML
-//   bundle, timed; see Tools/phonon-probe/main.swift.
-if Context.environment["FASIH_PHONON"] == "1" {
-    package.dependencies.append(.package(url: "https://github.com/gradium-ai/xn-ptts.git", exact: "0.9.0"))
-    package.targets += [
-        .target(name: "FasihPhonon", dependencies: ["FasihTextSupport"], path: "Sources/FasihPhonon"),
-        .testTarget(name: "FasihPhononTests", dependencies: ["FasihPhonon", "FasihTextSupport"],
-                    path: "Tests/FasihPhononTests", exclude: ["Fixtures"]),
-        .executableTarget(name: "phonon-probe",
-                          dependencies: ["FasihPhonon", "FasihText", "FasihNeuralText", .product(name: "ptts", package: "xn-ptts")],
-                          path: "Tools/phonon-probe"),
-    ]
-}

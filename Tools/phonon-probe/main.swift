@@ -1,11 +1,11 @@
-// phonon-probe: a feasibility probe for Phonon voices (upstream Fasih 2.23) on Apple platforms. Opt-in: the target
-// exists only with FASIH_PHONON=1 (Package.swift), so nothing else builds or downloads Gradium's package.
+// phonon-probe: a feasibility probe for Phonon voices (upstream Fasih 2.23) on Apple platforms, through Gradium's own
+// Swift API (PhononTTS); Fasih speaks them with FasihPhonon (PhononSpeaker, PhononHost).
 //
 // It installs a Phonon Core ML bundle as an app would (PhononModels.install), loads it (compiling it for this Mac the
 // first time), speaks with one voice and writes a WAV, timing each step: install, load, voice, the first audio of each
 // utterance and its real-time factor, and the process's memory as the system counts it.
 //
-// usage: FASIH_PHONON=1 swift run -c release --scratch-path .build-phonon phonon-probe
+// usage: swift run -c release phonon-probe
 //          (--bundle <Core ML bundle> --install <folder to install it to> | --models <installed folder>)
 //          [--voice NAME] [--lang en|ar|none|...] [--text TEXT | --fasih-arabic TEXT [--full-case]] [--repeat N] [--cpu]
 //          [--temperature T] [--seed N] --out <file.wav>

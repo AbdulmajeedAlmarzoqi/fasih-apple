@@ -1,0 +1,233 @@
+import FasihNeuralText
+import FasihTextSupport
+import Foundation
+
+/// What one text took.
+public struct PhononSpeechResult: Equatable, Sendable {
+    /// Samples given, pauses between pieces included.
+    public var samples = 0
+    public var pieces = 0
+    /// The kind of each piece that failed (never its text); the other pieces are still spoken, as upstream.
+    public var failures: [String] = []
+    public var stopped = false
+    /// From the call to the first sound.
+    public var firstAudioSeconds: Double?
+}
+
+/// How a Phonon voice reads (upstream's Phonon settings, FasihSettings): with Fasih's own harakat or the writer's alone
+/// (`ownDiacritics`, which the text pipeline applies), the final haraka of a sentence written out when Fasih keeps it
+/// (`finalVowels`, on by default), and the variation (-1: the model's own temperature; 0...100: temperature / 100).
+public struct PhononReading: Equatable, Sendable {
+    public var finalVowels = true
+    public var variation = -1
+    public init(finalVowels: Bool = true, variation: Int = -1) {
+        self.finalVowels = finalVowels
+        self.variation = variation
+    }
+}
+
+/// One Phonon model and its sound chain, speaking: upstream's `Host` (one phonon_host process for a model: the voice,
+/// the language and the variation sent only when they change, a word said unheard after a voice change) and
+/// `Engine.speak` with the driver's `_neural_say` (the text in pieces of at most the user's limit, each given the text a
+/// Phonon voice reads, with the pauses between them).
+///
+/// Calls are serialized; each runs on the caller's thread and returns when done or soon after `shouldStop` is true.
+public final class PhononSpeaker: @unchecked Sendable {
+    public let model: PhononModel
+    public let chain = PhononChain()
+    private let lock = NSLock()
+    private(set) public var voice: String?
+    private(set) public var language: String?
+    /// The temperature set (nil: the model's own).
+    private var temperature: Float?
+    /// The model's own temperature (the bundle's `temperature`), set again when the variation goes back to -1.
+    public let ownTemperature: Float?
+
+    /// `WARM`: a word said unheard after a voice change, so the first sentence of a voice starts as fast as the rest.
+    public static let warmText: [String: String] = [
+        "ar": "نَعَمْ", "en": "Yes", "fr": "Oui", "de": "Ja", "es": "Sí", "pt": "Sim", "it": "Sì", "nl": "Ja", "pl": "Tak",
+        "sv": "Ja", "no": "Ja", "fi": "Kyllä", "hi": "हाँ", "ja": "はい", "ko": "네",
+    ]
+
+    public init(model: PhononModel) {
+        self.model = model
+        ownTemperature = PhononBundle.manifest(at: model.folder)?.temperature
+    }
+
+    /// Opens the bundle in `folder` for a voice of `language` (see `PhononModel.init`).
+    public convenience init(folder: URL, language: String, computeUnit: PhononComputeUnit, compile: Bool = false) throws {
+        try self.init(model: PhononModel(folder: folder, language: language, computeUnit: computeUnit, compile: compile))
+    }
+
+    /// `Host.prepare`: the voice, the language and the temperature, each set only when it changes; a new voice says a
+    /// word first, unheard (`warm`, by default the language's `warmText`; "" for none).
+    public func prepare(voice: String, language: String, temperature: Float?, warm: String? = nil) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        try prepareLocked(voice: voice, language: language, temperature: temperature, warm: warm)
+    }
+
+    private func prepareLocked(voice: String, language: String, temperature: Float?, warm: String?) throws {
+        if language != self.language {
+            try model.setLanguage(language)
+            self.language = language
+        }
+        if voice != self.voice {
+            guard model.voices.contains(voice) else { throw PhononError.notInstalled(voice) }
+            try model.setVoice(voice)
+            self.voice = voice
+            let w = warm ?? Self.warmText[String(language.prefix(2))] ?? ""
+            if !w.isEmpty && !Self.speaksAtAll(model, w) {
+                // a model that makes only silence on this compute unit: said now, before a word of the text is given
+                self.voice = nil
+                throw PhononError.silent
+            }
+        }
+        if let temperature {
+            if temperature != self.temperature {
+                try model.setTemperature(temperature)
+                self.temperature = temperature
+            }
+        } else if self.temperature != nil {
+            // upstream sends a temperature only when one is set, so going back to the model's own (-1) kept the last
+            // one until its host restarted: here the model's own is set again
+            if let own = ownTemperature { try model.setTemperature(own) }
+            self.temperature = nil
+        }
+    }
+
+    /// The warm-up word, its sound thrown away (upstream's 'W'), and whether there was any: a model that gives only
+    /// silence for `PhononChain.silentFrames` frames is stopped there.
+    static func speaksAtAll(_ model: PhononModel, _ word: String) -> Bool {
+        var frames = 0, heard = false
+        do {
+            _ = try model.speak(word) { f in
+                frames += 1
+                if !heard {
+                    var e = 0.0
+                    for v in f { e += Double(v) * Double(v) }
+                    heard = !f.isEmpty && (e / Double(f.count)).squareRoot() > 0.006
+                }
+                return heard || frames < PhononChain.silentFrames
+            }
+        } catch {
+            return true          // a failure of the word is not silence (upstream ignores the warm-up's answer)
+        }
+        return heard || frames < PhononChain.silentFrames
+    }
+
+    /// Seeds the model's sampling (the same seed, the same take).
+    public func setSeed(_ seed: UInt64) {
+        lock.lock()
+        model.setSeed(seed)
+        lock.unlock()
+    }
+
+    /// One request through the chain (upstream's host 'S'), the text given as it is.
+    public func speakPiece(_ text: String, request: PhononRequest, shouldStop: () -> Bool = { false },
+                           audio: (UnsafeBufferPointer<Int16>) -> Bool) throws -> PhononChain.End {
+        lock.lock()
+        defer { lock.unlock() }
+        return try chain.run(text, request: request, shouldStop: shouldStop,
+                             frames: { t, frame in try model.speak(t, frame: frame) }, audio: audio)
+    }
+
+    /// `_measure`: a whole take of `text` (16-bit samples).
+    func measureTake(_ text: String, request: PhononRequest) throws -> [Int16] {
+        var out: [Int16] = []
+        _ = try speakPiece(text, request: request) { out.append(contentsOf: $0); return true }
+        return out
+    }
+
+    /// `Engine.text_for`: Arabic as `PhononArabic.prepare` gives it; any other language with its spaces collapsed.
+    public static func text(_ text: String, language: String, finalVowels: Bool) -> String {
+        if language == "ar" { return PhononArabic.prepare(text, finalVowels: finalVowels) }
+        return PyRegex("\\s+").sub(" ", text).pyStrip
+    }
+
+    /// Speaks a text (what the driver gathers between two index marks) with `voice` of `language`: in pieces of at most
+    /// `pieceLimit` characters (`_neural_pieces`; 0: whole sentences), with the driver's pauses between them (380 ms
+    /// after a sentence, 160 ms after a comma, shorter as the rate goes up), each piece given the text a Phonon voice
+    /// reads, at Fasih's 0...100 `rate`, `pitch` and `volume` with `rateBoost`, matched by `calibration`. A piece the
+    /// voice cannot read is skipped (its kind in `failures`); the error is thrown only when no piece could be read.
+    @discardableResult
+    public func speak(_ text: String, voice: String, language: String, rate: Int = 50, pitch: Int = 50, volume: Int = 50,
+                      rateBoost: Bool = false, reading: PhononReading = PhononReading(),
+                      calibration: PhononCalibration = .neutral, pieceLimit: Int = 400, shouldStop: () -> Bool = { false },
+                      audio: (UnsafeBufferPointer<Int16>) -> Void) throws -> PhononSpeechResult {
+        try withoutActuallyEscaping(shouldStop) { shouldStop in try withoutActuallyEscaping(audio) { audio in
+            try speakPieces(text, voice: voice, language: language, rate: rate, pitch: pitch, volume: volume,
+                            rateBoost: rateBoost, reading: reading, calibration: calibration, pieceLimit: pieceLimit,
+                            shouldStop: shouldStop, audio: audio)
+        } }
+    }
+
+    private func speakPieces(_ text: String, voice: String, language: String, rate: Int, pitch: Int, volume: Int,
+                             rateBoost: Bool, reading: PhononReading, calibration: PhononCalibration, pieceLimit: Int,
+                             shouldStop: @escaping () -> Bool,
+                             audio: @escaping (UnsafeBufferPointer<Int16>) -> Void) throws -> PhononSpeechResult {
+        let start = Date()
+        var result = PhononSpeechResult()
+        let t = text.pyStrip
+        guard !t.isEmpty else { return result }
+        let request = PhononProsody.request(rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
+                                            calibration: calibration)
+        try prepare(voice: voice, language: language, temperature: PhononProsody.temperature(variation: reading.variation))
+        let pieces = NeuralArabic.pieces(t, limit: max(0, pieceLimit))
+        var lastError: Error?
+        for (k, piece) in pieces.enumerated() {
+            if shouldStop() {
+                result.stopped = true
+                return result
+            }
+            if k > 0 {
+                // the model's own pause is trimmed with its trailing silence: between sentences, a pause as long as
+                // the other voices make (shorter after a piece cut at a comma), shorter as the rate goes up
+                let ms = PhononProsody.pauseMilliseconds(
+                    afterPieceMilliseconds: NeuralArabic.pauseMilliseconds(afterPiece: pieces[k - 1]), rate: rate,
+                    rateBoost: rateBoost)
+                let zeros = [Int16](repeating: 0, count: PhononProsody.pauseSamples(milliseconds: ms))
+                zeros.withUnsafeBufferPointer(audio)
+                result.samples += zeros.count
+            }
+            let said = Self.text(piece, language: language, finalVowels: reading.finalVowels)
+            if said.isEmpty { continue }
+            result.pieces += 1
+            do {
+                let end = try speakPiece(said, request: request, shouldStop: shouldStop) { block in
+                    if result.firstAudioSeconds == nil { result.firstAudioSeconds = Date().timeIntervalSince(start) }
+                    result.samples += block.count
+                    audio(block)
+                    return !shouldStop()
+                }
+                if end == .stopped {
+                    result.stopped = true
+                    return result
+                }
+                if end == .silent {
+                    // the model makes no sound on this compute unit: said at once while nothing was heard (its owner may
+                    // open it on another), else this piece is left out as a failed one
+                    if result.samples == 0 { throw PhononError.silent }
+                    lastError = PhononError.silent
+                    result.failures.append("silent")
+                }
+            } catch {
+                lastError = error
+                result.failures.append(Self.kind(of: error))
+            }
+        }
+        if let lastError, result.pieces > 0, result.failures.count == result.pieces { throw lastError }
+        return result
+    }
+
+    /// What failed, without the values a case may hold (a message could quote the text).
+    static func kind(of error: Error) -> String {
+        switch error {
+        case PhononError.speak: return "speak"
+        case PhononError.parameters: return "parameters"
+        case PhononError.silent: return "silent"
+        case let e as PhononError: return String(describing: e).prefix { $0 != ":" }.description
+        default: return String(describing: type(of: error))
+        }
+    }
+}
