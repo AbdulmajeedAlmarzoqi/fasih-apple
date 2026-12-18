@@ -149,7 +149,7 @@ if Context.environment["FASIH_PHONON"] == "1" {
         .testTarget(name: "FasihPhononTests", dependencies: ["FasihPhonon", "FasihTextSupport"],
                     path: "Tests/FasihPhononTests", exclude: ["Fixtures"]),
         .executableTarget(name: "phonon-probe",
-                          dependencies: ["FasihPhonon", "FasihText", .product(name: "ptts", package: "xn-ptts")],
+                          dependencies: ["FasihPhonon", "FasihText", "FasihNeuralText", .product(name: "ptts", package: "xn-ptts")],
                           path: "Tools/phonon-probe"),
     ]
 }

@@ -36,6 +36,20 @@ final class V223PipelineTests: XCTestCase {
         XCTAssertEqual(ArPrep.pausalEnding("رَبُّنَا."), "رَبُّنَا.")
     }
 
+    /// Standard spelling (395b082, test_phonon.py): for a Phonon voice a long vowel before hamzat al-wasl keeps its written
+    /// letter, and the helping vowel is given all the same; Fasih's own voices still get the spoken short vowel.
+    func testStandardSpelling() {
+        XCTAssertEqual(ArPrep.markWasl("فِي الْبَيْتِ"), "فِ ٱلْبَيْتِ")
+        XCTAssertEqual(ArPrep.markWasl("فِي الْبَيْتِ", shorten: false), "فِي ٱلْبَيْتِ")
+        XCTAssertEqual(ArPrep.markWasl("مِنْ الْبَيْتِ", shorten: false), "مِنَ ٱلْبَيْتِ")
+        XCTAssertEqual(ArPrep.markWasl("عَلَى ٱللَّهِ", shorten: false), "عَلَى ٱللَّهِ")
+        var o = ArabicPipeline.Options()
+        let p = PipelineTests.pipeline
+        XCTAssertTrue(p.process("ذَهَبْتُ إِلَى الْبَيْتِ.", options: o).contains("إِلَ ٱلْبَيْت"))
+        o.standardSpelling = true
+        XCTAssertTrue(p.process("ذَهَبْتُ إِلَى الْبَيْتِ.", options: o).contains("إِلَى ٱلْبَيْت"))
+    }
+
     /// ar_g2p (4e17712): the name of God before a punctuation mark (اللهم. الله،) gets its fixed vowels too.
     func testFixedVowelsOfTheName() throws {
         try Golden.check("ar_g2p._fix_allah_diacritics.v223", G2P.fixAllahDiacritics)
