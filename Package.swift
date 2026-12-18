@@ -139,7 +139,7 @@ let package = Package(
         .target(name: "CPhonon", path: "Sources/CPhonon"),
         .target(name: "FasihPhonon", dependencies: ["CPhonon", "FasihTextSupport", "FasihNeuralText",
                                                     .product(name: "ptts", package: "xn-ptts")],
-                path: "Sources/FasihPhonon", exclude: ["README.md"], linkerSettings: [.linkedFramework("Accelerate")]),
+                path: "Sources/FasihPhonon", exclude: ["README.md", "licenses"], linkerSettings: [.linkedFramework("Accelerate")]),
         .testTarget(name: "FasihPhononTests", dependencies: ["FasihPhonon", "CPhonon", "FasihTextSupport", "FasihKit",
                                                              "FasihEngine", "FasihText"],
                     path: "Tests/FasihPhononTests", exclude: ["Fixtures"]),
