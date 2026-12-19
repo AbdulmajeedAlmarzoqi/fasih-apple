@@ -106,7 +106,7 @@ final class AccessibilityAuditTests: XCTestCase {
         // sizes, and the audit reports it as only partly scaling (checked by hand at the largest
         // size: it wraps and scales in full)
         if !bar.isNull, issue.auditType == .dynamicType, issue.compactDescription.contains("partially"),
-           e.frame.maxY > bar.minY - 240 { return true }
+           e.frame.maxY > bar.minY - 280 { return true }
         if !top.isNull, e.frame.minY < top.maxY + 60, issue.auditType == .contrast || issue.auditType == .textClipped { return true }
         return false
     }

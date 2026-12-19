@@ -590,7 +590,6 @@ struct InstalledCatalogVoiceRow: View {
     let onInfo: () -> Void
     @Environment(Speaker.self) private var speaker
     @Environment(VoiceStore.self) private var store
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var playing: Bool { speaker.isPlayingSample(of: voice.key) }
     // 2.2: an RHVoice Turkish voice is silent while a Fasih Turkish voice is installed
@@ -599,23 +598,17 @@ struct InstalledCatalogVoiceRow: View {
     var body: some View {
         HStack(spacing: 4) {
             Button(action: toggleSample) {
-                HStack(spacing: 12) {
-                    if !typeSize.isAccessibilitySize {
-                        Image(systemName: "globe")
-                            .font(.title3.bold())
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                            .background(Color.fasihDeep, in: .circle)
-                            .accessibilityHidden(true)
-                    }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(voice.voiceName).font(.headline)
-                        Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
-                    }
-                    Spacer(minLength: 8)
-                    SampleSymbol(playing: playing, loading: false)
+                SampleRow(playing: playing) {
+                    Image(systemName: "globe")
+                        .font(.title3.bold())
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Color.fasihDeep, in: .circle)
+                        .accessibilityHidden(true)
+                } info: {
+                    Text(voice.voiceName).font(.headline)
+                    Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
                 }
-                .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .padding(.vertical, 4)
@@ -645,6 +638,38 @@ struct InstalledCatalogVoiceRow: View {
         let text = [voice.voiceName, own.map { $0.prefix(1).uppercased() + $0.dropFirst() }].compactMap { $0 }.joined(separator: ". ") + "."
         speaker.toggleSample(of: voice.key) { speaker.speak(text, secondary: voice.voiceName) }
     }
+}
+
+/// What the button of a voice's row shows (a neural, Phonon or RHVoice voice): its avatar, its name and what is said of
+/// it, and the sample's symbol. At the accessibility sizes, as Fasih's own voices' rows: no avatar, the text across the
+/// row and the symbol under it, so a long name is not broken to make room for the symbol.
+struct SampleRow<Avatar: View, Info: View>: View {
+    let playing: Bool
+    @ViewBuilder let avatar: Avatar
+    @ViewBuilder let info: Info
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    text
+                    SampleSymbol(playing: playing, loading: false)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 12) {
+                    avatar
+                    text
+                    Spacer(minLength: 8)
+                    SampleSymbol(playing: playing, loading: false)
+                }
+            }
+        }
+        .contentShape(.rect)
+    }
+
+    private var text: some View { VStack(alignment: .leading, spacing: 3) { info } }
 }
 
 /// The play or stop symbol at the end of a voice's row (the row itself is the button).

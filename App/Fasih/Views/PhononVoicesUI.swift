@@ -525,7 +525,6 @@ struct PhononVoiceRow: View {
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
     @Environment(Speaker.self) private var speaker
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isAppVoice: Bool { model.settings.voice == voice.id }
     private var canUse: Bool { voice.isArabic && !isAppVoice }
@@ -538,23 +537,17 @@ struct PhononVoiceRow: View {
     var body: some View {
         HStack(spacing: 4) {
             Button(action: toggleSample) {
-                HStack(spacing: 12) {
-                    if !typeSize.isAccessibilitySize {
-                        VoiceAvatar(name: voice.displayName, female: voice.gender == "female")
+                SampleRow(playing: playing) {
+                    VoiceAvatar(name: voice.displayName, female: voice.gender == "female")
+                } info: {
+                    Text(voice.displayName).font(.headline)
+                    Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
+                    if isAppVoice {
+                        Label("Used in This App", systemImage: "checkmark.circle.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.fasihAccent)
                     }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(voice.displayName).font(.headline)
-                        Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
-                        if isAppVoice {
-                            Label("Used in This App", systemImage: "checkmark.circle.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color.fasihAccent)
-                        }
-                    }
-                    Spacer(minLength: 8)
-                    SampleSymbol(playing: playing, loading: false)
                 }
-                .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .padding(.vertical, 4)
