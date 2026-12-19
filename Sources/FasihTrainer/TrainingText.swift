@@ -48,7 +48,7 @@ public enum TrainingText {
         case .french: return SentenceEnds.endsToCommas(FrPrep.prepare(t))
         // 2.2: German, Norwegian and Turkish as French: their own front end, then the commas
         case .german, .norwegian, .turkish: return SentenceEnds.endsToCommas(language.prepareOther(t))
-        case .arabic: return ArPrep.markWasl(SentenceEnds.endsToCommas(t, comma: "\u{060C}"))
+        case .arabic: return ArPrep.scriptWasl(SentenceEnds.endsToCommas(t, comma: "\u{060C}"))
         }
     }
 
@@ -56,7 +56,7 @@ public enum TrainingText {
     /// original does: the aligned pauses decide the phrasing there.
     public static func alignedSentence(_ text: String, _ language: TrainingLanguage) -> String {
         switch language {
-        case .arabic: return ArPrep.markWasl(text)
+        case .arabic: return ArPrep.scriptWasl(text)
         default: return sentence(text, language)
         }
     }
@@ -171,5 +171,5 @@ enum BiPrep {
     }
 
     /// training_text: a recorded sentence as its reader said it.
-    static func trainingText(_ line: String) -> String { ArPrep.markWasl(englishDigits(scriptText(line))) }
+    static func trainingText(_ line: String) -> String { ArPrep.scriptWasl(englishDigits(scriptText(line))) }
 }

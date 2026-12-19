@@ -243,6 +243,57 @@ final class NeuralRoutingTests: XCTestCase {
         XCTAssertEqual(fake.calls.map(\.text), ["ay bee"])
     }
 
+    /// After 3.0 (a847f53): Arabic punctuation that rides along with the Latin text reaches an English neural voice as
+    /// Latin punctuation, and a dot inside a name as a space; a voice of another language gets its text as written.
+    func testTheLatinTextOfAnEnglishNeuralVoice() throws {
+        let fake = FakeNeural()
+        var o = SpeakOptions()
+        o.secondaryVoice = "neural:en-fake:0"
+        _ = speak(SpeechSequence(text: "اضغط زر Save، ثم افتح package.json الآن"), primary: "neural:fake:0", options: o, neural: fake)
+        XCTAssertEqual(fake.calls.filter { $0.voice == "neural:en-fake:0" }.map(\.text), ["Save,", "package json"])
+        for (src, want) in [("Save\u{060C}", "Save,"), ("OK\u{061F}", "OK?"), ("a\u{061B} b", "a; b"), ("3\u{066B}5 and 1\u{066C}000", "3.5 and 1,000"),
+                            ("package.json", "package json"), ("www.example.com", "www example com"), ("README.md", "README md"),
+                            ("Node.js", "Node js"), ("Done.Next", "Done.Next"), ("e.g. this", "e.g. this"),
+                            ("the U.S. team", "the U.S. team"), ("version 2.2", "version 2.2"), ("End. Next", "End. Next"),
+                            ("Hello world.", "Hello world.")] {
+            XCTAssertEqual(Segmentation.neuralLatin(src, language: "en"), want)
+        }
+        for language in ["fr", "de", ""] {
+            XCTAssertEqual(Segmentation.neuralLatin("package.json\u{060C}", language: language), "package.json\u{060C}")
+        }
+        for language in ["en-us", "en_GB"] { XCTAssertEqual(Segmentation.neuralLatin("Save\u{060C}", language: language), "Save,") }
+    }
+
+    /// After 3.0 (26a75c1): a change of pitch inside what is said (a capital letter, a hint) is heard with a neural voice,
+    /// and goes back; what comes before it is not a sentence's end, marks keep their place, and a change to the pitch it
+    /// already has does not cut the text.
+    func testPitchChangesInsideWhatIsSaid() throws {
+        func calls(_ items: [SpeechItem], pitch: Double = 1) -> (calls: [FakeNeural.Call], marks: [String]) {
+            let fake = FakeNeural()
+            var s = SpeechSequence(items: items)
+            s.pitch = pitch
+            let spoken = speak(s, primary: "neural:fake:0", neural: fake)
+            return (fake.calls, spoken.sink.marks.map(\.1))
+        }
+        func pitched(_ factor: Double) -> Int { Int((50 + 120 * log2(factor)).rounded()) }
+        var r = calls([.text("حرف "), .pitch(1.2), .text("كبير"), .pitch(1), .text(" ثم حرف صغير")])
+        XCTAssertEqual(r.calls.map(\.pitch), [50, pitched(1.2), 50])
+        XCTAssertEqual(r.calls.map(\.ends), [false, false, true])
+        r = calls([.text("حرف "), .pitch(1.2), .text("كبير"), .mark("a"), .text("آخر"), .pitch(1), .mark("b")])
+        XCTAssertEqual(r.calls.map(\.pitch), [50, pitched(1.2), pitched(1.2)])
+        XCTAssertEqual(r.marks, ["a", "b"])
+        r = calls([.text("مرحبا "), .pitch(1), .text("بك")])
+        XCTAssertEqual(r.calls.count, 1, "the same pitch does not cut the text")
+        r = calls([.text("أول "), .pitch(8), .text("ثان "), .pitch(0.1), .text("ثالث")])
+        XCTAssertEqual(r.calls.map(\.pitch), [50, 100, 0], "kept in the scale")
+        r = calls([.text("أول "), .pitch(1.2), .text("ثان")], pitch: 0.9)
+        XCTAssertEqual(r.calls.map(\.pitch), [pitched(0.9), pitched(0.9 * 1.2)], "relative to the request's own pitch")
+        // VoiceOver's own way of saying it: a fraction of an octave (`SSMLReader.pitchFactor`)
+        let fake = FakeNeural()
+        _ = speak(ssml(#"<prosody rate="100%">حرف <prosody pitch="+20%">كبير</prosody> ثم صغير</prosody>"#), primary: "neural:fake:0", neural: fake)
+        XCTAssertEqual(fake.calls.map(\.pitch), [50, pitched(pow(2, 0.2)), 50])
+    }
+
     /// Text tagged with English goes to the neural secondary voice before any other English voice.
     func testATaggedLanguageFindsTheNeuralSecondaryVoice() throws {
         let fake = FakeNeural()

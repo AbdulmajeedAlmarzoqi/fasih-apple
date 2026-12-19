@@ -22,6 +22,9 @@ cp "$REPO/scripts/ar_prep.py" "$D/arabic/"; touch "$D/arabic/__init__.py" "$D/__
 # Fasih's diacritizer and letter-to-sound modules (real source since 2.0, no longer patches)
 cp "$A"/arabic/*.py "$A/arabic/ar_fixed.tsv" "$A/arabic/ar_pauses.json" "$D/arabic/"
 cp -r "$A/pbt" "$D/pbt"; touch "$D/pbt/__init__.py"
+# the fixes upstream does not have yet (patches/README.md)
+patch -s "$D/arabic_pipeline.py" < "$HERE/patches/arabic_pipeline.py.patch"
+patch -s "$D/arabic/ar_prep.py" < "$HERE/patches/ar_prep.py.patch"
 cp "$T/rawi/rawi_fasih.rawn" "$T/rawi/vocab.json" "$D/arabic/lib/vowelizers/"
 # Rawi helper: Fasih 2.1's native engine (rawi_native.c, the source of the Windows rawi_host.exe; no onnxruntime)
 # (2.2's rawi_native.c declares two of its kernel switches only where the x86 kernels are built, and fit_kernel uses

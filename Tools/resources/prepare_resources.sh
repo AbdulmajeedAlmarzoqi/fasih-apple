@@ -21,6 +21,8 @@ cp -R "$REPO/lang_fr/French" "$OUT/languages/"
 cp -R "$REPO/lang_en_gb/EnglishGB" "$OUT/languages/"
 cp -R "$REPO/lang/ArabicEnglish" "$OUT/languages/"
 mkdir -p "$OUT/languages/English"; cp -R "$REPO/third_party/rhvoice-english/." "$OUT/languages/English/"
+# after 3.0: Fasih's question and exclamation intonation for the English voices (lang/build_pitch_mod.sh)
+cp "$REPO/lang/English/pitch-mod.dt" "$OUT/languages/English/"
 # Fasih 2.23: the bilingual voices' English dictionary is the English voices' own, byte for byte: carried once (about
 # 14 MB less), and the engine reads the English language's (fasih-apple-shared-english.patch), where the add-on writes
 # the bilingual copy when it first starts

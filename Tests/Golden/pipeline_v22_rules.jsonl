@@ -1,7 +1,7 @@
 {"in": "LA", "out": "LA"}
 {"in": "la", "out": "la"}
 {"in": "à la livraison", "out": "à la livraison"}
-{"in": "ذهب la ثم عاد", "out": "ذَهَبَ la ثُمَّ عَاد"}
+{"in": "ذهب la ثم عاد", "out": "ذَهَب la ثُمَّ عَاد"}
 {"in": "لا la لا", "out": "لَا la لَا"}
 {"in": "j'ai faim", "out": "j'ai faim"}
 {"in": "j’ai faim", "out": "j’ai faim"}

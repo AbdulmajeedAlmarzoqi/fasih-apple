@@ -341,6 +341,21 @@ for h in sentences sentence_groups; do
   run "driver.$h.v301" $REF driver $h < "$C/sentences_v301.txt"
 done
 
+# --- Fasih's changes after 3.0 (upstream 7c8177a, with patches/), in 3.0.2: Tests/Corpus/*_v302.txt ---
+V302=$C/arabic_v302.txt
+run pipeline_v302_rawi      $REF process --diacritizer rawi < "$V302"
+run pipeline_v302_rawi_barq $REF process --diacritizer rawi_barq < "$V302"
+run pipeline_v302_barq      $REF process --diacritizer shams < "$V302"
+run pipeline_v302_fullcase  $REF process --opt full_case=true < "$V302"
+run pipeline_v302_nowaqf    $REF process --opt pausal_ending=false < "$V302"
+run pipeline_v302_mixed_arabic    $REF process --opt mixed_priority=arabic < "$V302"
+run pipeline_v302_mixed_secondary $REF process --opt mixed_priority=secondary < "$V302"
+for f in pausal_ending script_wasl; do
+  run "ar_prep.$f.v302" $REF call arabic.ar_prep.$f < "$C/vowelled_v302.txt"
+done
+run dictionary_manager.apply_default_rules.v302 $REF call pbt.dictionary_manager.apply_default_rules < "$V302"
+run ar_textnorm.normalize.v302 $REF call arabic.ar_textnorm.normalize < "$C/ar_textnorm_v302.txt"
+
 # --- the short-text rule off (FASIH_SHORT_TEXT_BARQ=0): Rawi and Rawi + Barq on short lines too ---
 export FASIH_SHORT_TEXT_BARQ=0
 run pipeline_rawi.no_short_barq      $REF process --diacritizer rawi < "$ALL"

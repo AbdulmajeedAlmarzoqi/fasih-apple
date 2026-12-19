@@ -3,7 +3,7 @@
 {"in": "bar foo", "out": "baz bar"}
 {"in": "رأيت قطة", "out": "رَأَيْتُ هِرَّة"}
 {"in": "رأيت قطة وهرة", "out": "رَأَيْتُ هِرَّةً وَقِطّ"}
-{"in": "قال xyz ثم", "out": "قَالَ la ثُمّ"}
+{"in": "قال xyz ثم", "out": "قَال la ثُمّ"}
 {"in": "xyz", "out": "la"}
 {"in": "the boy", "out": "the بُويْ"}
 {"in": "ولد boy", "out": "وُلِدَ بُويْ"}
@@ -12,7 +12,7 @@
 {"in": "LA", "out": "LA"}
 {"in": "la", "out": "la"}
 {"in": "à la livraison", "out": "à la livraison"}
-{"in": "ذهب la ثم عاد", "out": "ذَهَبَ la ثُمَّ عَاد"}
+{"in": "ذهب la ثم عاد", "out": "ذَهَب la ثُمَّ عَاد"}
 {"in": "لا la لا", "out": "لَا la لَا"}
 {"in": "j'ai faim", "out": "j'ai faim"}
 {"in": "j’ai faim", "out": "j’ai faim"}

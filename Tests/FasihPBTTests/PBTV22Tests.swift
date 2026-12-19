@@ -18,6 +18,16 @@ final class PBTV22Tests: XCTestCase {
         try Golden.checkBool("dictionary_manager.is_genuine_emoji_or_flag.pbt_emoji_v22") { DictionaryManager.isGenuineEmojiOrFlag($0) }
     }
 
+    /// After 3.0 (26ece60): a phrase's first word takes its case from the sentence, with the vowel it ends with when that
+    /// is its own (the pronoun ه, the mim of كم), and من قبل is left to the diacritizer.
+    func testPhrasesInTheirSentence() throws {
+        try Golden.check("dictionary_manager.apply_default_rules.v302") { self.dm.applyDefaultRules($0) }
+        for (src, want) in [("حَقٌّ مَعْلُوم", "حَقّ مَعْلُوم"), ("إِنَّ الْعِلْمَ نُورٌ", "إِنَّ الْعِلْمَ نُورٌ"), ("عَدَمُ الإِزْعَاج", "عَدَم الإِزْعَاج"),
+                            ("رَحِمَهُ الله", "رَحِمَهُ الله"), ("عَلَيْكُمُ السَّلَامُ", "عَلَيْكُمُ السَّلَامُ"), ("حَيَّاكُمُ الله", "حَيَّاكُمُ الله")] {
+            XCTAssertEqual(Array(DictionaryManager.freeFirstCase(src).unicodeScalars), Array(want.unicodeScalars), src)
+        }
+    }
+
     /// An entry's output is never rewritten by another entry (foo -> bar, bar -> baz said baz).
     func testEachEntryOnce() {
         let u = UserDictionary(entries: [UserDictionaryEntry(original: "foo", replacement: "bar"),

@@ -51,6 +51,36 @@ final class Fasih21Tests: XCTestCase {
         }
     }
 
+    /// After 3.0 (bed14c8): an exclamation has its own tune, and the English voices a question's and an exclamation's, from
+    /// one file for the three languages; a statement is spoken exactly as without it. (Bdl, a voice with a pitch key, is
+    /// edited around it.)
+    func testExclamationAndEnglishIntonation() throws {
+        let file = { (l: String) in try Data(contentsOf: Paths.appLanguages.appendingPathComponent("\(l)/pitch-mod.dt")) }
+        XCTAssertEqual(try file("Arabic"), try file("English"))
+        XCTAssertEqual(try file("Arabic"), try file("ArabicEnglish"))
+        let with = try DataLayout(languages: Paths.appLanguages)
+        defer { with.remove() }
+        let without = try DataLayout(languages: Paths.appLanguages)
+        defer { without.remove() }
+        try DataLayout.setReadOnly(without.data, false)
+        for l in ["Arabic", "English"] {
+            try FileManager.default.removeItem(at: without.languages.appendingPathComponent("\(l)/pitch-mod.dt"))
+        }
+        try DataLayout.setReadOnly(without.data)
+        let a = try XCTUnwrap(Engine(dataPath: with.data.path, configPath: with.config.path))
+        let b = try XCTUnwrap(Engine(dataPath: without.data.path, configPath: without.config.path))
+        let arabic = ("مَا أَجْمَلَ هَذَا ٱلْمَكَانَ!", "أَنَا بِخَيْرٍ وَٱلْحَمْدُ لِلَّهِ.")
+        for (voice, edited, plain) in [("Aseel", [arabic.0], arabic.1), ("Riad", [arabic.0], arabic.1),
+                                       ("Bdl", ["What a beautiful place!", "Are you coming with us?"], "The meeting is tomorrow.")] {
+            for text in edited {
+                let one = try speak(a, text, voice: voice)
+                XCTAssertTrue(one != (try speak(b, text, voice: voice)), "\(voice): \(text)")
+                try Audio.writeWAV(one, sampleRate: 24000, to: Paths.wav.appendingPathComponent("intonation_\(voice)_\(text.hasSuffix("?") ? "question" : "exclamation").wav"))
+            }
+            XCTAssertTrue(try speak(a, plain, voice: voice) == speak(b, plain, voice: voice), "\(voice): a statement is unchanged")
+        }
+    }
+
     /// The bilingual language loads and reads Latin words with its English dictionary in one voice, without
     /// hanging or going silent. No bilingual voice is published yet: a voice of the language is made from
     /// Aseel's files (its English is not meant to sound right, only to be read).

@@ -188,6 +188,28 @@ public extension Segmentation {
         }.joined(separator: " ")
     }
 
+    // MARK: - English neural and Phonon voices (a847f53)
+
+    internal static let latinPunctuation: [Unicode.Scalar: Unicode.Scalar] = [
+        "\u{060C}": ",", "\u{061B}": ";", "\u{061F}": "?", "\u{066B}": ".", "\u{066C}": ",",
+    ]
+    internal static let rxNameDot = re(#"(?<=[A-Za-z]{2})\.(?=[a-z][A-Za-z])"#)
+
+    /// `latin_text`: Latin text as an English neural or Phonon voice is given it. Arabic punctuation that rides along with
+    /// a Latin run (زر Save، مفعّل) is an unknown sign to an English model, and Phonon voiced the comma: it is given in its
+    /// Latin form. A dot inside a name (package.json, www.example.com) is no sentence end, yet Phonon paused there for
+    /// more than a second: it becomes a space, only between two runs of two or more letters, the second starting
+    /// lowercase, so single letters (U.S.), numbers (2.2) and a full stop missing its space (Done.Next) keep theirs. These
+    /// rules are English ones: a voice of another language gets its text unchanged.
+    static func neuralLatin(_ text: String, language: String) -> String {
+        guard language.lowercased().hasPrefix("en") else { return text }
+        var t = text
+        if t.unicodeScalars.contains(where: { latinPunctuation[$0] != nil }) {
+            t = String(String.UnicodeScalarView(t.unicodeScalars.map { latinPunctuation[$0] ?? $0 }))
+        }
+        return t.unicodeScalars.contains(".") ? rxNameDot.sub(" ", t) : t
+    }
+
     // MARK: - bilingual voices (2.1)
 
     internal static let rxSmallBeforeCapitals = re(#"\b([a-z])([A-Z]{2,})\b"#)

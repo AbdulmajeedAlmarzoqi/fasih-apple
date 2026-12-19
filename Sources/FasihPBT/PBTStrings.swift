@@ -23,7 +23,7 @@ enum PBTStrings {
         ("مفعل", "مُفَعَّل"),
         ("محدد", "مُحَدَّد"),
     ]
-    static let skipCP: [String] = ["اما"]
+    static let skipCP: [String] = ["اما", "من قبل"]
 
     // MARK: pbt_textnorm.py tables
     /// `PF_MAP` (in order).

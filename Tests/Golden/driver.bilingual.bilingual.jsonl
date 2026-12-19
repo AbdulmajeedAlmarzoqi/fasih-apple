@@ -1,21 +1,21 @@
-{"in": "افتح https://www.planetblindtech.com الآن", "out": [[true, "افْتَحِ "], [false, "H T T P S colon slash slash W W W dot planetblindtech dot com "], [true, "ٱلْآن"]]}
+{"in": "افتح https://www.planetblindtech.com الآن", "out": [[true, "افْتَح "], [false, "H T T P S colon slash slash W W W dot planetblindtech dot com "], [true, "ٱلْآن"]]}
 {"in": "حمّل NVDA من nvaccess.org", "out": [[true, "حَمّل "], [false, "NVDA "], [true, "مِنْ "], [false, "nvaccess.org"]]}
 {"in": "تحديث iOS 18 متاح الآن على iPhone", "out": [[true, "تَحْدِيث "], [false, "i O S eighteen "], [true, "مُتَاحٌ ٱلْآنَ عَلَى "], [false, "i Phone"]]}
 {"in": "عندي 3 files في المجلد", "out": [[true, "عِنْدِي "], [false, "three files "], [true, "فِ ٱلْمُجَلَّد"]]}
 {"in": "تابع PlanetBlindTech على YouTube", "out": [[true, "تَابِع "], [false, "Planet Blind Tech "], [true, "عَلَى "], [false, "You Tube"]]}
-{"in": "أرسلت الرسالة عبر WhatsApp إلى أحمد", "out": [[true, "أَرْسَلَتِ ٱلرِّسَالَةُ عَبَرَ "], [false, "Whats App "], [true, "إِلَى أَحْمَد"]]}
-{"in": "استخدم ChatGPT أو GitHub Copilot", "out": [[true, "اسْتَخْدَمَ "], [false, "Chat G P T "], [true, "أَوْ "], [false, "Git Hub Copilot"]]}
+{"in": "أرسلت الرسالة عبر WhatsApp إلى أحمد", "out": [[true, "أَرْسَلَتِ ٱلرِّسَالَةُ عَبَر "], [false, "Whats App "], [true, "إِلَى أَحْمَد"]]}
+{"in": "استخدم ChatGPT أو GitHub Copilot", "out": [[true, "اسْتَخْدَم "], [false, "Chat G P T "], [true, "أَوْ "], [false, "Git Hub Copilot"]]}
 {"in": "اضغط Ctrl+Alt+Del لإعادة التشغيل", "out": [[true, "اضْغَطْ "], [false, "Control Alt Delete "], [true, "لِإِعَادَةِ ٱلتَّشْغِيل"]]}
 {"in": "السعر $12.50 فقط", "out": [[true, "السِّعْرِ ٱثْنَا عَشَرَ دُولَار وَخَمْسُونَ سِنّتْ فَقَطْ"]]}
-{"in": "الملف report.pdf جاهز", "out": [[true, "الْمِلَفُّ "], [false, "report dot P D F "], [true, "جَاهِز"]]}
-{"in": "اقرأ ملف README.md أولا", "out": [[true, "اقْرَأْ مِلَفَّ "], [false, "Readme dot M D "], [true, "أَوَّلَا"]]}
-{"in": "صيغة mp3 أفضل من wav", "out": [[true, "صِيغَةُ "], [false, "M P three "], [true, "أَفْضَلَ مِنْ "], [false, "wav"]]}
-{"in": "شاشة 4K بدقة عالية", "out": [[true, "شَاشَةٍ "], [false, "four K "], [true, "بِدِقَّةٍ عَالِيَة"]]}
+{"in": "الملف report.pdf جاهز", "out": [[true, "الْمِلَفّ "], [false, "report dot P D F "], [true, "جَاهِز"]]}
+{"in": "اقرأ ملف README.md أولا", "out": [[true, "اقْرَأْ مِلَفّ "], [false, "Readme dot M D "], [true, "أَوَّلَا"]]}
+{"in": "صيغة mp3 أفضل من wav", "out": [[true, "صِيغَة "], [false, "M P three "], [true, "أَفْضَلَ مِنْ "], [false, "wav"]]}
+{"in": "شاشة 4K بدقة عالية", "out": [[true, "شَاشَة "], [false, "four K "], [true, "بِدِقَّةٍ عَالِيَة"]]}
 {"in": "معالج H264 و H265", "out": [[true, "مُعَالِج "], [false, "H two hundred sixty-four "], [true, "وَ "], [false, "H two hundred sixty-five"]]}
 {"in": "الإصدار v2.0.1 من Fasih", "out": [[true, "الْإِصْدَار "], [false, "V two dot zero dot one "], [true, "مِنْ "], [false, "Fasih"]]}
 {"in": "عنوان IP هو 192.168.1.1", "out": [[true, "عُنْوَان "], [false, "IP "], [true, "هُوَ مِئَةٌ وَاثْنَان وَتِسْعُونَ نُقْطَةَ مِئَةٍ وَثَمَانِيَةٍ وَسِتُّونَ نُقْطَةً وَاحِد نُقْطَةً وَاحِد"]]}
 {"in": "اتصل على 1,234,567", "out": [[true, "اتَّصَلَ عَلَى مِلْيُون وَمِئَتَيْن وَأَرْبَعَةٍ وَثَلَاثِينَ أَلْفًا وَخَمْسِمِئَةٍ وَسَبْعَةٍ وَسِتِّين"]]}
-{"in": "اشتريت 2.5 kg من التفاح", "out": [[true, "اشْتَرَيْتُ "], [false, "two point five kilograms "], [true, "مِنَ ٱلتُّفَّاح"]]}
+{"in": "اشتريت 2.5 kg من التفاح", "out": [[true, "اشْتَرَيْت "], [false, "two point five kilograms "], [true, "مِنَ ٱلتُّفَّاح"]]}
 {"in": "الموعد في 2026-12-04", "out": [[true, "الْمَوْعِد فِ ٱلرَّابِع مِنْ دِيسَمْبَرَ أَلْفَيْن وَسِتَّةٍ وَعِشْرِين"]]}
 {"in": "Read more عن الموضوع", "out": [[false, "readpresent more "], [true, "عَنِ ٱلْمَوْضُوع"]]}
 {"in": "اضغط Close للخروج", "out": [[true, "اضْغَطْ "], [false, "closeverb "], [true, "لِلْخُرُوج"]]}
@@ -27,8 +27,8 @@
 {"in": "I think that we should go to the market before it closes because we need some bread and milk for the breakfast tomorrow morning", "out": [[false, "I think that we should go to the market before it closes, because we need some bread, and milk for the breakfast tomorrow morning"]]}
 {"in": "When you open the settings you will find the voice options which let you choose the rate and the pitch and the volume of the voice", "out": [[false, "When you open the settings you will find the voice options, which let you choose the rate, and the pitch and the volume of the voice"]]}
 {"in": "قال: Hello, how are you today? I am fine, thank you.", "out": [[true, "قَال: "], [false, "Hello, how are you today? I am fine, thank you."]]}
-{"in": "مرحبا Welcome to Fasih, the Arabic voice for NVDA and VoiceOver", "out": [[true, "مَرْحَبًا "], [false, "Welcome to Fasih, the Arabic voice for NVDA and Voice Over"]]}
-{"in": "تطبيق WhatsApp وتطبيق Telegram وتطبيق Signal", "out": [[true, "تَطْبِيق "], [false, "Whats App "], [true, "وَتَطْبِيق "], [false, "Telegram "], [true, "وَتَطْبِيقٌ "], [false, "Signal"]]}
+{"in": "مرحبا Welcome to Fasih, the Arabic voice for NVDA and VoiceOver", "out": [[true, "مَرْحَبَا "], [false, "Welcome to Fasih, the Arabic voice for NVDA and Voice Over"]]}
+{"in": "تطبيق WhatsApp وتطبيق Telegram وتطبيق Signal", "out": [[true, "تَطْبِيق "], [false, "Whats App "], [true, "وَتَطْبِيق "], [false, "Telegram "], [true, "وَتَطْبِيق "], [false, "Signal"]]}
 {"in": "eBay و iPad و iCloud", "out": [[false, "e Bay "], [true, "وَ "], [false, "i Pad "], [true, "وَ "], [false, "i Cloud"]]}
 {"in": "macOS و tvOS و watchOS", "out": [[false, "macOS "], [true, "وَ "], [false, "tvOS "], [true, "وَ "], [false, "watchOS"]]}
 {"in": "x86 و arm64 و ARM", "out": [[false, "X eighty-six "], [true, "وَ "], [false, "A R M sixty-four "], [true, "وَ "], [false, "ARM"]]}
@@ -46,7 +46,7 @@
 {"in": "الفصل Chapter IV من الكتاب", "out": [[true, "الْفَصْل "], [false, "Chapter four "], [true, "مِنَ ٱلكِتَاب"]]}
 {"in": "World War II انتهت عام 1945", "out": [[false, "World War two "], [true, "انْتَهَتْ عَامَ أَلْف وَتِسْعِمِئَةٍ وَخَمْسَةٍ وَأَرْبَعِين"]]}
 {"in": "اسم المتغير userName و user_name", "out": [[true, "اسْمُ ٱلْمُتَغَيِّر "], [false, "user Name "], [true, "وَ "], [false, "user name"]]}
-{"in": "البريد support@fasih.app", "out": [[true, "الْبَرِيدُ "], [false, "support at fasih dot app"]]}
+{"in": "البريد support@fasih.app", "out": [[true, "الْبَرِيد "], [false, "support at fasih dot app"]]}
 {"in": "a", "out": [[false, "a"]]}
 {"in": "B", "out": [[false, "B"]]}
 {"in": "x y z", "out": [[false, "x y z"]]}

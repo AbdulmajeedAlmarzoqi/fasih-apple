@@ -256,6 +256,27 @@ public final class DictionaryManager: Sendable {
     static let lastMarksRx = PyRegex("[\\u064B-\\u0650\\u0652]+(?=\\u0651?[^\\u0621-\\u064A\\u064B-\\u0652]*$)")
     static let afterShaddaRx = PyRegex("(\\u0651)[\\u064B-\\u0650\\u0652]+(?=[^\\u0621-\\u064A\\u064B-\\u0652]*$)")
 
+    /// `_OWN_FINAL`: a first word ending in the pronoun ه or in the mim of كم، هم، تم: its last vowel belongs to the word,
+    /// not to the sentence (رَحِمَهُ الله، عَلَيْكُمُ السَّلَام، حَيَّاكُمُ الله), so it is kept.
+    static let ownFinalRx = PyRegex("(?:\\u0647|[\\u0643\\u0647\\u062A]\\u0645)$")
+
+    /// `_free_first_case` (26ece60): a phrase's first word takes its case from the words before the phrase, which the
+    /// entry cannot know: لوحة المفاتيح was always لَوْحَةُ, even in مُخَطَّطَيْ لَوْحَةِ الْمَفَاتِيحِ. Its final damma or
+    /// kasra (or their tanween) is dropped, so the diacritizer sets it from the sentence. A final fatha stays: on a first
+    /// word it is mostly a built-in ending (past verbs, إِنَّ، مِنَ), not a case.
+    static func freeFirstCase(_ tts: String) -> String {
+        let sc = Array(tts.unicodeScalars)
+        let start = sc.firstIndex { !$0.pyIsSpace } ?? sc.count
+        let end = sc[start...].firstIndex { $0.pyIsSpace } ?? sc.count
+        var tail = end
+        while tail > start, (0x064B...0x0652).contains(sc[tail - 1].value) { tail -= 1 }
+        guard tail < end, sc[start..<end].contains(where: { (0x0621...0x064A).contains($0.value) }) else { return tts }
+        let bare = String(scalars: sc[start..<end].filter { !(0x064B...0x0652).contains($0.value) && $0.value != 0x0670 })
+        if ownFinalRx.search(bare) != nil { return tts }
+        let freed = sc[tail..<end].filter { ![0x064C, 0x064D, 0x064F, 0x0650].contains($0.value) }
+        return String(scalars: sc[..<tail] + freed + sc[end...])
+    }
+
     /// `_fasih_entry`: adapt a PlanetBlindTech entry to Fasih, whose diacritizer reads the
     /// sentence as a whole. nil: the entry is dropped.
     /// - Half-vowelled entries (hints for PBT's diacritizer) are dropped: Rawi does better,
@@ -263,6 +284,7 @@ public final class DictionaryManager: Sendable {
     ///   a comma).
     /// - Single Arabic words lose the marks on their last letter, so the case ending comes
     ///   from the sentence (قبل was always قَبْلْ, even in قَبْلَ أَنْ).
+    /// - A phrase's first word loses its damma or kasra, for the same reason (`freeFirstCase`).
     public static func fasihEntry(_ cp: String, _ tts: String) -> String? {
         var letters = 0
         var marks = 0
@@ -278,6 +300,7 @@ public final class DictionaryManager: Sendable {
         }
         let cpS = cp.pyStripped
         let single = !cpS.pyStrippedContainsSpace && !tts.pyStrippedContainsSpace
+        if cpS.pyStrippedContainsSpace && tts.pyStrippedContainsSpace { return freeFirstCase(tts) }
         // re.fullmatch(r"[\u0621-\u064A\u064B-\u0652\u0670\u0640]+", cp.strip())
         if single && !cpS.isEmpty && cpS.unicodeScalars.allSatisfy({
             ($0.value >= 0x0621 && $0.value <= 0x0652) || $0.value == 0x0670 || $0.value == 0x0640

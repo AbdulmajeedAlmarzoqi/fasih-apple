@@ -1,5 +1,29 @@
 # Release Notes
 
+## Fasih 3.0.2 (16)
+
+Fasih 3.0.2 reads Arabic letters, phrases and dates more accurately, and gives its voices better intonation. It also includes the latest improvements from the Fasih add-on for NVDA, along with performance and stability improvements.
+
+### Reading Arabic
+
+- A letter on its own is read by its name, such as المحور ص and ش.ق.ز
+- A phrase such as لوحة المفاتيح is pronounced to suit its sentence
+- A date written with its time, such as 2026-12-19T10:30, is read in words
+- The fourth item of a lettered list is read as the letter د, not as “doctor”
+
+### Voices
+
+- Fasih’s compact voices say an exclamation with its own intonation
+- English compact voices raise their pitch at the end of a question
+- Neural and Phonon voices now follow VoiceOver’s pitch changes, such as for capital letters
+- English neural and Phonon voices read a name such as package.json without a pause
+
+### Voice training on Mac
+
+- A connecting hamza written with its vowel, such as اُكْتُبْ, is learned as it was read
+
+The GitHub release's notes, in English and Arabic: [docs/releases/3.0.2.md](docs/releases/3.0.2.md).
+
 ## Fasih 3.0.1 (15)
 
 Fasih 3.0.1 adds Khaled, a new Arabic neural voice, with settings for neural voices, and reads Arabic more accurately. It also includes the latest improvements from the Fasih add-on for NVDA, along with performance and stability improvements.
@@ -242,6 +266,28 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 ---
 
 # ملاحظات الإصدار
+
+## فصيح 3.0.2 (16)
+
+يقرأ فصيح 3.0.2 الحروف والعبارات والتواريخ العربية بدقة أعلى، ويحسّن تنغيم أصواته. ويتضمن أيضًا أحدث تحسينات إضافة فصيح لـ NVDA، إلى جانب تحسينات في الأداء والثبات.
+
+### قراءة العربية
+
+- يُقرأ الحرف المنفرد باسمه، مثل: المحور ص، وش.ق.ز
+- تُنطق عبارة مثل «لوحة المفاتيح» بما يناسب جملتها
+- يُقرأ بالكلمات التاريخ المكتوب مع وقته، مثل 2026-12-19T10:30
+- يُقرأ البند الرابع في القائمة المرتبة بالحروف «دال»، لا «دكتور»
+
+### الأصوات
+
+- تنطق أصوات فصيح المدمجة جملة التعجب بتنغيمها الخاص
+- ترفع الأصوات الإنجليزية المدمجة طبقتها في نهاية السؤال
+- تتبع الأصوات العصبية وأصوات Phonon الآن تغييرات طبقة الصوت من VoiceOver، كما عند الأحرف الكبيرة
+- تقرأ الأصوات الإنجليزية العصبية وأصوات Phonon الإنجليزية اسمًا مثل package.json بلا وقفة
+
+### تدريب الأصوات على Mac
+
+- تُتعلَّم همزة الوصل المكتوبة بحركتها، مثل «اُكْتُبْ»، كما قُرئت
 
 ## فصيح 3.0.1 (15)
 

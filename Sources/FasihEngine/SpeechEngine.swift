@@ -618,8 +618,10 @@ public final class SpeechEngine: @unchecked Sendable {
             let fr = !v.isEmpty && !bi && isFrench(v)
             if !v.isEmpty && !bi && neuralLanguage(v) != nil {
                 // 2.2: an English neural secondary voice: eSpeak NG reads the text as written (numbers, abbreviations);
-                // a spelled letter is given its English name
-                emit(v, .text(spelling && !chunk.pyStrip.isEmpty ? Segmentation.englishLetters(chunk) : chunk))
+                // a spelled letter is given its English name. a847f53: Arabic punctuation and dots inside names as
+                // Latin text
+                emit(v, .text(spelling && !chunk.pyStrip.isEmpty ? Segmentation.englishLetters(chunk)
+                              : Segmentation.neuralLatin(chunk, language: neuralLanguage(v) ?? "")))
                 return
             }
             if spelling {
@@ -988,14 +990,15 @@ public final class SpeechEngine: @unchecked Sendable {
     /// `_neural_say` (2.2): a neural voice's segment. Its text is gathered up to each index mark and spoken in one call
     /// (the voice makes its pieces and the pauses between them), then the mark is reported; the sound is already
     /// levelled and limited (upstream's `raw`), so it goes to the sink at the utterance's volume only, past the output
-    /// stage and the silence gate. Commands other than marks and pauses are left out, as upstream does. A voice that
-    /// cannot speak its text is heard as the short tone of a refused message, and its marks are still reported. 2.23: the
-    /// voice cuts its text into pieces of at most `pieceLimit` characters (the user's; 0: whole sentences). 3.0: `ends`,
-    /// what is said ends with these items: the voice is told so with the last of their text, not with what comes before a
-    /// mark or a pause, which goes on.
+    /// stage and the silence gate. A change of pitch inside it (a capital letter, a hint) is heard too (26a75c1): the
+    /// text before it is said at the pitch it had, with no pause after it and without ending its sentence. The other
+    /// commands are left out, as upstream does. A voice that cannot speak its text is heard as the short tone of a
+    /// refused message, and its marks are still reported. 2.23: the voice cuts its text into pieces of at most
+    /// `pieceLimit` characters (the user's; 0: whole sentences). 3.0: `ends`, what is said ends with these items: the
+    /// voice is told so with the last of their text, not with what comes before a mark or a pause, which goes on.
     private func speakNeural(voice: String, items: [SpeechItem], provider: NeuralVoiceProvider, params: SynthParams,
                              pieceLimit: Int, ends: Bool, player: Player) {
-        let prosody = NeuralProsodyRequest(params)
+        var prosody = NeuralProsodyRequest(params)
         let lastText = items.lastIndex { if case .text(let t) = $0 { return !t.pyStrip.isEmpty } else { return false } } ?? -1
         var text = ""
         func flush(before at: Int) {
@@ -1027,6 +1030,14 @@ public final class SpeechEngine: @unchecked Sendable {
             case .pause(let ms):
                 flush(before: at)
                 player.silence(milliseconds: Double(ms))
+            case .pitch(let factor):
+                var changed = params
+                changed.relativePitch *= factor
+                let new = NeuralProsodyRequest(changed)
+                if new != prosody {
+                    flush(before: at)
+                    prosody = new
+                }
             default:
                 break
             }

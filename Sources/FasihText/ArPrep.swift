@@ -46,7 +46,10 @@ public enum ArPrep {
         return text
     }
 
-    static let rxEnd = re("([\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{0671}][\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{0671}\u{064B}-\u{0652}\u{0670}]*)(?=\\s*(?:[.!?\u{061F}\u{06D4}\\n]|$))")
+    /// `_END`: a word at the end of the text or of a sentence, or before a Latin word (26ece60: a placeholder while the
+    /// pipeline runs, spoken on its own, so the word before it ends an utterance). A prefix goes on into the Latin word,
+    /// joined (وNVDA) or typed apart (ب Windows), so it keeps its vowel.
+    static let rxEnd = re("(?![\u{0648}\u{0641}\u{0628}\u{0643}\u{0644}][\u{064B}-\u{0652}]*\\s+[\u{E000}-\u{F8FF}])([\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{0671}][\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{0671}\u{064B}-\u{0652}\u{0670}]*)(?=\\s*(?:[.!?\u{061F}\u{06D4}\\n]|$)|\\s+[\u{E000}-\u{F8FF}])")
     static let rxTanAlif = re("\u{064B}\u{0627}$|\u{0627}\u{064B}$")
     static let rxTanAlifSub = re("(\u{064B}\u{0627}|\u{0627}\u{064B})$")
     static let rxTanYa = re("\u{064B}\u{0649}$|\u{0649}\u{064B}$")
@@ -188,6 +191,13 @@ public enum ArPrep {
 
     static let rxLoneAlif = re("[" + alef + wasla + marks + "\u{0640}]+")
     static let rxLeadingMarks = re("^[" + marks + "]+")
+
+    static let rxWrittenAlifVowel = re("(?:(?<=^)|(?<=[\\s\"'(\u{00AB}]))((?:[\u{0648}\u{0641}\u{0628}\u{0643}\u{0644}][\u{064E}\u{0650}]?)?)\u{0627}[\u{064E}\u{064F}\u{0650}]")
+
+    /// `script_wasl` (21039dd): `markWasl` for a recording script: a vowel the writer put on a bare alif at a word's start
+    /// (اُكْتُبْ، اِسْتَمِعْ) shows hamzat al-wasl, not a hamza, so it is taken off first, as the reading path does;
+    /// `markWasl` would take it for the diacritizer's and give the word a glottal stop the speaker did not say.
+    public static func scriptWasl(_ input: String) -> String { markWasl(rxWrittenAlifVowel.sub("\\1\u{0627}", input)) }
 
     /// `mark_wasl`.
     public static func markWasl(_ input: String) -> String { markWasl(input, shorten: true) }

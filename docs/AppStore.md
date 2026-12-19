@@ -81,6 +81,18 @@ The name and subtitle are searched already, so their words are left out.
 - English: TTS,text to speech,tashkeel,harakat,diacritization,Quran,screen reader,accessibility,blind
 - Arabic: تشكيل,نطق,تحويل النص إلى كلام,حركات,قارئ الشاشة,تسهيلات الاستخدام,القرآن,مكفوفين,قراءة
 
+## What's New in 3.0.2
+
+The introduction alone, as for 3.0. The version is released manually on both platforms.
+
+- English:
+
+  Fasih 3.0.2 reads Arabic letters, phrases and dates more accurately, and gives its voices better intonation. It also includes the latest improvements from the Fasih add-on for NVDA, along with performance and stability improvements.
+
+- Arabic:
+
+  يقرأ فصيح 3.0.2 الحروف والعبارات والتواريخ العربية بدقة أعلى، ويحسّن تنغيم أصواته. ويتضمن أيضًا أحدث تحسينات إضافة فصيح لـ NVDA، إلى جانب تحسينات في الأداء والثبات.
+
 ## What's New in 3.0.1
 
 The introduction alone, as for 3.0. The version is released manually on both platforms.

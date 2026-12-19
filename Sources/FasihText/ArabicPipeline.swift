@@ -419,6 +419,10 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let timeAmPmAfterArabic = re("(?<=[\u{0621}-\u{064A}\u{064B}-\u{0652}]\\s)(\\d{1,2}:\\d{2})\\s*([AaPp])\\.?\\s?[Mm]\\.?(?![A-Za-z])")
     static let latinTemperature = re("(\\d)\\s*\u{00B0}\\s*([CF])(?![A-Za-z])")
 
+    /// `_ISO_STAMP` (21039dd): an ISO time stamp, with its seconds and time zone (2026-12-19T10:30:00+03:00), is put as a
+    /// date and a time whole: its T was cut off as a Latin island, and what was left of it read as bare numbers.
+    static let isoStamp = re(#"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})T(\d{1,2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?(?![\dA-Za-z])"#)
+
     /// `_arabic_attached` (2.2).
     static func arabicAttached(_ text: String) -> String {
         let ampm: (PyMatch) -> String = { m in
@@ -427,6 +431,7 @@ public final class ArabicPipeline: @unchecked Sendable {
         }
         var t = clockAmPmArabicDigits.sub(clockAmPm.sub(text, ampm), ampm)
         t = timeAmPmAfterArabic.sub(t, ampm)
+        if t.unicodeScalars.contains("T") { t = isoStamp.sub("\\3/\\2/\\1 الساعة \\4", t) }
         t = latinTemperature.sub(t) { m in m.group(1)! + (m.group(2) == "C" ? " درجة مئوية" : " درجة فهرنهايت") }
         return amountCode.sub(t) { m in m.group(1)! + " " + currencyCodeNames[m.group(2)!]! }
     }
@@ -651,6 +656,54 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// `_ABD`: a name written joined (عبدالله). 2.23: also after a joined و، ف، ب or ل (وعبدالرحمن), which the
     /// lookbehind used to block.
     static let abd = re("(?:(?<![\u{0621}-\u{064A}])|(?<=(?<![\u{0621}-\u{064A}])[\u{0648}\u{0641}\u{0628}\u{0644}]))(\u{0639}\u{0628}\u{062F})(?=\u{0627}\u{0644}[\u{0621}-\u{064A}]{2})")
+
+    // MARK: - letters standing alone (26ece60)
+
+    /// A letter standing alone inside text, such as a braille abbreviation (ش.ق.ز) or an axis name (المحور ص), reached the
+    /// engine as a bare letter and was heard as its sound, not its name: only a piece that is a single character was
+    /// named. Such letters are named, and the dots of an abbreviation become spaces, so its names are not read as
+    /// sentences. The one-letter words و ف ب ك ل keep their sound when a word follows, typed apart (و الله، ب 50 ريال)
+    /// or joined to what is not an Arabic letter (وNVDA، و«لا»، و/أو). It runs after the number reader, which has
+    /// already read list labels (أ) صواب), years (1445 هـ) and ق.م. (The add-on also names a one-letter word before a
+    /// punctuation name NVDA says, "b colon"; the system gives a speech synthesizer no such names.)
+    private static let arabicLetter = "[\u{0621}-\u{063A}\u{0641}-\u{064A}\u{066E}-\u{066F}\u{0671}-\u{06D3}]"
+    private static let notWordEdge = "[\u{0621}-\u{063A}\u{0640}\u{0641}-\u{064A}\u{066E}-\u{06D3}\u{064B}-\u{0652}\u{0670}A-Za-z0-9]"
+    static let loneAbbreviation = re("(?<!\(notWordEdge))\(arabicLetter)(?:\\.\(arabicLetter))+\\.?(?!\(notWordEdge))")
+    static let loneLetterInText = re("(?<!\(notWordEdge))(\(arabicLetter))[\u{064B}-\u{0652}\u{0670}]*(?!\(notWordEdge))")
+    /// `_LABEL_NAMES`: a lone أ inside text is nearly always a label, read as its abjad name; the spelling name, which
+    /// also gives the hamza, stays for a character read on its own.
+    static let labelNames: [String: String] = ["\u{0623}": "\u{0623}\u{064E}\u{0644}\u{0650}\u{0641}"]
+    /// `_JOINED_TO_NEXT`: what a one-letter word is joined to: a Latin word (a placeholder by now), an opening quotation
+    /// mark or bracket.
+    static func opensNext(_ c: Unicode.Scalar) -> Bool {
+        (0xE000...0xF8FF).contains(c.value) || "\u{00AB}\u{201C}\u{2018}([{".unicodeScalars.contains(c)
+    }
+
+    /// `_name_lone_letters`.
+    static func nameLoneLetters(_ text: String, nameOf: (String) -> String) -> String {
+        func name(_ letter: String) -> String {
+            if let label = labelNames[letter] { return label }
+            let name = nameOf(letter)
+            return name.isEmpty ? letter : name
+        }
+        var t = text
+        if t.unicodeScalars.contains(".") {
+            t = loneAbbreviation.sub(t) { m in
+                m.value.unicodeScalars.filter { $0 != "." }.map { name(String($0)) }.joined(separator: " ")
+            }
+        }
+        let sc = t.scalars
+        return loneLetterInText.sub(t) { m in
+            let letter = m.group(1)!, end = m.end(), next = end < sc.count ? sc[end] : nil
+            if let next, fixedPrefixLetters.contains(letter.unicodeScalars.first!) {
+                if next.pyIsSpace, sc[end...].contains(where: { !$0.pyIsSpace }) { return m.value }
+                if opensNext(next) || (letter == "\u{0648}" && next == "/") { return m.value }
+                // a straight quotation mark opens after the letter (و"لا") unless one opened before it ("ب")
+                if next == "\"" || next == "'", m.start() == 0 || sc[m.start() - 1] != next { return m.value }
+            }
+            return name(letter)
+        }
+    }
 
     // MARK: - fixed words (2.1)
 
@@ -1073,6 +1126,10 @@ public final class ArabicPipeline: @unchecked Sendable {
         out = Self.step(pbt.normalizePresentationForms, out)
         out = Self.abd.sub("\\1 ", out)        // names written joined: عبدالله -> عبد الله
         out = Self.step({ ArabicTextNormalizer.normalize($0, options: options.textnorm) }, out)
+        // (a grapheme being inspected, بَّ, is not named: it is kept as written below)
+        if Self.loneLetter.fullmatch(out) == nil {
+            out = Self.step({ Self.nameLoneLetters($0, nameOf: pbt.getSingleCharName) }, out)
+        }
         if pbt.isPreDiacritizedSpelling(out) {
             return Self.step(Self.markWasl(options), Self.alifMarks(Self.alifFatha(out)))
         }

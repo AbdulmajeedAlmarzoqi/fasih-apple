@@ -261,6 +261,8 @@ public enum ArabicTextNormalizer {
     static let rxDialledNumber = pyre(#"(?<![\w+])(?:\+\d{1,3}[\s\-.]*(?:\(\d{1,4}\)[\s\-.]*)?|\(\d{2,4}\)[\s\-.]*)\d[\d\s\-.]{4,}\d(?!\d)"#)
     static let rxSpacedRange = pyre(#"(?<=\d) [-–] (?=\d)"#)
     static let rxVersionWord = pyre(#"((?:ال)?(?:إصدار|اصدار|نسخة|تحديث)\s+|[vV]\s?)(\d+)\.(\d+)(?![\d.])"#)
+    /// 21039dd: a د. right after a line that starts with ج. is the list's fourth item, not a doctor
+    static let rxFourthItem = pyre(#"((?:^|\n)[ \t]*ج[.)-][^\n]*\n[ \t]*)د\.(?=\s)"#)
     /// 7255e18: not د. and م. at a line's start: those are the titles دكتور and مهندس, «د. علي حسن», far more often than a
     /// list's fourth or thirteenth item
     static let rxListLetter = pyre(#"(?:(?<=^)|(?<=\n))\s*(?:([أبجدهوزحطي])[)-]|([أبجهوزحطي])\.)\s+"#)
@@ -387,6 +389,7 @@ public enum ArabicTextNormalizer {
         }
         // list letters: "أ) صواب" -> "ألف، صواب"
         if containsAny(t, ")", ".", "-") {
+            if t.fastContains("د.") { t = rxFourthItem.sub(#"\1د)"#, t) }
             t = rxListLetter.sub(t) { m in listLetters[(m.group(1) ?? m.group(2))!]! + "، " }
         }
         // units after a number

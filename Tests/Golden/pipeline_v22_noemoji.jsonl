@@ -1,10 +1,10 @@
-{"in": "افتح https://example.com/path?a=1&b=2 الآن", "out": "افْتَحِ https://example.com/path?a=1&b=2 ٱلْآن"}
+{"in": "افتح https://example.com/path?a=1&b=2 الآن", "out": "افْتَح https://example.com/path?a=1&b=2 ٱلْآن"}
 {"in": "زر www.example.org/index.html.", "out": "زِرّ www.example.org/index.html."}
-{"in": "الرابط http://test.com/page=2#top، ثم اضغط", "out": "الرَّابِطُ http://test.com/page=2#top، ثُمَّ ٱضْغَطْ"}
+{"in": "الرابط http://test.com/page=2#top، ثم اضغط", "out": "الرَّابِط http://test.com/page=2#top، ثُمَّ ٱضْغَطْ"}
 {"in": "راسلني على user.name@example.com شكرا", "out": "رَاسِلْنِي عَلَى user.name@example.com شُكْرَا"}
 {"in": "حمّل الملف من https://github.com/riadassoum/Fasih/releases/tag/v2.2", "out": "حَمَّلَ ٱلْمِلَفَّ مِنْ https://github.com/riadassoum/Fasih/releases/tag/v2.2"}
-{"in": "اشتريت iPhone 15 Pro اليوم", "out": "اشْتَرَيْتُ iPhone 15 Pro ٱلْيَوْم"}
-{"in": "ثبّت Windows 11 على الجهاز", "out": "ثَبَّتَ Windows 11 عَلَ ٱلْجِهَاز"}
+{"in": "اشتريت iPhone 15 Pro اليوم", "out": "اشْتَرَيْت iPhone 15 Pro ٱلْيَوْم"}
+{"in": "ثبّت Windows 11 على الجهاز", "out": "ثَبَّت Windows 11 عَلَ ٱلْجِهَاز"}
 {"in": "الساعة 5 PM", "out": "السَّاعَةِ ٱلْخَامِسَةِ مَسَاء"}
 {"in": "الموعد الساعة 10:30 am غدا", "out": "الْمَوْعِدِ ٱلسَّاعَةَ ٱلْعَاشِرَةَ وَالنِّصْفَ صَبَاحًا غَدَا"}
 {"in": "نلتقي الساعة 7 P.M. في المكتب", "out": "نَلْتَقِ ٱلسَّاعَةَ ٱلسَّابِعَةَ مَسَاءً فِ ٱلْمَكْتَب"}
@@ -38,9 +38,9 @@
 {"in": "أَسْلِمْ تسلم", "out": "أَسْلِمْ تِسْلَم"}
 {"in": "ذهبت إلى LA الأسبوع الماضي", "out": "ذَهَبْتُ إِلَ LA ٱلْأُسْبُوعِ ٱلْمَاضِي"}
 {"in": "à la livraison", "out": "à la livraison"}
-{"in": "قهوة café لذيذة", "out": "قَهْوَةٌ café لَذِيذَة"}
-{"in": "مدرسة l’école جميلة", "out": "مَدْرَسَةٌ l’école جَمِيلَة"}
-{"in": "مدرسة l’école جميلة", "out": "مَدْرَسَةٌ l’école جَمِيلَة"}
+{"in": "قهوة café لذيذة", "out": "قَهْوَة café لَذِيذَة"}
+{"in": "مدرسة l’école جميلة", "out": "مَدْرَسَة l’école جَمِيلَة"}
+{"in": "مدرسة l’école جميلة", "out": "مَدْرَسَة l’école جَمِيلَة"}
 {"in": "café", "out": "café"}
 {"in": "بناءً على طلبكم", "out": "بِنَاءً عَلَى طَلَبِكُمْ"}
 {"in": "ارتكب خطأً كبيرا هنا", "out": "ارْتَكَبَ خَطَأً كَبِيرًا هُنَا"}

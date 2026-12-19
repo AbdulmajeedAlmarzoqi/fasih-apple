@@ -145,6 +145,12 @@ final class ArabicTextNormalizerTests: XCTestCase {
         }
     }
 
+    /// After Fasih 3.0 (upstream 21039dd, in 3.0.2): a د. after a line that starts with ج. is the list's fourth item; before
+    /// a name it is still دكتور.
+    func testFourthListItemOfV302() throws {
+        try checkNormalize("ar_textnorm.normalize.v302")
+    }
+
     /// Fasih 2.23's audit (upstream df4bd10 and 91d217a, Tests/Corpus/ar_textnorm_v223_audit.txt, and with the switches
     /// it touches off): amounts with thousands and decimals (1,500.75) or a currency word (2.50 دولار, never 3 دولارات), an
     /// hour alone with its part of the day (الساعة 13, الساعة 0), a written ص giving way to a 24-hour time (15:30 ص), a
