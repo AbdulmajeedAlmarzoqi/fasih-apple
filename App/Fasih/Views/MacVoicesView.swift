@@ -7,8 +7,9 @@ import SwiftUI
 
 /// Voices on Mac, laid out as Spoken Content's Manage Voices: the languages on the left, the
 /// voices of the one selected on the right. The same view shows the user's voices (Voices in
-/// the sidebar) and the voices to download (Voice Store). The search field in the toolbar finds
-/// a language or a voice; in the store, the Filter menu narrows the voices of the language.
+/// the sidebar) and the voices of an engine to download (the Voice Store's screens of Fasih's
+/// voices and RHVoice's). The search field in the toolbar finds a language or a voice; in the
+/// store, the Filter menu narrows the voices of the language.
 ///
 /// Each voice is a row of the list, which VoiceOver reads as a whole (its name, details and
 /// description) and whose buttons it reaches by interacting with the row: Play Sample, Download
@@ -17,7 +18,11 @@ import SwiftUI
 /// rest. Get Info (⌘I, the File menu, the context menu, a row's ⓘ) shows the selected voice's
 /// details in the inspector.
 struct MacVoicesView: View {
-    enum Mode { case installed, store }
+    enum Mode: Equatable {
+        case installed
+        /// The voices of an engine that lists them by language.
+        case store(StoreEngine)
+    }
     let mode: Mode
 
     @Environment(AppModel.self) private var model
@@ -32,7 +37,7 @@ struct MacVoicesView: View {
     @State private var order = StoreLanguageView.Order.name
     @State private var confirmRemove: RemovableVoice?
     @State private var confirmRemoveAll: [RemovableVoice]?
-    /// A voice file to choose: of any kind, or a Phonon voice (Add Voice File… of the Phonon voices).
+    /// A voice file to choose.
     @State private var importing: VoiceFileRequest?
     /// Voice Details of the selected voice, beside the list (Voices only).
     @State private var showInspector = false
@@ -45,6 +50,14 @@ struct MacVoicesView: View {
     private static let voicesMinWidth: CGFloat = 380
     private static let voicesWidthWithInspector: CGFloat = 460
     private static let detailsWidth: CGFloat = 300
+
+    /// `languageID`: the language to open it at (a language a search of the store found).
+    init(mode: Mode, languageID: String? = nil) {
+        self.mode = mode
+        _languageID = State(initialValue: languageID)
+    }
+
+    private var engine: StoreEngine? { if case .store(let e) = mode { e } else { nil } }
 
     private var actions: VoiceActions { VoiceActions(model: model, store: store, speaker: speaker) }
     private var query: String { SearchText.normalize(search) }
@@ -60,8 +73,8 @@ struct MacVoicesView: View {
                             voices: g.voices.map { .installed($0) } + g.neuralVoices.map { .neural($0) }
                                 + g.phononVoices.map { .phonon($0) } + g.catalogVoices.map { .installedCatalog($0) })
             }
-        case .store:
-            return store.storeLanguages.map { g in
+        case .store(let engine):
+            return store.storeLanguages(of: engine).map { g in
                 MacLanguage(language: g.language,
                             voices: g.packs.map { .pack($0) } + g.catalog.flatMap { c in c.voices.map { .catalog(c.language, $0) } })
             }
@@ -82,16 +95,9 @@ struct MacVoicesView: View {
         shownLanguages.first { $0.id == languageID } ?? shownLanguages.first
     }
 
-    /// The sidebar's entry for the neural voices' downloads (the store), in the place of a language.
-    static let neuralID = "neural-voices"
-    private var showsNeural: Bool { mode == .store && languageID == Self.neuralID }
-    /// The sidebar's entry for the Phonon voices' downloads (the store, 2.23).
-    static let phononID = "phonon-voices"
-    private var showsPhonon: Bool { mode == .store && languageID == Self.phononID }
-
     /// The voices of the language selected, filtered and ordered (the store's filters).
     private func voices(of language: MacLanguage) -> [MacVoice] {
-        guard mode == .store else { return language.voices }
+        guard engine != nil else { return language.voices }
         var packs = language.voices.compactMap { v -> VoicePack? in if case .pack(let p) = v { p } else { nil } }.filter { p in
             (kind == .all || (kind == .premium) == p.isPremium)
                 && (gender == .all || (gender == .female) == (p.gender == "female"))
@@ -119,11 +125,7 @@ struct MacVoicesView: View {
                 .frame(width: Self.languagesWidth)
             Divider()
             Group {
-                if showsNeural {
-                    MacNeuralItemsView()
-                } else if showsPhonon {
-                    MacPhononModelsView { importing = .phonon }
-                } else if let selected {
+                if let selected {
                     voiceList(selected)
                 } else {
                     emptyState
@@ -138,20 +140,16 @@ struct MacVoicesView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
-        .navigationTitle(mode == .installed ? "Voices" : "Voice Store")
-        .navigationSubtitle(showsNeural ? String(localized: "Neural Voices")
-                            : showsPhonon ? String(localized: "Phonon Voices") : selected?.language.displayName ?? "")
+        .navigationTitle(engine?.title ?? "Voices")
+        .navigationSubtitle(selected?.language.displayName ?? "")
         .searchable(text: $search, placement: .toolbar, prompt: Text("Search Languages or Voices"))
         // with the details open the window can't get narrower than the three columns need
         .onChange(of: sectionMinWidth, initial: true) { _, width in model.sectionMinWidth = width }
         .onDisappear { model.sectionMinWidth = 0 }
         .background(WindowReader { window = $0 })
         .toolbar {
-            if mode == .store, !showsNeural, !showsPhonon, selected?.hasPacks == true { filterMenu }
-            ToolbarItem {
-                Button("Install a Voice from a File…", systemImage: "square.and.arrow.down.on.square") { importing = .any }
-                    .help("Install a voice pack (.zip), official or not, a voice saved as an NVDA add-on, or a Phonon voice (.safetensors)")
-            }
+            if engine != nil, selected?.hasPacks == true { filterMenu }
+            ToolbarItem { InstallVoiceFileButton { importing = .any } }
             if mode == .installed {
                 ToolbarItem {
                     Button(showInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.trailing") {
@@ -162,15 +160,13 @@ struct MacVoicesView: View {
             }
         }
         .task {
-            if !store.catalogLoaded { await store.loadFasihCatalog() }
-            if mode == .store, store.languages.isEmpty { await store.loadRHVoiceCatalog() }
+            // the user's voices ask Fasih's list too, for the updates it has for them
+            await store.loadIfNeeded(engine ?? .fasih)
         }
         .task(id: query) { await SearchAnnouncement.results(shownLanguages.reduce(0) { $0 + $1.voices.count }, for: query) }
         .onChange(of: languageID) { selection = [] }
         .removeVoiceDialog($confirmRemove)
         .removeVoicesDialog($confirmRemoveAll)
-        .neuralItemDialogs()
-        .phononModelDialogs()
         .installVoiceFile($importing)
         .onChange(of: model.menuCommand, initial: true) { _, command in
             guard mode == .installed else { return }
@@ -232,8 +228,7 @@ struct MacVoicesView: View {
     // MARK: - languages
 
     private var languageList: some View {
-        List(selection: Binding(get: { showsNeural ? Self.neuralID : showsPhonon ? Self.phononID : selected?.id },
-                                set: { languageID = $0 })) {
+        List(selection: Binding(get: { selected?.id }, set: { languageID = $0 })) {
             Section {
                 ForEach(shownLanguages) { l in
                     Text(l.language.displayName)
@@ -248,29 +243,8 @@ struct MacVoicesView: View {
             } header: {
                 Text("Languages")
             }
-            if mode == .store, store.languages.isEmpty, store.rhvoiceError == nil {
+            if let engine, store.isLoading(engine) {
                 ProgressView("Loading…").controlSize(.small).frame(maxWidth: .infinity)
-            }
-            if mode == .store {
-                // 2.2: the neural voices' models and vocoders
-                Section {
-                    Text("Neural Voices")
-                        .badge(NeuralCatalog.items.count)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("Neural Voices"))
-                        .tag(Self.neuralID)
-                    // 2.23: Gradium's Phonon models, Arabic first (on an Intel Mac, why there are none)
-                    Group {
-                        if PhononModel.isSupported {
-                            Text("Phonon Voices").badge(PhononCatalog.models.count)
-                        } else {
-                            Text("Phonon Voices")
-                        }
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("Phonon Voices"))
-                    .tag(Self.phononID)
-                }
             }
         }
         .listStyle(.sidebar)
@@ -279,15 +253,13 @@ struct MacVoicesView: View {
         .safeAreaInset(edge: .bottom) { errors }
     }
 
+    /// Why the engine's list couldn't be loaded, with Try Again.
     @ViewBuilder
     private var errors: some View {
-        let messages = mode == .store ? [store.catalogError, store.rhvoiceError].compactMap { $0 } : []
-        if !messages.isEmpty {
+        if let engine, let message = store.error(of: engine) {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(messages, id: \.self) { m in
-                    Label(m, systemImage: "wifi.exclamationmark").font(.caption).foregroundStyle(.secondary)
-                }
-                Button("Try Again") { Task { await store.loadCatalogs() } }.controlSize(.small)
+                Label(message, systemImage: "wifi.exclamationmark").font(.caption).foregroundStyle(.secondary)
+                Button("Try Again") { Task { await store.load(engine) } }.controlSize(.small)
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -315,7 +287,7 @@ struct MacVoicesView: View {
         .listStyle(.inset)
         .accessibilityLabel(Text("Voices"))
         // notes in a bar under the list (a list's section footer is cut to one line on Mac)
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer(language, voices) }
+        .modifier(VoiceNotes(notes: notes(language, voices)))
         .overlay {
             if voices.isEmpty {
                 if filtered {
@@ -349,42 +321,27 @@ struct MacVoicesView: View {
         }
     }
 
-    @ViewBuilder
-    private func footer(_ language: MacLanguage, _ voices: [MacVoice]) -> some View {
-        let notes: [LocalizedStringKey] = {
-            var n: [LocalizedStringKey] = []
-            if mode == .installed && language.id == "ar" {
-                n.append("Arabic voices are available to VoiceOver and \(SystemNames.spokenContent) on this Mac.")
-            }
-            if mode == .store && language.voices.contains(where: { if case .pack(let p) = $0 { p.isPremium } else { false } }) {
-                n.append("Premium voices are made of real recorded speech and take more space. Compact voices are smaller and quicker to download.")
-            }
-            if voices.contains(where: { if case .catalog = $0 { true } else { false } }) {
-                n.append("These voices are made by their authors and listed in the RHVoice Voice Manager catalog by Alexander Linkov.")
-            }
-            return n
-        }()
-        if !notes.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(notes.indices, id: \.self) { i in
-                    Text(notes[i]).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(.bar)
-            .overlay(alignment: .top) { Divider() }
+    private func notes(_ language: MacLanguage, _ voices: [MacVoice]) -> [LocalizedStringKey] {
+        var n: [LocalizedStringKey] = []
+        if mode == .installed && language.id == "ar" {
+            n.append("Arabic voices are available to VoiceOver and \(SystemNames.spokenContent) on this Mac.")
         }
+        if engine != nil && language.voices.contains(where: { if case .pack(let p) = $0 { p.isPremium } else { false } }) {
+            n.append("Premium voices are made of real recorded speech and take more space. Compact voices are smaller and quicker to download.")
+        }
+        if voices.contains(where: { if case .catalog = $0 { true } else { false } }) {
+            n.append("These voices are made by their authors and listed in the RHVoice Voice Manager catalog by Alexander Linkov.")
+        }
+        return n
     }
 
     @ViewBuilder
     private var emptyState: some View {
         if !query.isEmpty {
             ContentUnavailableView.search(text: search)
-        } else if mode == .store && store.catalogLoaded && !store.languages.isEmpty {
+        } else if let engine, let error = store.error(of: engine) {
+            ContentUnavailableView("No Voices", systemImage: "wifi.exclamationmark", description: Text(error))
+        } else if let engine, !store.isLoading(engine) {
             ContentUnavailableView("All Voices Downloaded", systemImage: "checkmark.circle",
                                    description: Text("Every voice is on this device. A voice you delete comes back here."))
         } else {
@@ -440,6 +397,21 @@ struct MacVoicesView: View {
         kind = .all
         gender = .all
         order = .name
+    }
+}
+
+/// The notes under a language's voices, if it has any.
+private struct VoiceNotes: ViewModifier {
+    let notes: [LocalizedStringKey]
+
+    func body(content: Content) -> some View {
+        if notes.isEmpty {
+            content
+        } else {
+            content.storeNotes {
+                ForEach(notes.indices, id: \.self) { Text(notes[$0]) }
+            }
+        }
     }
 }
 

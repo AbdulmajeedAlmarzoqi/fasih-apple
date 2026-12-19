@@ -86,15 +86,15 @@ public enum PhononCatalog {
     /// The licences: Gradium's models (not for commercial use), its voices and voice catalogue, and its runtime.
     public static let modelLicense = PhononLicense(
         summary: "Phonon models by Gradium: CC BY-NC 4.0, not for commercial use",
-        summaryArabic: "نماذج فونون من Gradium: ‏CC BY-NC 4.0، لغير الاستخدام التجاري",
+        summaryArabic: "نماذج Phonon من Gradium: ‏CC BY-NC 4.0، لغير الاستخدام التجاري",
         url: URL(string: "https://creativecommons.org/licenses/by-nc/4.0/")!)
     public static let voicesLicense = PhononLicense(
         summary: "Phonon voices and their catalog by Gradium: Apache License 2.0",
-        summaryArabic: "أصوات فونون وفهرسها من Gradium: رخصة Apache 2.0",
+        summaryArabic: "أصوات Phonon وفهرسها من Gradium: رخصة Apache 2.0",
         url: URL(string: "https://huggingface.co/gradium/phonon-voices")!)
     public static let runtimeLicense = PhononLicense(
         summary: "Phonon runtime (xn-ptts) by Gradium: MIT or Apache License 2.0",
-        summaryArabic: "مشغّل فونون (xn-ptts) من Gradium: رخصة MIT أو Apache 2.0",
+        summaryArabic: "مشغّل Phonon (xn-ptts) من Gradium: رخصة MIT أو Apache 2.0",
         url: URL(string: "https://github.com/gradium-ai/xn-ptts")!)
 
     public static var licenses: [PhononLicense] { [modelLicense, voicesLicense, runtimeLicense] }

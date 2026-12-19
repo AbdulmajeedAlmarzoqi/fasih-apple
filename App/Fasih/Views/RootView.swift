@@ -38,7 +38,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .listen: ListenView()
         #if os(macOS)
         case .voices: MacVoicesView(mode: .installed)
-        case .voiceStore: MacVoicesView(mode: .store)
+        case .voiceStore: MacVoiceStoreView()
         case .trainer: TrainerView()
         #else
         case .voices: VoicesView()
@@ -143,6 +143,8 @@ struct RootView: View {
             NavigationStack {
                 (section == .settings ? AppSection.listen : section).content
             }
+            // a screen opened in one section (an engine of the Voice Store) is left with it
+            .id(section)
             .environment(model.trainer)
         }
         .frame(minWidth: max(760, 180 + model.sectionMinWidth), minHeight: 520)

@@ -56,6 +56,9 @@ extension PhononCatalogModel {
         return SearchText.matches(query, names + voices + voiceNames + ["Phonon", "فونون", Format.phonon])
     }
 
+    /// Every model: Arabic, then the others in the order of their names.
+    static var allByTitle: [PhononCatalogModel] { [PhononCatalog.arabic] + otherModelsByTitle }
+
     /// The other languages' models in the order of their names.
     static var otherModelsByTitle: [PhononCatalogModel] {
         PhononCatalog.otherModels.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -148,94 +151,49 @@ enum PhononNotes {
 
 // MARK: - the Voice Store
 
-/// The Voice Store's Phonon voices on iPhone and iPad: the Arabic model, then the other languages on a page of their
-/// own; with a search, the models it finds.
-struct PhononStoreSection: View {
-    /// A search's text (normalized): only the models it finds.
-    var query = ""
-    /// Add Voice File… was chosen.
-    var onAddVoice: () -> Void = {}
-    @Environment(VoiceStore.self) private var voiceStore
+/// The Phonon voices' screen in the Voice Store (iPhone and iPad): the Arabic model, Add Voice File…, then the models of
+/// the other languages.
+struct PhononStoreView: View {
+    @State private var importing: VoiceFileRequest?
 
-    var body: some View {
-        if voiceStore.phonon.isSupported {
-            if query.isEmpty {
-                let others = PhononCatalogModel.otherModelsByTitle
-                Section {
-                    PhononModelRow(model: PhononCatalog.arabic)
-                    NavigationLink {
-                        PhononOtherLanguagesView()
-                    } label: {
-                        LanguageRow(name: String(localized: "Other Languages"), count: others.reduce(0) { $0 + $1.voices.count })
-                    }
-                } header: {
-                    Text("Phonon Voices").headerStyle()
-                } footer: {
-                    Text(PhononNotes.optional).footnoteStyle()
-                }
-                // 3.0: a voice from the user's own file
-                Section {
-                    Button("Add Voice File…", action: onAddVoice)
-                } footer: {
-                    Text(PhononNotes.addVoice).footnoteStyle()
-                }
-            } else {
-                let found = ([PhononCatalog.arabic] + PhononCatalogModel.otherModelsByTitle).filter { $0.matches(query) }
-                if !found.isEmpty {
-                    Section {
-                        ForEach(found) { PhononModelRow(model: $0) }
-                    } header: {
-                        Text("Phonon Voices").headerStyle()
-                    } footer: {
-                        Text(PhononNotes.optional).footnoteStyle()
-                    }
-                }
-            }
-        }
-    }
-
-    /// How many models a search finds.
-    static func count(_ query: String) -> Int {
-        guard PhononModel.isSupported, !query.isEmpty else { return 0 }
-        return PhononCatalog.models.filter { $0.matches(query) }.count
-    }
-}
-
-/// The Phonon voices of other languages (iPhone and iPad).
-struct PhononOtherLanguagesView: View {
     var body: some View {
         List {
+            Section {
+                PhononModelRow(model: PhononCatalog.arabic)
+            } footer: {
+                Text(PhononNotes.optional).footnoteStyle()
+            }
+            // 3.0: a voice from the user's own file
+            Section {
+                Button("Add Voice File…") { importing = .phonon }
+            } footer: {
+                Text(PhononNotes.addVoice).footnoteStyle()
+            }
             Section {
                 ForEach(PhononCatalogModel.otherModelsByTitle) { PhononModelRow(model: $0) }
             } header: {
                 Text("Other Languages").headerStyle()
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(PhononNotes.otherLanguages)
-                    Text(PhononNotes.optional)
-                }
-                .footnoteStyle()
+                Text(PhononNotes.otherLanguages).footnoteStyle()
             }
         }
-        .navigationTitle("Phonon Voices")
+        .navigationTitle(StoreEngine.phonon.title)
         .phononModelDialogs()
+        .installVoiceFile($importing)
     }
 }
 
 #if os(macOS)
-/// The Voice Store's Phonon voices on Mac, in the place of a language's voices: Arabic, then the other languages.
-struct MacPhononModelsView: View {
-    /// Add Voice File… was chosen (3.0).
-    let onAddVoice: () -> Void
+/// The Phonon voices' screen in the Voice Store on Mac: Arabic, then the other languages, with Add Voice File… under them.
+struct MacPhononStoreView: View {
     @Environment(VoiceStore.self) private var voiceStore
+    @State private var importing: VoiceFileRequest?
 
     var body: some View {
         if voiceStore.phonon.isSupported {
             List {
                 Section {
                     PhononModelRow(model: PhononCatalog.arabic)
-                } header: {
-                    Text(Format.language("ar"))
                 }
                 Section {
                     ForEach(PhononCatalogModel.otherModelsByTitle) { PhononModelRow(model: $0) }
@@ -244,33 +202,26 @@ struct MacPhononModelsView: View {
                 }
             }
             .listStyle(.inset)
-            .accessibilityLabel(Text("Phonon Voices"))
-            // notes in a bar under the list, as for the languages' voices
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(PhononNotes.optional).fixedSize(horizontal: false, vertical: true)
-                        Text(PhononNotes.otherLanguages).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Add Voice File…", action: onAddVoice)
-                        .help(PhononNotes.addVoice)
-                        .accessibilityHint(Text(PhononNotes.addVoice))
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(.bar)
-                .overlay(alignment: .top) { Divider() }
+            .accessibilityLabel(Text(StoreEngine.phonon.title))
+            .navigationTitle(StoreEngine.phonon.title)
+            .storeNotes {
+                Text(PhononNotes.optional)
+                Text(PhononNotes.otherLanguages)
+            } accessory: {
+                Button("Add Voice File…") { importing = .phonon }
+                    .help(PhononNotes.addVoice)
+                    .accessibilityHint(Text(PhononNotes.addVoice))
             }
+            .phononModelDialogs()
+            .installVoiceFile($importing)
         } else {
             // an Intel Mac: Gradium's core is built for Apple silicon only
             ContentUnavailableView {
-                Label("Phonon Voices", systemImage: "waveform")
+                Label(StoreEngine.phonon.title, systemImage: StoreEngine.phonon.symbol)
             } description: {
                 Text(PhononNotes.unsupported)
             }
+            .navigationTitle(StoreEngine.phonon.title)
         }
     }
 }
@@ -528,10 +479,11 @@ struct PhononModelRow: View {
 
 extension View {
     /// The question the Phonon models ask before Delete.
-    func phononModelDialogs() -> some View { modifier(PhononModelDialogs()) }
+    func phononModelDialogs(isActive: Bool = true) -> some View { modifier(PhononModelDialogs(isActive: isActive)) }
 }
 
 private struct PhononModelDialogs: ViewModifier {
+    let isActive: Bool
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var voiceStore
 
@@ -539,7 +491,7 @@ private struct PhononModelDialogs: ViewModifier {
         let store = voiceStore.phonon
         content
             .alert(Text("Delete “\(store.pendingDelete?.title ?? "")”?"),
-                   isPresented: Binding(get: { store.pendingDelete != nil }, set: { if !$0 { store.pendingDelete = nil } }),
+                   isPresented: Binding(get: { isActive && store.pendingDelete != nil }, set: { if !$0 { store.pendingDelete = nil } }),
                    presenting: store.pendingDelete) { item in
                 Button("Delete", role: .destructive) {
                     store.pendingDelete = nil

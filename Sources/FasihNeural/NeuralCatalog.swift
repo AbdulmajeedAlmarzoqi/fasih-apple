@@ -52,7 +52,8 @@ public struct NeuralItem: Codable, Hashable, Identifiable, Sendable {
     /// For the list: "MixerTTS (4 speakers, best quality)".
     public let name: String
     public let nameArabic: String
-    /// The voices' name before their speaker: "Mixer" gives "Mixer 1"..."Mixer 4" (upstream's `short`).
+    /// The voices' name before their speaker: "Mixer" gives "Mixer 1"..."Mixer 4" (upstream's `short`). A product's name
+    /// is shown as it is in every language; `shortArabic` is how an Arabic voice says it, and what a search in Arabic finds.
     public let short: String
     public let shortArabic: String
     /// "ar" or "en" for a model; nil for a vocoder. English voices are secondary voices (for Latin text).
@@ -158,7 +159,7 @@ public enum NeuralCatalog {
             licenses: arabicModelLicenses),
         NeuralItem(
             id: "mixer80", kind: .model, name: "MixerTTS Lite (4 speakers, smaller and faster)",
-            nameArabic: "MixerTTS الخفيف (أربعة متحدثين، أصغر وأسرع)", short: "Mixer Lite", shortArabic: "ميكسر الخفيف",
+            nameArabic: "MixerTTS Lite (أربعة متحدثين، أصغر وأسرع)", short: "Mixer Lite", shortArabic: "ميكسر الخفيف",
             language: "ar", speakers: ["1", "2", "3", "4"],
             files: [NeuralFile(url: URL(string: hf + "mixer80.onnx")!,
                                sha256: "70d5789997f390b337ac78cf9763e085bc222e7431133e56206456b91c05314a", size: 8_889_013,
@@ -176,29 +177,29 @@ public enum NeuralCatalog {
             licenses: arabicModelLicenses),
         english(128, revision: "9a5412409dd87b71a1e187d085f962ed27238241", modelSize: 12_206_414,
                 sha: "5d030f321369454374b325c8383823f2139115c2b723fd02f89b0191f3aa7686", gain: -1.1, pace: 1.14, order: 11,
-                label: "English MixerTTS (1 speaker, secondary voice)", labelArabic: "MixerTTS الإنجليزي (متحدث واحد، صوت ثانوي)",
+                label: "English MixerTTS (1 speaker, secondary voice)", labelArabic: "\u{200F}MixerTTS الإنجليزي (متحدث واحد، صوت ثانوي)",
                 short: "Mixer English", shortArabic: "ميكسر الإنجليزي"),
         english(80, revision: "4c335a2a1a97de56c7d0f7b2c08b9fa4f9e0eac9", modelSize: 6_765_500,
                 sha: "862054dc265070b5b9c01760bb6f14c317bfdeec81341a54123c6cf8ea2b98f3", gain: -0.6, pace: 1.15, order: 12,
                 label: "English MixerTTS Lite (1 speaker, secondary voice)",
-                labelArabic: "MixerTTS الإنجليزي الخفيف (متحدث واحد، صوت ثانوي)", short: "Mixer English Lite",
+                labelArabic: "\u{200F}MixerTTS Lite الإنجليزي (متحدث واحد، صوت ثانوي)", short: "Mixer English Lite",
                 shortArabic: "ميكسر الإنجليزي الخفيف"),
         english(384, revision: "b5c49b372e76eb5bb92ef69f926be34e2fd6856f", modelSize: 78_579_146,
                 sha: "29205fc6f8cca8f4e481b40acf992054bfb5c36d2df74042ae509fc4bc6036c7", gain: -0.1, pace: 1.15, order: 13,
                 label: "English MixerTTS Large (1 speaker, secondary voice)",
-                labelArabic: "MixerTTS الإنجليزي الكبير (متحدث واحد، صوت ثانوي)", short: "Mixer English Large",
+                labelArabic: "\u{200F}MixerTTS Large الإنجليزي (متحدث واحد، صوت ثانوي)", short: "Mixer English Large",
                 shortArabic: "ميكسر الإنجليزي الكبير"),
         NeuralItem(
             id: "vocos22", kind: .vocoder, name: "Vocos, 22 kHz (needed by every neural voice; this one or the next)",
             nameArabic: "Vocos بتردد 22 كيلوهرتز (تحتاجه كل الأصوات العصبية؛ هذا أو التالي)", short: "Vocos 22 kHz",
-            shortArabic: "Vocos ‏22 كيلوهرتز", language: nil, speakers: [],
+            shortArabic: "\u{200F}Vocos 22 كيلوهرتز", language: nil, speakers: [],
             files: [NeuralFile(url: URL(string: hf + "vocos22.onnx")!,
                                sha256: "c623ade03ef026870e2df1225e3865b3352af2feaa093bc7c941ad29f9aebe65", size: 58_783_147,
                                name: "vocos22.onnx")],
             gainDB: [], paceScale: 1, sampleRate: 22050, hop: 256, order: 1, placement: .everywhere, licenses: vocos22Licenses),
         NeuralItem(
             id: "vocos44", kind: .vocoder, name: "Vocos, 44 kHz (brighter, a little slower)",
-            nameArabic: "Vocos بتردد 44 كيلوهرتز (أنصع، وأبطأ قليلًا)", short: "Vocos 44 kHz", shortArabic: "Vocos ‏44 كيلوهرتز",
+            nameArabic: "Vocos بتردد 44 كيلوهرتز (أنصع، وأبطأ قليلًا)", short: "Vocos 44 kHz", shortArabic: "\u{200F}Vocos 44 كيلوهرتز",
             language: nil, speakers: [],
             files: [NeuralFile(url: URL(string: hf + "vocos44.onnx")!,
                                sha256: "17b1eca6df57f5fcd72faef3f3a22e03b7dd9291758a80a2a658e452ddf97c25", size: 73_485_606,

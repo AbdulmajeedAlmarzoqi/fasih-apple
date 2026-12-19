@@ -60,7 +60,7 @@ Fasih is open source. It is based on Fasih for NVDA by Riad Assoum (github.com/r
 • قراءة القرآن الكريم بالرسم العثماني مع الوقوف عند علامات الوقف
 • قراءة الكلمات الإنجليزية والفرنسية داخل النص العربي، ودعم الأصوات ثنائية اللغة
 • تنزيل أصوات إضافية، منها أصوات ممتازة مبنية على تسجيلات حقيقية
-• تنزيل أصوات فونون من Gradium بالعربية و14 لغة أخرى
+• تنزيل أصوات Phonon من Gradium بالعربية و14 لغة أخرى
 • تثبيت الأصوات من ملف، وحفظها لمشاركتها أو استخدامها على أجهزة أخرى
 • تحديد طريقة نطق الأسماء والمصطلحات من خلال قاموس النطق
 • تشكيل النصوص والملفات النصية ومستندات Word
@@ -70,7 +70,7 @@ Fasih is open source. It is based on Fasih for NVDA by Riad Assoum (github.com/r
 
 يعمل النطق في فصيح بالكامل على جهازك، دون حسابات أو تحليلات أو تتبّع.
 
-فصيح مفتوح المصدر، وهو مبني على فصيح لـNVDA من تطوير رياض أَسُّوم (Riad Assoum)، github.com/riadassoum/Fasih، ويستخدم مشكِّل «برق» وأصواتًا من كوكب المكفوفين التقني (PlanetBlindTech)، ومحرك RHVoice. الأصوات العصبية الاختيارية من nipponjo وأصوات فونون من Gradium للاستخدام غير التجاري فقط.
+فصيح مفتوح المصدر، وهو مبني على فصيح لـNVDA من تطوير رياض أَسُّوم (Riad Assoum)، github.com/riadassoum/Fasih، ويستخدم مشكِّل «برق» وأصواتًا من كوكب المكفوفين التقني (PlanetBlindTech)، ومحرك RHVoice. الأصوات العصبية الاختيارية من nipponjo وأصوات Phonon من Gradium للاستخدام غير التجاري فقط.
 
 The credit line is the one Riad Assoum asked for (December 7, 2026). It goes into the App Store description with 3.0, with the new features and the neural voices' noncommercial notice.
 
@@ -95,6 +95,7 @@ The name and subtitle are searched already, so their words are left out.
   • Premium voices can learn from their own recordings to sound more natural
   • Premium voices start speaking sooner and keep their natural sound when you change the pitch
   • Premium voices end a word at a pause more naturally, such as words ending in ta marbuta
+  • Each kind of voice has its own place in the Voice Store: Fasih, neural, Phonon and RHVoice voices
   • The info button next to each voice shows its details, such as its size, version and license
   • Save a document, book or text as an audio file in MP3, M4A, WAV or Opus format
   • Listen to the file before you share it
@@ -107,16 +108,17 @@ The name and subtitle are searched already, so their words are left out.
 
 - Arabic:
 
-  يقدّم فصيح 3.0 تدريب الأصوات على Mac، والتحويل إلى صوت، والأصوات العصبية وأصوات فونون، وثلاث لغات جديدة. ويتضمن أيضًا أحدث تحسينات فصيح لـNVDA، إلى جانب تحسينات في الأداء والثبات.
+  يقدّم فصيح 3.0 تدريب الأصوات على Mac، والتحويل إلى صوت، والأصوات العصبية وأصوات Phonon، وثلاث لغات جديدة. ويتضمن أيضًا أحدث تحسينات فصيح لـNVDA، إلى جانب تحسينات في الأداء والثبات.
 
   • درِّب صوتك الخاص على Mac من تسجيلاتك، صوتًا مدمجًا أو ممتازًا
   • زامِن الأصوات التي تدرّبها أو تثبّتها عبر أجهزتك باستخدام iCloud
   • نزِّل أصواتًا عربية عصبية من متجر الأصوات، للاستخدام غير التجاري
-  • نزِّل أصوات فونون من Gradium بالعربية و14 لغة أخرى، للاستخدام غير التجاري
-  • أضف صوت فونون خاصًا بك من ملف، مثل صوت أنشأته في Gradium Studio
+  • نزِّل أصوات Phonon من Gradium بالعربية و14 لغة أخرى، للاستخدام غير التجاري
+  • أضف صوت Phonon خاصًا بك من ملف، مثل صوت أنشأته في Gradium Studio
   • يمكن للأصوات الممتازة أن تتعلّم من تسجيلاتها لتصبح أكثر طبيعية
   • تبدأ الأصوات الممتازة النطق أسرع، وتحتفظ بنبرتها الطبيعية عند تغيير طبقة الصوت
   • تنتهي الكلمات عند الوقف بشكل أكثر طبيعية في الأصوات الممتازة، مثل المنتهية بتاء مربوطة
+  • لكل نوع من الأصوات مكانه في متجر الأصوات: أصوات فصيح والأصوات العصبية وأصوات Phonon وأصوات RHVoice
   • يعرض زر المعلومات بجانب كل صوت تفاصيله، مثل حجمه وإصداره وترخيصه
   • احفظ المستند أو الكتاب أو النص في ملف صوتي بصيغة MP3 أو M4A أو WAV أو Opus
   • استمع إلى الملف قبل مشاركته

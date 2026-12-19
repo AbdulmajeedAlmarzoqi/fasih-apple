@@ -3,133 +3,224 @@ import FasihKit
 import FasihNeural
 import SwiftUI
 
-/// The voice store: the languages that have voices to download, Fasih's and RHVoice's, then
-/// the voices of the one chosen, with its filters. The search field finds a language (to open)
-/// or a voice (to play and download right there), by its name in English or Arabic, with or
-/// without diacritics. A downloaded voice leaves the store for the user's voices.
+/// The Voice Store (iPhone and iPad): a row for each engine, as Settings lists its own, opening a screen with all the
+/// engine offers. The search field finds a language (to open) or a voice (to play and download right there) in every
+/// engine, by its name in English or Arabic, with or without diacritics. A downloaded voice leaves the store for the
+/// user's voices.
 struct VoiceStoreView: View {
     @Environment(VoiceStore.self) private var store
     @State private var search = ""
-    /// Add Voice File… of the Phonon voices (3.0).
-    @State private var importing: VoiceFileRequest?
 
     var body: some View {
-        let query = SearchText.normalize(search)
-        let groups = store.storeLanguages
+        let found = StoreSearch(SearchText.normalize(search), in: store)
         List {
-            if let error = store.catalogError {
+            if found.query.isEmpty {
                 Section {
-                    Label(error, systemImage: "wifi.exclamationmark").font(.footnote).foregroundStyle(.fasihSecondary)
-                }
-            }
-            if let error = store.rhvoiceError {
-                Section {
-                    Label(error, systemImage: "wifi.exclamationmark").font(.footnote).foregroundStyle(.fasihSecondary)
-                }
-            }
-            if query.isEmpty {
-                Section {
-                    ForEach(groups) { group in
-                        NavigationLink {
-                            StoreLanguageView(language: group.language)
-                        } label: {
-                            LanguageRow(name: group.language.displayName, count: group.count)
+                    ForEach(StoreEngine.allCases) { engine in
+                        if engine != .phonon || store.phonon.isSupported {
+                            NavigationLink {
+                                StoreEngineView(engine: engine)
+                            } label: {
+                                StoreEngineRow(engine: engine, hasUpdates: store.hasUpdates(engine))
+                            }
                         }
                     }
-                    if loadingLanguages {
-                        ProgressView("Loading…").frame(maxWidth: .infinity)
-                    }
-                } header: {
-                    if !groups.isEmpty { Text("Languages").headerStyle() }
                 }
-                if groups.isEmpty && !loadingLanguages && store.catalogLoaded {
+            } else {
+                StoreErrorSection(engines: StoreEngine.allCases)
+                StoreResults(found: found, search: search)
+            }
+        }
+        // only a search lists the neural and Phonon models here; their own screens ask for themselves
+        .neuralItemDialogs(isActive: !found.query.isEmpty)
+        .phononModelDialogs(isActive: !found.query.isEmpty)
+        .storeSearchable($search)
+        .navigationTitle("Voice Store")
+        .refreshable { await store.loadCatalogs() }
+        .task {
+            // the lists the search looks in, ready before their screens open
+            await store.loadIfNeeded(.fasih)
+            await store.loadIfNeeded(.rhvoice)
+        }
+        .task(id: found.query) { await SearchAnnouncement.results(found.count, for: found.query) }
+    }
+}
+
+/// An engine in the Voice Store: its icon, its name and what it offers.
+struct StoreEngineRow: View {
+    let engine: StoreEngine
+    let hasUpdates: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(spacing: 14) {
+            // the text across the whole row at the accessibility sizes
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: engine.symbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(LinearGradient(colors: [.fasihAccent, .fasihDeep], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: .rect(cornerRadius: 9))
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(engine.title)
+                Text(engine.summary).font(.subheadline).foregroundStyle(.fasihSecondary)
+                if hasUpdates {
+                    Text("Update Available").font(.caption.weight(.semibold)).foregroundStyle(Color.fasihAccent)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// An engine's own screen in the Voice Store (iPhone and iPad).
+struct StoreEngineView: View {
+    let engine: StoreEngine
+
+    var body: some View {
+        switch engine {
+        case .fasih, .rhvoice: StoreLanguagesView(engine: engine)
+        case .neural: NeuralStoreView()
+        case .phonon: PhononStoreView()
+        }
+    }
+}
+
+/// The languages of an engine's voices to download: Fasih's, or RHVoice's. The search field finds its languages and its
+/// voices.
+struct StoreLanguagesView: View {
+    let engine: StoreEngine
+    @Environment(VoiceStore.self) private var store
+    @State private var search = ""
+
+    var body: some View {
+        let found = StoreSearch(SearchText.normalize(search), in: store, engines: [engine])
+        List {
+            StoreErrorSection(engines: [engine])
+            if found.query.isEmpty {
+                let groups = store.storeLanguages(of: engine)
+                if !groups.isEmpty {
+                    Section {
+                        ForEach(groups) { StoreLanguageLink(engine: engine, group: $0) }
+                    } header: {
+                        Text("Languages").headerStyle()
+                    }
+                } else if store.isLoading(engine) {
+                    ProgressView("Loading…").frame(maxWidth: .infinity)
+                } else if store.error(of: engine) == nil {
                     ContentUnavailableView("All Voices Downloaded", systemImage: "checkmark.circle",
                                            description: Text("Every voice is on this device. A voice you delete comes back here."))
                         .listRowBackground(Color.clear)
                 }
-                // 2.2: the neural voices' models and vocoders, downloaded and deleted here
-                NeuralVoicesSections()
-                // 2.23: the Phonon voices' models, Arabic first
-                PhononStoreSection(onAddVoice: { importing = .phonon })
             } else {
-                results(for: query, in: groups)
+                StoreResults(found: found, search: search)
             }
         }
-        .neuralItemDialogs()
-        .phononModelDialogs()
-        .installVoiceFile($importing)
-        #if os(iOS)
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search Languages or Voices"))
-        #else
-        .searchable(text: $search, prompt: Text("Search Languages or Voices"))
-        #endif
-        .navigationTitle("Voice Store")
-        .refreshable { await store.loadCatalogs() }
-        .task {
-            if !store.catalogLoaded { await store.loadFasihCatalog() }
-            if store.languages.isEmpty { await store.loadRHVoiceCatalog() }
-        }
-        .task(id: query) { await SearchAnnouncement.results(resultCount(query, groups), for: query) }
-    }
-
-    /// RHVoice's catalogue still on its way.
-    private var loadingLanguages: Bool { store.languages.isEmpty && store.rhvoiceError == nil }
-
-    /// The languages and the voices a search finds; a voice is the same row as in its language.
-    @ViewBuilder
-    private func results(for query: String, in groups: [StoreLanguage]) -> some View {
-        let languages = groups.filter { $0.language.matches(query) }
-        let packs = groups.flatMap(\.packs).filter { SearchText.matches(query, $0.name, $0.arabicName) }
-        let catalog = Self.catalogVoices(in: groups, matching: query)
-        let neural = NeuralCatalog.items.filter { $0.matches(query) }
-        if !languages.isEmpty {
-            Section {
-                ForEach(languages) { group in
-                    NavigationLink {
-                        StoreLanguageView(language: group.language)
-                    } label: {
-                        LanguageRow(name: group.language.displayName, count: group.count)
-                    }
-                }
-            } header: {
-                Text("Languages").headerStyle()
-            }
-        }
-        if !packs.isEmpty || !catalog.isEmpty {
-            Section {
-                ForEach(packs) { pack in StorePackRow(pack: pack) }
-                ForEach(catalog, id: \.voice.id) { item in CatalogVoiceRow(language: item.language, voice: item.voice) }
-            } header: {
-                Text("Voices").headerStyle()
-            }
-        }
-        NeuralVoicesSections(query: query)
-        PhononStoreSection(query: query)
-        if languages.isEmpty && packs.isEmpty && catalog.isEmpty && neural.isEmpty && PhononStoreSection.count(query) == 0 {
-            ContentUnavailableView.search(text: search).listRowBackground(Color.clear)
-        }
-    }
-
-    static func catalogVoices(in groups: [StoreLanguage], matching query: String) -> [(language: CatalogLanguage, voice: CatalogVoice)] {
-        groups.flatMap(\.catalog).flatMap { g in
-            g.voices.filter { SearchText.matches(query, $0.name) }.map { (g.language, $0) }
-        }
-    }
-
-    private func resultCount(_ query: String, _ groups: [StoreLanguage]) -> Int {
-        guard !query.isEmpty else { return 0 }
-        return groups.filter { $0.language.matches(query) }.count
-            + groups.flatMap(\.packs).filter { SearchText.matches(query, $0.name, $0.arabicName) }.count
-            + Self.catalogVoices(in: groups, matching: query).count
-            + NeuralCatalog.items.filter { $0.matches(query) }.count
-            + PhononStoreSection.count(query)
+        .storeSearchable($search)
+        .navigationTitle(engine.title)
+        .refreshable { await store.load(engine) }
+        .task { await store.loadIfNeeded(engine) }
+        .task(id: found.query) { await SearchAnnouncement.results(found.count, for: found.query) }
     }
 }
 
-/// The voices of one language to download, with filters by kind and gender, an order, and a
-/// search by name. Fasih's voices come first; RHVoice's say neither kind nor gender, so they
-/// are listed while no such filter is on.
+/// A language of an engine, opening its voices.
+struct StoreLanguageLink: View {
+    let engine: StoreEngine
+    let group: StoreLanguage
+
+    var body: some View {
+        NavigationLink {
+            StoreLanguageView(engine: engine, language: group.language)
+        } label: {
+            LanguageRow(name: group.language.displayName, count: group.count)
+        }
+    }
+}
+
+/// Why the lists of `engines` couldn't be loaded, with Try Again.
+struct StoreErrorSection: View {
+    let engines: [StoreEngine]
+    @Environment(VoiceStore.self) private var store
+
+    var body: some View {
+        ForEach(engines.filter { store.error(of: $0) != nil }) { engine in
+            Section {
+                Label(store.error(of: engine) ?? "", systemImage: "wifi.exclamationmark")
+                    .font(.footnote)
+                    .foregroundStyle(.fasihSecondary)
+                Button("Try Again") { Task { await store.load(engine) } }
+            }
+        }
+    }
+}
+
+/// What a search finds, engine by engine; a voice is the same row as in its language.
+struct StoreResults: View {
+    let found: StoreSearch
+    /// The text as typed, for No Results.
+    let search: String
+
+    var body: some View {
+        if !found.fasihLanguages.isEmpty || !found.packs.isEmpty {
+            Section {
+                ForEach(found.fasihLanguages) { StoreLanguageLink(engine: .fasih, group: $0) }
+                ForEach(found.packs) { StorePackRow(pack: $0) }
+            } header: {
+                Text(StoreEngine.fasih.title).headerStyle()
+            }
+        }
+        if !found.neural.isEmpty {
+            Section {
+                ForEach(found.neural) { NeuralItemRow(item: $0) }
+            } header: {
+                Text(StoreEngine.neural.title).headerStyle()
+            } footer: {
+                Text(NeuralNotes.optional).footnoteStyle()
+            }
+        }
+        if !found.phonon.isEmpty {
+            Section {
+                ForEach(found.phonon) { PhononModelRow(model: $0) }
+            } header: {
+                Text(StoreEngine.phonon.title).headerStyle()
+            } footer: {
+                Text(PhononNotes.optional).footnoteStyle()
+            }
+        }
+        if !found.rhvoiceLanguages.isEmpty || !found.catalog.isEmpty {
+            Section {
+                ForEach(found.rhvoiceLanguages) { StoreLanguageLink(engine: .rhvoice, group: $0) }
+                ForEach(found.catalog) { CatalogVoiceRow(language: $0.language, voice: $0.voice) }
+            } header: {
+                Text(StoreEngine.rhvoice.title).headerStyle()
+            }
+        }
+        if found.isEmpty {
+            ContentUnavailableView.search(text: search).listRowBackground(Color.clear)
+        }
+    }
+}
+
+extension View {
+    /// The store's search field, always in view on iPhone and iPad.
+    func storeSearchable(_ text: Binding<String>) -> some View {
+        #if os(iOS)
+        searchable(text: text, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search Languages or Voices"))
+        #else
+        searchable(text: text, placement: .toolbar, prompt: Text("Search Languages or Voices"))
+        #endif
+    }
+}
+
+/// The voices of one engine in one language to download, with an order and a search by name; Fasih's also with filters by
+/// kind and gender (RHVoice's catalogue says neither).
 struct StoreLanguageView: View {
+    let engine: StoreEngine
     let language: VoiceLanguage
     @Environment(VoiceStore.self) private var store
     @Environment(AppModel.self) private var model
@@ -150,7 +241,7 @@ struct StoreLanguageView: View {
     enum Order: Hashable, CaseIterable { case name, size }
 
     private var filtered: Bool { kind != .all || gender != .all }
-    private var group: StoreLanguage? { store.storeLanguages.first { $0.id == language.id } }
+    private var group: StoreLanguage? { store.storeLanguages(of: engine).first { $0.id == language.id } }
 
     private func packs(of group: StoreLanguage?) -> [VoicePack] {
         let q = SearchText.normalize(search)
@@ -166,17 +257,11 @@ struct StoreLanguageView: View {
         return list
     }
 
-    private func catalog(of group: StoreLanguage?) -> [(language: CatalogLanguage, voice: CatalogVoice)] {
-        guard !filtered, let group else { return [] }
-        return VoiceStoreView.catalogVoices(in: [group], matching: SearchText.normalize(search))
-    }
-
     var body: some View {
         let group = group
         let packs = packs(of: group)
-        let catalog = catalog(of: group)
+        let catalog = group?.catalogVoices(matching: SearchText.normalize(search)) ?? []
         let hasPacks = !(group?.packs.isEmpty ?? true)
-        let both = hasPacks && !(group?.catalog.isEmpty ?? true)
         let kinds = Set((group?.packs ?? []).map(\.isPremium)).count > 1
         List {
             if kinds {
@@ -202,21 +287,25 @@ struct StoreLanguageView: View {
                                                                    Format.bytes(Int64(pack.size))]),
                                            isSelected: selected.contains(pack.id)) { toggle(pack.id) }
                     }
-                    ForEach(catalog, id: \.voice.id) { item in
+                    ForEach(catalog) { item in
                         let key = store.catalogKey(item.language, item.voice)
                         SelectableVoiceRow(name: item.voice.name, details: "RHVoice", isSelected: selected.contains(key)) { toggle(key) }
                     }
                 } header: {
                     Text("\(selected.intersection(ids).count) Selected").headerStyle()
                 } footer: {
-                    Text("Several voices download one after the other. Save keeps Fasih voices as voice packs (.zip), to install on another device or to share; Fasih on Windows installs them too.")
-                        .footnoteStyle()
+                    if engine == .fasih {
+                        Text("Several voices download one after the other. Save keeps Fasih voices as voice packs (.zip), to install on another device or to share; Fasih on Windows installs them too.")
+                            .footnoteStyle()
+                    } else {
+                        Text("Several voices download one after the other.").footnoteStyle()
+                    }
                 }
             } else if !packs.isEmpty {
                 Section {
                     ForEach(packs) { pack in StorePackRow(pack: pack) }
                 } header: {
-                    Text(both ? "Fasih Voices" : "\(packs.count) Voices").headerStyle()
+                    Text("\(packs.count) Voices").headerStyle()
                 } footer: {
                     if kinds {
                         Text("Premium voices are made of real recorded speech and take more space. Compact voices are smaller and quicker to download. All Arabic voices speak at the same rate and volume, so you can switch between them without adjusting VoiceOver again.")
@@ -226,9 +315,9 @@ struct StoreLanguageView: View {
             }
             if !catalog.isEmpty && !selecting {
                 Section {
-                    ForEach(catalog, id: \.voice.id) { item in CatalogVoiceRow(language: item.language, voice: item.voice) }
+                    ForEach(catalog) { CatalogVoiceRow(language: $0.language, voice: $0.voice) }
                 } header: {
-                    Text(both ? "RHVoice Voices" : "\(catalog.count) Voices").headerStyle()
+                    Text("\(catalog.count) Voices").headerStyle()
                 } footer: {
                     Text("These voices are made by their authors and listed in the RHVoice Voice Manager catalog by Alexander Linkov.")
                         .footnoteStyle()
@@ -273,7 +362,7 @@ struct StoreLanguageView: View {
     #if os(iOS)
     /// Select All, then Download and Save for the voices selected.
     @ToolbarContentBuilder
-    private func selectionBar(packs: [VoicePack], catalog: [(language: CatalogLanguage, voice: CatalogVoice)]) -> some ToolbarContent {
+    private func selectionBar(packs: [VoicePack], catalog: [StoreSearch.CatalogResult]) -> some ToolbarContent {
         let all = Set(packs.map(\.id) + catalog.map { store.catalogKey($0.language, $0.voice) })
         let chosenPacks = packs.filter { selected.contains($0.id) }
         let chosenCatalog = catalog.filter { selected.contains(store.catalogKey($0.language, $0.voice)) }
@@ -283,12 +372,15 @@ struct StoreLanguageView: View {
             }
         }
         ToolbarItemGroup(placement: .bottomBar) {
-            Button("Save \(chosenPacks.count) Voices") {
-                saveVoices?.callAsFunction(chosenPacks)
-                selecting = false
-                selected = []
+            // RHVoice's voices are downloaded only: Fasih saves its own voice packs
+            if engine == .fasih {
+                Button("Save \(chosenPacks.count) Voices") {
+                    saveVoices?.callAsFunction(chosenPacks)
+                    selecting = false
+                    selected = []
+                }
+                .disabled(chosenPacks.isEmpty)
             }
-            .disabled(chosenPacks.isEmpty)
             Spacer()
             Button("Download \(chosenPacks.count + chosenCatalog.count) Voices") {
                 store.installAll(chosenPacks, quality: model.settings.engineQuality)

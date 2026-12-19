@@ -73,6 +73,15 @@ final class AccessibilityAuditTests: XCTestCase {
                                                 e.label, e.label, ", ", "، ")).count > 0 {
             return true
         }
+        // the title and the value drawn over a slider, read as that slider (checked by hand at the largest size: both scale
+        // in full)
+        if issue.auditType == .dynamicType, e.elementType == .staticText, !e.label.isEmpty,
+           app.descendants(matching: .any)
+               .matching(NSPredicate(format: "elementType != %d AND (label == %@ OR value == %@)",
+                                     XCUIElement.ElementType.staticText.rawValue, e.label, e.label))
+               .allElementsBoundByIndex.contains(where: { $0.frame.contains(e.frame) }) { return true }
+        // a button of the navigation bar (Select), which the system sizes, showing it large while it is held
+        if issue.auditType == .dynamicType, e.elementType == .button, !top.isNull, top.intersects(e.frame) { return true }
         if !bar.isNull, e.frame.maxY > bar.minY - 120 { return true }
         // text in the lower part of a screen grows past the tab bar at the largest accessibility
         // sizes, and the audit reports it as only partly scaling (checked by hand at the largest
@@ -176,6 +185,16 @@ final class AccessibilityAuditTests: XCTestCase {
         link(title).tap()
         sleep(3)
         try audit(app, "\(language) voice store")
+        let engines = language == "ar" ? ["الأصوات العصبية", "أصوات Phonon", "أصوات RHVoice", "أصوات فصيح"]
+                                       : ["Neural Voices", "Phonon Voices", "RHVoice Voices", "Fasih Voices"]
+        for engine in engines {
+            guard link(engine).waitForExistence(timeout: 5) else { return XCTFail("no \(engine) in the voice store") }
+            link(engine).tap()
+            sleep(3)
+            try audit(app, "\(language) voice store, \(engine)")
+            // Fasih's, the last one, stays open for its Arabic voices
+            if engine != engines.last { back() }
+        }
         guard link(arabic).waitForExistence(timeout: 10) else { return XCTFail("no Arabic in the voice store") }
         link(arabic).tap()
         sleep(3)
@@ -186,6 +205,7 @@ final class AccessibilityAuditTests: XCTestCase {
             sleep(3)
             try audit(app, "\(language) voice store, Arabic (scrolled)")
         }
+        back()
         back()
         back()
     }

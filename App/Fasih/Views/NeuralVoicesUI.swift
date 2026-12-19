@@ -11,8 +11,8 @@ extension Format {
 }
 
 extension NeuralVoiceInfo {
-    /// Its name in the interface's language: "Mixer 1", "ميكسر 1".
-    var displayName: String { VoiceDescriptions.arabicInterface ? nameArabic : name }
+    /// Its name, the same in every language: "Mixer 1" (its Arabic spelling is how Fasih says it, and finds it).
+    var displayName: String { name }
 }
 
 extension NeuralItem {
@@ -30,7 +30,7 @@ extension NeuralItem {
         var d: [String] = []
         if kind == .model {
             if isEnglish {
-                d += [Format.language("en"), String(localized: "Secondary Voice")]
+                d.append(String(localized: "Secondary Voice"))
             } else {
                 d.append(String(localized: "\(speakers.count) Voices"))
                 switch id {
@@ -46,7 +46,12 @@ extension NeuralItem {
         return d
     }
 
-    func matches(_ query: String) -> Bool { SearchText.matches(query, name, nameArabic, short, shortArabic) }
+    /// A search finds it by its name, in English or Arabic, by its voices' language, as the Phonon models are found, and
+    /// as a neural voice.
+    func matches(_ query: String) -> Bool {
+        let languages = language.map { VoiceLanguage(code: $0, name: $0).searchNames } ?? []
+        return SearchText.matches(query, [name, nameArabic, short, shortArabic, Format.neural] + languages)
+    }
 }
 
 extension Speaker {
@@ -63,32 +68,40 @@ extension Speaker {
 
 // MARK: - the Voice Store
 
-/// The Voice Store's neural voices on iPhone and iPad: the models, then the vocoders, each with its download.
-struct NeuralVoicesSections: View {
-    /// A search's text (normalized): only the items it finds.
-    var query = ""
+/// The neural voices' models by language, then the vocoders: all the neural engine's screen offers, on every platform.
+private struct NeuralStoreSections: View {
+    /// Whether the notes go under the sections (on Mac they are in a bar under the list).
+    let showsNotes: Bool
 
     var body: some View {
-        let models = NeuralCatalog.models.filter { $0.matches(query) }
-        let vocoders = NeuralCatalog.vocoders.filter { $0.matches(query) }
-        if !models.isEmpty {
-            Section {
-                ForEach(models) { NeuralItemRow(item: $0) }
-            } header: {
-                Text("Neural Voices").headerStyle()
-            } footer: {
-                Text(NeuralNotes.optional).footnoteStyle()
-            }
+        Section {
+            ForEach(NeuralCatalog.models.filter { !$0.isEnglish }) { NeuralItemRow(item: $0) }
+        } header: {
+            Text(Format.language("ar")).headerStyle()
+        } footer: {
+            if showsNotes { Text(NeuralNotes.optional).footnoteStyle() }
         }
-        if !vocoders.isEmpty {
-            Section {
-                ForEach(vocoders) { NeuralItemRow(item: $0) }
-            } header: {
-                Text("Vocoders").headerStyle()
-            } footer: {
-                Text(NeuralNotes.vocoders).footnoteStyle()
-            }
+        Section {
+            ForEach(NeuralCatalog.models.filter(\.isEnglish)) { NeuralItemRow(item: $0) }
+        } header: {
+            Text(Format.language("en")).headerStyle()
         }
+        Section {
+            ForEach(NeuralCatalog.vocoders) { NeuralItemRow(item: $0) }
+        } header: {
+            Text("Vocoders").headerStyle()
+        } footer: {
+            if showsNotes { Text(NeuralNotes.vocoders).footnoteStyle() }
+        }
+    }
+}
+
+/// The neural voices' screen in the Voice Store (iPhone and iPad).
+struct NeuralStoreView: View {
+    var body: some View {
+        List { NeuralStoreSections(showsNotes: true) }
+            .navigationTitle(StoreEngine.neural.title)
+            .neuralItemDialogs()
     }
 }
 
@@ -103,37 +116,18 @@ enum NeuralNotes {
 }
 
 #if os(macOS)
-/// The Voice Store's neural voices on Mac, in the place of a language's voices.
-struct MacNeuralItemsView: View {
+/// The neural voices' screen in the Voice Store on Mac.
+struct MacNeuralStoreView: View {
     var body: some View {
-        List {
-            Section {
-                ForEach(NeuralCatalog.models) { NeuralItemRow(item: $0) }
-            } header: {
-                Text("Neural Voices")
+        List { NeuralStoreSections(showsNotes: false) }
+            .listStyle(.inset)
+            .accessibilityLabel(Text(StoreEngine.neural.title))
+            .navigationTitle(StoreEngine.neural.title)
+            .storeNotes {
+                Text(NeuralNotes.optional)
+                Text(NeuralNotes.vocoders)
             }
-            Section {
-                ForEach(NeuralCatalog.vocoders) { NeuralItemRow(item: $0) }
-            } header: {
-                Text("Vocoders")
-            }
-        }
-        .listStyle(.inset)
-        .accessibilityLabel(Text("Neural Voices"))
-        // notes in a bar under the list, as for the languages' voices
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(NeuralNotes.optional).fixedSize(horizontal: false, vertical: true)
-                Text(NeuralNotes.vocoders).fixedSize(horizontal: false, vertical: true)
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(.bar)
-            .overlay(alignment: .top) { Divider() }
-        }
+            .neuralItemDialogs()
     }
 }
 #endif
@@ -291,11 +285,13 @@ struct NeuralItemRow: View {
 }
 
 extension View {
-    /// The questions the neural voices' downloads ask: a vocoder to download with a model, and Delete.
-    func neuralItemDialogs() -> some View { modifier(NeuralItemDialogs()) }
+    /// The questions the neural voices' downloads ask: a vocoder to download with a model, and Delete. Only the screen
+    /// whose rows can ask is active, so one question is never shown by two screens.
+    func neuralItemDialogs(isActive: Bool = true) -> some View { modifier(NeuralItemDialogs(isActive: isActive)) }
 }
 
 private struct NeuralItemDialogs: ViewModifier {
+    let isActive: Bool
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var voiceStore
 
@@ -304,7 +300,7 @@ private struct NeuralItemDialogs: ViewModifier {
         content
             // a model alone has no voice: Vocos 22 kHz comes with it, said before the download (as upstream does)
             .alert(Text("Vocoder Required"),
-                   isPresented: Binding(get: { store.pendingDownload != nil }, set: { if !$0 { store.pendingDownload = nil } }),
+                   isPresented: Binding(get: { isActive && store.pendingDownload != nil }, set: { if !$0 { store.pendingDownload = nil } }),
                    presenting: store.pendingDownload) { item in
                 Button("Download") {
                     store.pendingDownload = nil
@@ -317,7 +313,7 @@ private struct NeuralItemDialogs: ViewModifier {
                 Text("Neural voices need a vocoder. \(vocoder?.title ?? "") (\(Format.bytes(vocoder?.size ?? 0))) will also be downloaded.")
             }
             .alert(Text("Delete “\(store.pendingDelete?.title ?? "")”?"),
-                   isPresented: Binding(get: { store.pendingDelete != nil }, set: { if !$0 { store.pendingDelete = nil } }),
+                   isPresented: Binding(get: { isActive && store.pendingDelete != nil }, set: { if !$0 { store.pendingDelete = nil } }),
                    presenting: store.pendingDelete) { item in
                 Button("Delete", role: .destructive) {
                     store.pendingDelete = nil

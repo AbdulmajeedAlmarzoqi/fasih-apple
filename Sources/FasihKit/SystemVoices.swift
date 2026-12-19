@@ -162,7 +162,7 @@ public enum SystemVoices {
         let vocoder = host.store.vocoder(preferring: SettingsStore.shared.current.neuralVocoder)
         let vocoderSize = vocoder.map { host.store.diskSize(of: $0) } ?? 0
         return host.voices.filter { NeuralHost.isSystemVoice($0.model) }.map { v in
-            let name = arabicNames ? "\(v.nameArabic) العصبي (فصيح)" : "\(v.name) Neural (Fasih)"
+            let name = arabicNames ? "\(v.name) العصبي (فصيح)" : "\(v.name) Neural (Fasih)"
             let (primary, supported) = languages(code: v.language == "ar" ? "ar" : "en", region: v.language == "ar" ? nil : "US")
             let p = AVSpeechSynthesisProviderVoice(name: name, identifier: identifier(for: v), primaryLanguages: [primary],
                                                    supportedLanguages: supported)
@@ -182,7 +182,7 @@ extension SystemVoices {
         host.refresh()
         var sizes: [String: Int64] = [:]
         return host.voices.map { v in
-            let name = arabicNames ? "\(v.nameArabic) فونون (فصيح)" : "\(v.name) Phonon (Fasih)"
+            let name = arabicNames ? "\(v.nameArabic) Phonon (فصيح)" : "\(v.name) Phonon (Fasih)"
             let (primary, supported) = languages(code: v.language, region: v.region)
             let p = AVSpeechSynthesisProviderVoice(name: name, identifier: identifier(for: v), primaryLanguages: [primary],
                                                    supportedLanguages: supported)

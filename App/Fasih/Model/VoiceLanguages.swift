@@ -50,7 +50,7 @@ struct InstalledLanguage: Identifiable {
     var count: Int { voices.count + neuralVoices.count + phononVoices.count + catalogVoices.count }
 }
 
-/// The voices of one language not on this device yet: Fasih's packs and RHVoice's voices.
+/// The voices of one engine in one language not on this device yet: Fasih's packs, or RHVoice's voices.
 struct StoreLanguage: Identifiable {
     let language: VoiceLanguage
     var packs: [VoicePack] = []
@@ -91,21 +91,26 @@ extension VoiceStore {
         return groups.values.sorted { VoiceLanguage.ordered($0.language, $1.language) }
     }
 
-    /// The voices to download, by language: Fasih's voice list, and RHVoice's catalogue once
-    /// it is loaded.
-    var storeLanguages: [StoreLanguage] {
+    /// The voices of an engine to download, by language: those of Fasih's voice list, or of RHVoice's catalogue once it
+    /// is loaded (the neural and Phonon voices are downloaded by model, not by language).
+    func storeLanguages(of engine: StoreEngine) -> [StoreLanguage] {
         var groups: [String: StoreLanguage] = [:]
-        for p in availablePacks {
-            let l = VoiceLanguage(code: p.assumedLanguage, name: p.assumedLanguage)
-            groups[l.id, default: StoreLanguage(language: l)].packs.append(p)
+        switch engine {
+        case .fasih:
+            for (code, packs) in Dictionary(grouping: availablePacks, by: \.assumedLanguage) {
+                groups[code] = StoreLanguage(language: VoiceLanguage(code: code, name: code), packs: packs)
+            }
+        case .rhvoice:
+            for lang in languages {
+                let voices = available(in: lang).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                guard !voices.isEmpty else { continue }
+                let l = VoiceLanguage(code: lang.lang2code, name: lang.name)
+                groups[l.id, default: StoreLanguage(language: l)].catalog.append(CatalogGroup(language: lang, voices: voices))
+            }
+        case .neural, .phonon:
+            break
         }
-        for lang in languages {
-            let voices = available(in: lang).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            guard !voices.isEmpty else { continue }
-            let l = VoiceLanguage(code: lang.lang2code, name: lang.name)
-            groups[l.id, default: StoreLanguage(language: l)].catalog.append(CatalogGroup(language: lang, voices: voices))
-        }
-        return groups.values.filter { $0.count > 0 }.sorted { VoiceLanguage.ordered($0.language, $1.language) }
+        return groups.values.sorted { VoiceLanguage.ordered($0.language, $1.language) }
     }
 
     /// An RHVoice voice's language code: from the catalogue when it is loaded, else from the

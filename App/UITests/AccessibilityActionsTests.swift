@@ -45,11 +45,14 @@ final class AccessibilityActionsTests: XCTestCase {
         mine.clearText()
         sleep(1)
 
-        // the voice store: its languages, a search across them, then Arabic with its filters
+        // the voice store: its engines, a search across them, then Fasih's Arabic voices with their filters
         let storeLink = link(app, "Voice Store")
         XCTAssertTrue(storeLink.waitForExistence(timeout: 5))
         storeLink.tap()
-        XCTAssertTrue(link(app, "Arabic").waitForExistence(timeout: 10))
+        for engine in ["Fasih Voices", "Neural Voices", "Phonon Voices", "RHVoice Voices"] {
+            XCTAssertTrue(link(app, engine).waitForExistence(timeout: 10), engine)
+        }
+        XCTAssertFalse(element(app, "FastPitch").exists, "the models are in their engine's own screen")
         let search = app.searchFields.firstMatch
         search.tap()
         search.typeText("هيثم")
@@ -58,14 +61,31 @@ final class AccessibilityActionsTests: XCTestCase {
         XCTAssertFalse(element(app, "Leen").exists)
         sleep(3)
         search.clearText()
+        search.typeText("Phonon")
+        XCTAssertTrue(element(app, "Arabic").waitForExistence(timeout: 5), "a model found by its engine's name")
+        sleep(3)
+        search.clearText()
         sleep(1)
+        // the search field's Close button, then each engine's screen
+        let close = app.buttons["Close"].firstMatch
+        if close.exists { close.tap() }
 
+        link(app, "Neural Voices").tap()
+        XCTAssertTrue(element(app, "FastPitch").waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        link(app, "Phonon Voices").tap()
+        XCTAssertTrue(app.buttons["Add Voice File…"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        link(app, "Fasih Voices").tap()
+        XCTAssertTrue(link(app, "Arabic").waitForExistence(timeout: 10))
         link(app, "Arabic").tap()
         XCTAssertTrue(element(app, "Aisha").waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Filter")).firstMatch.exists)
         // Premium only: the compact voices leave the list
         app.buttons["Premium"].firstMatch.tap()
-        XCTAssertTrue(element(app, "Haytham Premium").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Filter, Premium"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", " Premium")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(element(app, "Aisha").exists)
         app.buttons["All"].firstMatch.tap()
         sleep(3)
