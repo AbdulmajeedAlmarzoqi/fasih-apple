@@ -145,7 +145,9 @@ private struct InstallVoiceFile: ViewModifier {
         workspace = folder
         busy = .reading
         Task {
-            waiting += await Task.detached(priority: .userInitiated) { Self.read(urls, into: folder) }.value
+            let found = await Task.detached(priority: .userInitiated) { Self.read(urls, into: folder) }.value
+            Diagnostics.always(.voices, "\(urls.count) files read: \(found.count) voices or problems")
+            waiting += found
             busy = nil
             await showWaiting()
         }

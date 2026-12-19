@@ -34,26 +34,47 @@ final class ShareToFasih: NSViewController {
         return container.appendingPathComponent("Library/Application Support/Fasih/Shared")
     }
 
-    /// A copy of a shared file, under its own name (a Phonon voice is named after it), in a folder of its own.
+    /// A copy of a shared file, under its own name (a Phonon voice is named after it).
     private static func copy(_ attachment: NSItemProvider) async -> URL? {
+        // the file itself, when a file is shared: the copy the system would make of it loses its name
+        if let file = await original(attachment), let copy = keep(file, as: file.lastPathComponent) { return copy }
+        // an app that shares what a file holds, without a file
         let types = attachment.registeredTypeIdentifiers.filter { id in
             UTType(id).map { $0.conforms(to: .zip) || $0.identifier == "co.huggingface.safetensors" } ?? false
         }
-        guard let type = types.first ?? attachment.registeredTypeIdentifiers.first, let inbox else { return nil }
+        guard let type = types.first else { return nil }
         return await withCheckedContinuation { done in
             attachment.loadFileRepresentation(forTypeIdentifier: type) { file, _ in
                 // the file is gone once this returns
-                guard let file else { return done.resume(returning: nil) }
-                do {
-                    let folder = inbox.appendingPathComponent(UUID().uuidString)
-                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                    let copy = folder.appendingPathComponent(attachment.suggestedName.map { named($0, like: file) } ?? file.lastPathComponent)
-                    try FileManager.default.copyItem(at: file, to: copy)
-                    done.resume(returning: copy)
-                } catch {
-                    done.resume(returning: nil)
-                }
+                done.resume(returning: file.flatMap { f in keep(f, as: attachment.suggestedName.map { named($0, like: f) } ?? f.lastPathComponent) })
             }
+        }
+    }
+
+    /// The file an attachment is, where it lies.
+    private static func original(_ attachment: NSItemProvider) async -> URL? {
+        let type = UTType.fileURL.identifier
+        guard attachment.hasItemConformingToTypeIdentifier(type) else { return nil }
+        return await withCheckedContinuation { done in
+            attachment.loadItem(forTypeIdentifier: type) { item, _ in
+                done.resume(returning: (item as? URL) ?? (item as? Data).flatMap { URL(dataRepresentation: $0, relativeTo: nil) })
+            }
+        }
+    }
+
+    /// Copies a file into a folder of its own in the inbox.
+    private static func keep(_ file: URL, as name: String) -> URL? {
+        guard let folder = inbox?.appendingPathComponent(UUID().uuidString) else { return nil }
+        let access = file.startAccessingSecurityScopedResource()
+        defer { if access { file.stopAccessingSecurityScopedResource() } }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let copy = folder.appendingPathComponent(name)
+            try FileManager.default.copyItem(at: file, to: copy)
+            return copy
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            return nil
         }
     }
 

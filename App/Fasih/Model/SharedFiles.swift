@@ -19,8 +19,16 @@ final class OpenedFiles {
 /// Receives the files opened with Fasih on Mac, all of them: SwiftUI's onOpenURL is given only the first of several. (It
 /// still sees to a window being open for them: RootView's handlesExternalEvents.)
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// The shared files given to a window already.
+    private var taken: Set<String> = []
+
     func application(_ application: NSApplication, open urls: [URL]) {
-        OpenedFiles.shared.waiting += urls.filter(\.isFileURL)
+        // Share > Fasih leaves every file before it opens the app, which may be told of one of them, or of each on its own:
+        // all are taken at once, each one time (its folder's name is its own)
+        let shared = SharedFiles.leftByExtension().filter { taken.insert($0.path).inserted }
+        let opened = urls.filter { $0.isFileURL && !SharedFiles.isLeftByExtension($0) }
+        Diagnostics.always(.app, "\(opened.count) files opened, \(shared.count) shared")
+        OpenedFiles.shared.waiting += opened + shared
     }
 }
 #endif
@@ -37,7 +45,10 @@ enum SharedFiles {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         try FileManager.default.copyItem(at: url, to: copy)
-        if isLeftForUs(url) { try? FileManager.default.removeItem(at: url) }
+        guard isLeftForUs(url) else { return }
+        // the share extension gives each file a folder of its own
+        let folder = url.deletingLastPathComponent()
+        try? FileManager.default.removeItem(at: inboxes.contains { path($0) == path(folder) } ? url : folder)
     }
 
     /// Where those copies are left: by the system (in the temporary folder for an app with scenes, else in Documents), and by
@@ -49,9 +60,17 @@ enum SharedFiles {
                 FasihPaths.shared.sharedFiles]
     }
 
-    private nonisolated static func isLeftForUs(_ url: URL) -> Bool {
-        let path = url.resolvingSymlinksInPath().path
-        return inboxes.contains { path.hasPrefix($0.resolvingSymlinksInPath().path + "/") }
+    private nonisolated static func path(_ url: URL) -> String { url.resolvingSymlinksInPath().path }
+
+    private nonisolated static func isLeftForUs(_ url: URL) -> Bool { inboxes.contains { path(url).hasPrefix(path($0) + "/") } }
+
+    nonisolated static func isLeftByExtension(_ url: URL) -> Bool { path(url).hasPrefix(path(FasihPaths.shared.sharedFiles) + "/") }
+
+    /// The files the Mac's share extension left and no window has taken: each in a folder of its own.
+    nonisolated static func leftByExtension() -> [URL] {
+        let fm = FileManager.default
+        let folders = (try? fm.contentsOfDirectory(at: FasihPaths.shared.sharedFiles, includingPropertiesForKeys: nil)) ?? []
+        return folders.sorted { $0.path < $1.path }.flatMap { (try? fm.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? [] }
     }
 
     /// Deletes what earlier launches left unopened (the app was quit before it took them), a day later.
