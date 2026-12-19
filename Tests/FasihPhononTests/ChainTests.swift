@@ -536,15 +536,34 @@ final class ChainTests: XCTestCase {
     func testSteadyPaceDecides() {
         let b = Self.speechLike(seed: 7)
         XCTAssertEqual(Self.firstSound(Self.longText, b, hold: true, step: 0.02, first: 0.7).at, 4)
-        // what was learned is the steady cost too: the next sentence on that computer starts as soon
+        // what was learned is the steady cost too: the next sentence on that computer starts after two frames of speech
+        // (3.0: a fixed first part, whatever its first frames take)
         let chain = PhononChain()
         _ = Self.firstSound(Self.longText, b, hold: true, step: 0.02, first: 0.7, chain: chain)
-        XCTAssertEqual(Self.firstSound(Self.longText, b, hold: true, step: 0.02, first: 0.7, chain: chain).at, 4)
+        XCTAssertEqual(Self.firstSound(Self.longText, b, hold: true, step: 0.02, first: 0.7, chain: chain).at, 5)
         // near the speech's pace (70 ms a frame for 80 ms of speech): measured on eight frames after the first before
         // the sound starts, and then with enough held back
         let near = Self.firstSound(Self.longText, b, hold: true, step: 0.07)
         XCTAssertGreaterThanOrEqual(near.at ?? 0, 9)
         XCTAssertLessThan(near.at ?? .max, near.frames)
+    }
+
+    /// 3.0: a computer whose pace was learned to keep well ahead of the speech starts after two frames of sound, even when
+    /// the first frames of the next sentence are slow (its start-up), instead of being judged on them; a computer near the
+    /// speech's pace is still measured first.
+    func testALearnedPaceStartsAfterAFixedFirstPart() {
+        let b = Self.speechLike(seed: 7), fast = PhononRequest(tempo: 2.3)
+        func second(step: Double, first: Double) -> (at: Int?, frames: Int) {
+            let chain = PhononChain()
+            for _ in 1...3 { _ = Self.firstSound(Self.longText, b, request: fast, hold: true, step: step, first: step, chain: chain) }
+            let run = Self.firstSound(Self.longText, b, request: fast, hold: true, step: step, first: first, chain: chain)
+            return (run.at, run.frames)
+        }
+        // 2.3x: a frame is 35 ms of speech (the clock is read twice for each once its sound is given); made in 20 ms, then
+        // with a start-up of 0.3 s
+        XCTAssertLessThanOrEqual(second(step: 0.010, first: 0.3).at ?? .max, 6)
+        // made in 33 ms: not well ahead, so it is measured and waits for more
+        XCTAssertGreaterThan(second(step: 0.0165, first: 0.3).at ?? 0, 8)
     }
 
     /// A letter on a computer slower than the speech is held back whole, and goes once its sound has stopped for a

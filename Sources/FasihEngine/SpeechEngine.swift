@@ -479,13 +479,15 @@ public final class SpeechEngine: @unchecked Sendable {
         func hasText(_ items: [SpeechItem]) -> Bool {
             items.contains { if case .text(let t) = $0 { return !t.pyStrip.isEmpty } else { return false } }
         }
-        func say(_ voice: String, _ items: [SpeechItem], final: Bool) {
+        /// `ends` (3.0): what is said, or a sentence of it, ends with these items (a Phonon voice then says the last
+        /// word as a sentence's last).
+        func say(_ voice: String, _ items: [SpeechItem], final: Bool, ends: Bool) {
             if cancel.isCancelled { return }
             if let language = neuralLanguage(voice), let neural = externalProvider(voice) {
                 // 2.2: a neural voice's segment (`_neural_say`); 2.23: a Phonon voice's too
                 if neuralVoiceStarts(voice, neural) {
                     speakNeural(voice: voice, items: items, provider: neural, params: params, pieceLimit: options.pieceLimit,
-                                player: player)
+                                ends: ends, player: player)
                     return
                 }
                 // 2.21: an English neural voice that cannot start (its text reader or model missing or damaged): its text
@@ -514,7 +516,7 @@ public final class SpeechEngine: @unchecked Sendable {
                         return .text(Segmentation.en(t, homographs: homographs, dayFirst: lang.contains("gb") || lang.hasPrefix("ar")))
                     }
                 }
-                say(standIn, items, final: final)
+                say(standIn, items, final: final, ends: ends)
                 return
             }
             var items = items
@@ -576,11 +578,12 @@ public final class SpeechEngine: @unchecked Sendable {
             }
             pendingPause = max(pendingPause, heard)
         }
-        /// Says what was gathered as a message of its own, with the pause that follows it.
-        func flush(sentence: Bool) {
+        /// Says what was gathered as a message of its own, with the pause that follows it. `ends`: a sentence, or all
+        /// there is to say, ends there.
+        func flush(sentence: Bool, ends: Bool) {
             guard let v = curVoice, hasText(curItems) else { return }
             let said = curItems
-            say(v, said, final: false)
+            say(v, said, final: false, ends: ends)
             curItems = state.map(\.1)
             planPause(after: said, sentence: sentence)
         }
@@ -589,7 +592,7 @@ public final class SpeechEngine: @unchecked Sendable {
                 if curVoice == nil || !hasText(curItems) {
                     curVoice = voice     // nothing to say yet: just relabel
                 } else {
-                    flush(sentence: false)
+                    flush(sentence: false, ends: false)
                     curVoice = voice
                 }
             }
@@ -685,7 +688,15 @@ public final class SpeechEngine: @unchecked Sendable {
                                                     text: { if case .text(let t) = $0 { return t } else { return nil } },
                                                     characterMode: { if case .characterMode(let on) = $0 { return on } else { return nil } },
                                                     make: { .text($0) })
-        for item in pieces {
+        /// Whether nothing more of a sentence comes after the item at `n`: the end of the utterance, or a sentence break.
+        func endsAfter(_ n: Int) -> Bool {
+            for item in pieces[(n + 1)...] {
+                if case .sentenceBreak = item { return true }
+                if case .text(let t) = item, !t.pyStrip.isEmpty { return false }
+            }
+            return true
+        }
+        for (at, item) in pieces.enumerated() {
             if cancel.isCancelled { return }
             if case .text(let t) = item, !charMode, case .text(let last)? = curItems.last,
                let end = last.unicodeScalars.last, !end.pyIsSpace, let start = t.unicodeScalars.first, !start.pyIsSpace {
@@ -717,7 +728,10 @@ public final class SpeechEngine: @unchecked Sendable {
                     }
                     emitRuns(new)
                     if cancel.isCancelled { return }
-                    flush(sentence: false)   // the full stop that ends it is our pause to make
+                    // the full stop that ends it is our pause to make; a sentence with none ends at a line's end, or
+                    // where nothing more comes (not at a comma or a space where a long one was cut)
+                    let lineEnd = piece.unicodeScalars.reversed().prefix { $0.pyIsSpace }.contains("\n")
+                    flush(sentence: false, ends: lineEnd || (n + 1 == pieces.count && endsAfter(at)))
                 }
                 continue
             case .text(let text) where charMode:
@@ -789,7 +803,7 @@ public final class SpeechEngine: @unchecked Sendable {
                 setState("volume", item)
             case .sentenceBreak:
                 // what was said so far is a sentence of its own; the pause comes before the next
-                flush(sentence: true)
+                flush(sentence: true, ends: true)
                 continue
             case .mark, .pause:
                 break
@@ -799,7 +813,7 @@ public final class SpeechEngine: @unchecked Sendable {
         }
         if cancel.isCancelled { return }
         if let v = curVoice, hasText(curItems) || curItems.contains(where: { !$0.isText }) {
-            say(v, curItems, final: true)
+            say(v, curItems, final: true, ends: true)
         }
     }
 
@@ -972,12 +986,15 @@ public final class SpeechEngine: @unchecked Sendable {
     /// levelled and limited (upstream's `raw`), so it goes to the sink at the utterance's volume only, past the output
     /// stage and the silence gate. Commands other than marks and pauses are left out, as upstream does. A voice that
     /// cannot speak its text is heard as the short tone of a refused message, and its marks are still reported. 2.23: the
-    /// voice cuts its text into pieces of at most `pieceLimit` characters (the user's; 0: whole sentences).
+    /// voice cuts its text into pieces of at most `pieceLimit` characters (the user's; 0: whole sentences). 3.0: `ends`,
+    /// what is said ends with these items: the voice is told so with the last of their text, not with what comes before a
+    /// mark or a pause, which goes on.
     private func speakNeural(voice: String, items: [SpeechItem], provider: NeuralVoiceProvider, params: SynthParams,
-                             pieceLimit: Int, player: Player) {
+                             pieceLimit: Int, ends: Bool, player: Player) {
         let prosody = NeuralProsodyRequest(params)
+        let lastText = items.lastIndex { if case .text(let t) = $0 { return !t.pyStrip.isEmpty } else { return false } } ?? -1
         var text = ""
-        func flush() {
+        func flush(before at: Int) {
             let t = text.pyStrip
             text = ""
             guard !t.isEmpty, !player.cancel.isCancelled else { return }
@@ -985,12 +1002,13 @@ public final class SpeechEngine: @unchecked Sendable {
             do {
                 try provider.speak(t, voice: voice, rate: prosody.rate, pitch: prosody.pitch, volume: prosody.volume,
                                    rateBoost: prosody.rateBoost, sampleRate: sampleRate, pieceLimit: pieceLimit,
+                                   ends: ends && at > lastText,
                                    shouldStop: { player.cancel.isCancelled }) { player.playRaw($0) }
             } catch {
                 player.refusalCue()
             }
         }
-        for item in items {
+        for (at, item) in items.enumerated() {
             if player.cancel.isCancelled { return }
             switch item {
             case .text(let t):
@@ -1000,16 +1018,16 @@ public final class SpeechEngine: @unchecked Sendable {
                 }
                 text += t
             case .mark(let name):
-                flush()
+                flush(before: at)
                 if !player.reachMark(name) { return }
             case .pause(let ms):
-                flush()
+                flush(before: at)
                 player.silence(milliseconds: Double(ms))
             default:
                 break
             }
         }
-        flush()
+        flush(before: items.count)
     }
 
     /// `SpeakText.__call__`: one engine message for one voice.

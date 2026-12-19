@@ -1,6 +1,6 @@
 import FasihEngine
 @testable import FasihKit
-import FasihPhonon
+@testable import FasihPhonon
 import FasihText
 import Foundation
 import XCTest
@@ -107,6 +107,41 @@ final class HostTests: XCTestCase {
         try host.speak("Buongiorno a tutti.", voice: "phonon:it:Giulia", rate: 50, pitch: 50, volume: 50, rateBoost: false,
                        sampleRate: 24000, pieceLimit: 400, shouldStop: { false }) { out += $0 }
         XCTAssertGreaterThan(out.count, 24000 / 2)
+    }
+
+    /// 3.0 on the model: a short text said again with the same voice and settings is the same sound, given at once; one
+    /// that was stopped is not kept, nor a long one, nor any by a conversion's host.
+    func testShortTextsSaidAgain() throws {
+        let store = try Self.store()
+        let host = Self.host(store)
+        let s = try host.speaker(for: try XCTUnwrap(host.voice("phonon:ar:Bilal")))
+        func say(_ text: String, rate: Int = 50, stop: Bool = false, with host: PhononHost) throws -> (sound: [Int16], took: Double) {
+            var out: [Int16] = []
+            let t0 = Date()
+            try host.speak(text, voice: "phonon:ar:Bilal", rate: rate, pitch: 50, volume: 50, rateBoost: false, sampleRate: 24000,
+                           pieceLimit: 400, shouldStop: { stop && !out.isEmpty }) { out += $0 }
+            return (out, Date().timeIntervalSince(t0))
+        }
+        _ = try say("رَابِط", stop: true, with: host)
+        XCTAssertEqual(s.shortTextCount, 0, "a take that was stopped")
+        let first = try say("رَابِط", with: host), again = try say("رَابِط", with: host)
+        XCTAssertGreaterThan(first.sound.count, 2400)
+        XCTAssertEqual(again.sound, first.sound)
+        XCTAssertLessThan(again.took, first.took / 4)
+        XCTAssertNotEqual(try say("رَابِط", rate: 70, with: host).sound, first.sound)
+        XCTAssertEqual(s.shortTextCount, 2)
+        _ = try say("ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ مَعَ أَصْدِقَائِهِ.", with: host)
+        XCTAssertEqual(s.shortTextCount, 2)
+        let file = ConversionHost.make(store)
+        _ = try say("رَابِط", with: file)
+        XCTAssertEqual(try file.speaker(for: try XCTUnwrap(file.voice("phonon:ar:Bilal"))).shortTextCount, 0)
+    }
+
+    /// A host as a conversion makes it: no short text kept.
+    private enum ConversionHost {
+        static func make(_ store: PhononStore) -> PhononHost {
+            PhononHost(store: store, computeUnit: .cpu, calibrates: false, shortTextBytes: 0, reading: { PhononReading() })
+        }
     }
 
     func testRoles() throws {

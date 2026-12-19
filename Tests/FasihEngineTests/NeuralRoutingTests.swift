@@ -22,6 +22,7 @@ final class NeuralRoutingTests: XCTestCase {
             var rateBoost: Bool
             var sampleRate: Int
             var pieceLimit = 400
+            var ends = true
         }
         var languages = ["neural:fake:0": "ar", "neural:fake:1": "ar", "neural:en-fake:0": "en_US"]
         var calls: [Call] = []
@@ -45,9 +46,9 @@ final class NeuralRoutingTests: XCTestCase {
         }
 
         func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
-                   pieceLimit: Int, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
+                   pieceLimit: Int, ends: Bool, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
             calls.append(Call(text: text, voice: voice, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
-                              sampleRate: sampleRate, pieceLimit: pieceLimit))
+                              sampleRate: sampleRate, pieceLimit: pieceLimit, ends: ends))
             if fails { throw NSError(domain: "FakeNeural", code: 1) }
             let block = [Int16](repeating: level, count: 240)
             var given = 0
@@ -93,6 +94,40 @@ final class NeuralRoutingTests: XCTestCase {
 
     static func hasLatin(_ s: String) -> Bool { s.unicodeScalars.contains { ("a"..."z").contains($0) || ("A"..."Z").contains($0) } }
     static func hasArabic(_ s: String) -> Bool { s.unicodeScalars.contains { (0x0621...0x064A).contains($0.value) } }
+
+    // MARK: - the end of what is said (3.0)
+
+    /// A voice is told where what is said ends: with the last of its text (a mark after it does not count), a sentence
+    /// break or a line's end, not where Latin text, a mark, a pause or a cut in a long sentence follows.
+    func testTheEndOfWhatIsSaid() throws {
+        func ends(_ sequence: SpeechSequence, pieceLimit: Int = 400) -> [Bool] {
+            let fake = FakeNeural()
+            var o = SpeakOptions()
+            o.pieceLimit = pieceLimit
+            _ = speak(sequence, primary: "neural:fake:0", options: o, neural: fake)
+            return fake.calls.filter { $0.voice == "neural:fake:0" }.map(\.ends)
+        }
+        XCTAssertEqual(ends(SpeechSequence(text: "فتح الباب ودخل")), [true])
+        XCTAssertEqual(ends(SpeechSequence(text: "فتح الباب Open ودخل")), [false, true])
+        XCTAssertEqual(ends(SpeechSequence(text: "فتح الباب Open")), [false])
+        var marked = SpeechSequence(text: "")
+        marked.items = [.text("فتح الباب "), .mark("1"), .text("ودخل"), .mark("2")]
+        XCTAssertEqual(ends(marked), [false, true])
+        marked.items = [.text("فتح الباب"), .sentenceBreak, .text("ودخل البيت"), .pause(200)]
+        XCTAssertEqual(ends(marked), [true, true])
+        // several sentences: the last one ends with or without its full stop; what comes before it has its own mark
+        XCTAssertEqual(ends(SpeechSequence(text: "فتح الرجل باب البيت الكبير. ثم دخل إلى الغرفة وجلس فيها")).last, true)
+        marked.items = [.text("فتح الرجل باب البيت الكبير. ثم دخل إلى الغرفة وجلس فيها"), .text("مع أصدقائه")]
+        XCTAssertEqual(ends(marked).filter { $0 }.count, 1)
+        // a line's end
+        XCTAssertEqual(ends(SpeechSequence(text: "الرسائل الواردة في البريد الجديد\nالرسائل المرسلة في البريد القديم")), [true, true])
+        // a long sentence cut at the user's limit goes on
+        let long = String(repeating: "ذهب الولد إلى المدرسة مع أصدقائه ", count: 12)
+        let cut = ends(SpeechSequence(text: long), pieceLimit: 100)
+        XCTAssertGreaterThan(cut.count, 2)
+        XCTAssertEqual(cut.filter { $0 }.count, 1)
+        XCTAssertEqual(cut.last, true)
+    }
 
     // MARK: - routing
 

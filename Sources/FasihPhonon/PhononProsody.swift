@@ -1,7 +1,7 @@
 import Foundation
 
 /// What one piece is spoken with: upstream's 'S' request to phonon_host (`fp_params`).
-public struct PhononRequest: Equatable, Sendable {
+public struct PhononRequest: Hashable, Sendable {
     /// The speed (Sonic after the pitch's resampling), 0.4...7.5 from `PhononProsody`.
     public var tempo: Float = 1
     /// The pitch factor, 0.6...1.6.

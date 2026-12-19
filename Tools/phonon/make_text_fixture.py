@@ -1,5 +1,5 @@
-"""Builds Tests/FasihPhononTests/Fixtures/phonon_text.json: upstream's prep_arabic (Fasih 2.23,
-addon_src/synthDrivers/fasih/phonon.py), with the final haraka said and without, on test_phonon.py's inputs, edge cases,
+"""Builds Tests/FasihPhononTests/Fixtures/phonon_text.json: upstream's prep_arabic (Fasih 3.0,
+addon_src/synthDrivers/fasih/phonon.py), with the final haraka said, without it, and said in a text that goes on, on test_phonon.py's inputs, edge cases,
 the diacritized sentences of the neural front end's fixture (Fasih's own pipeline output) and seeded random strings.
 FasihPhononTests runs PhononArabic.prepare on the same inputs and compares code point for code point.
 
@@ -35,7 +35,8 @@ data = {
     "about": __doc__.splitlines()[0],
     "sha256": hashlib.sha256(open(phonon_py, "rb").read()).hexdigest(),
     "counts": {"tests": len(tests), "edge": len(edge), "front": len(front), "random": len(random_inputs)},
-    "cases": [[x, phonon.prep_arabic(x, True), phonon.prep_arabic(x, False)] for x in inputs],
+    # the final haraka said, not said, and said in a text that goes on (ends=False)
+    "cases": [[x, phonon.prep_arabic(x, True), phonon.prep_arabic(x, False), phonon.prep_arabic(x, True, False)] for x in inputs],
 }
 os.makedirs(out_dir, exist_ok=True)
 with open(os.path.join(out_dir, "phonon_text.json"), "w", encoding="utf-8") as f:

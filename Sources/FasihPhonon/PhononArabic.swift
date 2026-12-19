@@ -11,15 +11,19 @@ public enum PhononArabic {
     static let quotes = PyRegex("[\u{00AB}\u{00BB}\u{201C}\u{201D}]")
     /// A vowel or tanween written before its shadda: the tokenizer's pieces have the shadda first.
     static let vowelThenShadda = PyRegex("([\u{064B}-\u{0650}])\u{0651}")
-    /// `_SENT_END`: the last word of a sentence, the quotes or brackets after it, and the end.
-    static let sentenceEnd = PyRegex("([^\\s.!?\u{061F}\u{060C},:\"]+)([\"')\\]]*)(\\s*)([.!?\u{061F}]+|$)")
+    /// `_SENT_END`: the last word of a sentence, the quotes or brackets after it, and the mark that ends it.
+    static let sentenceEnd = PyRegex("([^\\s.!?\u{061F}\u{060C},:\"]+)([\"')\\]\u{00BB}]*)(\\s*)([.!?\u{061F}]+)")
+    /// `_TEXT_END` (3.0): the last word of the text, which ends a sentence only where what is said ends (`ends`).
+    static let textEnd = PyRegex("([^\\s.!?\u{061F}\u{060C},:\"]+)([\"')\\]\u{00BB}]*)(\\s*)$")
     /// `_say_final`'s word: its last letter, the marks on it, a final alif (or alif maqsura) and marks after that.
     static let lastLetter = PyRegex("^(.*?)([\u{0621}-\u{064A}])([\u{064B}-\u{0652}]*)([\u{0627}\u{0649}]?)([\u{064B}-\u{0652}]*)$")
     static let spaces = PyRegex("[ \t]+")
 
     /// `prep_arabic`: `finalVowels` is the setting "Say the final haraka of a sentence when Fasih keeps it" (on by
-    /// default).
-    public static func prepare(_ text: String, finalVowels: Bool = true) -> String {
+    /// default). `ends` (3.0): the text ends what is said, so its last word ends a sentence even with no full stop; a
+    /// piece that goes on (cut before a bookmark, Latin text, or at a space in a long sentence) has its last word read as
+    /// it is written (وَدَخَلَ, not وَدَخَلَا).
+    public static func prepare(_ text: String, finalVowels: Bool = true, ends: Bool = true) -> String {
         var scalars = String.UnicodeScalarView()
         for c in text.unicodeScalars {
             switch c.value {
@@ -37,6 +41,9 @@ public enum PhononArabic {
         if finalVowels {
             t = sentenceEnd.sub(t) { m in
                 sayFinal(m.group(1) ?? "") + (m.group(2) ?? "") + (m.group(3) ?? "") + (m.group(4) ?? "")
+            }
+            if ends {
+                t = textEnd.sub(t.pyRStrip) { m in sayFinal(m.group(1) ?? "") + (m.group(2) ?? "") + (m.group(3) ?? "") }
             }
         }
         return spaces.sub(" ", t).pyStrip

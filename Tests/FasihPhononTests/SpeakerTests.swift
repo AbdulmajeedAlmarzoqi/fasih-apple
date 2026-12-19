@@ -1,4 +1,4 @@
-import FasihPhonon
+@testable import FasihPhonon
 import Foundation
 import XCTest
 
@@ -95,6 +95,52 @@ final class SpeakerTests: XCTestCase {
         XCTAssertEqual(PhononSpeaker.pieces("おはようございます。今日はとても良い天気です。", limit: 400),
                        ["おはようございます。", "今日はとても良い天気です。"])
         XCTAssertEqual(PhononSpeaker.pieces("नमस्ते। आज मौसम बहुत अच्छा है।", limit: 0), ["नमस्ते।", " आज मौसम बहुत अच्छा है।"])
+    }
+
+    /// 3.0, `_short_first`: the first clause of a long first piece goes on its own, up to its first comma, when there is
+    /// enough before it and after it.
+    func testFirstClauseApart() {
+        let rest = "وَكَانَ الطَّرِيقُ طَوِيلًا بَيْنَ الجِبَالِ وَالأَوْدِيَةِ حَتَّى وَصَلُوا إِلَى القَرْيَةِ البَعِيدَةِ قَبْلَ الغُرُوبِ."
+        XCTAssertGreaterThanOrEqual(PhononProsody.letters(rest), 60)
+        XCTAssertEqual(PhononSpeaker.firstClauseApart(["خَرَجَ الرِّجَالُ، " + rest, "ثُمَّ عَادُوا."]),
+                       ["خَرَجَ الرِّجَالُ،", rest, "ثُمَّ عَادُوا."])
+        // fewer than 6 letters before it, a comma with no space after it, a short piece, none at all: as it was
+        for pieces in [["قَالَ: " + rest], ["١٠،٥ " + rest], ["خَرَجَ الرِّجَالُ، ثُمَّ عَادُوا إِلَى البَيْتِ."], [rest], []] {
+            XCTAssertEqual(PhononSpeaker.firstClauseApart(pieces), pieces)
+        }
+        // fewer than 12 letters after it
+        let late = rest.dropLast() + "، ثُمَّ نَامُوا."
+        XCTAssertEqual(PhononSpeaker.firstClauseApart([String(late)]), [String(late)])
+        XCTAssertTrue(PhononReading().firstClauseApart)
+    }
+
+    /// 3.0: the short texts kept: only those of 20 letters or fewer, each with everything that changes its sound, the
+    /// ones used longest ago let go first.
+    func testShortTextsKept() throws {
+        func key(_ text: String, voice: String = "Bilal", tempo: Float = 1) -> PhononShortTexts.Key? {
+            PhononShortTexts.Key(voice: voice, language: "ar", text: text, temperature: 0.3, request: PhononRequest(tempo: tempo))
+        }
+        XCTAssertNotNil(key(String(repeating: "ب", count: 20)))
+        XCTAssertNil(key(String(repeating: "ب", count: 21)))
+        let kept = PhononShortTexts()
+        let button = try XCTUnwrap(key("زِرّ")), link = try XCTUnwrap(key("رَابِط")), list = try XCTUnwrap(key("قَائِمَة"))
+        kept.keep([1, 2, 3], for: button)
+        XCTAssertNil(kept.sound(for: button), "none are kept until a size is given")
+        kept.bytes = 2000
+        kept.keep([Int16](repeating: 1, count: 400), for: button)
+        kept.keep([Int16](repeating: 2, count: 400), for: link)
+        kept.keep([], for: list)
+        XCTAssertEqual(kept.count, 2)
+        XCTAssertEqual(kept.sound(for: button)?.first, 1)
+        XCTAssertNil(kept.sound(for: try XCTUnwrap(key("زِرّ", tempo: 2))), "another rate is another sound")
+        XCTAssertNil(kept.sound(for: try XCTUnwrap(key("زِرّ", voice: "Nour"))))
+        kept.keep([Int16](repeating: 3, count: 400), for: list)         // 2,400 bytes: the one used longest ago goes
+        XCTAssertNil(kept.sound(for: link))
+        XCTAssertEqual(kept.sound(for: button)?.count, 400)
+        XCTAssertEqual(kept.sound(for: list)?.first, 3)
+        XCTAssertEqual(kept.size, 1600)
+        kept.bytes = 0
+        XCTAssertEqual(kept.count, 0)
     }
 
     /// Voice ids, as upstream's (`parse`), with names of several words.

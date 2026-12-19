@@ -34,6 +34,9 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     /// never the text) go to the detailed diagnostics while they are on: the speech's host, not a conversion's, whose
     /// thousands of pieces would push everything else out of the diagnostics file.
     public let logsTiming: Bool
+    /// The sound of short texts each open model keeps to be said again at once (3.0, `PhononSpeaker.shortTextBytes`): the
+    /// speech's host, not a conversion's, which never says a text twice for someone listening.
+    public let shortTextBytes: Int
     private let reading: () -> PhononReading
     private let lock = NSLock()
     private var listed: [PhononVoiceInfo] = []
@@ -60,17 +63,27 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
                 computeUnit: PhononComputeUnit = PhononHost.defaultComputeUnit,
                 calibrates: Bool = !FasihPaths.isExtension,
                 maxOpenModels: Int = NeuralHost.isSystemVoiceProcess ? 1 : 2, logsTiming: Bool = true,
+                shortTextBytes: Int = PhononHost.defaultShortTextBytes,
                 reading: @escaping () -> PhononReading = PhononHost.settingsReading) {
         self.store = store
         self.computeUnit = computeUnit
         self.calibrates = calibrates
         self.maxOpenModels = max(1, maxOpenModels)
         self.logsTiming = logsTiming
+        self.shortTextBytes = shortTextBytes
         self.reading = reading
     }
 
     /// The CPU in the speech extension, the Neural Engine in the app.
     public static var defaultComputeUnit: PhononComputeUnit { FasihPaths.isExtension ? .cpu : .neuralEngine }
+
+    /// 16 MB on a Mac, as upstream (nearly six minutes of sound); half of it on iPhone and iPad, where the speech extension
+    /// is allowed little memory.
+    #if os(macOS)
+    public static let defaultShortTextBytes = 16 << 20
+    #else
+    public static let defaultShortTextBytes = 8 << 20
+    #endif
 
     /// The Phonon settings of `SettingsStore.shared`.
     public static func settingsReading() -> PhononReading {
@@ -183,6 +196,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
         lock.unlock()
         let s = try PhononSpeaker(folder: store.directory(ofModel: info.model), language: info.language,
                                   computeUnit: unit, compile: false)
+        s.shortTextBytes = shortTextBytes
         lock.lock()
         defer { lock.unlock() }
         if let other = speakers[role], other.model == info.model, other.speaker.model.computeUnit == unit {
@@ -351,7 +365,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     }
 
     public func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
-                      pieceLimit: Int, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
+                      pieceLimit: Int, ends: Bool = true, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
         guard let info = self.voice(voice) else { throw PhononError.notInstalled(voice) }
         let calibration = self.calibration(of: info)
         // Phonon speaks at 24 kHz, the engine's rate (`SpeechEngine.sampleRate`)
@@ -362,7 +376,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
         let log: ((String) -> Void)? = logsTiming && Diagnostics.isOn ? { Diagnostics.log(if: true, .engine, $0) } : nil
         let result = try withSpeaker(info) { s in
             try s.speak(text, voice: info.name, language: info.language, rate: rate, pitch: pitch, volume: volume,
-                        rateBoost: rateBoost, reading: reading, calibration: calibration, pieceLimit: pieceLimit,
+                        rateBoost: rateBoost, reading: reading, calibration: calibration, pieceLimit: pieceLimit, ends: ends,
                         shouldStop: shouldStop, log: log, audio: audio)
         }
         if !result.failures.isEmpty {

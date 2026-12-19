@@ -2,10 +2,10 @@ import Foundation
 import XCTest
 @testable import FasihPhonon
 
-/// The Arabic text a Phonon voice is given, against upstream's own prep_arabic (Fasih 2.23's phonon.py), on
+/// The Arabic text a Phonon voice is given, against upstream's own prep_arabic (Fasih 3.0's phonon.py), on
 /// Fixtures/phonon_text.json (Tools/phonon/make_text_fixture.py): test_phonon.py's inputs, edge cases, the 2,715
-/// diacritized sentences of the neural front end's fixture and 3,000 seeded random strings, with the final haraka said
-/// and without. Every output must be the same code point for code point (Swift's `==` on String is canonical
+/// diacritized sentences of the neural front end's fixture and 3,000 seeded random strings, with the final haraka said,
+/// without it, and said in a text that goes on. Every output must be the same code point for code point (Swift's `==` on String is canonical
 /// equivalence, which would hide a wrong order of marks).
 final class PhononArabicTests: XCTestCase {
     static let fixture: [String: Any] = {
@@ -24,12 +24,12 @@ final class PhononArabicTests: XCTestCase {
         XCTAssertEqual(cases.count, 5765)
         var failures = 0
         for c in cases {
-            for (finalVowels, want) in [(true, c[1]), (false, c[2])] {
-                let got = PhononArabic.prepare(c[0], finalVowels: finalVowels)
+            for (finalVowels, ends, want) in [(true, true, c[1]), (false, true, c[2]), (true, false, c[3])] {
+                let got = PhononArabic.prepare(c[0], finalVowels: finalVowels, ends: ends)
                 if !Self.same(got, want) {
                     failures += 1
                     if failures <= 10 {
-                        XCTFail("final vowels \(finalVowels): \(Self.show(c[0]))\n got  \(Self.show(got))\n want \(Self.show(want))")
+                        XCTFail("final vowels \(finalVowels), ends \(ends): \(Self.show(c[0]))\n got  \(Self.show(got))\n want \(Self.show(want))")
                     }
                 }
             }
@@ -54,5 +54,9 @@ final class PhononArabicTests: XCTestCase {
         XCTAssertTrue(Self.same(PhononArabic.prepare("ٱلْحَمْدُ لِلَّهِۖ رَبِّ ٱلْعَـٰلَمِينَ؛", finalVowels: false),
                                 sh("الْحَمْدُ لِلَّهِ رَبِّ الْعَٰلَمِينَ،")))
         XCTAssertTrue(Self.same(PhononArabic.prepare("\u{0631}\u{0628}\u{0650}\u{0651}", finalVowels: false), "\u{0631}\u{0628}\u{0651}\u{0650}"))
+        // 3.0: only the end of what is said is a sentence's end; a piece that goes on keeps its last word as written
+        XCTAssertTrue(Self.same(PhononArabic.prepare("فَتَحَ وَدَخَلَ", ends: false), "فَتَحَ وَدَخَلَ"))
+        XCTAssertTrue(Self.same(PhononArabic.prepare("فَتَحَ وَدَخَلَ", ends: true), "فَتَحَ وَدَخَلَا"))
+        XCTAssertTrue(PhononArabic.prepare("البَابُ. ثُمَّ", ends: false).hasPrefix("البَابُو."), "a full stop still ends its sentence")
     }
 }

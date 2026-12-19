@@ -57,7 +57,7 @@ public final class ConversionPhononVoices: NeuralVoiceProvider, @unchecked Senda
                 neuralEngineOnly: Set<String> = PhononHost.neuralEngineModels,
                 memoryAllows: @escaping (Int) -> Bool = { ConversionWorkers.memoryAllows(extraMB: $0) }) {
         host = PhononHost(store: store, computeUnit: computeUnit, calibrates: false, maxOpenModels: 2, logsTiming: false,
-                          reading: { reading })
+                          shortTextBytes: 0, reading: { reading })
         self.reading = reading
         self.maxCopies = max(1, maxCopies)
         self.neuralEngineOnly = neuralEngineOnly
@@ -66,7 +66,9 @@ public final class ConversionPhononVoices: NeuralVoiceProvider, @unchecked Senda
 
     /// The app's Phonon voices, with the app's Phonon settings.
     public convenience init(settings: FasihSettings) {
-        self.init(store: PhononStore(folder: FasihPaths.shared.phononVoices), reading: PhononReading(settings: settings))
+        var reading = PhononReading(settings: settings)
+        reading.firstClauseApart = false        // no one waits for a file's first sound
+        self.init(store: PhononStore(folder: FasihPaths.shared.phononVoices), reading: reading)
     }
 
     /// The voices that can speak in a conversion (installed and compiled; none on an Intel Mac). Arabic ones are main
@@ -133,18 +135,19 @@ public final class ConversionPhononVoices: NeuralVoiceProvider, @unchecked Senda
     }
 
     public func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
-                      pieceLimit: Int, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
+                      pieceLimit: Int, ends: Bool = true, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
         guard let info = host.voice(voice) else { throw PhononError.notInstalled(voice) }
         _ = try withCopy(info, unless: shouldStop) { copy in
             guard let copy else {
                 return try host.speak(text, voice: voice, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
-                                      sampleRate: sampleRate, pieceLimit: pieceLimit, shouldStop: shouldStop, audio: audio)
+                                      sampleRate: sampleRate, pieceLimit: pieceLimit, ends: ends, shouldStop: shouldStop,
+                                      audio: audio)
             }
             // as the host speaks with its own copy
             guard sampleRate == PhononModel.sampleRate else { throw PhononError.parameters }
             let result = try copy.speak(text, voice: info.name, language: info.language, rate: rate, pitch: pitch,
                                         volume: volume, rateBoost: rateBoost, reading: reading,
-                                        calibration: host.calibration(of: info), pieceLimit: pieceLimit,
+                                        calibration: host.calibration(of: info), pieceLimit: pieceLimit, ends: ends,
                                         shouldStop: shouldStop, audio: audio)
             if !result.failures.isEmpty {
                 // the kind of failure only, never the text
