@@ -1442,6 +1442,17 @@
         }
       }
     },
+    "By %@": {
+      "comment": "Who made a neural voice: By Riad Assoum",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "من %@"
+          }
+        }
+      }
+    },
     "By Gradium, in Arabic and more": {
       "localizations": {
         "ar": {

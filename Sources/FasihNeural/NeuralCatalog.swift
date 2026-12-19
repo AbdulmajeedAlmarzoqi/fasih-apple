@@ -76,6 +76,7 @@ public struct NeuralItem: Codable, Hashable, Identifiable, Sendable {
     /// The kind of model it is, when its name is its voice's ("MixerTTS" for Khaled), and who trained it.
     public let architecture: String?
     public let author: String?
+    public let authorArabic: String?
     /// "male" or "female", when the model is one person's voice.
     public let gender: String?
     public let licenses: [NeuralLicense]
@@ -83,7 +84,8 @@ public struct NeuralItem: Codable, Hashable, Identifiable, Sendable {
     init(id: String, kind: NeuralItemKind, name: String, nameArabic: String, short: String, shortArabic: String, language: String?,
          speakers: [String], files: [NeuralFile], archive: NeuralFile? = nil, gainDB: [Double], paceScale: Double,
          sampleRate: Int? = nil, hop: Int? = nil, order: Int, longestPiece: Int? = nil, readsLetters: Bool = false,
-         architecture: String? = nil, author: String? = nil, gender: String? = nil, licenses: [NeuralLicense]) {
+         architecture: String? = nil, author: String? = nil, authorArabic: String? = nil, gender: String? = nil,
+         licenses: [NeuralLicense]) {
         self.id = id
         self.kind = kind
         self.name = name
@@ -103,6 +105,7 @@ public struct NeuralItem: Codable, Hashable, Identifiable, Sendable {
         self.readsLetters = readsLetters
         self.architecture = architecture
         self.author = author
+        self.authorArabic = authorArabic
         self.gender = gender
         self.licenses = licenses
     }
@@ -241,7 +244,7 @@ public enum NeuralCatalog {
             archive: NeuralFile(url: khaledURL, sha256: "a5b89d6bcd60d38ca7829fe3420637c357c0ed44b503ba6b13c1e104504836f6",
                                 size: 11_078_343, name: "khaled-neural.zip"),
             gainDB: [3.3], paceScale: 1, order: 4, readsLetters: true, architecture: "MixerTTS", author: "Riad Assoum",
-            gender: "male", licenses: khaledLicenses),
+            authorArabic: "رياض أَسُّوم", gender: "male", licenses: khaledLicenses),
         english(128, revision: "9a5412409dd87b71a1e187d085f962ed27238241", modelSize: 12_206_414,
                 sha: "5d030f321369454374b325c8383823f2139115c2b723fd02f89b0191f3aa7686", gain: -1.1, pace: 1.14, order: 11,
                 label: "English MixerTTS (1 speaker, secondary voice)", labelArabic: "\u{200F}MixerTTS الإنجليزي (متحدث واحد، صوت ثانوي)",

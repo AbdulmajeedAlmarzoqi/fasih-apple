@@ -28,17 +28,18 @@ extension NeuralItem {
     /// The kind of model, as a voice's details name it: "MixerTTS Lite", or "MixerTTS" for Khaled, whose title is the voice's.
     var modelTitle: String { architecture ?? title }
 
-    /// What its row says of it: its voices (an English model's are secondary voices) or, for a model that is one voice, what
-    /// it is and who made it, what sets it apart, and its size.
+    /// What its row says of it: its voices (an English model's are secondary voices), who made it when Fasih's author did,
+    /// what sets it apart, and its size.
     var details: [String] {
         var d: [String] = []
         if kind == .model {
-            if isOneVoice {
-                d += [modelTitle, author].compactMap { $0 }
-            } else if isEnglish {
+            if isEnglish {
                 d.append(String(localized: "Secondary Voice"))
             } else {
                 d.append(String(localized: "\(speakers.count) Voices"))
+                if let maker = VoiceDescriptions.arabicInterface ? authorArabic : author {
+                    d.append(String(localized: "By \(maker)", comment: "Who made a neural voice: By Riad Assoum"))
+                }
                 switch id {
                 case "mixer128": d.append(String(localized: "Best Quality", comment: "A neural model: the best of the three"))
                 case "mixer80": d.append(String(localized: "Smaller and Faster", comment: "A neural model: the lite one"))
