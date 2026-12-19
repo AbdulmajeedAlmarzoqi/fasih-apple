@@ -45,6 +45,9 @@ final class Fasih223Tests: XCTestCase {
         ("سِيَاسَةٌ", "s i y aa s a t u n"),                 // s ii aa s a t u n
         ("يُوَافِقُ", "y u w aa f i q u"),                   // y uu aa f i q u
         ("سُورِيَا", "s uu r i y aa"),                       // s uu r ii aa
+        // 3.0 (7255e18): the name of God after its prefixes, as the text normalisation writes them; يَاللَّه had three lams
+        ("يَاللَّه", "y aa l l aa h"), ("وَٱللَّه", "w a l l aa h"), ("بِٱللَّه", "b i l l aa h"), ("لِلَّه", "l i l l aa h"),
+        ("يَالَيْتَ", "y aa l a y t a"),
         // as before
         ("وَالِدٌ", "w aa l i d u n"), ("وَالْكِتَابُ", "w a l k i t aa b u"), ("مُوسَى", "m uu s aa"), ("ٱللَّهِ", "l l aa h i"),
     ]

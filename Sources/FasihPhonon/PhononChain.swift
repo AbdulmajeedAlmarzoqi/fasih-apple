@@ -3,7 +3,7 @@ import Foundation
 
 /// The sound chain of one Phonon voice (CPhonon, the port of upstream's phonon_host.c, the same sample for sample):
 /// pitch, speed (Sonic, as Fasih's own voices), silence, tone, level, the hold-back and the early stop, applied to each
-/// frame the model makes. It learns the voice's pace and this device's speed from one request to the next. Not safe to
+/// frame the model makes. Not safe to
 /// use from two threads at once.
 public final class PhononChain: @unchecked Sendable {
     private let chain: OpaquePointer
@@ -25,9 +25,6 @@ public final class PhononChain: @unchecked Sendable {
         fp_chain_set_clock(chain, { ctx in Unmanaged<ClockBox>.fromOpaque(ctx!).takeUnretainedValue().now() },
                            Unmanaged.passUnretained(box).toOpaque())
     }
-
-    /// Forgets what was learned (another voice or model).
-    public func forget() { fp_chain_forget(chain) }
 
     /// Upstream's 'H' (2.23): true (upstream's host until it is told, and a new chain's), a request's sound waits until
     /// this device can keep up with the rest of it, so the speech never breaks; false, its first sound goes as soon as
@@ -69,13 +66,14 @@ public final class PhononChain: @unchecked Sendable {
     /// more than the half second at most a model is silent before it speaks.
     public static let silentFrames = 20
 
-    /// One request, as upstream's host serves an 'S' message: `text` is given to `model`, each frame goes through the
+    /// One request, as upstream's host serves an 'S' message (`ahead`: its 'A' before it, seconds of sound given before and
+    /// still to be heard: with `hold`, that much less is held back): `text` is given to `model`, each frame goes through the
     /// chain, and the sound reaches `audio` (16-bit, 24 kHz; return false to stop) in blocks, held back at the start
     /// (`hold`). `shouldStop` is asked before every frame, as the host looks for a stop. `log` hears the timing log's
     /// lines (upstream's FASIH_PROFILE_FILE: when the sound starts and why, what the request took; never the text).
     /// Throws when the parameters are out of range or the model fails; what was held back is then dropped, as upstream
     /// drops it.
-    public func run(_ text: String, request: PhononRequest, shouldStop: () -> Bool = { false },
+    public func run(_ text: String, request: PhononRequest, ahead: Double = 0, shouldStop: () -> Bool = { false },
                     silentFrames: Int = PhononChain.silentFrames, log: ((String) -> Void)? = nil,
                     frames: (_ text: String, _ frame: (UnsafeBufferPointer<Float>) -> Bool) throws -> PhononModel.End,
                     audio: (UnsafeBufferPointer<Int16>) -> Bool) throws -> End {
@@ -97,6 +95,7 @@ public final class PhononChain: @unchecked Sendable {
                               eq_mid_db: request.eq.count > 1 ? request.eq[1] : 0,
                               eq_high_db: request.eq.count > 2 ? request.eq[2] : 0, max_pause: request.maxPause)
             let ctx = Unmanaged.passUnretained(box).toOpaque()
+            fp_chain_set_ahead(chain, ahead > 0.05 ? min(ahead, 30) : 0)       // as upstream's driver sends it
             let began = text.withCString { t in
                 fp_chain_begin(chain, &p, t, { ctx, samples, count in
                     guard let ctx, let samples, count > 0 else { return 0 }

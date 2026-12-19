@@ -317,6 +317,30 @@ for k in phone currency times percent; do
   artn "no_${k}_v223_audit" "{\"$k\": false}" < "$C/ar_textnorm_v223_audit.txt"
 done
 
+# --- Fasih 3.0's review (upstream 7255e18), in 3.0.1: Tests/Corpus/*_v301.txt ---
+# words written without their hamza, the vowelled check on the text as typed, a madda on a long alif, a time with AM or PM
+# and a temperature in Latin letters after Arabic, dates year first or in the American order, ISO time stamps, a decimal
+# comma before a scale word, the titles د. and م. at a line's start, أ.د., and sentences that end with a number
+V301=$C/arabic_v301.txt
+run pipeline_v301_rawi      $REF process --diacritizer rawi < "$V301"
+run pipeline_v301_rawi_barq $REF process --diacritizer rawi_barq < "$V301"
+run pipeline_v301_barq      $REF process --diacritizer shams < "$V301"
+run pipeline_v301_fullcase  $REF process --opt full_case=true < "$V301"
+run pipeline_v301_nowaqf    $REF process --opt pausal_ending=false < "$V301"
+run pipeline_v301_mixed_arabic    $REF process --opt mixed_priority=arabic < "$V301"
+run pipeline_v301_mixed_secondary $REF process --opt mixed_priority=secondary < "$V301"
+run pipeline_v301_quran     $REF process < "$C/quran_v301.txt"
+run pipeline_v301_quran_proofing $REF process --opt proofing=true < "$C/quran_v301.txt"
+run arabic_pipeline._uthmani.v301 $REF call arabic_pipeline._uthmani < "$C/quran_v301.txt"
+run ar_prep.mark_wasl.v301  $REF call arabic.ar_prep.mark_wasl < <(cat "$C/vowelled_v301.txt" "$V301")
+run ar_textnorm.normalize.v301 $REF call arabic.ar_textnorm.normalize < "$C/ar_textnorm_v301.txt"
+for k in dates times abbrev; do
+  artn "no_${k}_v301" "{\"$k\": false}" < "$C/ar_textnorm_v301.txt"
+done
+for h in sentences sentence_groups; do
+  run "driver.$h.v301" $REF driver $h < "$C/sentences_v301.txt"
+done
+
 # --- the short-text rule off (FASIH_SHORT_TEXT_BARQ=0): Rawi and Rawi + Barq on short lines too ---
 export FASIH_SHORT_TEXT_BARQ=0
 run pipeline_rawi.no_short_barq      $REF process --diacritizer rawi < "$ALL"

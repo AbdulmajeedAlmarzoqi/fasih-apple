@@ -188,7 +188,7 @@ public enum ArabicTextNormalizer {
     /// Bare-letter forms that are common word prefixes are deliberately NOT listed, because
     /// they cannot be told apart from a normal word without a terminating dot.
     static let abbreviations: [(String, String)] = [
-        ("أ.د", "أستاذ دكتور"), ("ص.ب", "صندوق بريد"),
+        ("أ.د.", "أستاذ دكتور"), ("أ.د", "أستاذ دكتور"), ("ص.ب", "صندوق بريد"),
         ("ق.م", "قبل الميلاد"), ("ب.م", "بعد الميلاد"), ("إلخ", "إلى آخره"),
         ("ا.هـ", "انتهى"),
         ("د.", "دكتور"), ("م.", "مهندس"), ("أ.", "أستاذ"),
@@ -228,6 +228,10 @@ public enum ArabicTextNormalizer {
     static let rxThousands = pyre(#"(?<![\d,.])\d{1,3}(?:,\d{3})+(?![\d,])"#)
     static let rxDottedThousands = pyre(#"(?<![\d.])\d{1,3}(?:\.\d{3}){2,}(?![\d.])"#)
     static let rxDottedThousandsBeforeCurrency = pyre(#"(?<![\d.])(\d{1,3})\.(\d{3})(?=\s*(?:ل\.ل|ليرة|ل\.س|دينار|ريال|درهم|جنيه|\$|€))"#)
+    /// 7255e18: a decimal comma before a scale word (1,5 مليون, 2,75 مليار): one number, not two
+    static let rxDecimalComma = pyre(#"(?<![\d,.])(\d{1,3}),(\d{1,2})(?=\s*(?:مليون|ملايين|مليار|مليارات|ألف|آلاف|بالمئة|بالمائة|%))"#)
+    /// 7255e18: an ISO time stamp (2026-12-19T10:30): the date, then the time after الساعة (the T went to the English voice)
+    static let rxIsoTimestamp = pyre(#"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})T(?=\d{1,2}:\d{2})"#)
     static let rxIsoDate = pyre(#"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d./-])"#)
     static let rxDottedDate = pyre(#"(?<![\d./])(\d{1,2})\.(\d{1,2})\.(\d{4})(?![\d.])"#)
     /// Python: `((?:رمز|...|code)\s*:?\s*)(\d[\d\s-]{2,}\d)`. Not in the Python: `\s*:?\s*` is an
@@ -257,7 +261,9 @@ public enum ArabicTextNormalizer {
     static let rxDialledNumber = pyre(#"(?<![\w+])(?:\+\d{1,3}[\s\-.]*(?:\(\d{1,4}\)[\s\-.]*)?|\(\d{2,4}\)[\s\-.]*)\d[\d\s\-.]{4,}\d(?!\d)"#)
     static let rxSpacedRange = pyre(#"(?<=\d) [-–] (?=\d)"#)
     static let rxVersionWord = pyre(#"((?:ال)?(?:إصدار|اصدار|نسخة|تحديث)\s+|[vV]\s?)(\d+)\.(\d+)(?![\d.])"#)
-    static let rxListLetter = pyre(#"(?:(?<=^)|(?<=\n))\s*([أبجدهوزحطي])[).-]\s+"#)
+    /// 7255e18: not د. and م. at a line's start: those are the titles دكتور and مهندس, «د. علي حسن», far more often than a
+    /// list's fourth or thirteenth item
+    static let rxListLetter = pyre(#"(?:(?<=^)|(?<=\n))\s*(?:([أبجدهوزحطي])[)-]|([أبجهوزحطي])\.)\s+"#)
     static let listLetters: [String: String] = [
         "أ": "أَلِفْ", "ب": "بَاءْ", "ج": "جِيمْ", "د": "دَالْ", "ه": "هَاءْ", "و": "وَاوْ", "ز": "زَايْ",
         "ح": "حَاءْ", "ط": "طَاءْ", "ي": "يَاءْ",
@@ -317,8 +323,14 @@ public enum ArabicTextNormalizer {
             t = rxDottedThousands.sub(t) { m in m.value.fastReplace(".", "") }
             t = rxDottedThousandsBeforeCurrency.sub(#"\1\2"#, t)
         }
+        if digits && t.fastContains(",") {
+            t = rxDecimalComma.sub(#"\1.\2"#, t)
+        }
         // dates written year first (2026-12-05) or with dots (05.12.2026) are dates, not sums or versions
         if digits && t.fastContains("-") {
+            if t.fastContains("T") {
+                t = rxIsoTimestamp.sub(#"\3/\2/\1 الساعة "#, t)
+            }
             t = rxIsoDate.sub(#"\3/\2/\1"#, t)
         }
         if digits && t.fastContains(".") {
@@ -375,7 +387,7 @@ public enum ArabicTextNormalizer {
         }
         // list letters: "أ) صواب" -> "ألف، صواب"
         if containsAny(t, ")", ".", "-") {
-            t = rxListLetter.sub(t) { m in listLetters[m.group(1)!]! + "، " }
+            t = rxListLetter.sub(t) { m in listLetters[(m.group(1) ?? m.group(2))!]! + "، " }
         }
         // units after a number
         if digits {
@@ -430,6 +442,8 @@ public enum ArabicTextNormalizer {
     }()
     /// d/m/y or d-m-y with 1-2 digit day/month and 2-4 digit year
     static let rxNumericDate = pyre(#"\b(\d{1,2})[/\-](\d{1,2})[/\-](\d{2,4})\b"#)
+    /// 7255e18: year first with slashes (2026/12/19; with dashes it is turned round before this)
+    static let rxYearFirstDate = pyre(#"\b(\d{4})[/\-](\d{1,2})[/\-](\d{1,2})\b"#)
 
     /// `_x_dates(t, opts)`
     static func xDates(_ t: String, _ o: Options) -> String {
@@ -442,11 +456,15 @@ public enum ArabicTextNormalizer {
             return "\(ordinalDef(d)) من \(m.group(2)!)\(year)"
         }
         guard containsAny(t, "/", "-") else { return t }
-        t = rxNumericDate.sub(t) { m in
-            let d = digitsInt(m.group(1)!)
-            let mo = digitsInt(m.group(2)!)
-            guard 1 <= d && d <= 31 && 1 <= mo && mo <= 12 else { return m.value }
-            var y = digitsInt(m.group(3)!)
+        func said(_ m: PyMatch, yearFirst: Bool) -> String {
+            var d = digitsInt(m.group(yearFirst ? 3 : 1)!)
+            var mo = digitsInt(m.group(2)!)
+            if !(1 <= d && d <= 31 && 1 <= mo && mo <= 12) {
+                // 7255e18: the American order (12/19/2026): a "month" over 12 with a day of 12 or less is the other way round
+                guard !yearFirst && 1 <= d && d <= 12 && 13 <= mo && mo <= 31 else { return m.value }
+                (d, mo) = (mo, d)
+            }
+            var y = digitsInt(m.group(yearFirst ? 1 : 3)!)
             if y < 100 {  // 25/7/26 -> 2026 heuristic
                 y += y < 50 ? 2000 : 1900
             }
@@ -459,6 +477,8 @@ public enum ArabicTextNormalizer {
             }
             return out
         }
+        t = rxYearFirstDate.sub(t) { m in said(m, yearFirst: true) }
+        t = rxNumericDate.sub(t) { m in said(m, yearFirst: false) }
         return t
     }
 
@@ -468,7 +488,11 @@ public enum ArabicTextNormalizer {
         return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1]
     }
 
+    /// 7255e18: AM and PM too (3:30 PM was read "صباحا PM", the English left as it was). As in the Python, the two are an
+    /// alternation with no group around it, so in `rxBareHour` the second goes without its space.
     static let periodWords = #"(?:صباحا|صباحًا|صباحاً|مساء|مساءً|مساءا|ظهرا|ظهرًا|ليلا|ليلًا|فجرا|فجرًا|عصرا|عصرًا|ص|م)(?![\u0621-\u064A])"#
+        + #"|(?:[AaPp]\.?[Mm]\.?)(?![A-Za-z])"#
+    static let rxAmPm = pyre(#"[AaPp]\.?[Mm]\.?"#)
     /// a time, as a clock shows it or as a duration: 14:30, 1:02:03, 10:30 م
     static let rxClockOrDuration = pyre(#"(?<![\d:])(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])(?:\s*("# + periodWords + #"))?"#)
     /// an hour alone after الساعة
@@ -540,6 +564,11 @@ public enum ArabicTextNormalizer {
     /// value says otherwise (15:30 ص is in the afternoon, الساعة 0 ص at midnight).
     static func written(_ given: String, _ h: Int, _ period: String) -> String {
         var g = given.pyStrip
+        if rxAmPm.fullmatch(g) != nil {
+            g = g.pyStartsWith("A") || g.pyStartsWith("a") ? "صباحا" : "مساء"
+            if h >= 13 || h == 0 { return period }
+            if h == 12 { return g == "مساء" ? "ظهرا" : "ليلا" }
+        }
         g = g == "ص" ? "صباحا" : (g == "م" ? "مساء" : g)
         if (h >= 13 || h == 0) && (g.pyStartsWith("ص") || g.pyStartsWith("فجر")) {
             return period

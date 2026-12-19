@@ -135,6 +135,16 @@ final class ArabicTextNormalizerTests: XCTestCase {
         }
     }
 
+    /// Fasih 3.0's review (upstream 7255e18, in 3.0.1; Tests/Corpus/ar_textnorm_v301.txt, and with the switches it adds to
+    /// turned off): dates year first and in the American order, ISO time stamps, AM and PM, a decimal comma before a scale
+    /// word, the titles د. and م. at a line's start, and أ.د. without a stray full stop.
+    func testDatesTimesAndTitlesOfV301() throws {
+        try checkNormalize("ar_textnorm.normalize.v301")
+        for k in ["dates", "times", "abbrev"] {
+            try checkNormalize("ar_textnorm.normalize.opt_no_\(k)_v301", Options(overrides: [k: false]))
+        }
+    }
+
     /// Fasih 2.23's audit (upstream df4bd10 and 91d217a, Tests/Corpus/ar_textnorm_v223_audit.txt, and with the switches
     /// it touches off): amounts with thousands and decimals (1,500.75) or a currency word (2.50 دولار, never 3 دولارات), an
     /// hour alone with its part of the day (الساعة 13, الساعة 0), a written ص giving way to a 24-hour time (15:30 ص), a

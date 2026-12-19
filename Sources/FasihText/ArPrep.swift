@@ -146,6 +146,46 @@ public enum ArPrep {
         return word
     }
 
+    /// `_QAT` (7255e18): a word-initial alif written without its hamza is not always hamzat al-wasl. Most chat and web
+    /// Arabic leaves the hamza out (انا، الى، احمد), and every such alif after another word became a wasla, so انا احمد was
+    /// read "na ḥmad". These common words get their hamza back; the article and the closed wasl list stay wasl; a vowel
+    /// the diacritizer put on the alif means a hamza (fatha or damma: أ, kasra: إ); with none, the alif stays wasl as
+    /// before (imperatives such as اكتب, and maṣdars such as اجتماع, are wasl, and cannot be told from a hamza by their
+    /// letters alone). Each word's first letter, as written with its hamza (only that letter is used).
+    static let hamzaFirst: [String: String] = [
+        "انا": "أ", "الى": "إ", "ان": "أ", "او": "أ", "اي": "أ", "اذا": "إ", "اذ": "إ", "الا": "إ", "اما": "أ", "انت": "أ",
+        "انتم": "أ", "انتما": "أ", "انتن": "أ", "اين": "أ", "امس": "أ", "اول": "أ", "اولى": "أ", "اخ": "أ", "اخي": "أ",
+        "اخت": "أ", "اختي": "أ", "اب": "أ", "ابي": "أ", "ام": "أ", "امي": "أ", "احمد": "أ", "ارض": "أ", "اكثر": "أ",
+        "اقل": "أ", "احد": "أ", "احدى": "إ", "اخرى": "أ", "اخر": "آ", "اهل": "أ", "امام": "أ", "اثناء": "أ", "انه": "أ",
+        "انها": "أ", "اننا": "أ", "اني": "أ", "انني": "أ", "ايضا": "أ", "اعرف": "أ", "اريد": "أ", "احب": "أ", "اكون": "أ",
+        "امر": "أ", "اسرة": "أ", "اسبوع": "أ", "اسماء": "أ", "اطفال": "أ", "اكبر": "أ", "اصغر": "أ", "افضل": "أ", "احسن": "أ",
+        "اسئلة": "أ", "اجل": "أ", "امين": "أ", "ايام": "أ", "ايها": "أ", "اية": "أ", "انسان": "إ", "اسلام": "إ", "اذن": "إ",
+        "ابراهيم": "إ", "اسماعيل": "إ", "اسحاق": "إ", "ادريس": "إ", "الياس": "إ",
+    ]
+    /// `_WASL_WORDS`: the closed list of nouns that start with hamzat al-wasl.
+    static let waslWords: Set<String> = ["ابن", "ابنة", "ابنا", "ابنان", "ابنين", "اسم", "اسمه", "اسمها", "اسمي", "اسمك", "امرأة",
+                                         "امرؤ", "امرئ", "امرأ", "اثنان", "اثنين", "اثنتان", "اثنتين", "ايم", "ايمن", "است"]
+    static let rxMarksOrTatweel = re("[" + marks + "\u{0640}]")
+    static let rxVowelledAlif = re("^\u{0627}\u{0651}?([\u{064E}\u{064F}\u{0650}])")
+
+    /// `_hamza_alif`: a word starting with a bare alif, written without its hamza: the word with its hamza back, or nil if
+    /// the alif is (or may be) hamzat al-wasl.
+    static func hamzaAlif(_ w: String) -> String? {
+        let bare = rxMarksOrTatweel.sub("", w)
+        if let h = hamzaFirst[bare] {
+            // the hamza on the alif, the diacritizer's marks kept on the rest of the word
+            var rest = w.py(1)
+            if h == "\u{0622}" {        // آ: the long vowel is in the letter, no mark on it
+                rest = rxLeadingMarks.sub("", rest)
+                return rest.pyStartsWith(alef) ? h + rest.py(1) : h + rest
+            }
+            return h + rest
+        }
+        if bare.pyStartsWith("\u{0627}\u{0644}") || waslWords.contains(bare) { return nil }
+        guard let m = rxVowelledAlif.match(w) else { return nil }
+        return (m.group(1) == "\u{0650}" ? "\u{0625}" : "\u{0623}") + w.py(1)
+    }
+
     static let rxLoneAlif = re("[" + alef + wasla + marks + "\u{0640}]+")
     static let rxLeadingMarks = re("^[" + marks + "]+")
 
@@ -174,7 +214,9 @@ public enum ArPrep {
             }
             // 2.23: a word already written with the wasla (ٱللَّه, as the fixed-word table writes it) joins too: the
             // sukun before it takes its helping vowel (مِنَ ٱللَّه) and a long vowel before it is shortened (عَلَى ٱللَّه)
-            if prevWord && (w.pyStartsWith(alef) || w.pyStartsWith(wasla)) {
+            if w.pyStartsWith(alef), let hamza = hamzaAlif(w) {
+                w = hamza       // a hamza, not a wasla: the word stands on its own
+            } else if prevWord && (w.pyStartsWith(alef) || w.pyStartsWith(wasla)) {
                 if w.pyStartsWith(alef) { w = wasla + rxLeadingMarks.sub("", w.py(1)) }
                 if let last {
                     out[last] = helpingVowel(out[last])

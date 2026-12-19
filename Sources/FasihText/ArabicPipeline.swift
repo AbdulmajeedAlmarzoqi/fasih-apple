@@ -413,13 +413,21 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let amountCode = re("(?<=[\u{0621}-\u{064A}\u{064B}-\u{0652}]\\s)(\\d[\\d,]*(?:\\.\\d+)?)\\s*("
                                + currencyCodes.map(\.0).joined(separator: "|") + ")(?![A-Za-z])")
 
+    /// `_TIME_AMPM_AFTER_AR`, `_TEMP_LATIN` (7255e18): a clock time with AM/PM right after an Arabic word, without «الساعة»
+    /// (موعدنا 3:30 PM), and a temperature in Latin letters (12°C): both were cut off as English (the C taken before the
+    /// unit rule could see it).
+    static let timeAmPmAfterArabic = re("(?<=[\u{0621}-\u{064A}\u{064B}-\u{0652}]\\s)(\\d{1,2}:\\d{2})\\s*([AaPp])\\.?\\s?[Mm]\\.?(?![A-Za-z])")
+    static let latinTemperature = re("(\\d)\\s*\u{00B0}\\s*([CF])(?![A-Za-z])")
+
     /// `_arabic_attached` (2.2).
     static func arabicAttached(_ text: String) -> String {
         let ampm: (PyMatch) -> String = { m in
             m.group(1)! + ("Aa".unicodeScalars.contains(m.group(2)!.unicodeScalars.first!)
                            ? " \u{0635}\u{0628}\u{0627}\u{062D}\u{064B}\u{0627}" : " \u{0645}\u{0633}\u{0627}\u{0621}\u{064B}")
         }
-        let t = clockAmPmArabicDigits.sub(clockAmPm.sub(text, ampm), ampm)
+        var t = clockAmPmArabicDigits.sub(clockAmPm.sub(text, ampm), ampm)
+        t = timeAmPmAfterArabic.sub(t, ampm)
+        t = latinTemperature.sub(t) { m in m.group(1)! + (m.group(2) == "C" ? " درجة مئوية" : " درجة فهرنهايت") }
         return amountCode.sub(t) { m in m.group(1)! + " " + currencyCodeNames[m.group(2)!]! }
     }
 
@@ -579,6 +587,7 @@ public final class ArabicPipeline: @unchecked Sendable {
         }
         // 2.2: the user's entries first, then the default rules, each on the text as written: what an entry produced is
         // not rewritten by another entry or by a default rule (it still goes through the diacritizer and the rest)
+        let typed = text        // 7255e18: as the writer sent it, before any dictionary entry
         var out = pbt.applyDictionaries(text)
         out = Self.percentSigns(out)
         // single characters (cursor movement, spelling): name them
@@ -635,7 +644,7 @@ public final class ArabicPipeline: @unchecked Sendable {
         // 2.2: the Arabic engine's safety pass (digits to words, letters it cannot read) runs on the Arabic text before
         // the Latin islands are put back, not on them: "iPhone 15 Pro" stays one English island instead of "iPhone",
         // Arabic digit names, "Pro"; a number kept for the secondary voice stays for that voice to read
-        return Self.unprotect(Self.enginePunct(arabicCore(protected, diacritize: diacritize, options: options,
+        return Self.unprotect(Self.enginePunct(arabicCore(protected, typed: typed, diacritize: diacritize, options: options,
                                                           isCancelled: isCancelled)), keep)
     }
 
@@ -1004,6 +1013,7 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let uthSmallYa = re("\u{06E6}|\u{06E7}")
     static let uthTatweelHamza = re("\u{0640}([\u{064B}-\u{0652}]*)\u{0654}")
     static let uthSeatHamza = re("([\u{0627}\u{0648}\u{064A}\u{0649}])([\u{064B}-\u{0652}]*)\u{0654}")
+    static let uthMaddaOnLongA = re("(?<=\u{064E})\u{0627}\u{0653}|(?<=\u{064E}\u{0651})\u{0627}\u{0653}")
     static let uthMadda = re("\u{0627}([\u{064B}-\u{0652}]*)\u{0653}")
     static let uthDoublePause = re("\u{060C}\\s*\u{060C}")
 
@@ -1045,7 +1055,11 @@ public final class ArabicPipeline: @unchecked Sendable {
             ["\u{0627}": "\u{0623}", "\u{0648}": "\u{0624}", "\u{064A}": "\u{0626}", "\u{0649}": "\u{0626}"][m.group(1)!]!
                 + (m.group(2) ?? "")
         }
-        t = uthMadda.sub("\u{0622}\\1", t)                            // ٱلسَّمَآءِ: alif with madda
+        // 7255e18: a madda on an alif that is already a long vowel (after a fatha: ٱلسَّمَآءِ، ٱلضَّآلِّينَ، أُو۟لَٰٓئِكَ) only says to
+        // hold it longer: the alif stays a plain long a. It was made آ (a hamza and a long a): a glottal stop inside
+        // ٱلضَّآلِّينَ, a syllable more in أُو۟لَٰٓئِكَ. Elsewhere (a word's start) the alif with madda is آ.
+        t = uthMaddaOnLongA.sub("\u{0627}", t)
+        t = uthMadda.sub("\u{0622}\\1", t)
         t = t.pyReplace("\u{0653}", "").pyReplace("\u{0654}", "\u{0621}")
         t = uthDoublePause.sub("\u{060C}", t)
         return t
@@ -1054,7 +1068,7 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let arabicLetterRx = re("[\u{0621}-\u{064A}]")
 
     /// `_arabic_core`.
-    func arabicCore(_ input: String, diacritize: Bool, options: Options, isCancelled: (() -> Bool)?) -> String {
+    func arabicCore(_ input: String, typed: String? = nil, diacritize: Bool, options: Options, isCancelled: (() -> Bool)?) -> String {
         var out = Self.step({ Self.uthmani($0, proofing: options.proofreading) }, input)
         out = Self.step(pbt.normalizePresentationForms, out)
         out = Self.abd.sub("\\1 ", out)        // names written joined: عبدالله -> عبد الله
@@ -1064,9 +1078,12 @@ public final class ArabicPipeline: @unchecked Sendable {
         }
         out = Self.step(Self.tanweenPre, out)
         let authored = Self.authored(out)
-        // 2.1: a fully vowelled text (the Qur'an, poetry, hadith, school books) keeps the case endings its author wrote
+        // 2.1: a fully vowelled text (the Qur'an, poetry, hadith, school books) keeps the case endings its author wrote.
+        // 7255e18: judged on the text as the writer sent it. A dictionary phrase is fully vowelled (السلام عليكم ورحمة الله
+        // وبركاته, بسم الله الرحمن الرحيم): judged after it, a sentence holding a greeting counted as vowelled, and lost the
+        // fixed words, the phrase breaks and the light case endings (يا خالد left unfixed, السلامُ kept its -u)
         var letters = 0, marks = 0
-        for c in out.unicodeScalars {
+        for c in (typed ?? out).unicodeScalars {
             if (0x0621...0x064A).contains(c.value) { letters += 1 } else if Self.isMark(c) { marks += 1 }
         }
         let vowelled = letters > 3 && Double(marks) >= 0.6 * Double(letters)

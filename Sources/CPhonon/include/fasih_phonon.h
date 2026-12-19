@@ -10,20 +10,20 @@
 //   - tone: a low shelf at 250 Hz, a peak at 2.5 kHz (Q 0.9) and a high shelf at 6 kHz, each within +-9 dB;
 //   - level: the gain, then a look-ahead limiter (240 samples, ceiling 0.97);
 //   - the hold-back (2.23): the sound is held at the start until what is ready lasts longer than what is left to make
-//     will take, from the frames per letter learned so far and the steady cost of a frame (the frames after the first,
-//     which carry the model's start-up, blended with what was learned; not the slowest frame); a short utterance, under
+//     will take, from a fixed number of frames a letter and the steady cost of a frame in this sentence (the frames after
+//     the first, which carry the model's start-up; not the slowest frame); a short utterance, under
 //     0.35 s, is held whole only on a computer slower than the speech, and goes once its sound has stopped for 0.1 s;
-//     a computer near the speech's pace is measured on a few more frames first. 3.0: at least 60 ms is held, and enough
-//     to last through the longest wait for frames learned near the start of sentences; the pace learned is the guess
-//     until three frames past the start-up; the time spent in the audio callback is not counted as the computer's. With
-//     the hold off (upstream's 'H' 0, the setting's default), the first sound goes as soon as it is made;
+//     a computer near the speech's pace is measured on a few more frames first. 3.0: at least 60 ms is held, and a tenth
+//     of a long sentence's sound (0.6 s at most), less what is still to be heard of the sound before it (upstream's 'A');
+//     the time spent in the audio callback is not counted as the computer's; nothing is learned from one sentence to the
+//     next. With the hold off (upstream's 'H' 0, the setting's default), the first sound goes as soon as it is made;
 //   - the early stop: once speech was heard and 1.5 s of the model's own silence followed it, past 70% of the frames
 //     expected, the model is stopped there (2.23: Phonon pauses 0.5-0.7 s at a comma, which 0.4 s cut, and ends by
 //     itself about 0.25 s after its last word).
 // What changes: the request loop over stdin/stdout became calls that give the sound to a callback; the state is a
 // struct, so several voices can speak at once (upstream's host is a process per model).
 //
-// One chain per voice (it learns that voice's pace and this device's speed); not safe to use from two threads at once.
+// One chain per voice; not safe to use from two threads at once.
 #ifndef FASIH_PHONON_H
 #define FASIH_PHONON_H
 
@@ -67,14 +67,14 @@ void fp_chain_free(fp_chain *c);
 void fp_chain_set_clock(fp_chain *c, fp_clock_fn clock, void *ctx);
 /// The timing log: each line to `log` (NULL: none, the default), as upstream's host writes them to its timing log.
 void fp_chain_set_log(fp_chain *c, fp_log_fn log, void *ctx);
-/// Forgets what the chain learned (the voice's frames per letter, the cost of a frame, the longest wait for one near the
-/// start of a sentence): a new voice or model.
-void fp_chain_forget(fp_chain *c);
 /// Upstream's 'H' (2.23): 1 (upstream's host until it is told, and a new chain's), a request's sound waits until this
 /// device can keep up with the rest of it, so the speech never breaks; 0, its first sound goes as soon as it is made.
 /// Takes effect at the next frame.
 void fp_chain_set_hold(fp_chain *c, int hold);
 int fp_chain_hold(const fp_chain *c);
+/// Upstream's 'A' (3.0): seconds of sound given before and still to be heard, for the next request only: with the hold on,
+/// it holds back that much less.
+void fp_chain_set_ahead(fp_chain *c, double seconds);
 
 /// Starts a request for `text` (UTF-8, what the model is given: its letters are counted). 0, or -1 when the parameters
 /// are out of range (upstream's host answers such a request with a failure) or memory ran out.
@@ -91,7 +91,7 @@ int fp_chain_failed(const fp_chain *c);
 int64_t fp_chain_frames(const fp_chain *c);
 int fp_chain_heard(const fp_chain *c);
 /// The model finished (or ended at the early stop): the rest of the sound, what was held back, then the limiter's last
-/// 240 samples; what was learned is kept for the next request.
+/// 240 samples.
 void fp_chain_finish(fp_chain *c);
 /// The request was stopped or failed: the sound held back is dropped, as upstream drops it.
 void fp_chain_abort(fp_chain *c);

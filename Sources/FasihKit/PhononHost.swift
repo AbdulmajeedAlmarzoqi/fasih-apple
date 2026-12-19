@@ -369,7 +369,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     }
 
     public func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
-                      pieceLimit: Int, ends: Bool = true, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
+                      pieceLimit: Int, ends: Bool = true, ahead: () -> Double = { 0 }, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
         guard let info = self.voice(voice) else { throw PhononError.notInstalled(voice) }
         let calibration = self.calibration(of: info)
         // Phonon speaks at 24 kHz, the engine's rate (`SpeechEngine.sampleRate`)
@@ -381,7 +381,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
         let result = try withSpeaker(info) { s in
             try s.speak(text, voice: info.name, language: info.language, rate: rate, pitch: pitch, volume: volume,
                         rateBoost: rateBoost, reading: reading, calibration: calibration, pieceLimit: pieceLimit, ends: ends,
-                        shouldStop: shouldStop, log: log, audio: audio)
+                        ahead: ahead, shouldStop: shouldStop, log: log, audio: audio)
         }
         if !result.failures.isEmpty {
             // the kind of failure only, never the text

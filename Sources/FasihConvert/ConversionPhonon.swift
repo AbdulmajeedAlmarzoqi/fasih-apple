@@ -133,7 +133,7 @@ public final class ConversionPhononVoices: NeuralVoiceProvider, @unchecked Senda
     }
 
     public func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
-                      pieceLimit: Int, ends: Bool = true, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
+                      pieceLimit: Int, ends: Bool = true, ahead: () -> Double = { 0 }, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
         guard let info = host.voice(voice) else { throw PhononError.notInstalled(voice) }
         _ = try withCopy(info, unless: shouldStop) { copy in
             guard let copy else {

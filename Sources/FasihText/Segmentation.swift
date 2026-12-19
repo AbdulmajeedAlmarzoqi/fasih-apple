@@ -62,8 +62,13 @@ public enum Segmentation {
     static let rxSentEnd = re("[.!?\u{061f}\u{06d4}]+[\"'\u{00bb}\u{201d})\\]]*(?:\\s+|$)|\n\\s*")
     static let rxSoftCut = re("[,;:\u{060c}\u{061b}]\\s+|\\s+")
     /// 2.23: a dot right after a digit is not a place to cut: it is often an ordinal's (21. yüzyıl, 3. Oktober) or a
-    /// number's, and each piece is prepared on its own, so the ordinal lost its ending and the sentence was broken in two
-    static let rxSentEndRun = re("(?:(?<![0-9])\\.|[!?\u{061f}\u{06d4}])(?:\\s*[.!?\u{061f}\u{06d4}])*[\"'\u{00bb}\u{201d})\\]]*(?:\\s+|$)|\n\\s*")
+    /// number's, and each piece is prepared on its own, so the ordinal lost its ending and the sentence was broken in two.
+    /// 7255e18: only when what follows is a small letter or a month; a sentence that ends with a number (عام 1990. ثم عاد،
+    /// item 4. Then) ends there again, in every language, as it did before 2.23
+    static let ordinalNext = "[a-z\u{00DF}-\u{00F6}\u{00F8}-\u{00FF}\u{0131}\u{011F}\u{015F}]|(?:Januar|Februar|M\u{00E4}rz|April|Mai|"
+        + "Juni|Juli|August|September|Oktober|November|Dezember|Ocak|\u{015E}ubat|Mart|Nisan|May\u{0131}s|Haziran|Temmuz|"
+        + "A\u{011F}ustos|Eyl\u{00FC}l|Ekim|Kas\u{0131}m|Aral\u{0131}k)\\b"
+    static let rxSentEndRun = re("(?:(?<![0-9])\\.|(?<=[0-9])\\.(?!\\s*(?:" + ordinalNext + "))|[!?\u{061f}\u{06d4}])(?:\\s*[.!?\u{061f}\u{06d4}])*[\"'\u{00bb}\u{201d})\\]]*(?:\\s+|$)|\n\\s*")
 
     /// `_sentence_groups`: pieces of about `size` characters, cut after a sentence end or a
     /// line break when there is one, else at a comma or space before `most` characters,

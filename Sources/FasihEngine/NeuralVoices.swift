@@ -22,9 +22,10 @@ public protocol NeuralVoiceProvider: AnyObject {
     /// to `audio` as it is made. Returns when it is done, or soon after `shouldStop` returns true. `pieceLimit` (2.23):
     /// the longest piece of a sentence the voice reads at once (`_neural_pieces`); 0: every sentence whole. `ends` (3.0):
     /// the text ends what is said or a sentence of it; otherwise more follows (another voice's text, a bookmark, the rest
-    /// of a long sentence), and its last word is not a sentence's last unless a mark ends it.
+    /// of a long sentence), and its last word is not a sentence's last unless a mark ends it. `ahead` (3.0): the seconds of
+    /// the utterance's sound given so far and still to be heard, for a voice that waits before speaking.
     func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
-               pieceLimit: Int, ends: Bool, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws
+               pieceLimit: Int, ends: Bool, ahead: () -> Double, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws
 
     /// Its installed voices of languages other than Arabic, the secondary voices (2.23: one reads a passage marked as a
     /// language no voice of Fasih's reads, upstream's `_voice_for_language`).

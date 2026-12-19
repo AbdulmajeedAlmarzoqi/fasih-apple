@@ -1006,7 +1006,7 @@ public final class SpeechEngine: @unchecked Sendable {
             do {
                 try provider.speak(t, voice: voice, rate: prosody.rate, pitch: prosody.pitch, volume: prosody.volume,
                                    rateBoost: prosody.rateBoost, sampleRate: sampleRate, pieceLimit: pieceLimit,
-                                   ends: ends && at > lastText,
+                                   ends: ends && at > lastText, ahead: { player.secondsToBeHeard },
                                    shouldStop: { player.cancel.isCancelled }) { player.playRaw($0) }
             } catch {
                 player.refusalCue()
@@ -1203,6 +1203,18 @@ final class Player {
     private(set) var wroteAudio = false
     /// Frames given to the sink so far.
     private(set) var written = 0
+    /// When all the sound given so far will have been heard, if it is heard from the moment it is given (upstream's
+    /// `_phonon_heard`, 3.0): the uptime, in seconds.
+    private var heardAt = 0.0
+    /// The seconds of sound given and still to be heard.
+    var secondsToBeHeard: Double { max(0, heardAt - Self.uptime) }
+    private static var uptime: Double { Double(DispatchTime.now().uptimeNanoseconds) * 1e-9 }
+
+    private func give(_ samples: [Int16]) {
+        heardAt = max(heardAt, Self.uptime) + Double(samples.count) / Double(outputRate)
+        sink.write(samples)
+    }
+
     /// Told of each text left out (`refusalCue`).
     var refused: (() -> Void)?
     private var resampler: Resampler?
@@ -1224,7 +1236,7 @@ final class Player {
     func playRaw(_ samples: UnsafeBufferPointer<Int16>) {
         guard !cancel.isCancelled, !samples.isEmpty else { return }
         let out = applyingGain(Array(samples))
-        sink.write(out)
+        give(out)
         written += out.count
         wroteAudio = true
     }
@@ -1248,7 +1260,7 @@ final class Player {
         if let r = resampler { d = r.process(d) }
         let out = applyingGain(output.process(d))
         if !out.isEmpty {
-            sink.write(out)
+            give(out)
             written += out.count
             wroteAudio = true
         }
@@ -1293,7 +1305,7 @@ final class Player {
     func silence(milliseconds: Double) {
         guard !cancel.isCancelled, wroteAudio, milliseconds >= 1 else { return }
         let n = Int(Double(outputRate) * milliseconds / 1000)
-        sink.write([Int16](repeating: 0, count: n))
+        give([Int16](repeating: 0, count: n))
         written += n
     }
 
@@ -1310,7 +1322,7 @@ final class Player {
             samples[i] = Int16((sin(2 * Double.pi * 330 * Double(i) / Double(outputRate)) * 6000 * min(env, 1)).rounded())
         }
         let out = applyingGain(samples)
-        sink.write(out)
+        give(out)
         written += out.count
         wroteAudio = true
     }
@@ -1322,7 +1334,7 @@ final class Player {
         if !cancel.isCancelled {
             let rest = applyingGain(output.flush())
             if !rest.isEmpty {
-                sink.write(rest)
+                give(rest)
                 written += rest.count
             }
         }

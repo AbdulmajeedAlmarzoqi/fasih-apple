@@ -140,12 +140,12 @@ public final class PhononSpeaker: @unchecked Sendable {
 
     /// One request through the chain (upstream's host 'S'), the text given as it is. `log` hears the timing log's lines
     /// (`PhononChain.run`).
-    public func speakPiece(_ text: String, request: PhononRequest, shouldStop: () -> Bool = { false },
+    public func speakPiece(_ text: String, request: PhononRequest, ahead: Double = 0, shouldStop: () -> Bool = { false },
                            log: ((String) -> Void)? = nil,
                            audio: (UnsafeBufferPointer<Int16>) -> Bool) throws -> PhononChain.End {
         lock.lock()
         defer { lock.unlock() }
-        return try chain.run(text, request: request, shouldStop: shouldStop, log: log,
+        return try chain.run(text, request: request, ahead: ahead, shouldStop: shouldStop, log: log,
                              frames: { t, frame in try model.speak(t, frame: frame) }, audio: audio)
     }
 
@@ -168,26 +168,28 @@ public final class PhononSpeaker: @unchecked Sendable {
     /// after a sentence, 160 ms after a comma, shorter as the rate goes up), each piece given the text a Phonon voice
     /// reads, at Fasih's 0...100 `rate`, `pitch` and `volume` with `rateBoost`, matched by `calibration`. A piece the
     /// voice cannot read is skipped (its kind in `failures`); the error is thrown only when no piece could be read.
-    /// `ends` (3.0): the text ends what is said or a sentence of it; the last piece only is then read as an end.
+    /// `ends` (3.0): the text ends what is said or a sentence of it; the last piece only is then read as an end. `ahead`
+    /// (3.0): the seconds of sound given so far and still to be heard, asked before each piece when the voice waits before
+    /// speaking (`waitBeforeSpeaking`): the piece then holds back only what is missing.
     /// `log` hears each piece's lines of the timing log (upstream's: when its sound starts and why, what it took;
     /// numbers only, never the text).
     @discardableResult
     public func speak(_ text: String, voice: String, language: String, rate: Int = 50, pitch: Int = 50, volume: Int = 50,
                       rateBoost: Bool = false, reading: PhononReading = PhononReading(),
                       calibration: PhononCalibration = .neutral, pieceLimit: Int = 400, ends: Bool = true,
-                      shouldStop: () -> Bool = { false },
+                      ahead: () -> Double = { 0 }, shouldStop: () -> Bool = { false },
                       log: ((String) -> Void)? = nil,
                       audio: (UnsafeBufferPointer<Int16>) -> Void) throws -> PhononSpeechResult {
         try withoutActuallyEscaping(shouldStop) { shouldStop in try withoutActuallyEscaping(audio) { audio in
-            try speakPieces(text, voice: voice, language: language, rate: rate, pitch: pitch, volume: volume,
+            try withoutActuallyEscaping(ahead) { ahead in try speakPieces(text, voice: voice, language: language, rate: rate, pitch: pitch, volume: volume,
                             rateBoost: rateBoost, reading: reading, calibration: calibration, pieceLimit: pieceLimit,
-                            ends: ends, shouldStop: shouldStop, log: log, audio: audio)
+                            ends: ends, ahead: ahead, shouldStop: shouldStop, log: log, audio: audio) }
         } }
     }
 
     private func speakPieces(_ text: String, voice: String, language: String, rate: Int, pitch: Int, volume: Int,
                              rateBoost: Bool, reading: PhononReading, calibration: PhononCalibration, pieceLimit: Int,
-                             ends: Bool, shouldStop: @escaping () -> Bool, log: ((String) -> Void)?,
+                             ends: Bool, ahead: @escaping () -> Double, shouldStop: @escaping () -> Bool, log: ((String) -> Void)?,
                              audio: @escaping (UnsafeBufferPointer<Int16>) -> Void) throws -> PhononSpeechResult {
         let start = Date()
         var result = PhononSpeechResult()
@@ -235,7 +237,8 @@ public final class PhononSpeaker: @unchecked Sendable {
                 }
                 try prepare(voice: voice, language: language, temperature: temperature)
                 var take: [Int16] = []
-                let end = try speakPiece(said, request: request, shouldStop: shouldStop, log: log) { block in
+                let end = try speakPiece(said, request: request, ahead: reading.waitBeforeSpeaking ? ahead() : 0,
+                                         shouldStop: shouldStop, log: log) { block in
                     if result.firstAudioSeconds == nil { result.firstAudioSeconds = Date().timeIntervalSince(start) }
                     result.samples += block.count
                     if short != nil { take.append(contentsOf: block) }
