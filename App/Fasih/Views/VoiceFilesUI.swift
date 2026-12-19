@@ -77,6 +77,8 @@ private struct InstallVoiceFile: ViewModifier {
     @State private var types = VoiceFileTypes.all
     @State private var candidate: VoicePackFile.Candidate?
     @State private var phononCandidate: PhononVoiceCandidate?
+    /// What failed was a Phonon voice, which is added to a model, not installed.
+    @State private var adding = false
     @State private var error: String?
     @State private var reading = false
 
@@ -85,6 +87,7 @@ private struct InstallVoiceFile: ViewModifier {
             .onChange(of: request, initial: true) { _, asked in
                 guard let asked else { return }
                 request = nil
+                adding = asked == .phonon
                 // no model to add it to: said before a file is chosen
                 if asked == .phonon, let problem = store.phonon.targets().problem {
                     error = problem
@@ -95,7 +98,8 @@ private struct InstallVoiceFile: ViewModifier {
             }
             .fileImporter(isPresented: $choosing, allowedContentTypes: types) { result in
                 if case .success(let url) = result {
-                    if VoiceFileTypes.isPhonon(url) { readPhonon(url) } else { read(url) }
+                    adding = VoiceFileTypes.isPhonon(url)
+                    if adding { readPhonon(url) } else { read(url) }
                 }
             }
             .sheet(item: $phononCandidate) { PhononVoiceFileSheet(candidate: $0) }
@@ -110,7 +114,8 @@ private struct InstallVoiceFile: ViewModifier {
                     ? String(localized: "A voice with this name is already installed. The new one replaces it.")
                     : String(localized: "The voice is installed on this device.")]).joined(separator: "\n"))
             }
-            .alert("The Voice Couldn’t Be Installed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            .alert(adding ? "The Voice Couldn’t Be Added" : "The Voice Couldn’t Be Installed",
+                   isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) { error = nil }
             } message: {
                 Text(error ?? "")
