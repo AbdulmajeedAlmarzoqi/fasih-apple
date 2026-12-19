@@ -219,7 +219,7 @@ private struct VoiceDetailsForm: View {
             if facts?.bilingual == true { tags.append(String(localized: "Bilingual", comment: "An Arabic voice that also reads English")) }
             tags += [Format.language(v.language), Format.gender(v.gender)]
         case .neural(let v):
-            tags += [Format.neural, Format.language(v.language)]
+            tags += [Format.neural, Format.language(v.language)] + [v.model.gender.map(Format.gender)].compactMap { $0 }
             if v.language != "ar" { tags.append(String(localized: "Secondary Voice")) }
         case .phonon(let v):
             // a character voice has no gender in Gradium's catalogue: none is said
@@ -328,7 +328,7 @@ private struct VoiceDetailsForm: View {
         // written out as resources: a bare literal in a tuple isn't extracted into the string catalog
         case .size(let n): (LocalizedStringResource("Size"), Format.bytes(n))
         case .version(let v): (LocalizedStringResource("Version", comment: "Voice Details: the voice's version"), v)
-        case .model(let item): (LocalizedStringResource("Model", comment: "Voice Details: the neural model a voice belongs to"), item.title)
+        case .model(let item): (LocalizedStringResource("Model", comment: "Voice Details: the neural model a voice belongs to"), item.modelTitle)
         case .phononModel(let name): (LocalizedStringResource("Model", comment: "Voice Details: the neural model a voice belongs to"), name)
         case .author(let a): (LocalizedStringResource("Author", comment: "Voice Details: who made the voice"), a)
         case .source(let s): (LocalizedStringResource("Source"), Format.source(s))

@@ -97,6 +97,7 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
     private let pipeline: ArabicPipeline
     /// The neural vocoder chosen (2.2), for an English neural voice chosen as the secondary voice.
     private let neuralVocoder: String?
+    private let neuralSound: NeuralSound
     private let fallbackLock = NSLock()
     private var fellBack: (voice: String, standIn: String)?
 
@@ -123,6 +124,7 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         isPremium = premium ?? VoiceLibrary.shared.allVoices.first { $0.name == voice.voice }?.isPremium ?? false
         resourcePaths = VoiceLibrary.shared.resourcePaths(quality: settings.engineQuality) + additionalVoices
         neuralVocoder = settings.neuralVocoder
+        neuralSound = settings.neuralSound
         let phonon = phonon ?? ConversionPhononVoices(settings: settings)
         self.phonon = phonon
         phononModels = phonon.models(voice: voice.voice, secondaryVoice: voice.secondaryVoice)
@@ -143,8 +145,8 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         else { throw ConversionError.voiceUnavailable }
         // 2.2: an English neural voice chosen as the secondary voice reads the Latin text, as in the app's own speech;
         // each worker has its own (they share the mapped weights)
-        let vocoder = neuralVocoder
-        engine.neuralVoices = NeuralHost(vocoder: { vocoder }, skipsFailedPieces: false)
+        let vocoder = neuralVocoder, sound = neuralSound
+        engine.neuralVoices = NeuralHost(vocoder: { vocoder }, sound: { sound }, skipsFailedPieces: false)
         // 2.23: the Phonon voices, one provider for every worker (each copy of a model speaks for one worker at a time)
         engine.phononVoices = phonon
         // a downloaded voice that cannot start is read by another, said in the log (never the text) and to the app

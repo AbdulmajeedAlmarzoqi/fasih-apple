@@ -1,15 +1,15 @@
 # FasihNeural: Fasih 2.2's neural voices
 
-Optional voices made of two downloads: an acoustic model (nipponjo's MixerTTS or FastPitch: text to a mel
-spectrogram) and a vocoder (Vocos 22 or 44 kHz: the sound), as in upstream Fasih 2.2. Nothing neural ships in the app.
+Optional voices made of two downloads: an acoustic model (nipponjo's MixerTTS or FastPitch, or Riad Assoum's Khaled: text
+to a mel spectrogram) and a vocoder (Vocos 22 or 44 kHz: the sound), as in upstream Fasih 2.2. Nothing neural ships in the app.
 The app needs only the code below.
 
 ## Targets
 
 | Target | What it is |
 |---|---|
-| `CNeural` | A runner for the ONNX operators these models use, computed with Accelerate (`nn_*.c`), and the port of upstream's `neural_host.c` (`host.c`): block scheduling with hold-back, the speed beyond the model's pace (Sonic, from CSonic, as upstream's since 46b2691 and Fasih's own voices), limiter, gains, trim. Also a windowed-sinc resampler. C API: `include/fasih_neural.h`. |
-| `FasihNeuralText` | The Arabic front end: `NeuralArabic` (Fasih's `fix_text` and helpers, `token_ids`, `_neural_pieces`), Buckwalter, Halabi's phonetiser as nipponjo adapts it. It matches upstream's Python exactly on 2,715 texts. |
+| `CNeural` | A runner for the ONNX operators these models use, computed with Accelerate (`nn_*.c`), and the port of upstream's `neural_host.c` (`host.c`): block scheduling with hold-back, the speed beyond the model's pace and the pitch (Sonic, from CSonic, as upstream's and Fasih's own voices), limiter, gains, trim. Also a windowed-sinc resampler. C API: `include/fasih_neural.h`. |
+| `FasihNeuralText` | The Arabic front end: `NeuralArabic` (Fasih's `fix_text` and helpers, `token_ids`, `_neural_pieces`), Buckwalter, Halabi's phonetiser as nipponjo adapts it. It matches upstream's Python exactly on 2,715 texts. `NeuralArabic.letterIDs` is the front end of a model trained on the vowelled letters themselves (Khaled): `fix_chars` and `char_ids`, the same as the Python's on 1,559 texts (`Tools/neural/make_letters_fixture.py`). |
 | `CESpeakNG`, `FasihESpeak` | eSpeak NG 1.52.0, English only: `ESpeak.ipa` for the English models. |
 | `FasihNeural` | The Swift API: `NeuralCatalog`, `NeuralStore`, `NeuralVoice`, `NeuralSpeaker`, `NeuralProsody`, `NeuralResampler`. |
 | `FasihConvert` | `NeuralRendererFactory`: Convert to Audio with a neural voice. |
@@ -45,7 +45,7 @@ let store = NeuralStore(folder: FasihPaths.shared.neuralVoices)  // App Group: t
 
 // Downloads (the app's UI): each item's files are pinned URLs with sizes and SHA-256s.
 for item in NeuralCatalog.items { item.name; item.size; item.kind; item.speakers; item.licenses; item.files }
-try store.install(item, from: downloadedFileURLs)  // checks SHA-256, prepares, moves into place (off the main thread)
+try NeuralInstaller.install(item, from: downloadedFileURLs, into: store)  // FasihKit: `item.downloads` (Khaled's zip unpacked); checks SHA-256, prepares, moves into place (off the main thread)
 try store.remove(item)
 
 // Voices: one per speaker of each installed model, once a vocoder is installed.

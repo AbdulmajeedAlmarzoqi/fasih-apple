@@ -97,7 +97,7 @@ final class NeuralVoiceStore {
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-neural-\(item.id)-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         // each file pinned: its address, size and SHA-256 (checked by the download, and again by the install)
-        let files = item.files.enumerated().map { k, f in
+        let files = item.downloads.enumerated().map { k, f in
             Downloader.Item(key: "\(k)", url: f.url, md5Base64: nil, expectedSize: Int(f.size), sha256Hex: f.sha256)
         }
         let d = Downloader(items: files, folder: work) { p in
@@ -110,9 +110,9 @@ final class NeuralVoiceStore {
             do {
                 let got = try await d.run()
                 phases[item.id] = .installing
-                let urls = item.files.indices.compactMap { got["\($0)"] }
+                let urls = item.downloads.indices.compactMap { got["\($0)"] }
                 // checked, prepared (its weights aligned for mapping) and put in place, off the main thread
-                try await Task.detached(priority: .userInitiated) { try store.install(item, from: urls) }.value
+                try await Task.detached(priority: .userInitiated) { try NeuralInstaller.install(item, from: urls, into: store) }.value
                 phases[item.id] = nil
                 downloads[item.id] = nil
                 changed()

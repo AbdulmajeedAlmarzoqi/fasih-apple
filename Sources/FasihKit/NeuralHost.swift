@@ -17,6 +17,7 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
 
     public let store: NeuralStore
     private let vocoderChoice: () -> String?
+    private let sound: () -> NeuralSound
     /// Whether a text goes on after a piece the voice could not read (speech); a conversion's host throws, so the piece is
     /// tried again and told (3.0).
     public let skipsFailedPieces: Bool
@@ -30,12 +31,15 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
     /// How long the list of installed voices is kept before the store is looked at again (upstream: 3 s).
     static let listLifetime: TimeInterval = 3
 
-    /// `vocoder`: the vocoder chosen (`FasihSettings.neuralVocoder`), asked whenever a voice opens.
+    /// `vocoder`: the vocoder chosen (`FasihSettings.neuralVocoder`), asked whenever a voice opens; `sound`: the neural
+    /// voices' own settings (`FasihSettings.neuralSound`), asked for every text.
     public init(store: NeuralStore = NeuralStore(folder: FasihPaths.shared.neuralVoices),
-                vocoder: @escaping () -> String? = { SettingsStore.shared.current.neuralVocoder }, skipsFailedPieces: Bool = true) {
+                vocoder: @escaping () -> String? = { SettingsStore.shared.current.neuralVocoder },
+                sound: @escaping () -> NeuralSound = { SettingsStore.shared.current.neuralSound }, skipsFailedPieces: Bool = true) {
         self.store = store
         self.skipsFailedPieces = skipsFailedPieces
         vocoderChoice = vocoder
+        self.sound = sound
     }
 
     /// Whether this process is the system voice of an iPhone or iPad (its speech extension).
@@ -161,7 +165,7 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
         guard let info = self.voice(voice) else { throw NeuralError.notInstalled(voice) }
         let s = try speaker(for: info)
         let result = try s.speak(text, speaker: info.speaker, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
-                                 outputRate: sampleRate, pieceLimit: pieceLimit, shouldStop: shouldStop, audio: audio)
+                                 outputRate: sampleRate, sound: sound(), pieceLimit: pieceLimit, shouldStop: shouldStop, audio: audio)
         if !result.failures.isEmpty {
             // the kind of failure only (a case's values may hold the symbols being read)
             let kind = result.failures.first.map { String($0.prefix { $0 != "(" && $0 != ":" }) } ?? "-"

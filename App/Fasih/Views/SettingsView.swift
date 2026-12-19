@@ -17,6 +17,8 @@ struct SettingsView: View {
             SpeechSettingsSection(settings: $model.settings)
             SentenceSettingsSection(settings: $model.settings)
             QualitySettingsSection(settings: $model.settings)
+            // 3.0.1: once a neural voice is installed
+            NeuralSettingsSection(settings: $model.settings)
             // 2.23: once a Phonon model is installed
             PhononSettingsSection(settings: $model.settings)
         } secondary: {
@@ -130,10 +132,9 @@ struct SentenceSettingsSection: View {
 }
 
 /// Voice quality: applied to every compact voice, VoiceOver's included, as soon as it changes
-/// (`AppModel.settings` writes the voices before saving it). The neural voices' vocoder (2.2), when both are installed.
+/// (`AppModel.settings` writes the voices before saving it).
 struct QualitySettingsSection: View {
     @Binding var settings: FasihSettings
-    @Environment(VoiceStore.self) private var store
 
     var body: some View {
         Section {
@@ -164,20 +165,6 @@ struct QualitySettingsSection: View {
         } footer: {
             Text("Reduces the breathy sound of ق, ط and ش. The voice may sound slightly muffled.")
                 .footnoteStyle()
-        }
-        // otherwise the vocoder installed is the one used
-        let vocoders = store.neural.installedVocoders
-        if vocoders.count > 1 {
-            Section {
-                Picker("Neural Vocoder", selection: Binding(
-                    get: { vocoders.first { $0.id == settings.neuralVocoder }?.id ?? vocoders[0].id },
-                    set: { settings.neuralVocoder = $0 })) {
-                    ForEach(vocoders) { Text($0.title).tag($0.id) }
-                }
-            } footer: {
-                Text("Vocos 44 kHz sounds brighter and is slightly slower.")
-                    .footnoteStyle()
-            }
         }
     }
 }
@@ -379,6 +366,8 @@ struct MacSettingsView: View {
             Tab("Voice Quality", systemImage: "slider.horizontal.3") {
                 pane("Voice Quality") {
                     QualitySettingsSection(settings: $model.settings)
+                    // 3.0.1: once a neural voice is installed
+                    NeuralSettingsSection(settings: $model.settings)
                     // 2.23: once a Phonon model is installed
                     PhononSettingsSection(settings: $model.settings)
                 }

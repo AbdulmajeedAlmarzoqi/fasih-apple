@@ -27,7 +27,7 @@ public final class NeuralSpeaker: @unchecked Sendable {
     public let model: NeuralItem
     public let vocoder: NeuralItem
     public let voice: NeuralVoice
-    /// The English models' symbols (their config.json's phoneme_id_map).
+    /// The symbols of an English model (its config.json's phoneme_id_map) or of a model of the letters (its .json).
     private let symbolIDs: [Unicode.Scalar: Int64]
     private let lock = NSLock()
 
@@ -49,15 +49,15 @@ public final class NeuralSpeaker: @unchecked Sendable {
         self.model = model
         self.vocoder = vocoder
         var ids: [Unicode.Scalar: Int64] = [:]
-        if model.isEnglish {
+        if model.isEnglish || model.readsLetters {
             guard let config, let data = try? Data(contentsOf: config),
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let map = json["phoneme_id_map"] as? [String: Any] else {
+                  let map = model.readsLetters ? json : json["phoneme_id_map"] as? [String: Any] else {
                 throw NeuralError.missingFile(model.id + ".json")
             }
             for (k, v) in map {
                 let scalars = Array(k.unicodeScalars)
-                // upstream looks up one character of the IPA at a time; ids are numbers (or one-number lists)
+                // upstream looks up one character at a time; ids are numbers (or one-number lists)
                 guard scalars.count == 1 else { continue }
                 if let n = v as? NSNumber { ids[scalars[0]] = n.int64Value }
                 else if let a = v as? [NSNumber], let n = a.first { ids[scalars[0]] = n.int64Value }
@@ -73,30 +73,28 @@ public final class NeuralSpeaker: @unchecked Sendable {
         if model.isEnglish && !ESpeak.start() { throw NeuralError.noPhonemizer }
     }
 
-    /// The model's token ids for a piece of text (upstream's `token_ids` or `ipa_ids`).
+    /// The model's token ids for a piece of text (upstream's `token_ids`, `char_ids` or `ipa_ids`).
     public func tokenIDs(_ text: String) throws -> [Int64] {
-        model.isEnglish ? try englishIDs(text) : NeuralArabic.tokenIDs(text)
+        if model.readsLetters { return NeuralArabic.letterIDs(text, symbols: symbolIDs) }
+        return model.isEnglish ? try englishIDs(text) : NeuralArabic.tokenIDs(text)
     }
 
-    /// The request for a speaker at Fasih's 0...100 settings (upstream's `Engine.speak`): the model's pace scaled
-    /// for its language, at most 1.5 (Sonic does the rest), and the speaker's measured gain.
+    /// The request for a speaker at Fasih's 0...100 settings (upstream's `Engine.speak`): the model's pace scaled for its
+    /// language, at most `sound`'s (Sonic does the rest), the speaker's measured gain, and the noise reduction with the
+    /// gain that keeps the loudness.
     public func parameters(speaker: Int, rate: Int = 50, pitch: Int = 50, volume: Int = 50, rateBoost: Bool = false,
-                           outputRate: Int? = nil) -> NeuralParameters {
-        var (pace, tempo, pitchMul, gain) = NeuralProsody.parameters(rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost)
-        pace *= model.paceScale
-        if pace > NeuralProsody.maximumPace {
-            tempo *= pace / NeuralProsody.maximumPace
-            pace = NeuralProsody.maximumPace
-        }
+                           outputRate: Int? = nil, sound: NeuralSound = NeuralSound()) -> NeuralParameters {
+        var (pace, tempo, pitchMul, gain) = NeuralProsody.parameters(rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
+                                                                     paceScale: model.paceScale, maximumPace: sound.maximumPace)
         let db = speaker < model.gainDB.count ? model.gainDB[speaker] : NeuralProsody.defaultGainDB
-        gain *= pow(10, db / 20)
+        gain *= pow(10, db / 20) * sound.denoise.gain
         var p = NeuralParameters()
         p.pace = Float(pace)
         p.tempo = Float(tempo)
         p.speaker = Int32(speaker)
         p.pitchMultiplier = Float(pitchMul)
         p.pitchOffset = 0
-        p.denoise = 0.025
+        p.denoise = Float(sound.denoise.strength)
         p.gain = Float(gain)
         p.outputRate = outputRate
         return p
@@ -109,7 +107,8 @@ public final class NeuralSpeaker: @unchecked Sendable {
     /// sentence whole. A model with a limit of its own (`NeuralItem.longestPiece`) is given no longer pieces than that.
     @discardableResult
     public func speak(_ text: String, speaker: Int, rate: Int = 50, pitch: Int = 50, volume: Int = 50,
-                      rateBoost: Bool = false, outputRate: Int? = nil, pieceLimit: Int = 400, shouldStop: () -> Bool = { false },
+                      rateBoost: Bool = false, outputRate: Int? = nil, sound: NeuralSound = NeuralSound(), pieceLimit: Int = 400,
+                      shouldStop: () -> Bool = { false },
                       audio: (UnsafeBufferPointer<Int16>) -> Void) throws -> NeuralSpeechResult {
         guard speaker >= 0, speaker < max(1, model.speakers.count) else {
             throw NeuralError.notInstalled(NeuralVoiceInfo.id(model: model.id, speaker: speaker))
@@ -121,7 +120,7 @@ public final class NeuralSpeaker: @unchecked Sendable {
         let t = text.pyStrip
         guard !t.isEmpty else { return result }
         let params = parameters(speaker: speaker, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
-                                outputRate: outputRate)
+                                outputRate: outputRate, sound: sound)
         let rateOut = outputRate ?? voice.sampleRate
         let pieces = NeuralArabic.pieces(t, limit: model.pieceLimit(pieceLimit))
         var lastError: Error?

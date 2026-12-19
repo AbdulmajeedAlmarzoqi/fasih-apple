@@ -11,8 +11,9 @@ extension Format {
 }
 
 extension NeuralVoiceInfo {
-    /// Its name, the same in every language: "Mixer 1" (its Arabic spelling is how Fasih says it, and finds it).
-    var displayName: String { name }
+    /// Its name: a product's is the same in every language, "Mixer 1" (its Arabic spelling is how Fasih says it, and finds
+    /// it); a person's is in the interface's, as Fasih's other voices' ("خالد").
+    var displayName: String { model.isOneVoice && VoiceDescriptions.arabicInterface ? nameArabic : name }
 }
 
 extension NeuralItem {
@@ -24,12 +25,17 @@ extension NeuralItem {
         return full.components(separatedBy: " (").first ?? full
     }
 
-    /// What its row says of it: its voices (an English model's are secondary voices), what sets it apart, and its
-    /// size.
+    /// The kind of model, as a voice's details name it: "MixerTTS Lite", or "MixerTTS" for Khaled, whose title is the voice's.
+    var modelTitle: String { architecture ?? title }
+
+    /// What its row says of it: its voices (an English model's are secondary voices) or, for a model that is one voice, what
+    /// it is and who made it, what sets it apart, and its size.
     var details: [String] {
         var d: [String] = []
         if kind == .model {
-            if isEnglish {
+            if isOneVoice {
+                d += [modelTitle, author].compactMap { $0 }
+            } else if isEnglish {
                 d.append(String(localized: "Secondary Voice"))
             } else {
                 d.append(String(localized: "\(speakers.count) Voices"))
@@ -351,7 +357,7 @@ struct NeuralVoiceRow: View {
     private var isAppVoice: Bool { model.settings.voice == voice.id }
     private var canUse: Bool { voice.language == "ar" && !isAppVoice }
     private var playing: Bool { speaker.isPlayingSample(of: voice.id) }
-    private var details: [String] { [Format.language(voice.language), Format.neural, voice.model.title] }
+    private var details: [String] { [Format.language(voice.language), Format.neural, voice.model.modelTitle] }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -403,4 +409,55 @@ struct NeuralVoiceRow: View {
     private func toggleSample() {
         speaker.toggleSample(of: voice.id) { speaker.playSample(of: voice) }
     }
+}
+
+// MARK: - settings
+
+/// The neural voices' settings (Fasih 3.0's "Neural voice settings"), shown once a neural voice is installed: the vocoder,
+/// when both are installed; the vocoder's noise reduction; and how fast the model itself may speak.
+struct NeuralSettingsSection: View {
+    @Binding var settings: FasihSettings
+    @Environment(VoiceStore.self) private var store
+
+    var body: some View {
+        if !store.neural.voices.isEmpty {
+            // otherwise the vocoder installed is the one used
+            let vocoders = store.neural.installedVocoders
+            if vocoders.count > 1 {
+                Section {
+                    Picker("Vocoder", selection: Binding(
+                        get: { vocoders.first { $0.id == settings.neuralVocoder }?.id ?? vocoders[0].id },
+                        set: { settings.neuralVocoder = $0 })) {
+                        ForEach(vocoders) { Text($0.title).tag($0.id) }
+                    }
+                } header: {
+                    header
+                } footer: {
+                    Text("Vocos 44 kHz sounds brighter and is slightly slower.")
+                        .footnoteStyle()
+                }
+            }
+            Section {
+                PercentSlider(title: "Noise Reduction", value: $settings.neuralNoiseReduction)
+            } header: {
+                if vocoders.count < 2 { header }
+            } footer: {
+                Text("Reduces faint noise in neural voices. Higher values may make the voice sound muffled.")
+                    .footnoteStyle()
+            }
+            Section {
+                Picker("Maximum Model Speed", selection: $settings.neuralMaximumPaceTenths) {
+                    ForEach(NeuralSound.maximumPaces, id: \.self) { tenths in
+                        Text("\((Double(tenths) / 10).formatted(.number.precision(.fractionLength(1))))×",
+                             comment: "A speed, as a multiple of the voice’s own: 1.5×").tag(tenths)
+                    }
+                }
+            } footer: {
+                Text("At faster speaking rates, Fasih speeds up the finished audio instead. Higher values sound more natural but may slur words.")
+                    .footnoteStyle()
+            }
+        }
+    }
+
+    private var header: some View { Text("Neural Voices").headerStyle() }
 }

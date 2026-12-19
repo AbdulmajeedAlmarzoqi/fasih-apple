@@ -30,7 +30,7 @@ final class VoiceTests: XCTestCase {
         let base = URL(fileURLWithPath: models)
         for item in NeuralCatalog.items {
             let files = item.files.map { f -> URL? in
-                [f.name, f.url.lastPathComponent].map { base.appendingPathComponent($0) }
+                (item.archive == nil ? [f.name, f.url.lastPathComponent] : [f.name]).map { base.appendingPathComponent($0) }
                     .first { FileManager.default.fileExists(atPath: $0.path) }
             }
             guard files.allSatisfy({ $0 != nil }) else { continue }
@@ -110,15 +110,72 @@ final class VoiceTests: XCTestCase {
         let want = try fixture("upstream_mixer80_vocos22_speaker1.pcm")
         XCTAssertEqual(normal.count, want.count)
         XCTAssertGreaterThan(Self.snr(normal, want), 50)
-        // and at rate 100 with Rate boost (pace 1.5, the rest by the speed changer): recorded with 2.2's WSOLA, which
-        // upstream replaced by Sonic in 46b2691 (as here), so the same length, not the same samples
+        // and at rate 100 with Rate boost (pace 1.5, the rest by Sonic): 3.0's host
         let fast = try samples(sp, Self.sentence, speaker: 1, rate: 100, boost: true)
         let wantFast = try fixture("upstream_mixer80_vocos22_speaker1_rate100_boost.pcm")
-        XCTAssertEqual(Double(fast.count) / Double(wantFast.count), 1, accuracy: 0.03)
-        XCTAssertGreaterThan(fast.map { abs(Int($0)) }.max() ?? 0, 3000)
+        XCTAssertEqual(fast.count, wantFast.count)
+        XCTAssertGreaterThan(Self.snr(fast, wantFast), 40)
+        // 3.0: the pitch is Sonic's too, at the same length
+        var high: [Int16] = []
+        try sp.speak(Self.sentence, speaker: 1, pitch: 75) { high += $0 }
+        let wantHigh = try fixture("upstream_mixer80_vocos22_speaker1_pitch75.pcm")
+        XCTAssertEqual(high.count, wantHigh.count)
+        XCTAssertGreaterThan(Self.snr(high, wantHigh), 40)
+        XCTAssertEqual(Double(high.count) / Double(normal.count), 1, accuracy: 0.01)
     }
 
-    /// Above the model's own pace (1.5), Sonic makes the rest of the speed: a sentence at speed s lasts what it lasts at
+    /// Khaled Neural (3.0): a model of the vowelled letters, as upstream's neural.py and neural_host speak it, with its
+    /// noise reduction at the default and at 60.
+    func testKhaledSoundsAsUpstreams() throws {
+        let sp = try speaker("khaled", "vocos22")
+        let text = "ٱلْإِنْسَانُ كَائِنٌ ٱجْتِمَاعِيٌّ، وَوَسَائِلُ ٱلدِفَاعِ كَثِيرَةٌ."
+        XCTAssertEqual(try sp.tokenIDs(text).count, 71)
+        func fixture(_ name: String) throws -> [Int16] {
+            let d = try Data(contentsOf: RunnerTests.fixtures.appendingPathComponent(name))
+            return d.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
+        }
+        for (level, name) in [(NeuralSound.defaultNoiseReduction, "upstream_khaled_vocos22.pcm"),
+                              (60, "upstream_khaled_vocos22_denoise60.pcm")] {
+            var got: [Int16] = []
+            let r = try sp.speak(text, speaker: 0, sound: NeuralSound(noiseReduction: level)) { got += $0 }
+            XCTAssertTrue(r.failures.isEmpty)
+            let want = try fixture(name)
+            XCTAssertEqual(got.count, want.count, name)
+            XCTAssertGreaterThan(Self.snr(got, want), 50, name)
+        }
+    }
+
+    /// The loudness stays where it was at any noise reduction (the gain upstream measured).
+    func testNoiseReductionKeepsTheLoudness() throws {
+        for model in ["khaled", "mixer80"] {
+            guard let sp = try? speaker(model, "vocos22") else { continue }
+            func loudness(_ level: Int) throws -> Double {
+                var out: [Int16] = []
+                try sp.speak(Self.sentence, speaker: 0, sound: NeuralSound(noiseReduction: level)) { out += $0 }
+                return 20 * log10(Self.rms(out))
+            }
+            let usual = try loudness(10)
+            // one gain for every voice, so at the very end of the setting a voice may be a little off
+            for (level, off) in [(0, 1.0), (50, 1.5), (100, 3.0)] {
+                XCTAssertEqual(try loudness(level), usual, accuracy: off, "\(model) at \(level)")
+            }
+        }
+    }
+
+    /// Whatever the model may do itself, the speed is the one asked for: Sonic makes the rest. Upstream's host spoke at the
+    /// model's own pace from 4x on, reached at 1.0x with Rate boost at 100.
+    func testTheSpeedIsTheSameWhateverTheModelsPace() throws {
+        let sp = try speaker("mixer80", "vocos22")
+        func seconds(_ tenths: Int) throws -> Double {
+            var n = 0
+            try sp.speak(Self.sentence, speaker: 1, rate: 100, rateBoost: true, sound: NeuralSound(maximumPaceTenths: tenths)) { n += $0.count }
+            return Double(n) / Double(sp.sampleRate)
+        }
+        let usual = try seconds(15)
+        for tenths in [10, 12, 20] { XCTAssertEqual(try seconds(tenths), usual, accuracy: 0.12 * usual, "\(tenths)") }
+    }
+
+    /// Above the model's own pace (1.5 unless changed), Sonic makes the rest of the speed: a sentence at speed s lasts what it lasts at
     /// the pace alone (rate 79: speed 1.49) times 1.49 / s.
     func testSonicSpeedsBeyondTheModelsPace() throws {
         let sp = try speaker("mixer80", "vocos22")

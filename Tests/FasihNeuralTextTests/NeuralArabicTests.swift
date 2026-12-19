@@ -209,6 +209,33 @@ final class NeuralArabicUpstreamTests: XCTestCase {
     }
 }
 
+/// The front end of a model of the letters (Khaled Neural, 3.0) against upstream's Python, on Fixtures/neural_letters.json
+/// (Tools/neural/make_letters_fixture.py): the pipeline's own texts, test_neural.py's cases, and words put together at
+/// random from the pieces the rules look at.
+final class NeuralLettersTests: XCTestCase {
+    func testLetters() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/neural_letters.json")
+        let fixture = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var symbols: [Unicode.Scalar: Int64] = [:]
+        for (k, v) in fixture["symbols"] as! [String: NSNumber] {
+            XCTAssertEqual(k.unicodeScalars.count, 1)
+            symbols[k.unicodeScalars.first!] = v.int64Value
+        }
+        XCTAssertEqual(symbols.count, 80)
+        let entries = fixture["letters"] as! [[Any]]
+        XCTAssertGreaterThan(entries.count, 1500)
+        var bad: [String] = []
+        for e in entries {
+            let text = e[0] as! String, fixed = e[1] as! String, ids = (e[2] as! [NSNumber]).map(\.int64Value)
+            let got = String(scalars: NeuralArabic.fixLetters(Array(text.unicodeScalars)))
+            if !NeuralArabicFixtureTests.same(got, fixed) || NeuralArabic.letterIDs(text, symbols: symbols) != ids {
+                bad.append("\(NeuralArabicFixtureTests.show(text))\n  got \(NeuralArabicFixtureTests.show(got))\n want \(NeuralArabicFixtureTests.show(fixed))")
+            }
+        }
+        XCTAssert(bad.isEmpty, "\(bad.count) of \(entries.count) differ:\n" + bad.prefix(8).joined(separator: "\n"))
+    }
+}
+
 /// `tokenIDs` of a 400-character diacritized piece: well under 5 ms in a release build.
 final class NeuralArabicSpeedTests: XCTestCase {
     func testSpeed() {

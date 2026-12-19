@@ -10,8 +10,9 @@ typedef struct sonicStreamStruct *fasih_sonic_stream;
 /// A stream of `sample_rate` Hz, mono or not; NULL when memory runs out.
 fasih_sonic_stream fasih_sonicCreateStream(int sampleRate, int numChannels);
 void fasih_sonicDestroyStream(fasih_sonic_stream stream);
-/// The speed (1: as it is), and the quality (0: Sonic's faster pitch search; 1: the full search, as Fasih's premium voices).
+/// The speed (1: as it is), the pitch (1: as it is; the speed stays), and the quality (0: Sonic's faster pitch search; 1: the full search, as Fasih's premium voices).
 void fasih_sonicSetSpeed(fasih_sonic_stream stream, float speed);
+void fasih_sonicSetPitch(fasih_sonic_stream stream, float pitch);
 void fasih_sonicSetQuality(fasih_sonic_stream stream, int quality);
 /// Gives samples; 0 when memory runs out.
 int fasih_sonicWriteFloatToStream(fasih_sonic_stream stream, float *samples, int numSamples);

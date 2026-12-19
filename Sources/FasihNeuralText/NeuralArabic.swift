@@ -323,7 +323,39 @@ public enum NeuralArabic {
             return 2
         }
 
-        // re.split("(\s+)", t): words and the runs of space between them
+        let toks = words(t)
+        let lastWord = toks.lastIndex { !$0.isEmpty && !$0.first!.pyIsSpace }
+
+        var out: [Unicode.Scalar] = []
+        out.reserveCapacity(t.count + t.count / 4)
+        var first = true
+        for (k, tok) in toks.enumerated() {
+            if tok.isEmpty || tok.first!.pyIsSpace {
+                out += tok
+                continue
+            }
+            let (a, z) = withoutPunctuation(tok)
+            if a > tok.startIndex { first = true }
+            let pause = z < tok.endIndex || k == lastWord
+            var w = allah(Array(tok[a..<z]), first: first)
+            w = said(w, pause: pause)
+            if first { w = waslSaid(w) }
+            if pause && w.count > 2 && w.last == A.taMarbuta {
+                w[w.count - 1] = A.ha                            // ta marbuta at a pause: -ah
+            } else if !pause && w.count > 2 && w.last == A.ha && !bare(w).suffix(2).elementsEqual([A.lam, A.ha]) {
+                // a final ha with no vowel inside a sentence: its vowel is said
+                w.append(w[w.count - 2] == A.kasra || w[w.count - 2] == A.ya ? A.kasra : A.damma)
+            }
+            out += tok[tok.startIndex..<a]
+            for c in w { out.append(c == A.wasla ? A.alif : c) }
+            out += tok[z..<tok.endIndex]
+            first = z < tok.endIndex
+        }
+        return out
+    }
+
+    /// `re.split("(\\s+)", t)`: words and the runs of space between them.
+    static func words(_ t: [Unicode.Scalar]) -> [ArraySlice<Unicode.Scalar>] {
         var toks: [ArraySlice<Unicode.Scalar>] = []
         var start = 0
         var i = 0
@@ -339,44 +371,25 @@ public enum NeuralArabic {
             }
         }
         toks.append(t[start..<t.count])
-        let lastWord = toks.lastIndex { !$0.isEmpty && !$0.first!.pyIsSpace }
+        return toks
+    }
 
-        var out: [Unicode.Scalar] = []
-        out.reserveCapacity(t.count + t.count / 4)
-        var first = true
-        for (k, tok) in toks.enumerated() {
-            if tok.isEmpty || tok.first!.pyIsSpace {
-                out += tok
-                continue
-            }
-            // ^(_P*)(.*?)(_P*)$
-            var a = tok.startIndex
-            while a < tok.endIndex && isP(tok[a]) { a += 1 }
-            var z = tok.endIndex
-            while z > a && isP(tok[z - 1]) { z -= 1 }
-            if a > tok.startIndex { first = true }
-            let pause = z < tok.endIndex || k == lastWord
-            var w = allah(Array(tok[a..<z]), first: first)
-            w = said(w, pause: pause)
-            if first, w.count > 2, w[0] == A.wasla || w[0] == A.alif {
-                if w[1] == A.lam {
-                    w = [A.hamzaAbove, A.fatha] + w[1...]       // ٱلْ at the start of speech: أَلْ
-                } else if w[2] == A.sukun || w[2] == A.shadda {
-                    w = [A.hamzaBelow, A.kasra] + w[1...]       // ٱذْهَبُوا at the start of speech: إِذْهَبُوا
-                }
-            }
-            if pause && w.count > 2 && w.last == A.taMarbuta {
-                w[w.count - 1] = A.ha                            // ta marbuta at a pause: -ah
-            } else if !pause && w.count > 2 && w.last == A.ha && !bare(w).suffix(2).elementsEqual([A.lam, A.ha]) {
-                // a final ha with no vowel inside a sentence: its vowel is said
-                w.append(w[w.count - 2] == A.kasra || w[w.count - 2] == A.ya ? A.kasra : A.damma)
-            }
-            out += tok[tok.startIndex..<a]
-            for c in w { out.append(c == A.wasla ? A.alif : c) }
-            out += tok[z..<tok.endIndex]
-            first = z < tok.endIndex
-        }
-        return out
+    /// `^(_P*)(.*?)(_P*)$`: where the word itself starts and ends in a token.
+    static func withoutPunctuation(_ tok: ArraySlice<Unicode.Scalar>) -> (start: Int, end: Int) {
+        var a = tok.startIndex
+        while a < tok.endIndex && isP(tok[a]) { a += 1 }
+        var z = tok.endIndex
+        while z > a && isP(tok[z - 1]) { z -= 1 }
+        return (a, z)
+    }
+
+    /// `_wasl_said`: a word starting with hamzat al-wasl at the start of speech or after a pause: the hamza is said.
+    static func waslSaid(_ w: [Unicode.Scalar]) -> [Unicode.Scalar] {
+        guard w.count > 2, w[0] == A.wasla || w[0] == A.alif else { return w }
+        if w[1] == A.lam { return [A.hamzaAbove, A.fatha] + w[1...] }       // ٱلْ at the start of speech: أَلْ
+        // ٱذْهَبُوا at the start of speech: إِذْهَبُوا
+        if w[2] == A.sukun || w[2] == A.shadda { return [A.hamzaBelow, A.kasra] + w[1...] }
+        return w
     }
 
     // MARK: - the name of God

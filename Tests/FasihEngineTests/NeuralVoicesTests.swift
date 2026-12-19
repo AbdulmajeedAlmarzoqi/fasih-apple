@@ -83,7 +83,63 @@ final class NeuralVoicesTests: XCTestCase {
         XCTAssertNil(old.neuralVocoder)
     }
 
+    /// The neural voices' own settings (3.0.1) are kept, settings without them read as before, and a value out of range is
+    /// brought into it.
+    func testSoundSettings() throws {
+        var s = FasihSettings()
+        XCTAssertEqual(s.neuralSound, NeuralSound())
+        s.neuralNoiseReduction = 40
+        s.neuralMaximumPaceTenths = 20
+        func decode(_ json: String) throws -> FasihSettings { try JSONDecoder().decode(FasihSettings.self, from: Data(json.utf8)) }
+        let back = try JSONDecoder().decode(FasihSettings.self, from: JSONEncoder().encode(s))
+        XCTAssertEqual(back.neuralSound, NeuralSound(noiseReduction: 40, maximumPaceTenths: 20))
+        XCTAssertEqual(try decode(#"{"voice": "Riad"}"#).neuralSound, NeuralSound())
+        XCTAssertEqual(try decode(#"{"neuralNoiseReduction": 300, "neuralMaximumPaceTenths": 1}"#).neuralSound,
+                       NeuralSound(noiseReduction: 100, maximumPaceTenths: 10))
+    }
+
+    /// A zip that is not the one pinned is refused before anything is unpacked, and nothing is installed.
+    func testAZipThatIsNotThePinnedOneIsRefused() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-neural-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let zip = folder.appendingPathComponent("khaled-neural.zip")
+        try Data("PK".utf8).write(to: zip)
+        let store = NeuralStore(folder: folder.appendingPathComponent("Neural"))
+        let khaled = try XCTUnwrap(NeuralCatalog.item("khaled"))
+        XCTAssertThrowsError(try NeuralInstaller.install(khaled, from: [zip], into: store)) {
+            guard case NeuralError.checksumMismatch(file: "khaled-neural.zip", _, _) = $0 else { return XCTFail("\($0)") }
+        }
+        XCTAssertThrowsError(try NeuralInstaller.install(khaled, from: [], into: store))
+        XCTAssertFalse(store.isInstalled(khaled))
+    }
+
     // MARK: - with models
+
+    /// Khaled Neural (3.0.1) from its one download, the zip: one voice, named as the person is, a man's to the system, and
+    /// heard.
+    func testKhaledFromItsZip() throws {
+        let host = try installed(["vocos22"])
+        let zip = URL(fileURLWithPath: ProcessInfo.processInfo.environment["FASIH_NEURAL_MODELS"]!).appendingPathComponent("khaled-neural.zip")
+        guard FileManager.default.fileExists(atPath: zip.path) else { throw XCTSkip("khaled-neural.zip is not in FASIH_NEURAL_MODELS") }
+        try NeuralInstaller.install(try XCTUnwrap(NeuralCatalog.item("khaled")), from: [zip], into: host.store)
+        host.refresh()
+        let voice = try XCTUnwrap(host.voice("neural:khaled:0"))
+        XCTAssertEqual(voice.name, "Khaled")
+        XCTAssertEqual(voice.nameArabic, "خالد")
+        XCTAssertEqual(SystemVoices.neuralVoices(arabicNames: true, version: "1").map(\.name), ["خالد العصبي (فصيح)"])
+        let offered = try XCTUnwrap(SystemVoices.neuralVoices(arabicNames: false, version: "1").first)
+        XCTAssertEqual(offered.name, "Khaled Neural (Fasih)")
+        XCTAssertEqual(offered.gender, .male)
+        let facts = VoiceDetails.facts(neural: voice, size: nil)
+        XCTAssertEqual(facts.gender, "male")
+        XCTAssertTrue(facts.rows.contains(.author("Riad Assoum")))
+        let sink = Collect()
+        try engine().speak(SpeechSequence(text: "ذهب الطالب إلى المدرسة صباحا."), primary: "neural:khaled:0", options: SpeakOptions(),
+                           sink: sink, cancel: CancelToken())
+        XCTAssertGreaterThan(sink.samples.count, 24000)
+        XCTAssertGreaterThan(EngineTests.rms(sink.samples), 800)
+    }
 
     /// An Arabic neural voice reads the Arabic, Bdl the English; the sound is the voice's (24 kHz, heard), the marks
     /// come after their text.

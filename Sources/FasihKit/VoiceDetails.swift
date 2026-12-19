@@ -105,8 +105,10 @@ public enum VoiceDetails {
         if let size { rows.append(.size(size)) }
         rows.append(.model(voice.model))
         rows.append(.source(.neural))
+        if let author = nonEmpty(voice.model.author) { rows.append(.author(author)) }
         if !voice.model.licenses.isEmpty { rows.append(.license(.noncommercial(voice.model.licenses))) }
-        return Facts(kind: .neural, bilingual: false, language: voice.language, gender: nil, rows: rows, isDeletable: false)
+        return Facts(kind: .neural, bilingual: false, language: voice.language, gender: voice.model.gender, rows: rows,
+                     isDeletable: false)
     }
 
     /// A Phonon voice: a voice of its model, which takes `size` on this device for all its voices. Its licence is its

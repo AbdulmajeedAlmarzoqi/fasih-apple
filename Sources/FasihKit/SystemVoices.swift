@@ -162,10 +162,16 @@ public enum SystemVoices {
         let vocoder = host.store.vocoder(preferring: SettingsStore.shared.current.neuralVocoder)
         let vocoderSize = vocoder.map { host.store.diskSize(of: $0) } ?? 0
         return host.voices.map { v in
-            let name = arabicNames ? "\(v.name) العصبي (فصيح)" : "\(v.name) Neural (Fasih)"
+            // a product's name stays as it is, a person's is written in Arabic ("خالد العصبي (فصيح)")
+            let name = arabicNames ? "\(v.model.isOneVoice ? v.nameArabic : v.name) العصبي (فصيح)" : "\(v.name) Neural (Fasih)"
             let (primary, supported) = languages(code: v.language == "ar" ? "ar" : "en", region: v.language == "ar" ? nil : "US")
             let p = AVSpeechSynthesisProviderVoice(name: name, identifier: identifier(for: v), primaryLanguages: [primary],
                                                    supportedLanguages: supported)
+            switch v.model.gender {
+            case "female": p.gender = .female
+            case "male": p.gender = .male
+            default: break
+            }
             p.version = version
             p.voiceSize = host.store.diskSize(of: v.model) + vocoderSize
             return p

@@ -1,4 +1,5 @@
 import FasihEngine
+import FasihNeural
 import FasihText
 import Foundation
 
@@ -13,6 +14,10 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     /// The neural voices' vocoder (Fasih 2.2), when both are installed: "vocos22" or "vocos44". Nil, or one that is not
     /// installed: Vocos 22 kHz, as upstream, else the one installed (`NeuralStore.vocoder(preferring:)`).
     public var neuralVocoder: String?
+    /// The neural voices' noise reduction, 0...100, and the fastest their model itself speaks, in tenths (3.0.1, upstream's
+    /// "Neural voice settings"): `neuralSound`, the two as the voices take them.
+    public var neuralNoiseReduction = NeuralSound.defaultNoiseReduction
+    public var neuralMaximumPaceTenths = NeuralSound.defaultMaximumPaceTenths
     /// Rate, pitch, volume (0...100, 50 = the voice's default) and rate boost, for the app's
     /// own speech; VoiceOver brings its own rate, pitch and volume.
     public var rate: Int = 50
@@ -123,6 +128,11 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         voice = v(.voice, d.voice)
         secondaryVoice = (try? c.decodeIfPresent(String.self, forKey: .secondaryVoice)) ?? nil
         neuralVocoder = (try? c.decodeIfPresent(String.self, forKey: .neuralVocoder)) ?? nil
+        // absent before 3.0.1: what the neural voices always used
+        let sound = NeuralSound(noiseReduction: v(.neuralNoiseReduction, d.neuralNoiseReduction),
+                                maximumPaceTenths: v(.neuralMaximumPaceTenths, d.neuralMaximumPaceTenths))
+        neuralNoiseReduction = sound.noiseReduction
+        neuralMaximumPaceTenths = sound.maximumPaceTenths
         rate = v(.rate, d.rate)
         pitch = v(.pitch, d.pitch)
         volume = v(.volume, d.volume)
@@ -186,6 +196,11 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         o.textnorm.honorifics = expandHonorifics
         o.textnorm.phone = codesDigitByDigit
         return o
+    }
+
+    /// The neural voices' own settings, as they take them.
+    public var neuralSound: NeuralSound {
+        NeuralSound(noiseReduction: neuralNoiseReduction, maximumPaceTenths: neuralMaximumPaceTenths)
     }
 
     /// The quality settings the engine speaks with: those the voices are written for.

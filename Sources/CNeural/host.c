@@ -177,8 +177,8 @@ struct fn_voice {
     int hop, sample_rate;
     int am_ids, voc_mel;        // input indexes
     Limiter lim;
-    double tempo_now;
-    fasih_sonic_stream sn;      // the speed beyond the model's pace (2.23)
+    int use_sonic;              // whether this request's sound goes through Sonic
+    fasih_sonic_stream sn;      // the speed beyond the model's pace (2.23), and the pitch (3.0.1)
     float *held;
     int64_t held_n, held_cap;
     int started;
@@ -391,7 +391,9 @@ static int run_am(fn_voice *v, const int64_t *ids, int32_t n, const fn_params *p
             }
         } else if (!strcmp(nm, "pace")) scalar_input(&in[k], dt, p->pace, &bufs[k]);
         else if (!strcmp(nm, "speaker")) scalar_input(&in[k], dt, p->speaker, &bufs[k]);
-        else if (!strcmp(nm, "pitch_mul")) scalar_input(&in[k], dt, p->pitch_mul, &bufs[k]);
+        // 3.0.1: the model's own pitch input scales only its tune (measured upstream: 2 doubled its range and kept its
+        // level), and not every model has one: the pitch asked for is Sonic's
+        else if (!strcmp(nm, "pitch_mul")) scalar_input(&in[k], dt, 1.0, &bufs[k]);
         else if (!strcmp(nm, "pitch_add")) scalar_input(&in[k], dt, p->pitch_add, &bufs[k]);
         else scalar_input(&in[k], dt, 0, &bufs[k]);     // any other one-value input (emotion...): 0
     }
@@ -460,13 +462,15 @@ static int run_voc(fn_voice *v, const float *mel, int64_t T, int64_t s, int64_t 
 
 // MARK: the speed (2.23, 46b2691): Sonic at quality 1, as Fasih's own voices change theirs, in place of 2.2's WSOLA, whose
 // fixed 30 ms slices were heard as a choppy voice at a screen reader's faster rates; Sonic drops whole pitch periods.
+// And the pitch (3.0.1), the same way for every model.
 
 /// 0 when out of memory.
-static int sonic_start(fn_voice *v, double tempo, int rate) {
+static int sonic_start(fn_voice *v, double tempo, double pitch, int rate) {
     if (v->sn) fasih_sonicDestroyStream(v->sn);
     v->sn = fasih_sonicCreateStream(rate, 1);
     if (!v->sn) return 0;
     fasih_sonicSetSpeed(v->sn, (float)tempo);
+    fasih_sonicSetPitch(v->sn, (float)pitch);
     fasih_sonicSetQuality(v->sn, 1);
     return 1;
 }
@@ -505,7 +509,7 @@ static int vocode(fn_voice *v, const float *mel, int64_t T, int64_t s, int64_t e
         while (z > from && fabsf(w[z - 1]) < 0.004f) z--;
         if (z + keep < to) to = z + keep;
     }
-    if (v->tempo_now == 1.0) {
+    if (!v->use_sonic) {
         emit(v, w + from, to - from, gain, last);
     } else {
         if (!sonic_emit(v, w + from, to - from, gain, last)) {
@@ -553,7 +557,6 @@ fn_voice *fn_voice_open(const char *model, const char *vocoder, int32_t hop, int
     }
     v->hop = hop > 0 ? hop : 256;
     v->sample_rate = sample_rate > 0 ? sample_rate : (int)(v->hop * 86.13 + 0.5);
-    v->tempo_now = 1.0;
     return v;
 }
 
@@ -663,11 +666,15 @@ int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t n, const fn_params *
     double t_am = now_s() - t0;
     const float *mel = melt.data;
     int64_t T = melt.dims[2];
-    v->tempo_now = (p->tempo > 1.01f && p->tempo < 4.0f) ? p->tempo : 1.0;
+    // upstream speaks at the model's own pace from 4x on, which its settings reach when the model may not speak faster
+    // than 1x (Rate boost at 100 is 4.6x): here the speed stops at 8x instead
+    double tempo = p->tempo > 1.01f ? fmin(p->tempo, 8.0) : 1.0;
+    double pitch = (p->pitch_mul > 0.25f && p->pitch_mul < 4.0f && fabs(p->pitch_mul - 1.0) > 0.005) ? p->pitch_mul : 1.0;
+    v->use_sonic = tempo != 1.0 || pitch != 1.0;
     lim_start(&v->lim, (int)(v->hop * 86.13 + 0.5));
-    if (v->tempo_now != 1.0 && !sonic_start(v, v->tempo_now, (int)(v->hop * 86.13 + 0.5))) {
+    if (v->use_sonic && !sonic_start(v, tempo, pitch, (int)(v->hop * 86.13 + 0.5))) {
         nn_release(&melt);
-        return fail(v, "tempo", "out of memory");
+        return fail(v, "speed and pitch", "out of memory");
     }
     int out_rate = p->out_rate > 0 && p->out_rate != v->sample_rate ? p->out_rate : 0;
     if (out_rate && (!v->rs || v->out_rate != out_rate)) {

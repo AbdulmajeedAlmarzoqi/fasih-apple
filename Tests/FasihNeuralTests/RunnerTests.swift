@@ -218,14 +218,16 @@ final class RunnerTests: XCTestCase {
     }
 
     func testCatalogueIsUpstreams() {
-        XCTAssertEqual(NeuralCatalog.models.map(\.id), ["mixer128", "mixer80", "fastpitch", "en-mixer128", "en-mixer80", "en-mixer384"])
+        XCTAssertEqual(NeuralCatalog.models.map(\.id), ["mixer128", "mixer80", "fastpitch", "khaled", "en-mixer128", "en-mixer80", "en-mixer384"])
+        XCTAssertEqual(NeuralCatalog.models.map(\.order), NeuralCatalog.models.map(\.order).sorted())
         XCTAssertEqual(NeuralCatalog.vocoders.map(\.id), ["vocos22", "vocos44"])
         for item in NeuralCatalog.items {
             XCTAssertFalse(item.files.isEmpty)
             XCTAssertFalse(item.licenses.isEmpty, item.id)
             for f in item.files {
                 XCTAssertEqual(f.url.scheme, "https")
-                XCTAssertTrue(f.url.path.contains("/resolve/"), "pinned to a revision: \(f.url)")
+                // Hugging Face's are pinned to a revision; a release's file only by its SHA-256
+                XCTAssertTrue(f.url.path.contains("/resolve/") || f.url.host == "github.com", "\(f.url)")
                 XCTAssertEqual(f.sha256.count, 64)
             }
             if item.kind == .model {
@@ -236,6 +238,39 @@ final class RunnerTests: XCTestCase {
             }
         }
         XCTAssertEqual(NeuralCatalog.item("fastpitch")?.size, 187_215_347)
+    }
+
+    /// Khaled Neural (3.0): one download that holds two files, one voice named as the person is, not numbered.
+    func testKhaledIsOneVoice() throws {
+        let khaled = try XCTUnwrap(NeuralCatalog.item("khaled"))
+        XCTAssertTrue(khaled.isOneVoice)
+        XCTAssertTrue(khaled.readsLetters)
+        XCTAssertEqual(khaled.downloads.map(\.name), ["khaled-neural.zip"])
+        XCTAssertEqual(khaled.size, 11_078_343)
+        XCTAssertEqual(khaled.architecture, "MixerTTS")
+        XCTAssertEqual(khaled.gender, "male")
+        for item in NeuralCatalog.items where item.id != "khaled" {
+            XCTAssertFalse(item.isOneVoice, item.id)
+            XCTAssertEqual(item.downloads, item.files, item.id)
+        }
+    }
+
+    /// `denoise_strength` and the fastest pace of the model itself (upstream's "Neural voice settings").
+    func testTheSettingsAreUpstreams() {
+        let usual = NeuralSound()
+        XCTAssertEqual(usual.denoise.strength, 0.025, accuracy: 1e-12)
+        XCTAssertEqual(usual.denoise.gain, 1, accuracy: 1e-12)
+        XCTAssertEqual(usual.maximumPace, 1.5)
+        XCTAssertEqual(NeuralSound(noiseReduction: 60).denoise.strength, 0.15, accuracy: 1e-12)
+        XCTAssertEqual(NeuralSound(noiseReduction: 60).denoise.gain, 1.2284995450954361, accuracy: 1e-12)
+        XCTAssertEqual(NeuralSound(noiseReduction: 0).denoise.strength, 0)
+        XCTAssertEqual(NeuralSound(noiseReduction: 900, maximumPaceTenths: 90), NeuralSound(noiseReduction: 100, maximumPaceTenths: 20))
+        XCTAssertEqual(NeuralSound(noiseReduction: -1, maximumPaceTenths: 0), NeuralSound(noiseReduction: 0, maximumPaceTenths: 10))
+        for (top, boost, scale) in [(1.0, true, 1.0), (1.5, true, 1.14), (2.0, false, 1.0), (2.0, true, 1.15)] {
+            let p = NeuralProsody.parameters(rate: 100, pitch: 50, volume: 50, rateBoost: boost, paceScale: scale, maximumPace: top)
+            XCTAssertEqual(p.pace, top, accuracy: 1e-12)
+            XCTAssertEqual(p.pace * p.tempo, 2 * (boost ? 2.3 : 1) * scale, accuracy: 1e-9)
+        }
     }
 
     /// A prepared copy's header with a given source SHA-256 and size, standing for an installed model.

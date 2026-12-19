@@ -1,13 +1,13 @@
 // CNeural: Fasih's runner for its optional neural voices (Fasih 2.2): an acoustic model (MixerTTS or FastPitch, text
-// ids -> mel spectrogram) and a vocoder (Vocos, mel -> sound), both nipponjo's ONNX models, downloaded by the user.
+// ids -> mel spectrogram) and a vocoder (Vocos, mel -> sound), ONNX models downloaded by the user.
 //
 // fn_voice is the port of upstream Fasih's neural_host.c (Riad Assoum, PlanetBlindTech), with its request loop turned
 // into a call that gives its sound to a callback: the vocoder runs in blocks of 32, 64, 128, then 256 frames with 32
 // frames of context on each side; sound is held back at the start until what is ready outlasts 1.3x the projected
-// time of the rest; Sonic (2.23; WSOLA before) speeds speech beyond what the model's pace does well (tempo 1.5 to 4)
-// without changing its pitch; a look-ahead limiter keeps peaks under 97% of full scale; the trailing silence is trimmed. What it adds: the
-// models run here with Accelerate instead of ONNX Runtime (nn.h), and the sound can be resampled to another rate (the
-// speech extension's 24 kHz).
+// time of the rest; Sonic (2.23; WSOLA before) speeds speech beyond what the model's pace does well without changing its
+// pitch, and gives the pitch asked for (3.0.1); a look-ahead limiter keeps peaks under 97% of full scale; the trailing
+// silence is trimmed. What it adds: the models run here with Accelerate instead of ONNX Runtime (nn.h), and the sound can
+// be resampled to another rate (the speech extension's 24 kHz).
 //
 // A voice is not safe to use from two threads at once; each speak call runs on the caller's thread.
 #ifndef FASIH_NEURAL_H
@@ -23,8 +23,9 @@ extern "C" {
 typedef struct fn_voice fn_voice;
 
 /// One request, as neural_host's 'S' message: pace (the model's own speed, 1 = normal), speaker (0..3 for the Arabic
-/// models), pitch_mul / pitch_add (the model's pitch inputs), denoise (the vocoder's denoiser, 0.025 in Fasih), gain
-/// (linear; the speaker's measured gain and the volume), tempo (Sonic, used above 1.01 and below 4).
+/// models), pitch_mul (the pitch, 1 = the voice's own: Sonic's, the same for every model, between 0.25 and 4), pitch_add
+/// (the model's input), denoise (the vocoder's denoiser, 0.025 unless the user changes it), gain (linear; the speaker's
+/// measured gain and the volume), tempo (Sonic, used above 1.01, at most 8).
 typedef struct {
     float pace;
     int32_t speaker;

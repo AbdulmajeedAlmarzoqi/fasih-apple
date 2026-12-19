@@ -34,7 +34,7 @@ public struct NeuralVoiceInfo: Hashable, Identifiable, Sendable {
     public let id: String
     public let model: NeuralItem
     public let speaker: Int
-    /// "Mixer 1", "Mixer English LJ" (upstream's label).
+    /// "Mixer 1", "Mixer English LJ" (upstream's label), or "Khaled", the voice of a model of its own.
     public let name: String
     public let nameArabic: String
     /// "ar" (a main voice) or "en" (a secondary voice, for Latin text).
@@ -110,7 +110,8 @@ public final class NeuralStore: @unchecked Sendable {
         return installed.filter { $0.kind == .model }.sorted { $0.order < $1.order }.flatMap { m in
             m.speakers.enumerated().map { k, s in
                 NeuralVoiceInfo(id: NeuralVoiceInfo.id(model: m.id, speaker: k), model: m, speaker: k,
-                                name: "\(m.short) \(s)", nameArabic: "\(m.shortArabic) \(s)", language: m.language ?? "ar")
+                                name: s.isEmpty ? m.short : "\(m.short) \(s)",
+                                nameArabic: s.isEmpty ? m.shortArabic : "\(m.shortArabic) \(s)", language: m.language ?? "ar")
             }
         }
     }
@@ -123,7 +124,7 @@ public final class NeuralStore: @unchecked Sendable {
         return v.first { $0.id == id } ?? v.first
     }
 
-    /// Installs an item from its downloaded files (in the order of `item.files`): each is checked against its pinned
+    /// Installs an item from its files (in the order of `item.files`; `NeuralInstaller` takes them out of a zip): each is checked against its pinned
     /// SHA-256, a model is prepared (a few hundredths of a second), and the item's folder is replaced at once. The
     /// downloaded files are left where they are (the caller removes them). Call it off the main thread.
     public func install(_ item: NeuralItem, from downloaded: [URL]) throws {

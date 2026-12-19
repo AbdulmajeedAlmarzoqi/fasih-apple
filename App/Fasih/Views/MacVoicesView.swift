@@ -650,7 +650,7 @@ struct MacVoiceRow: View {
         case .catalog(_, let v):
             return [v.ctry2code.flatMap { Locale.current.localizedString(forRegionCode: $0) }, "RHVoice"].compactMap { $0 }
         case .neural(let v):
-            return [Format.neural, v.model.title]
+            return [Format.neural, v.model.modelTitle]
         case .phonon(let v):
             return [v.languageName(among: store.phonon.voices), v.genderName, Format.phonon].compactMap { $0 }
         }

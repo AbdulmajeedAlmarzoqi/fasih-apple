@@ -3,16 +3,17 @@ import Foundation
 
 /// One request to a voice, as upstream's neural_host takes it.
 public struct NeuralParameters: Equatable, Sendable {
-    /// The model's own speed (1 = its natural pace; Fasih keeps it at most 1.5, `NeuralProsody`).
+    /// The model's own speed (1 = its natural pace; at most `NeuralSound.maximumPace`).
     public var pace: Float = 1
     public var speaker: Int32 = 0
+    /// The pitch (1 = the voice's own), by Sonic, the same for every model (3.0).
     public var pitchMultiplier: Float = 1
     public var pitchOffset: Float = 0
-    /// The vocoder's denoiser (Fasih: 0.025).
+    /// The vocoder's denoiser (`NeuralSound.denoise`).
     public var denoise: Float = 0.025
     /// Linear gain: the speaker's measured gain times the volume (`NeuralSpeaker` computes it).
     public var gain: Float = 1
-    /// The speed-up above the model's pace (Sonic): used above 1.01 and below 4.
+    /// The speed-up above the model's pace (Sonic): used above 1.01, and at most 8.
     public var tempo: Float = 1
     /// nil: the vocoder's own rate (22050 or 44100); otherwise the sound is resampled (the extension's 24000).
     public var outputRate: Int?
@@ -27,19 +28,55 @@ public struct NeuralParameters: Equatable, Sendable {
     }
 }
 
+/// The neural voices' own settings (Fasih 3.0's "Neural voice settings"): how much of the vocoder's faint noise is taken
+/// out, and how fast the model itself may speak.
+public struct NeuralSound: Equatable, Sendable {
+    /// 0...100: 0 keeps the vocoder's faint hiss and buzz, high values take it out and make the voice flatter. 10 is what
+    /// Fasih always used (a strength of 0.025).
+    public var noiseReduction: Int
+    /// The fastest the model itself speaks, in tenths (15: 1.5x); Sonic makes the rest of the speed. A model that speaks
+    /// faster sounds more natural, but slurs sooner.
+    public var maximumPaceTenths: Int
+
+    public static let noiseReductions = 0...100
+    public static let maximumPaces = 10...20
+    public static let defaultNoiseReduction = 10
+    public static let defaultMaximumPaceTenths = 15
+    /// The vocoder's strength at 100: past it Vocos takes away from the voice itself.
+    static let fullStrength = 0.25
+    /// Measured upstream on Khaled and Mixer: each 1.0 of strength takes about this much loudness (dB) away.
+    static let loudnessTaken = 14.3
+
+    public init(noiseReduction: Int = defaultNoiseReduction, maximumPaceTenths: Int = defaultMaximumPaceTenths) {
+        self.noiseReduction = min(Self.noiseReductions.upperBound, max(Self.noiseReductions.lowerBound, noiseReduction))
+        self.maximumPaceTenths = min(Self.maximumPaces.upperBound, max(Self.maximumPaces.lowerBound, maximumPaceTenths))
+    }
+
+    public var maximumPace: Double { Double(maximumPaceTenths) / 10 }
+
+    /// `denoise_strength`: the vocoder's strength, and the gain that keeps the loudness where it was.
+    public var denoise: (strength: Double, gain: Double) {
+        let d = Self.fullStrength * Double(noiseReduction) / 100
+        return (d, pow(10, Self.loudnessTaken * (d - 0.025) / 20))
+    }
+}
+
 /// Fasih 2.2's mapping of its 0...100 settings to a neural voice (upstream's `Engine.params`). The speed is that of
-/// Fasih's other voices at the same rate: 2^((rate - 50) / 50), and Rate boost makes it 2.3x faster again. The
-/// model's own pace goes up to 1.5x (it slurs beyond), the rest is Sonic's, which keeps the pitch and the voice.
+/// Fasih's other voices at the same rate: 2^((rate - 50) / 50), and Rate boost makes it 2.3x faster again. The model's own
+/// pace goes up to 1.5x, or what the user chose (`NeuralSound`; it slurs beyond), the rest is Sonic's, which keeps the pitch
+/// and the voice.
 public enum NeuralProsody {
-    public static let maximumPace = 1.5
     public static let rateBoost = 2.3
     /// A model without measured gains.
     public static let defaultGainDB = -7.0
 
-    public static func parameters(rate: Int, pitch: Int, volume: Int, rateBoost boost: Bool = false)
+    /// `paceScale`: the model's speed at pace 1 against Fasih's voices of its language (`NeuralItem.paceScale`).
+    public static func parameters(rate: Int, pitch: Int, volume: Int, rateBoost boost: Bool = false, paceScale: Double = 1,
+                                  maximumPace: Double = NeuralSound().maximumPace)
         -> (pace: Double, tempo: Double, pitchMultiplier: Double, gain: Double) {
         var speed = pow(2.0, Double(rate - 50) / 50.0)
         if boost { speed *= rateBoost }
+        speed *= paceScale
         let pace = min(speed, maximumPace)
         let tempo = speed / pace
         let pitchMul = pow(2.0, Double(pitch - 50) / 120.0)
