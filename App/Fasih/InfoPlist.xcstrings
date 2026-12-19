@@ -52,6 +52,78 @@
           }
         }
       }
+    },
+    "Voice Pack": {
+      "comment": "A type of file, as Finder and Files name it",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حزمة صوت"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice Pack"
+          }
+        }
+      }
+    },
+    "NVDA Add-on": {
+      "comment": "A type of file, as Finder and Files name it",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة NVDA"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVDA Add-on"
+          }
+        }
+      }
+    },
+    "Phonon Voice": {
+      "comment": "A type of file, as Finder and Files name it",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صوت Phonon"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phonon Voice"
+          }
+        }
+      }
+    },
+    "Safetensors File": {
+      "comment": "A type of file, as Finder and Files name it",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف Safetensors"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safetensors File"
+          }
+        }
+      }
     }
   }
 }

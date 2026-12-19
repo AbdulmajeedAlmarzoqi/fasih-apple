@@ -2728,6 +2728,16 @@
         }
       }
     },
+    "Download and Add": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل وإضافة"
+          }
+        }
+      }
+    },
     "Download canceled.": {
       "localizations": {
         "ar": {
@@ -3624,16 +3634,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "في الإعدادات، اختر «مشاركة بيانات التشخيص» لإرسالها، أو «عرض بيانات التشخيص» لرؤية ما ستتم مشاركته بالضبط. ويمكنك حذفها في أي وقت."
-          }
-        }
-      }
-    },
-    "In This App Only": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "في هذا التطبيق فقط"
           }
         }
       }
@@ -4691,12 +4691,12 @@
         }
       }
     },
-    "No voice was found in this file (it has no voice.info).": {
+    "No voice was found in this file.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لم يُعثر على صوت في هذا الملف (لا يحتوي على voice.info)."
+            "value": "لم يُعثر على صوت في هذا الملف."
           }
         }
       }
@@ -7108,6 +7108,22 @@
         }
       }
     },
+    "The Phonon voices for %@ will be downloaded first (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "The Phonon voices for %1$@ will be downloaded first (%2$@)."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستُنزَّل أصوات Phonon لهذه اللغة أولًا: %1$@ (%2$@)."
+          }
+        }
+      }
+    },
     "The RHVoice voice catalog couldn’t be loaded. Check your internet connection and try again.": {
       "localizations": {
         "ar": {
@@ -7478,7 +7494,7 @@
         }
       }
     },
-    "The voice is installed on this device.": {
+    "The voice will be installed on this device.": {
       "localizations": {
         "ar": {
           "stringUnit": {
@@ -7638,12 +7654,12 @@
         }
       }
     },
-    "This file is not a voice: it is not a zip file.": {
+    "This file is damaged or isn’t a voice.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "هذا الملف ليس صوتًا: إنه ليس ملف zip."
+            "value": "هذا الملف تالف أو ليس صوتًا."
           }
         }
       }
@@ -8883,6 +8899,22 @@
         }
       }
     },
+    "Your Phonon voices for %@ will be updated first (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Your Phonon voices for %1$@ will be updated first (%2$@)."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستُحدَّث أصوات Phonon لهذه اللغة أولًا: %1$@ (%2$@)."
+          }
+        }
+      }
+    },
     "Your settings and your pronunciation dictionary are stored on your device, in a container shared only by the Fasih app and its speech extension. Deleting the app deletes them.": {
       "localizations": {
         "ar": {
@@ -9039,6 +9071,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” جاهز."
+          }
+        }
+      }
+    },
+    "“%@” isn’t a voice Fasih can use.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” ليس صوتًا يمكن لفصيح استخدامه."
           }
         }
       }

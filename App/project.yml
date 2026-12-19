@@ -108,6 +108,27 @@ targets:
         com.apple.security.app-sandbox: true
         # macOS: a team-prefixed group, which needs no provisioning entitlement
         com.apple.security.application-groups: [JLNFD3HP3G.com.abdulmajeedalmarzoqi.fasih]
+  # Share > Fasih on Mac: hands voice files to the app (iPhone and iPad need none: the share sheet opens the app itself)
+  FasihShare:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Share
+        excludes: ["Info.plist", "*.entitlements"]
+    entitlements:
+      path: Share/FasihShare.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-only: true
+        com.apple.security.application-groups: [JLNFD3HP3G.com.abdulmajeedalmarzoqi.fasih]
+    settings:
+      base:
+        INFOPLIST_FILE: Share/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        PRODUCT_NAME: FasihShare
+        PRODUCT_BUNDLE_IDENTIFIER: com.abdulmajeedalmarzoqi.fasih.share
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
   Fasih:
     templates: [App]
     templateAttributes: { synth: FasihSynth }
@@ -133,13 +154,15 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: NO
-        # merged into the generated Info.plist: Convert to Audio's continued processing task (iOS 26)
+        # merged into the generated Info.plist: Convert to Audio's continued processing task (iOS 26), and the voice files
+        # Fasih opens
         INFOPLIST_FILE: Info-iOS.plist
   FasihMac:
     templates: [App]
     templateAttributes: { synth: FasihSynthMac }
     platform: macOS
     dependencies:
+      - target: FasihShare
       - package: FasihKit
         product: FasihTrainer
     entitlements:
@@ -157,6 +180,8 @@ targets:
       base:
         PRODUCT_NAME: Fasih
         COMBINE_HIDPI_IMAGES: YES
+        # merged into the generated Info.plist: the voice files Fasih opens
+        INFOPLIST_FILE: Info-macOS.plist
   FasihUITests:
     type: bundle.ui-testing
     platform: iOS

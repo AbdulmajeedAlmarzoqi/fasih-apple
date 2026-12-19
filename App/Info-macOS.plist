@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Keys of the Mac app that build settings cannot give; the rest of its Info.plist is generated (project.yml). The file
+     types are the same as in Info-iOS.plist. -->
+<plist version="1.0">
+<dict>
+	<!-- Voice files people are sent: Fasih is in the share sheet and in Open With for them, and opens with the file
+	     (RootView's onOpenURL). A ZIP archive may hold anything: Fasih is one of the apps for it, not the first. -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Voice Pack</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.zip-archive</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>NVDA Add-on</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.nvaccess.nvda-addon</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Phonon Voice</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>co.huggingface.safetensors</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Types of others' files the system has no name for -->
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>org.nvaccess.nvda-addon</string>
+			<key>UTTypeDescription</key>
+			<string>NVDA Add-on</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.zip-archive</string>
+			</array>
+			<key>UTTypeReferenceURL</key>
+			<string>https://www.nvaccess.org</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>nvda-addon</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>co.huggingface.safetensors</string>
+			<key>UTTypeDescription</key>
+			<string>Safetensors File</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeReferenceURL</key>
+			<string>https://github.com/huggingface/safetensors</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>safetensors</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>

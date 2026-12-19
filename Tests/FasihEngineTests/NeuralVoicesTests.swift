@@ -7,7 +7,7 @@ import Foundation
 import XCTest
 
 /// The neural voices speaking through the engine (`NeuralHost`), as the app and the speech extension speak them, and as
-/// the system is offered them. Without models: the placement and the settings. With FASIH_NEURAL_MODELS (a folder of the
+/// the system is offered them. Without models: the settings. With FASIH_NEURAL_MODELS (a folder of the
 /// models as upstream pins them, as for FasihNeuralTests): real voices, installed into the App Group's neural folder.
 final class NeuralVoicesTests: XCTestCase {
     override class func setUp() { EngineTests.setUp() }
@@ -56,17 +56,19 @@ final class NeuralVoicesTests: XCTestCase {
 
     // MARK: - without models
 
-    /// On iPhone and iPad the speech extension offers FastPitch and English Large to no one: they speak in the app.
-    func testPlacement() throws {
+    func testNoVoicesWithoutModels() throws {
         let store = NeuralStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent("fasih-neural-\(UUID().uuidString)"))
-        let system = NeuralHost(store: store, systemVoiceOnly: true, vocoder: { nil })
-        let app = NeuralHost(store: store, systemVoiceOnly: false, vocoder: { nil })
-        for item in NeuralCatalog.items {
-            XCTAssertTrue(app.canSpeak(item), item.id)
-            XCTAssertEqual(system.canSpeak(item), !["fastpitch", "en-mixer384"].contains(item.id), item.id)
-        }
-        XCTAssertTrue(system.voices.isEmpty)
-        XCTAssertNil(system.language(of: "neural:mixer128:0"))
+        let host = NeuralHost(store: store, vocoder: { nil })
+        XCTAssertTrue(host.voices.isEmpty)
+        XCTAssertNil(host.language(of: "neural:mixer128:0"))
+    }
+
+    /// FastPitch's memory grows with the square of the piece it reads: never more than 400 characters at once, whatever
+    /// the user's limit ("No Limit" included), or the system would end the speech extension. The others take the user's.
+    func testFastPitchIsNeverGivenALongPiece() throws {
+        let fastpitch = try XCTUnwrap(NeuralCatalog.item("fastpitch")), mixer = try XCTUnwrap(NeuralCatalog.item("mixer128"))
+        XCTAssertEqual([0, 100, 400, 4000].map(fastpitch.pieceLimit), [400, 100, 400, 400])
+        XCTAssertEqual([0, 100, 400, 4000].map(mixer.pieceLimit), [0, 100, 400, 4000])
     }
 
     /// The vocoder setting is kept, and settings without it read as before.
@@ -123,13 +125,30 @@ final class NeuralVoicesTests: XCTestCase {
         host.keep(only: ["Aseel", "neural:en-mixer80:0"])
         XCTAssertEqual(host.openVoices, ["en-mixer80+vocos22"])
         // Vocos 44 kHz, chosen
-        let chosen = NeuralHost(store: host.store, systemVoiceOnly: false, vocoder: { "vocos44" })
+        let chosen = NeuralHost(store: host.store, vocoder: { "vocos44" })
         let s44 = Collect()
         e.neuralVoices = chosen
         defer { e.neuralVoices = NeuralHost.shared }
         e.speak(SpeechSequence(text: "مرحبا بكم"), primary: "neural:mixer128:0", options: SpeakOptions(), sink: s44, cancel: CancelToken())
         XCTAssertEqual(chosen.openVoices, ["mixer128+vocos44"])
         XCTAssertGreaterThan(EngineTests.rms(s44.samples), 800)
+    }
+
+    /// FastPitch as the system's voice, on iPhone and iPad too: offered to the system, and speaking a sentence of 2,000
+    /// characters with "No Limit" chosen, in pieces it has the memory for.
+    func testFastPitchIsASystemVoice() throws {
+        let host = try installed(["fastpitch", "vocos22"])
+        XCTAssertEqual(host.voices.map(\.id), (0..<4).map { "neural:fastpitch:\($0)" })
+        let offered = SystemVoices.providerVoices().map(\.identifier).filter { $0.contains(".neural.") }
+        XCTAssertEqual(offered, (0..<4).map { SystemVoices.prefix + "neural.fastpitch.\($0)" })
+        let long = String(repeating: "ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ صَبَاحًا وَقَرَأَ كِتَابًا جَمِيلًا ثُمَّ عَادَ ", count: 24)
+        XCTAssertGreaterThan(long.unicodeScalars.count, 1900)
+        let sp = try host.speaker(for: try XCTUnwrap(host.voice("neural:fastpitch:1")))
+        var heard = 0
+        let r = try sp.speak(long, speaker: 1, pieceLimit: 0) { heard += $0.count }
+        XCTAssertTrue(r.failures.isEmpty)
+        XCTAssertGreaterThanOrEqual(r.pieces, 5)
+        XCTAssertGreaterThan(Double(heard) / Double(sp.sampleRate), 60, "all of it is spoken")
     }
 
     /// A stop ends a neural voice's long reading within a moment.

@@ -7,6 +7,16 @@ import SwiftUI
 
 /// Download voices: Fasih's own voice packs first,
 /// then every RHVoice voice published for Alexander Linkov's RHVoice Voice Manager.
+/// A voice offered for Fasih to speak with in the app: its name in the settings (a Phonon voice's id) and for the user.
+struct OfferedVoice: Equatable {
+    let name: String
+    let displayName: String
+}
+
+extension OfferedVoice {
+    init(_ voice: FasihVoice) { self.init(name: voice.name, displayName: voice.displayName) }
+}
+
 @MainActor @Observable
 final class VoiceStore {
     static var fasihCatalogURL: URL {
@@ -57,9 +67,9 @@ final class VoiceStore {
     private var queueRunning = false
     /// Voices being written or downloaded to be saved (Save).
     private(set) var saving = 0
-    /// An Arabic voice the user has just downloaded from the store, offered for Fasih to speak with in the app
-    /// (Fasih 2.2); not an update, nor a voice installed from another device.
-    var offeredVoice: FasihVoice?
+    /// An Arabic voice the user has just downloaded from the store (Fasih 2.2), or installed or added from a file, offered
+    /// for Fasih to speak with in the app; not an update, nor a voice installed from another device.
+    var offeredVoice: OfferedVoice?
     /// The language packs being downloaded on their own (2.2: for the trainer, a voice from a file, an update), by
     /// language, with their progress; a voice from the store downloads its language with it.
     private(set) var languageProgress: [String: DownloadProgress] = [:]
@@ -294,7 +304,7 @@ final class VoiceStore {
             Diagnostics.log(.downloads, "\(Diagnostics.voice(pack: pack)) \(pack.version): installed, \(pack.size / 1_000_000) MB"
                 + (language.map { " with language \($0.id)" } ?? ""))
             announce(String(localized: "\(pack.displayName) is ready to use."))
-            if offerUse, let v = installed[id]?.voice, v.isArabic { offeredVoice = v }
+            if offerUse, let v = installed[id]?.voice, v.isArabic { offeredVoice = OfferedVoice(v) }
         } catch {
             downloads[id] = nil
             if case Downloader.DownloadError.cancelled = error {

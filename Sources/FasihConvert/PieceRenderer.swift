@@ -138,7 +138,7 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         // 2.2: an English neural voice chosen as the secondary voice reads the Latin text, as in the app's own speech;
         // each worker has its own (they share the mapped weights)
         let vocoder = neuralVocoder
-        engine.neuralVoices = NeuralHost(systemVoiceOnly: false, vocoder: { vocoder })
+        engine.neuralVoices = NeuralHost(vocoder: { vocoder })
         // 2.23: the Phonon voices, one provider for every worker (each copy of a model speaks for one worker at a time)
         engine.phononVoices = phonon
         // a downloaded voice that cannot start is read by another, said in the log (never the text) and to the app

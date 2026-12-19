@@ -24,8 +24,8 @@ extension NeuralItem {
         return full.components(separatedBy: " (").first ?? full
     }
 
-    /// What its row says of it: its voices (an English model's are secondary voices), what sets it apart, whether it is
-    /// for the app only on this device, and its size.
+    /// What its row says of it: its voices (an English model's are secondary voices), what sets it apart, and its
+    /// size.
     var details: [String] {
         var d: [String] = []
         if kind == .model {
@@ -39,8 +39,6 @@ extension NeuralItem {
                 default: break
                 }
             }
-            // FastPitch and English Large: not the system voice on iPhone and iPad
-            if !NeuralHost.isSystemVoice(self) { d.append(String(localized: "In This App Only")) }
         }
         d.append(Format.bytes(size))
         return d

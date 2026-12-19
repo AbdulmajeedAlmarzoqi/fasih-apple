@@ -95,15 +95,26 @@ public enum VoicePackFile {
         return out.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
     }
 
-    /// Reads what voice a file holds.
-    public static func inspect(_ url: URL) throws -> Candidate {
+    /// The `voice.info` of each voice in an archive, by its entries' paths: a voice pack's own (data/voice.info), one at
+    /// the top, or that of every voice folder side by side (Name/data/voice.info, Name/voice.info). At most two folders
+    /// deep, as the add-on looks.
+    static func voiceInfoPaths(in paths: [String]) -> [String] {
+        let infos = paths.filter { ($0 == "voice.info" || $0.hasSuffix("/voice.info")) && $0.filter { $0 == "/" }.count <= 2
+            && !$0.hasPrefix("__MACOSX/") }
+        if let pack = infos.first(where: { $0 == "data/voice.info" || $0 == "voice.info" }) { return [pack] }
+        var folders: Set<String> = []
+        return infos.filter { path in
+            guard let folder = path.split(separator: "/").first else { return false }
+            return folders.insert(String(folder)).inserted
+        }
+    }
+
+    /// Reads what voice a file holds: the one whose voice.info is at `path`, or the first (the add-on's choice).
+    public static func inspect(_ url: URL, voiceInfo path: String? = nil) throws -> Candidate {
         let zip: ZipArchive
         do { zip = try ZipArchive(url: url) } catch { throw Problem.notAZip }
         let names = zip.entries.map(\.path).filter { !$0.hasSuffix("/") }
-        // the first voice.info at most two folders deep (data/voice.info, Name/data/voice.info, Name/voice.info)
-        guard let infoName = names.first(where: { $0 == "data/voice.info" })
-                ?? names.first(where: { $0.hasSuffix("voice.info") && ($0 == "voice.info" || $0.hasSuffix("/voice.info"))
-                                        && $0.filter { $0 == "/" }.count <= 2 }),
+        guard let infoName = path ?? voiceInfoPaths(in: names).first,
               let infoData = try? zip.contents(ofPath: infoName) else { throw Problem.noVoice }
         let info = voiceInfo(String(decoding: infoData, as: UTF8.self))
         let base = String(infoName.dropLast("voice.info".count))

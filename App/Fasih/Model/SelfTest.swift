@@ -79,6 +79,9 @@ enum SelfTest {
                          // the same at VoiceOver's faster rates (the speed changer at work)
                          #"<speak><prosody rate="200%">تسهيلات الاستخدام. الإعدادات، زر. ذهب الطالب إلى المدرسة صباحا.</prosody></speak>"#,
                          #"<speak><prosody rate="370%">تسهيلات الاستخدام. الإعدادات، زر. ذهب الطالب إلى المدرسة صباحا.</prosody></speak>"#,
+                         // one sentence of 2,000 characters: the most a voice is given, and its memory (FastPitch's grows with
+                         // the square of the piece, so it must be cut)
+                         String(repeating: "ذهب الطالب إلى المدرسة صباحا وقرأ كتابا جميلا ثم عاد ", count: 37),
                          // last: the extension's memory after all of the above (reported as each request starts)
                          "انتهى."]
             for (index, text) in texts.enumerated() {
@@ -95,7 +98,7 @@ enum SelfTest {
                     var done = false
                     func end(_ how: String) { if !done { done = true; collector.onFinish = nil; c.resume(returning: how) } }
                     // the extension may be ended by the system (its memory limit) and never answer
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
                         if !done { synth.stopSpeaking(at: .immediate); end("timeout") }
                     }
                     collector.onFinish = { end("didFinish") }

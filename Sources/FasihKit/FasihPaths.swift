@@ -128,6 +128,9 @@ public final class FasihPaths: @unchecked Sendable {
     /// Phonon voices (Fasih 2.23): Core ML bundles installed and compiled by the app, one folder per model, with their
     /// voices' details and calibrations (`PhononStore(folder:)` of FasihPhonon).
     public var phononVoices: URL { sub("Phonon") }
+    /// Voice files shared with Fasih on Mac (Share > Fasih), left here by the share extension (App/Share) for the app to
+    /// take. The extension makes this path itself: it has none of FasihKit in it.
+    public var sharedFiles: URL { sub("Shared") }
     /// A writable folder RHVoice may use as its data path.
     public var engineData: URL { sub("Engine") }
     public var caches: URL { sub("Caches") }

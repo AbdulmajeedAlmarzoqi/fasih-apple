@@ -106,7 +106,7 @@ public final class NeuralSpeaker: @unchecked Sendable {
     /// between them, the sound given to `audio` as it is made, at `outputRate` or the vocoder's rate. A piece the
     /// voice cannot read is skipped, as upstream does; the error is thrown only when no piece could be read.
     /// `pieceLimit` (2.23): the longest piece of a sentence read at once, the user's (`NeuralArabic.pieces`); 0: every
-    /// sentence whole.
+    /// sentence whole. A model with a limit of its own (`NeuralItem.longestPiece`) is given no longer pieces than that.
     @discardableResult
     public func speak(_ text: String, speaker: Int, rate: Int = 50, pitch: Int = 50, volume: Int = 50,
                       rateBoost: Bool = false, outputRate: Int? = nil, pieceLimit: Int = 400, shouldStop: () -> Bool = { false },
@@ -123,7 +123,7 @@ public final class NeuralSpeaker: @unchecked Sendable {
         let params = parameters(speaker: speaker, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
                                 outputRate: outputRate)
         let rateOut = outputRate ?? voice.sampleRate
-        let pieces = NeuralArabic.pieces(t, limit: max(0, pieceLimit))
+        let pieces = NeuralArabic.pieces(t, limit: model.pieceLimit(pieceLimit))
         var lastError: Error?
         for (k, piece) in pieces.enumerated() {
             if shouldStop() {

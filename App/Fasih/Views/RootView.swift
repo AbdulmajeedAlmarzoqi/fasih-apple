@@ -64,6 +64,9 @@ struct RootView: View {
     @SceneStorage("section") private var section: AppSection = .listen
     /// Voices to save as voice packs, asked for by a voice's Save Voice or several selected voices.
     @State private var saveRequest: [VoicePack]?
+    /// Files shared with Fasih from another app, or opened with it, then the request to install the voices in them.
+    @State private var opened: [URL] = []
+    @State private var openedVoices: VoiceFileRequest?
     /// This window, for the launch sheets (shown in one window only).
     @State private var window = UUID()
     @Environment(\.openURL) private var openURL
@@ -72,8 +75,26 @@ struct RootView: View {
         @Bindable var updates = model.updates
         @Bindable var store = model.voiceStore
         let launch = model.launch
+        #if os(macOS)
+        let files = OpenedFiles.shared
+        #endif
         content
             .saveVoices($saveRequest)
+            .installVoiceFile($openedVoices)
+            #if os(macOS)
+            // an open window is there for files opened: SwiftUI would open another for each
+            .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+            // `AppDelegate` is given them: one window takes them, the one that shows the launch sheets
+            .onChange(of: files.waiting, initial: true) { takeFiles() }
+            .onChange(of: launch.host) { _, host in
+                // the window that did was closed: another one open takes its place
+                if host == nil { launch.claimHost(window) }
+                takeFiles()
+            }
+            #else
+            .onOpenURL { if $0.isFileURL { opened.append($0) } }
+            #endif
+            .task(id: opened) { await installOpened() }
             .sheet(isPresented: $updates.showResult) {
                 UpdateSheet()
             }
@@ -120,6 +141,26 @@ struct RootView: View {
             .onChange(of: model.menuCommand) { _, command in
                 if let command, section != command.section { section = command.section }
             }
+    }
+
+    #if os(macOS)
+    private func takeFiles() {
+        guard model.launch.host == window, !OpenedFiles.shared.waiting.isEmpty else { return }
+        opened += OpenedFiles.shared.waiting
+        OpenedFiles.shared.waiting = []
+    }
+    #endif
+
+    /// Installs the voices in the files opened. Files shared together come one by one: a moment is given for the rest. The
+    /// launch sheets, and whatever is in front of the window, are done with first.
+    private func installOpened() async {
+        guard !opened.isEmpty else { return }
+        repeat {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+        } while !model.launch.isDone || SharedFiles.isSomethingInFront
+        openedVoices = .files(opened)
+        opened = []
     }
 
     #if os(macOS)

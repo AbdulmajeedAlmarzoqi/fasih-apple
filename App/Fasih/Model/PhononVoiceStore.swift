@@ -244,9 +244,46 @@ final class PhononVoiceStore {
         return current.isEmpty ? .outdated : .models(current)
     }
 
+    /// Where a voice goes: the installed models that can speak with it, or the one to download or update first.
+    enum VoicePlace: Equatable {
+        case models([PhononInstalledModel])
+        case after(PhononCatalogModel)
+    }
+
+    enum PlaceProblem: Error { case unsupported, otherModel }
+
+    /// Where `file` goes. With no model on this device that can speak with it, the Arabic one is to be downloaded (Fasih's
+    /// own language; the file works with any), or the one it was made for; with only an earlier export, its update.
+    func place(for file: PhononVoiceFile) -> Result<VoicePlace, PlaceProblem> {
+        switch targets(for: file) {
+        case .models(let models): return .success(.models(models))
+        case .unsupported: return .failure(.unsupported)
+        case .outdated, .none, .otherModel:
+            let fitting = PhononCatalog.models.filter { m in PhononProjection.of(m.key).map(file.fits) ?? false }
+            guard let model = fitting.first(where: { isInstalled($0) }) ?? fitting.first(where: \.isArabic) ?? fitting.first else {
+                return .failure(.otherModel)
+            }
+            return .success(.after(model))
+        }
+    }
+
+    /// Downloads a model, or its update, and waits until its voices can be added to; returns why it could not, if not.
+    func downloadAndWait(_ model: PhononCatalogModel) async -> String? {
+        if !isBusy(model) { download(model) }
+        while isBusy(model) {
+            do { try await Task.sleep(for: .milliseconds(200)) } catch {
+                cancel(model)
+                return nil
+            }
+        }
+        if case .failed(let reason) = phase(model) { return reason }
+        return nil
+    }
+
     /// Adds the user's voice to a model, replacing the one of the same name they had added, and measures it in the
     /// background. An open copy of the model is closed and read again, here and in the speech extension.
-    func add(_ file: PhononVoiceFile, name: String, language: String, toModel key: String) async throws {
+    @discardableResult
+    func add(_ file: PhononVoiceFile, name: String, language: String, toModel key: String) async throws -> PhononAddedVoice {
         measuring?.cancel()
         let store = store
         let voice = try await Task.detached(priority: .userInitiated) {
@@ -256,6 +293,7 @@ final class PhononVoiceStore {
         Diagnostics.log(.voices, "phonon \(key): a voice of the user's added (\(language), \(file.frames) frames)")
         announce(String(localized: "“\(voice.name)” was added."))
         measure()
+        return voice
     }
 
     /// Deletes a voice the user added. The app's voice and secondary voice, if it was one of them, go back to Fasih's.

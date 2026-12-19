@@ -12,20 +12,19 @@ import UniformTypeIdentifiers
 enum VoiceFileTypes {
     /// A voice pack (.zip) or a voice saved as an NVDA add-on (.nvda-addon, a zip too), or a Phonon voice.
     static let all: [UTType] = [.zip, UTType(filenameExtension: "nvda-addon", conformingTo: .zip) ?? .zip, phonon]
-    /// A Phonon voice (Gradium's .safetensors), a type no system declares.
+    /// A Phonon voice (Gradium's .safetensors), a type this app declares (Info-iOS.plist, Info-macOS.plist).
     static let phonon = UTType(filenameExtension: "safetensors") ?? .data
-
-    static func isPhonon(_ url: URL) -> Bool { url.pathExtension.lowercased() == "safetensors" }
 }
 
-/// What is asked for: a voice file of any kind (Install a Voice from a File…), or a Phonon voice (Add Voice File…).
-enum VoiceFileRequest { case any, phonon }
+/// What is asked for: a voice file of any kind (Install a Voice from a File…), a Phonon voice (Add Voice File…), or the
+/// voices in files already here (shared with Fasih from another app, or opened with it).
+enum VoiceFileRequest: Equatable { case any, phonon, files([URL]) }
 
 extension VoicePackFile.Problem {
     var message: String {
         switch self {
-        case .notAZip: String(localized: "This file is not a voice: it is not a zip file.")
-        case .noVoice: String(localized: "No voice was found in this file (it has no voice.info).")
+        case .notAZip: String(localized: "This file is damaged or isn’t a voice.")
+        case .noVoice: String(localized: "No voice was found in this file.")
         case .unknownLanguage(let name): String(localized: "This voice speaks \(name), a language Fasih doesn’t have.")
         case .incomplete: String(localized: "This voice is incomplete: it has neither a voice model nor recordings.")
         case .invalidName: String(localized: "This voice’s name can’t be used, so it can’t be installed.")
@@ -69,50 +68,61 @@ extension View {
     }
 }
 
+/// Takes voice files in, one voice after the other: what a file holds is told from its content (`VoiceFileContents`), a
+/// voice of Fasih's kinds is shown, then installed or not, and a Phonon voice is named, then added or not.
 private struct InstallVoiceFile: ViewModifier {
     @Binding var request: VoiceFileRequest?
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
     @State private var choosing = false
     @State private var types = VoiceFileTypes.all
+    /// What was found in the files and is not shown yet, and the folder the files are kept in meanwhile.
+    @State private var waiting: [Found] = []
+    @State private var workspace: URL?
     @State private var candidate: VoicePackFile.Candidate?
     @State private var phononCandidate: PhononVoiceCandidate?
     /// What failed was a Phonon voice, which is added to a model, not installed.
     @State private var adding = false
     @State private var error: String?
-    @State private var reading = false
+    @State private var busy: Busy?
+    /// The voice just installed or added, offered for Fasih to speak with once nothing else is to be asked.
+    @State private var offer: OfferedVoice?
+    /// `showWaiting` is at work.
+    @State private var showing = false
+
+    private enum Busy { case reading, installing }
+
+    /// A voice to show, or why a file is none.
+    private enum Found: Sendable {
+        case voice(VoiceFileContents.Voice)
+        case problem(String)
+    }
 
     func body(content: Content) -> some View {
         content
             .onChange(of: request, initial: true) { _, asked in
                 guard let asked else { return }
                 request = nil
-                adding = asked == .phonon
-                // no model to add it to: said before a file is chosen
-                if asked == .phonon, let problem = store.phonon.targets().problem {
-                    error = problem
-                    return
-                }
+                if case .files(let urls) = asked { return receive(urls) }
                 types = asked == .phonon ? [VoiceFileTypes.phonon] : VoiceFileTypes.all
                 choosing = true
             }
             .fileImporter(isPresented: $choosing, allowedContentTypes: types) { result in
-                if case .success(let url) = result {
-                    adding = VoiceFileTypes.isPhonon(url)
-                    if adding { readPhonon(url) } else { read(url) }
-                }
+                if case .success(let url) = result { receive([url]) }
             }
-            .sheet(item: $phononCandidate) { PhononVoiceFileSheet(candidate: $0) }
+            .sheet(item: $phononCandidate) { c in
+                PhononVoiceFileSheet(candidate: c) { offer = $0 }
+            }
             .alert(candidate.map { replacing($0) ? Text("Replace “\($0.pack.displayName)”?") : Text("Install “\($0.pack.displayName)”?") }
                    ?? Text(verbatim: ""),
-                   isPresented: Binding(get: { candidate != nil }, set: { if !$0 { discard() } }),
+                   isPresented: Binding(get: { candidate != nil }, set: { if !$0 { candidate = nil } }),
                    presenting: candidate) { c in
                 Button(replacing(c) ? "Replace" : "Install") { install(c) }
-                Button("Cancel", role: .cancel) { discard() }
+                Button("Cancel", role: .cancel) { candidate = nil }
             } message: { c in
                 Text((c.details + [replacing(c)
                     ? String(localized: "A voice with this name is already installed. The new one replaces it.")
-                    : String(localized: "The voice is installed on this device.")]).joined(separator: "\n"))
+                    : String(localized: "The voice will be installed on this device.")]).joined(separator: "\n"))
             }
             .alert(adding ? "The Voice Couldn’t Be Added" : "The Voice Couldn’t Be Installed",
                    isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -121,83 +131,123 @@ private struct InstallVoiceFile: ViewModifier {
                 Text(error ?? "")
             }
             .overlay {
-                if reading { ProgressView("Reading the File…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) }
+                if let busy {
+                    ProgressView(busy == .reading ? "Reading the File…" : "Installing…")
+                        .padding().background(.regularMaterial, in: .rect(cornerRadius: 12))
+                }
             }
     }
 
-    /// Reads a Phonon voice (a quarter of a megabyte, into memory), then shows what it holds; says why when no model on
-    /// this device can speak with it.
-    private func readPhonon(_ url: URL) {
-        reading = true
+    /// Copies the files out of where they are (another app's folder, iCloud, this app's inbox), finds the voices in them,
+    /// then shows the first, unless others are being shown: these wait for their turn.
+    private func receive(_ urls: [URL]) {
+        let folder = workspace ?? FileManager.default.temporaryDirectory.appendingPathComponent("fasih-import-\(UUID().uuidString)")
+        workspace = folder
+        busy = .reading
         Task {
-            defer { reading = false }
+            waiting += await Task.detached(priority: .userInitiated) { Self.read(urls, into: folder) }.value
+            busy = nil
+            await showWaiting()
+        }
+    }
+
+    private nonisolated static func read(_ urls: [URL], into folder: URL) -> [Found] {
+        urls.flatMap { url -> [Found] in
             do {
-                let file = try await Task.detached(priority: .userInitiated) { () throws -> PhononVoiceFile in
-                    let access = url.startAccessingSecurityScopedResource()
-                    defer { if access { url.stopAccessingSecurityScopedResource() } }
-                    return try PhononVoiceFile(contentsOf: url)
-                }.value
-                let targets = store.phonon.targets(for: file)
-                if case .models(let models) = targets {
-                    phononCandidate = PhononVoiceCandidate(file: file, fileName: url.lastPathComponent, models: models)
-                } else {
-                    error = targets.problem
-                }
+                // a folder for each: the file keeps its name, which may be the voice's
+                let place = folder.appendingPathComponent(UUID().uuidString)
+                try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+                let copy = place.appendingPathComponent(url.lastPathComponent)
+                try SharedFiles.take(url, to: copy)
+                return try VoiceFileContents.voices(in: copy, workspace: folder).map(Found.voice)
+            } catch is VoiceFileContents.Problem {
+                return [.problem(String(localized: "“\(url.lastPathComponent)” isn’t a voice Fasih can use."))]
             } catch {
-                self.error = PhononVoiceStore.addingProblem(error)
+                return [.problem(VoiceStore.reason(error))]
             }
+        }
+    }
+
+    /// Shows what is waiting, one after the other, each once the one before is answered and gone from the screen: nothing
+    /// can be shown over an alert or a sheet still closing. After the last, the files are deleted and the voice just
+    /// installed is offered.
+    private func showWaiting() async {
+        guard !showing else { return }
+        showing = true
+        defer { showing = false }
+        while true {
+            while busy != nil || candidate != nil || phononCandidate != nil || error != nil || SharedFiles.isSomethingInFront {
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+            guard !waiting.isEmpty else { break }
+            // one offer, for a voice that came alone or last
+            offer = nil
+            switch waiting.removeFirst() {
+            case .voice(.pack(let file, let info)): await show(file, info)
+            case .voice(.phonon(let file)): await showPhonon(file)
+            case .problem(let message): fail(message, adding: false)
+            }
+        }
+        if let workspace { try? FileManager.default.removeItem(at: workspace) }
+        workspace = nil
+        if let offer { store.offeredVoice = offer }
+        offer = nil
+    }
+
+    private func fail(_ message: String, adding: Bool) {
+        self.adding = adding
+        error = message
+    }
+
+    /// Reads a Phonon voice (a quarter of a megabyte, into memory), then shows what it holds; says why when no model this
+    /// device can have speaks with it.
+    private func showPhonon(_ url: URL) async {
+        busy = .reading
+        defer { busy = nil }
+        do {
+            let file = try await Task.detached(priority: .userInitiated) { try PhononVoiceFile(contentsOf: url) }.value
+            switch store.phonon.place(for: file) {
+            case .success(let place): phononCandidate = PhononVoiceCandidate(file: file, fileName: url.lastPathComponent, place: place)
+            case .failure(let problem): fail(problem.message, adding: true)
+            }
+        } catch {
+            fail(PhononVoiceStore.addingProblem(error), adding: true)
         }
     }
 
     private func replacing(_ c: VoicePackFile.Candidate) -> Bool { store.installed[c.pack.id] != nil }
 
-    /// Copies the chosen file out of where it is (another app's folder, iCloud), then reads it.
-    private func read(_ url: URL) {
-        reading = true
-        Task {
-            defer { reading = false }
-            do {
-                let c = try await Task.detached(priority: .userInitiated) { () throws -> VoicePackFile.Candidate in
-                    let access = url.startAccessingSecurityScopedResource()
-                    defer { if access { url.stopAccessingSecurityScopedResource() } }
-                    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-import-\(UUID().uuidString)")
-                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                    let copy = folder.appendingPathComponent(url.lastPathComponent)
-                    try FileManager.default.copyItem(at: url, to: copy)
-                    do { return try VoicePackFile.inspect(copy) } catch {
-                        try? FileManager.default.removeItem(at: folder)
-                        throw error
-                    }
-                }.value
-                if store.nameConflict(for: c.pack) {
-                    try? FileManager.default.removeItem(at: c.file.deletingLastPathComponent())
-                    error = String(localized: "Another voice named \(c.pack.name) is already on this device. Delete it first, or rename this voice.")
-                } else {
-                    candidate = c
-                }
-            } catch let problem as VoicePackFile.Problem {
-                error = problem.message
-            } catch {
-                self.error = VoiceStore.reason(error)
+    private func show(_ url: URL, _ voiceInfo: String?) async {
+        busy = .reading
+        defer { busy = nil }
+        do {
+            let c = try await Task.detached(priority: .userInitiated) { try VoicePackFile.inspect(url, voiceInfo: voiceInfo) }.value
+            if store.nameConflict(for: c.pack) {
+                fail(String(localized: "Another voice named \(c.pack.name) is already on this device. Delete it first, or rename this voice."), adding: false)
+            } else {
+                candidate = c
             }
+        } catch let problem as VoicePackFile.Problem {
+            fail(problem.message, adding: false)
+        } catch {
+            fail(VoiceStore.reason(error), adding: false)
         }
     }
 
     private func install(_ c: VoicePackFile.Candidate) {
+        let new = !replacing(c)
         candidate = nil
+        busy = .installing
         Task {
-            defer { try? FileManager.default.removeItem(at: c.file.deletingLastPathComponent()) }
             do {
                 try await store.install(file: c, quality: model.settings.engineQuality)
+                if new, let v = store.installed[c.pack.id]?.voice, v.isArabic { offer = OfferedVoice(v) }
+                busy = nil
             } catch {
-                self.error = VoiceStore.reason(error)
+                busy = nil
+                fail(VoiceStore.reason(error), adding: false)
             }
         }
-    }
-
-    private func discard() {
-        if let c = candidate { try? FileManager.default.removeItem(at: c.file.deletingLastPathComponent()) }
-        candidate = nil
     }
 }
 

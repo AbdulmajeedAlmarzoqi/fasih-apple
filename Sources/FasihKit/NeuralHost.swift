@@ -16,9 +16,6 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
     public static let shared = NeuralHost()
 
     public let store: NeuralStore
-    /// Whether only the items that can be the system voice on this device speak here: in the speech extension on
-    /// iPhone and iPad, FastPitch and English Large are left out (`NeuralItem.placement`).
-    public let systemVoiceOnly: Bool
     private let vocoderChoice: () -> String?
     private let lock = NSLock()
     private var listed: [NeuralVoiceInfo] = []
@@ -32,10 +29,8 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
 
     /// `vocoder`: the vocoder chosen (`FasihSettings.neuralVocoder`), asked whenever a voice opens.
     public init(store: NeuralStore = NeuralStore(folder: FasihPaths.shared.neuralVoices),
-                systemVoiceOnly: Bool = NeuralHost.isSystemVoiceProcess,
                 vocoder: @escaping () -> String? = { SettingsStore.shared.current.neuralVocoder }) {
         self.store = store
-        self.systemVoiceOnly = systemVoiceOnly
         vocoderChoice = vocoder
     }
 
@@ -48,23 +43,9 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
         #endif
     }
 
-    /// Whether an item's voices can be the system voice on this device: every one on Mac; on iPhone and iPad, not
-    /// FastPitch and English Large, too slow to start on older devices for VoiceOver (they speak in the app).
-    public static func isSystemVoice(_ item: NeuralItem) -> Bool {
-        #if os(iOS)
-        return item.placement == .everywhere
-        #else
-        return true
-        #endif
-    }
-
-    /// Whether an item's voices speak in this process: in the speech extension on iPhone and iPad, only those that can
-    /// speak anywhere.
-    public func canSpeak(_ item: NeuralItem) -> Bool { !systemVoiceOnly || item.placement == .everywhere }
-
     // MARK: - voices
 
-    /// The neural voices installed that speak in this process, in the catalogue's order: the Arabic ones (main voices),
+    /// The neural voices installed, in the catalogue's order: the Arabic ones (main voices),
     /// then the English ones (secondary voices). None until a model and a vocoder are installed.
     public var voices: [NeuralVoiceInfo] {
         lock.lock()
@@ -93,7 +74,7 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
 
     /// Lock held.
     private func relist() {
-        listed = store.voices().filter { canSpeak($0.model) }
+        listed = store.voices()
         listedVocoders = store.installedItems.filter { $0.kind == .vocoder }.sorted { $0.order < $1.order }
         listedAt = Date()
         // the voices whose files were deleted are closed (their mapped files let go)

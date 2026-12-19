@@ -16,5 +16,88 @@
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).convert.*</string>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).learn.*</string>
 	</array>
+	<!-- Voice files people are sent: Fasih is in the share sheet and in Open With for them, and opens with the file
+	     (RootView's onOpenURL). A ZIP archive may hold anything: Fasih is one of the apps for it, not the first. -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Voice Pack</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.zip-archive</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>NVDA Add-on</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.nvaccess.nvda-addon</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Phonon Voice</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>co.huggingface.safetensors</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Types of others' files the system has no name for -->
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>org.nvaccess.nvda-addon</string>
+			<key>UTTypeDescription</key>
+			<string>NVDA Add-on</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.zip-archive</string>
+			</array>
+			<key>UTTypeReferenceURL</key>
+			<string>https://www.nvaccess.org</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>nvda-addon</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>co.huggingface.safetensors</string>
+			<key>UTTypeDescription</key>
+			<string>Safetensors File</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeReferenceURL</key>
+			<string>https://github.com/huggingface/safetensors</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>safetensors</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>

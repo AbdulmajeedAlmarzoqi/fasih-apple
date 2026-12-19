@@ -154,14 +154,14 @@ public enum SystemVoices {
     }
 
     /// The neural voices (2.2), each under its language: Arabic ones as Arabic voices, English ones as American English
-    /// voices (their model is LJ Speech's). On iPhone and iPad, those that can be the system voice there.
+    /// voices (their model is LJ Speech's).
     static func neuralVoices(arabicNames: Bool, version: String) -> [AVSpeechSynthesisProviderVoice] {
         let host = NeuralHost.shared
         // the system asks again right after the app installs or deletes one: the voices as they are now
         host.refresh()
         let vocoder = host.store.vocoder(preferring: SettingsStore.shared.current.neuralVocoder)
         let vocoderSize = vocoder.map { host.store.diskSize(of: $0) } ?? 0
-        return host.voices.filter { NeuralHost.isSystemVoice($0.model) }.map { v in
+        return host.voices.map { v in
             let name = arabicNames ? "\(v.name) العصبي (فصيح)" : "\(v.name) Neural (Fasih)"
             let (primary, supported) = languages(code: v.language == "ar" ? "ar" : "en", region: v.language == "ar" ? nil : "US")
             let p = AVSpeechSynthesisProviderVoice(name: name, identifier: identifier(for: v), primaryLanguages: [primary],

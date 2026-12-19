@@ -5,6 +5,9 @@ import SwiftUI
 struct FasihApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+    #endif
 
     init() {
         // the premium voices' tip (Voice Details); before any view asks for it

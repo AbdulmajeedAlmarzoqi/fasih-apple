@@ -147,6 +147,8 @@ final class AppModel {
         Diagnostics.log(.voices, "voices: \(Diagnostics.voicesSummary())")
         SynthesisHost.shared.preload(voice: settings.voice)
         ExtensionRegistration.refreshAfterInstall()
+        // files shared with Fasih that it was quit before taking
+        Task.detached(priority: .utility) { SharedFiles.clean() }
         // premium voices installed before Fasih mapped their unit tables get theirs now, once
         Task.detached(priority: .utility) { VoiceLibrary.shared.prepareUnitMaps() }
         refreshEngineVoices()

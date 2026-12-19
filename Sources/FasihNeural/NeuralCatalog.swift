@@ -7,15 +7,6 @@ public enum NeuralItemKind: String, Codable, Sendable {
     case vocoder
 }
 
-/// Where a neural item can speak.
-public enum NeuralPlacement: String, Codable, Sendable {
-    /// Anywhere, the system voice (VoiceOver's speech extension) included.
-    case everywhere
-    /// In the app (its own speech, Convert to Audio) and as the Mac's system voice; on iPhone and iPad, not as the
-    /// system voice: too slow to start on older devices for VoiceOver.
-    case appAndMac
-}
-
 /// One file of an item, pinned to upstream's revision and checked against its SHA-256.
 public struct NeuralFile: Codable, Hashable, Sendable {
     public let url: URL
@@ -70,12 +61,23 @@ public struct NeuralItem: Codable, Hashable, Identifiable, Sendable {
     public let hop: Int?
     /// The list's order (upstream's `order`).
     public let order: Int
-    public let placement: NeuralPlacement
+    /// The longest piece of text, in characters, the model is given at once, whatever the user's limit; nil: any length.
+    /// FastPitch looks at the whole piece at once, so its memory grows with the square of the length: about 100 MB for
+    /// 400 characters, and more than the speech extension may use (the system ends it) well before 1,000. MixerTTS's
+    /// grows with the length alone.
+    public let longestPiece: Int?
     public let licenses: [NeuralLicense]
 
     /// The download, in bytes.
     public var size: Int64 { files.reduce(0) { $0 + $1.size } }
     public var isEnglish: Bool { language == "en" }
+
+    /// The limit of a piece (0: none) for this model: the user's, or the model's own when that is shorter.
+    public func pieceLimit(_ users: Int) -> Int {
+        let limit = max(0, users)
+        guard let longestPiece else { return limit }
+        return limit == 0 ? longestPiece : min(limit, longestPiece)
+    }
 }
 
 /// The catalogue: upstream's, pinned. The Arabic models and the vocoders come from nipponjo's Hugging Face repository
@@ -144,7 +146,7 @@ public enum NeuralCatalog {
                            name: "en-mixer\(size).json"),
             ],
             gainDB: [gain], paceScale: pace, sampleRate: nil, hop: nil, order: order,
-            placement: size == 384 ? .appAndMac : .everywhere, licenses: englishLicenses)
+            longestPiece: nil, licenses: englishLicenses)
     }
 
     public static let items: [NeuralItem] = [
@@ -155,7 +157,7 @@ public enum NeuralCatalog {
             files: [NeuralFile(url: URL(string: hf + "mixer128.onnx")!,
                                sha256: "505bc5c944d9963dd65238563edda65126b4fc09005ff3b949a78e16fbe69097", size: 14_175_940,
                                name: "mixer128.onnx")],
-            gainDB: [-11.7, -6.7, -6.5, -8.2], paceScale: 1, sampleRate: nil, hop: nil, order: 1, placement: .everywhere,
+            gainDB: [-11.7, -6.7, -6.5, -8.2], paceScale: 1, sampleRate: nil, hop: nil, order: 1, longestPiece: nil,
             licenses: arabicModelLicenses),
         NeuralItem(
             id: "mixer80", kind: .model, name: "MixerTTS Lite (4 speakers, smaller and faster)",
@@ -164,7 +166,7 @@ public enum NeuralCatalog {
             files: [NeuralFile(url: URL(string: hf + "mixer80.onnx")!,
                                sha256: "70d5789997f390b337ac78cf9763e085bc222e7431133e56206456b91c05314a", size: 8_889_013,
                                name: "mixer80.onnx")],
-            gainDB: [-11.7, -6.9, -6.3, -8.0], paceScale: 1, sampleRate: nil, hop: nil, order: 2, placement: .everywhere,
+            gainDB: [-11.7, -6.9, -6.3, -8.0], paceScale: 1, sampleRate: nil, hop: nil, order: 2, longestPiece: nil,
             licenses: arabicModelLicenses),
         NeuralItem(
             id: "fastpitch", kind: .model, name: "FastPitch (4 speakers, large)",
@@ -173,7 +175,7 @@ public enum NeuralCatalog {
             files: [NeuralFile(url: URL(string: hf + "fp_ms.onnx")!,
                                sha256: "0b39f82763dfc4c99a468e8d51ecc73e6fc02a70ef8dc0d5ed25bf18b917a1ce", size: 187_215_347,
                                name: "fastpitch.onnx")],
-            gainDB: [-11.8, -7.1, -6.7, -7.7], paceScale: 1, sampleRate: nil, hop: nil, order: 3, placement: .appAndMac,
+            gainDB: [-11.8, -7.1, -6.7, -7.7], paceScale: 1, sampleRate: nil, hop: nil, order: 3, longestPiece: 400,
             licenses: arabicModelLicenses),
         english(128, revision: "9a5412409dd87b71a1e187d085f962ed27238241", modelSize: 12_206_414,
                 sha: "5d030f321369454374b325c8383823f2139115c2b723fd02f89b0191f3aa7686", gain: -1.1, pace: 1.14, order: 11,
@@ -196,7 +198,7 @@ public enum NeuralCatalog {
             files: [NeuralFile(url: URL(string: hf + "vocos22.onnx")!,
                                sha256: "c623ade03ef026870e2df1225e3865b3352af2feaa093bc7c941ad29f9aebe65", size: 58_783_147,
                                name: "vocos22.onnx")],
-            gainDB: [], paceScale: 1, sampleRate: 22050, hop: 256, order: 1, placement: .everywhere, licenses: vocos22Licenses),
+            gainDB: [], paceScale: 1, sampleRate: 22050, hop: 256, order: 1, longestPiece: nil, licenses: vocos22Licenses),
         NeuralItem(
             id: "vocos44", kind: .vocoder, name: "Vocos, 44 kHz (brighter, a little slower)",
             nameArabic: "Vocos بتردد 44 كيلوهرتز (أنصع، وأبطأ قليلًا)", short: "Vocos 44 kHz", shortArabic: "\u{200F}Vocos 44 كيلوهرتز",
@@ -204,7 +206,7 @@ public enum NeuralCatalog {
             files: [NeuralFile(url: URL(string: hf + "vocos44.onnx")!,
                                sha256: "17b1eca6df57f5fcd72faef3f3a22e03b7dd9291758a80a2a658e452ddf97c25", size: 73_485_606,
                                name: "vocos44.onnx")],
-            gainDB: [], paceScale: 1, sampleRate: 44100, hop: 512, order: 2, placement: .everywhere, licenses: vocos44Licenses),
+            gainDB: [], paceScale: 1, sampleRate: 44100, hop: 512, order: 2, longestPiece: nil, licenses: vocos44Licenses),
     ]
 
     public static func item(_ id: String) -> NeuralItem? { items.first { $0.id == id } }

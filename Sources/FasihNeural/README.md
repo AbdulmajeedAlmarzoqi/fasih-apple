@@ -81,10 +81,13 @@ try speaker.speak(diacritizedArabic, speaker: info.speaker, rate: 50, pitch: 50,
 - **Vocoder choice.** Use a setting holding a vocoder id (`store.vocoder(preferring:)`): Vocos 22 kHz by default, as
   upstream. Keep one `NeuralSpeaker` per language loaded (Arabic, and its English) and close others, as upstream's
   "one model per language in memory".
-- **Where they can run.** All items run in the speech extension memory-wise: their weights are mapped, and their peak
-  working memory is 13 to 60 MB. `NeuralItem.placement` marks FastPitch and English Large `.appAndMac`. On older
-  iPhones their first sound is too slow for VoiceOver, so offer them as the iOS system voice only on recent devices,
-  if at all. See the measurements in the commit messages.
+- **Where they can run.** Everywhere, the speech extension on iPhone and iPad included (it may use 372 MB there).
+  Measured through the system on an iPhone 15 Pro Max, from the request to the first sound: an item of the screen
+  ("الإعدادات") in 24 ms with FastPitch and 13 ms with Mixer, a 70-character sentence in 101 and 45 ms, the first
+  request of a new process in 348 and 314 ms (1.8 s once, the first time FastPitch's 187 MB are read after the
+  download). FastPitch attends to the whole piece at once, so its memory grows with the square of the length: 19 MB for
+  60 symbols, 99 MB for 400, 296 MB for 800, 4.3 GB for 3,000. It is therefore never given more than 400 characters at
+  once (`NeuralItem.longestPiece`), whatever the user's limit.
 - **Convert to Audio.** In `ConvertModel`, use `NeuralRendererFactory(voice:settings:)` instead of
   `EngineRendererFactory` when `voice.voice` is a neural id.
 - **About.** Show `item.licenses` for each installed item, and `NeuralCatalog.frontEndLicenses` with the
@@ -102,7 +105,7 @@ try speaker.speak(diacritizedArabic, speaker: info.speaker, rate: 50, pitch: 50,
   is replaced by an installed Arabic voice (Aseel first), each reported once (`SpeechEngine.report`). Louder than the
   middle, a voice follows the RHVoice voices' volume curve (`NeuralProsody.volumeGain`, upstream PR #11).
 - `FasihKit`: `NeuralHost`, the provider of the app and of the speech extension (one model per language open, the
-  vocoder setting `FasihSettings.neuralVocoder`, the placement in the iOS extension); `SynthesisHost` gives it to its
+  vocoder setting `FasihSettings.neuralVocoder`); `SynthesisHost` gives it to its
   engine; `SystemVoices` offers the voices to the system ("Mixer 1 Neural (Fasih)").
 - `FasihConvert`: `NeuralRendererFactory` for a neural voice; each `EngineRenderer` has a `NeuralHost` for an English
   neural secondary voice.
