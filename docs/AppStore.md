@@ -81,6 +81,18 @@ The name and subtitle are searched already, so their words are left out.
 - English: TTS,text to speech,tashkeel,harakat,diacritization,Quran,screen reader,accessibility,blind
 - Arabic: تشكيل,نطق,تحويل النص إلى كلام,حركات,قارئ الشاشة,تسهيلات الاستخدام,القرآن,مكفوفين,قراءة
 
+## What's New in 3.0.1
+
+The introduction alone, as for 3.0. The version is released manually on both platforms.
+
+- English:
+
+  Fasih 3.0.1 adds Khaled, a new Arabic neural voice, with settings for neural voices, and reads Arabic more accurately. It also includes the latest improvements from the Fasih add-on for NVDA, along with performance and stability improvements.
+
+- Arabic:
+
+  يضيف فصيح 3.0.1 صوت خالد العصبي وإعدادات للأصوات العصبية، ويقرأ العربية بدقة أعلى. ويتضمن أيضًا أحدث تحسينات إضافة فصيح لـ NVDA، إلى جانب تحسينات في الأداء والثبات.
+
 ## What's New in 3.0
 
 The introduction alone, on the App Store and in TestFlight (What to Test); the full list is in the app's What's New, from the release on GitHub. The version is released manually on both platforms, not automatically after approval.

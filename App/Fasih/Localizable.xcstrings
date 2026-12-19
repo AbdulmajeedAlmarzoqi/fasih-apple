@@ -187,6 +187,17 @@
         }
       }
     },
+    "%@×": {
+      "comment": "A speed, as a multiple of the voice’s own: 1.5×",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@×"
+          }
+        }
+      }
+    },
     "%@× Speed": {
       "localizations": {
         "ar": {
@@ -1264,6 +1275,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "اطلب من Siri: \"شغِّل التعليق الصوتي\"، أو انقر ثلاث مرات على الزر العلوي إذا كنت قد أعددت اختصار تسهيلات الاستخدام."
+          }
+        }
+      }
+    },
+    "At faster speaking rates, Fasih speeds up the finished audio instead. Higher values sound more natural but may slur words.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إذا زادت سرعة الكلام على ذلك، يسرّع فصيح الصوت بعد توليده. وتبدو القيم الأعلى أقرب إلى الطبيعي، لكنها قد تُدغم بعض الكلمات."
           }
         }
       }
@@ -4249,6 +4270,16 @@
         }
       }
     },
+    "Maximum Model Speed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أقصى سرعة للنموذج"
+          }
+        }
+      }
+    },
     "Maximum Sentence Length": {
       "localizations": {
         "ar": {
@@ -4494,16 +4525,6 @@
         }
       }
     },
-    "Neural Vocoder": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "المرمِّز الصوتي العصبي"
-          }
-        }
-      }
-    },
     "Neural Voices": {
       "localizations": {
         "ar": {
@@ -4636,6 +4657,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا توجد أصوات"
+          }
+        }
+      }
+    },
+    "Noise Reduction": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خفض التشويش"
           }
         }
       }
@@ -5861,6 +5892,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "التسجيلات: %lld (المدة غير معروفة)"
+          }
+        }
+      }
+    },
+    "Reduces faint noise in neural voices. Higher values may make the voice sound muffled.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يقلّل التشويش الخافت في الأصوات العصبية. وقد تجعل القيم الأعلى الصوت مكتومًا."
           }
         }
       }
@@ -7374,6 +7415,26 @@
         }
       }
     },
+    "The file is no longer on the server. Try again after updating Fasih.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يعد الملف موجودًا على الخادم. حاول مرة أخرى بعد تحديث فصيح."
+          }
+        }
+      }
+    },
+    "The file on the server has changed. Try again after updating Fasih.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيّر الملف على الخادم. حاول مرة أخرى بعد تحديث فصيح."
+          }
+        }
+      }
+    },
     "The French voice, trained on the SIWIS French Speech Synthesis Database by Pierre-Edouard Honnet, Alexandros Lazaridis, Philip N. Garner and Junichi Yamagishi (Idiap Research Institute and the University of Edinburgh). CC BY 4.0.": {
       "localizations": {
         "ar": {
@@ -8373,6 +8434,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "عرض بيانات التشخيص"
+          }
+        }
+      }
+    },
+    "Vocoder": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المرمِّز الصوتي"
           }
         }
       }
