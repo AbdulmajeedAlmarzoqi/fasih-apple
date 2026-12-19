@@ -212,7 +212,7 @@ final class AppStoreReleaseTests: XCTestCase {
         XCTAssertEqual(AppStoreRelease.lookupURL(bundleID: "com.example.app", country: "SA", mac: false).absoluteString,
                        "https://itunes.apple.com/lookup?bundleId=com.example.app&country=sa")
         XCTAssertEqual(AppStoreRelease.lookupURL(bundleID: "com.example.app", country: nil, mac: true).absoluteString,
-                       "https://itunes.apple.com/lookup?bundleId=com.example.app&entity=macSoftware")
+                       "https://itunes.apple.com/lookup?bundleId=com.example.app&entity=desktopSoftware")
         let json = """
         {"resultCount":2,"results":[
           {"kind":"mac-software","bundleId":"com.example.app","trackId":42,"version":"2.3","minimumOsVersion":"15.0",
@@ -225,6 +225,20 @@ final class AppStoreReleaseTests: XCTestCase {
         let mac = try XCTUnwrap(AppStoreRelease.parse(Data(json.utf8), bundleID: "com.example.app", mac: true))
         XCTAssertEqual(mac.version, "2.3")
         XCTAssertNotNil(mac.released)
+        // as the App Store answers for Fasih, sold once for every device: both listings are "software", told apart by their
+        // devices; the iPhone's, with a version the Mac's store does not have yet, is not offered on a Mac (nor the other way)
+        func answer(_ version: String, _ devices: String) -> Data {
+            Data("""
+            {"resultCount":1,"results":[{"kind":"software","wrapperType":"software","bundleId":"com.example.app","trackId":42,
+             "version":"\(version)","minimumOsVersion":"15.0","currentVersionReleaseDate":"2026-12-07T23:24:05Z","supportedDevices":[\(devices)]}]}
+            """.utf8)
+        }
+        let onMac = answer("3.0", #""MacDesktop-MacDesktop""#)
+        let onPhone = answer("3.0.1", #""MacDesktop-MacDesktop","iPhone5s-iPhone5s","iPadAir-iPadAir""#)
+        XCTAssertEqual(AppStoreRelease.parse(onMac, bundleID: "com.example.app", mac: true)?.version, "3.0")
+        XCTAssertNil(AppStoreRelease.parse(onPhone, bundleID: "com.example.app", mac: true))
+        XCTAssertEqual(AppStoreRelease.parse(onPhone, bundleID: "com.example.app", mac: false)?.version, "3.0.1")
+        XCTAssertNil(AppStoreRelease.parse(onMac, bundleID: "com.example.app", mac: false))
         XCTAssertNil(AppStoreRelease.parse(Data(#"{"resultCount":0,"results":[]}"#.utf8), bundleID: "com.example.app", mac: false))
         XCTAssertNil(AppStoreRelease.parse(Data("not json".utf8), bundleID: "com.example.app", mac: false))
         XCTAssertEqual(AppStoreRelease.storeURL(trackID: 42, mac: false).absoluteString, "itms-apps://apps.apple.com/app/id42")

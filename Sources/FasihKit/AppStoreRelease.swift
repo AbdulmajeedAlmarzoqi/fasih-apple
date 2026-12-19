@@ -36,12 +36,13 @@ public struct AppStoreRelease: Codable, Equatable, Sendable {
 
     // MARK: - the lookup
 
-    /// Apple's public lookup of an app by its bundle, in a region's store (two letters, "sa"); the Mac app's
-    /// listing on Mac.
+    /// Apple's public lookup of an app by its bundle, in a region's store (two letters, "sa"); the Mac app's listing on
+    /// Mac: an app sold once for every device (Fasih) has one for each platform, and only `desktopSoftware` answers with the
+    /// Mac's (`macSoftware` answers with the iPhone's, whose version may be out before the Mac's).
     public static func lookupURL(bundleID: String, country: String?, mac: Bool) -> URL {
         var components = URLComponents(string: "https://itunes.apple.com/lookup")!
         var query = [URLQueryItem(name: "bundleId", value: bundleID)]
-        if mac { query.append(URLQueryItem(name: "entity", value: "macSoftware")) }
+        if mac { query.append(URLQueryItem(name: "entity", value: "desktopSoftware")) }
         if let country, country.count == 2, country.allSatisfy(\.isLetter) {
             query.append(URLQueryItem(name: "country", value: country.lowercased()))
         }
@@ -49,7 +50,9 @@ public struct AppStoreRelease: Codable, Equatable, Sendable {
         return components.url!
     }
 
-    /// The release a lookup found for this app (its own platform's listing when the answer has both), or nil.
+    /// The release a lookup found for this app on its own platform, or nil: never the other platform's, whose version this
+    /// device's App Store may not have yet. A Mac listing says so by its kind (an app for Mac alone), or by the devices it
+    /// supports (an app sold once for every device, whose listings are all "software").
     public static func parse(_ data: Data, bundleID: String, mac: Bool) -> AppStoreRelease? {
         struct Response: Decodable { var results: [Result] }
         struct Result: Decodable {
@@ -59,11 +62,16 @@ public struct AppStoreRelease: Codable, Equatable, Sendable {
             var kind: String?
             var minimumOsVersion: String?
             var currentVersionReleaseDate: String?
+            var supportedDevices: [String]?
+
+            var isForMac: Bool {
+                if kind == "mac-software" { return true }
+                guard let supportedDevices, !supportedDevices.isEmpty else { return false }
+                return supportedDevices.allSatisfy { $0.hasPrefix("MacDesktop") }
+            }
         }
         guard let response = try? JSONDecoder().decode(Response.self, from: data) else { return nil }
-        let mine = response.results.filter { $0.bundleId == nil || $0.bundleId == bundleID }
-        let kind = mac ? "mac-software" : "software"
-        guard let result = mine.first(where: { $0.kind == kind }) ?? mine.first(where: { $0.kind == nil }),
+        guard let result = response.results.first(where: { ($0.bundleId == nil || $0.bundleId == bundleID) && $0.isForMac == mac }),
               let version = result.version, let trackID = result.trackId else { return nil }
         let released = result.currentVersionReleaseDate.flatMap { ISO8601DateFormatter().date(from: $0) }
         return AppStoreRelease(version: version, trackID: trackID, minimumOSVersion: result.minimumOsVersion, released: released)
