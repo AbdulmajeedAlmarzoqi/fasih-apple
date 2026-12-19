@@ -154,7 +154,9 @@ public enum Diagnostics {
         let user = (mine ?? userVoices).entries.map(\.detail)
         let catalog = library.installedCatalogVoices.map { "\($0.languageID)-\($0.voiceID) \($0.version)" }
         let neural = NeuralHost.shared.store.installedItems.map(\.id)
-        let phonon = PhononHost.shared.store.installedModels().map { "\($0.key) \($0.built)\($0.isCompiled ? "" : " (not compiled)")" }
+        let phonon = PhononHost.shared.store.installedModels().map {
+            "\($0.key) \($0.built)\($0.isCompiled ? "" : " (not compiled)")\($0.added.isEmpty ? "" : " +\($0.added.count) added")"
+        }
         let languages = LanguagePacks.installed.map { "\($0.id) \($0.version)" }
         func list(_ a: [String]) -> String { a.isEmpty ? "none" : a.joined(separator: ", ") }
         let networks = packs.filter(\.isPremium).sorted { $0.id < $1.id }.map { p in
