@@ -1446,7 +1446,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "CC0 (ملكية عامة)"
+            "value": "ملكية عامة (CC0)"
           }
         }
       }
@@ -5244,7 +5244,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pocket TTS ومرمِّز Mimi، اللذان بُني عليهما فونون من Gradium."
+            "value": "نموذج Pocket TTS ومرمِّز Mimi، اللذان بُني عليهما فونون من Gradium."
           }
         }
       }
@@ -8512,7 +8512,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "WAV غير مضغوط."
+            "value": "ملفات WAV غير مضغوطة."
           }
         }
       }
