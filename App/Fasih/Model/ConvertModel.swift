@@ -311,6 +311,8 @@ final class ConvertModel {
                     fallback = (factory as? EngineRendererFactory)?.fallback
                 } catch {
                     writer.abandon()
+                    // another voice read instead of the one chosen: not to be gone on with the one chosen
+                    if (factory as? EngineRendererFactory)?.fallback != nil { journal.remove() }
                     throw error
                 }
             } catch {

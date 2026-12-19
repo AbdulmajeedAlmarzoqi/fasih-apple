@@ -19,18 +19,14 @@ public struct PhononSpeechResult: Equatable, Sendable {
 /// (`finalVowels`, on by default), the variation (-1: the model's own temperature; 0...100: temperature / 100; 30 by
 /// default, as upstream 2.23), and whether a piece waits before speaking until this device can keep up with all of it,
 /// so its speech never breaks (`waitBeforeSpeaking`, upstream's `smooth_start`; off by default: it starts at once).
-/// `firstClauseApart` (3.0, upstream's `SHORT_FIRST`): the first clause of a long text is read on its own, so it starts as
-/// soon as a short text would; a conversion to a file, which no one waits for, reads it with the rest.
 public struct PhononReading: Equatable, Sendable {
     public var finalVowels = true
     public var variation = 30
     public var waitBeforeSpeaking = false
-    public var firstClauseApart = true
-    public init(finalVowels: Bool = true, variation: Int = 30, waitBeforeSpeaking: Bool = false, firstClauseApart: Bool = true) {
+    public init(finalVowels: Bool = true, variation: Int = 30, waitBeforeSpeaking: Bool = false) {
         self.finalVowels = finalVowels
         self.variation = variation
         self.waitBeforeSpeaking = waitBeforeSpeaking
-        self.firstClauseApart = firstClauseApart
     }
 }
 
@@ -201,8 +197,10 @@ public final class PhononSpeaker: @unchecked Sendable {
                                             calibration: calibration)
         try prepare(voice: voice, language: language, temperature: PhononProsody.temperature(variation: reading.variation),
                     hold: reading.waitBeforeSpeaking)
-        var pieces = Self.pieces(t, limit: max(0, pieceLimit))
-        if reading.firstClauseApart { pieces = Self.firstClauseApart(pieces) }
+        // upstream 3.0 also gives the first clause of a long piece on its own (`_short_first`), for a computer that takes
+        // long to read a text before its first sound: here that is a hundredth of a second (measured on iPhone 15 Pro
+        // Max: 28 ms to the first sound, 18 with it), not worth a break of 0.7 s after the first comma
+        let pieces = Self.pieces(t, limit: max(0, pieceLimit))
         var lastError: Error?
         for (k, piece) in pieces.enumerated() {
             if shouldStop() {
@@ -288,19 +286,6 @@ public final class PhononSpeaker: @unchecked Sendable {
         if !cur.isEmpty { parts.append(String(cur)) }
         if parts.count == 1 { return NeuralArabic.pieces(text, limit: limit) }
         return parts.flatMap { NeuralArabic.pieces($0, limit: limit) }
-    }
-
-    static let firstClause = PyRegex("[\u{060C},\u{061B};:]\\s")
-
-    /// `_short_first` (3.0): the first clause of a long first piece (`least` letters or more), up to its first comma, on
-    /// its own, when it has 6 letters or more and 12 or more follow it.
-    static func firstClauseApart(_ pieces: [String], least: Int = 60) -> [String] {
-        guard let first = pieces.first, PhononProsody.letters(first) >= least, let m = firstClause.search(first) else { return pieces }
-        let scalars = Array(first.unicodeScalars)
-        func text(_ part: ArraySlice<Unicode.Scalar>) -> String { String(String.UnicodeScalarView(part)) }
-        let rest = text(scalars[m.end()...])
-        guard PhononProsody.letters(text(scalars[..<m.start()])) >= 6, PhononProsody.letters(rest) >= 12 else { return pieces }
-        return [text(scalars[..<m.end()]).pyStrip, rest.pyStrip] + pieces.dropFirst()
     }
 
     /// The pause after a piece (`NeuralArabic.pauseMilliseconds`): 380 ms after a sentence, the sentence ends above

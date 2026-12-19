@@ -97,23 +97,6 @@ final class SpeakerTests: XCTestCase {
         XCTAssertEqual(PhononSpeaker.pieces("नमस्ते। आज मौसम बहुत अच्छा है।", limit: 0), ["नमस्ते।", " आज मौसम बहुत अच्छा है।"])
     }
 
-    /// 3.0, `_short_first`: the first clause of a long first piece goes on its own, up to its first comma, when there is
-    /// enough before it and after it.
-    func testFirstClauseApart() {
-        let rest = "وَكَانَ الطَّرِيقُ طَوِيلًا بَيْنَ الجِبَالِ وَالأَوْدِيَةِ حَتَّى وَصَلُوا إِلَى القَرْيَةِ البَعِيدَةِ قَبْلَ الغُرُوبِ."
-        XCTAssertGreaterThanOrEqual(PhononProsody.letters(rest), 60)
-        XCTAssertEqual(PhononSpeaker.firstClauseApart(["خَرَجَ الرِّجَالُ، " + rest, "ثُمَّ عَادُوا."]),
-                       ["خَرَجَ الرِّجَالُ،", rest, "ثُمَّ عَادُوا."])
-        // fewer than 6 letters before it, a comma with no space after it, a short piece, none at all: as it was
-        for pieces in [["قَالَ: " + rest], ["١٠،٥ " + rest], ["خَرَجَ الرِّجَالُ، ثُمَّ عَادُوا إِلَى البَيْتِ."], [rest], []] {
-            XCTAssertEqual(PhononSpeaker.firstClauseApart(pieces), pieces)
-        }
-        // fewer than 12 letters after it
-        let late = rest.dropLast() + "، ثُمَّ نَامُوا."
-        XCTAssertEqual(PhononSpeaker.firstClauseApart([String(late)]), [String(late)])
-        XCTAssertTrue(PhononReading().firstClauseApart)
-    }
-
     /// 3.0: the short texts kept: only those of 20 letters or fewer, each with everything that changes its sound, the
     /// ones used longest ago let go first.
     func testShortTextsKept() throws {

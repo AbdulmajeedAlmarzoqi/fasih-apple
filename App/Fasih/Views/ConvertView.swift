@@ -124,7 +124,8 @@ struct ConvertView: View {
             switch model.source {
             case .text:
                 TextEditor(text: $model.text)
-                    .frame(minHeight: 140)
+                    // a long text scrolls in its box: grown to the text's height, the box put what follows it out of reach
+                    .frame(minHeight: 140, maxHeight: 300)
                     #if os(macOS)
                     .font(.title3)
                     .scrollContentBackground(.hidden)

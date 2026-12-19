@@ -218,7 +218,8 @@ struct DiacritizeView: View {
         #else
         TextEditor(text: text)
             .font(.title3)
-            .frame(minHeight: 160)
+            // a long text scrolls in its box: grown to the text's height, the box put what follows it out of reach
+            .frame(minHeight: 160, maxHeight: 320)
             .accessibilityLabel(label)
         #endif
     }

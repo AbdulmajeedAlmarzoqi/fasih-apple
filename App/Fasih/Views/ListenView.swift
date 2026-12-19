@@ -38,7 +38,8 @@ struct PhoneListenView: View {
                 TextEditor(text: $text)
                     .focused($editorFocused)
                     .font(.title3)
-                    .frame(minHeight: 150)
+                    // a long text scrolls in its box: grown to the text's height, the box put what follows it out of reach
+                    .frame(minHeight: 150, maxHeight: 320)
                     .accessibilityLabel("Text")
                 HStack(spacing: 12) {
                     SpeakButton(text: text) { editorFocused = false }
