@@ -37,6 +37,9 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     /// The sound of short texts each open model keeps to be said again at once (3.0, `PhononSpeaker.shortTextBytes`): the
     /// speech's host, not a conversion's, which never says a text twice for someone listening.
     public let shortTextBytes: Int
+    /// Whether a text goes on after a piece the voice could not read (speech); a conversion's host throws, so the piece is
+    /// tried again and told (3.0).
+    public let skipsFailedPieces: Bool
     private let reading: () -> PhononReading
     private let lock = NSLock()
     private var listed: [PhononVoiceInfo] = []
@@ -63,7 +66,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
                 computeUnit: PhononComputeUnit = PhononHost.defaultComputeUnit,
                 calibrates: Bool = !FasihPaths.isExtension,
                 maxOpenModels: Int = NeuralHost.isSystemVoiceProcess ? 1 : 2, logsTiming: Bool = true,
-                shortTextBytes: Int = PhononHost.defaultShortTextBytes,
+                shortTextBytes: Int = PhononHost.defaultShortTextBytes, skipsFailedPieces: Bool = true,
                 reading: @escaping () -> PhononReading = PhononHost.settingsReading) {
         self.store = store
         self.computeUnit = computeUnit
@@ -71,6 +74,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
         self.maxOpenModels = max(1, maxOpenModels)
         self.logsTiming = logsTiming
         self.shortTextBytes = shortTextBytes
+        self.skipsFailedPieces = skipsFailedPieces
         self.reading = reading
     }
 
@@ -383,6 +387,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
             // the kind of failure only, never the text
             Diagnostics.error(.engine, "Phonon voice \(voice): \(result.failures.count) of \(result.pieces) pieces failed "
                 + "(\(result.failures.first ?? "-"))")
+            if !skipsFailedPieces { throw PhononError.speak("\(result.failures.count) pieces") }
         }
     }
 

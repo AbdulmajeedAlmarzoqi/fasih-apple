@@ -64,6 +64,17 @@ struct ConvertView: View {
         } message: { problem in
             Text(problem.message)
         }
+        // 3.0: this text, with these settings, was partly converted when the conversion stopped
+        .alert("Continue Converting?", isPresented: Binding(get: { model.unfinished != nil }, set: { if !$0 { model.unfinished = nil } }),
+               presenting: model.unfinished) { _ in
+            Button("Continue") { model.resume(settings: app.settings) }
+                .keyboardShortcut(.defaultAction)
+            Button("Start Over", role: .destructive) { model.startOver(settings: app.settings) }
+            Button("Cancel", role: .cancel) {}
+        } message: { unfinished in
+            let percent = max(0.01, unfinished.fraction).formatted(.percent.precision(.fractionLength(0)))
+            Text("\(percent) of this text has already been converted.")
+        }
         .onChange(of: model.isConverting) { _, converting in
             focus = converting ? .progress : (model.output != nil ? .result : .convert)
         }
@@ -196,7 +207,8 @@ struct ConvertView: View {
         } header: {
             Text("Pauses").headerStyle()
         } footer: {
-            Text("Voice Default keeps the pauses the voice makes when it speaks.").footnoteStyle()
+            Text("Voice Default keeps the pauses the voice makes when it speaks. Other pauses get shorter at faster speaking rates.")
+                .footnoteStyle()
         }
         .disabled(model.isConverting)
     }
@@ -266,7 +278,9 @@ struct ConvertView: View {
                 #endif
             }
         } footer: {
-            if !model.isConverting && model.output == nil {
+            if model.canResume && !model.isConverting {
+                Text(ConvertModel.resumeHint).footnoteStyle()
+            } else if !model.isConverting && model.output == nil {
                 #if os(macOS)
                 Text("Converting continues if you close this window.").footnoteStyle()
                 #else
@@ -282,6 +296,7 @@ struct ConvertView: View {
                 .accessibilityFocused($focus, equals: .result)
             LabeledContent("Duration", value: ConvertModel.duration(output.duration))
             LabeledContent("Size", value: Format.bytes(output.size))
+            if !output.missing.isEmpty { MissingSentences(sentences: output.missing) }
             // listen before saving or sharing
             AudioPreviewView(preview: model.preview)
             Button("Save…", systemImage: "square.and.arrow.down") { save(output) }
@@ -351,6 +366,31 @@ struct ConvertView: View {
         types += [UTType("com.microsoft.word.doc")].compactMap { $0 }
         #endif
         return types
+    }
+}
+
+/// The sentences a conversion left out because the voice could not read them (3.0), to be read or copied.
+private struct MissingSentences: View {
+    let sentences: [String]
+
+    var body: some View {
+        DisclosureGroup {
+            ForEach(Array(sentences.enumerated()), id: \.offset) { _, sentence in
+                Text(sentence).textSelection(.enabled)
+            }
+            Button("Copy", systemImage: "doc.on.doc") {
+                let text = sentences.joined(separator: "\n")
+                #if os(macOS)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                #else
+                UIPasteboard.general.string = text
+                #endif
+                AccessibilityNotification.Announcement(String(localized: "Copied")).post()
+            }
+        } label: {
+            LabeledContent("Sentences Left Out", value: sentences.count.formatted())
+        }
     }
 }
 

@@ -99,6 +99,7 @@ The name and subtitle are searched already, so their words are left out.
   • Each kind of voice has its own place in the Voice Store: Fasih, neural, Phonon and RHVoice voices
   • The info button next to each voice shows its details, such as its size, version and license
   • Save a document, book or text as an audio file in MP3, M4A, WAV or Opus format
+  • Continue a conversion that was interrupted from where it stopped
   • Listen to the file before you share it
   • Fasih now reads German, Norwegian (Bokmål) and Turkish
   • Proofreading reads diacritics exactly as written, for lessons, poetry and the Qur’an
@@ -123,6 +124,7 @@ The name and subtitle are searched already, so their words are left out.
   • لكل نوع من الأصوات مكانه في متجر الأصوات: أصوات فصيح والأصوات العصبية وأصوات Phonon وأصوات RHVoice
   • يعرض زر المعلومات بجانب كل صوت تفاصيله، مثل حجمه وإصداره وترخيصه
   • احفظ المستند أو الكتاب أو النص في ملف صوتي بصيغة MP3 أو M4A أو WAV أو Opus
+  • تابع التحويل من حيث توقّف إذا انقطع
   • استمع إلى الملف قبل مشاركته
   • أصبح فصيح يقرأ الألمانية والنرويجية (بوكمول) والتركية
   • يقرأ «تدقيق التشكيل» الحركات كما كُتبت تمامًا، للدروس والشعر والقرآن الكريم

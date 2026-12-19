@@ -21,6 +21,7 @@ Fasih 3.0 brings voice training on Mac, Convert to Audio, neural and Phonon voic
 ### Convert to Audio
 
 - Save a document, book or text as an audio file in MP3, M4A, WAV or Opus format
+- Continue a conversion that was interrupted from where it stopped
 - Listen to the file before you share it
 
 ### Languages
@@ -238,6 +239,7 @@ The first beta of Fasih: natural Arabic voices for VoiceOver on iPhone, iPad and
 ### التحويل إلى صوت
 
 - احفظ المستند أو الكتاب أو النص في ملف صوتي بصيغة MP3 أو M4A أو WAV أو Opus
+- تابع التحويل من حيث توقّف إذا انقطع
 - استمع إلى الملف قبل مشاركته
 
 ### اللغات

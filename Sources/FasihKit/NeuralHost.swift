@@ -17,6 +17,9 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
 
     public let store: NeuralStore
     private let vocoderChoice: () -> String?
+    /// Whether a text goes on after a piece the voice could not read (speech); a conversion's host throws, so the piece is
+    /// tried again and told (3.0).
+    public let skipsFailedPieces: Bool
     private let lock = NSLock()
     private var listed: [NeuralVoiceInfo] = []
     private var listedVocoders: [NeuralItem] = []
@@ -29,8 +32,9 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
 
     /// `vocoder`: the vocoder chosen (`FasihSettings.neuralVocoder`), asked whenever a voice opens.
     public init(store: NeuralStore = NeuralStore(folder: FasihPaths.shared.neuralVoices),
-                vocoder: @escaping () -> String? = { SettingsStore.shared.current.neuralVocoder }) {
+                vocoder: @escaping () -> String? = { SettingsStore.shared.current.neuralVocoder }, skipsFailedPieces: Bool = true) {
         self.store = store
+        self.skipsFailedPieces = skipsFailedPieces
         vocoderChoice = vocoder
     }
 
@@ -162,6 +166,7 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
             // the kind of failure only (a case's values may hold the symbols being read)
             let kind = result.failures.first.map { String($0.prefix { $0 != "(" && $0 != ":" }) } ?? "-"
             Diagnostics.error(.engine, "neural voice \(voice): \(result.failures.count) of \(result.pieces) pieces failed (\(kind))")
+            if !skipsFailedPieces { throw NeuralError.model("\(result.failures.count) pieces failed") }
         }
     }
 }

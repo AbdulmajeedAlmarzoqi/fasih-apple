@@ -57,7 +57,7 @@ public final class ConversionPhononVoices: NeuralVoiceProvider, @unchecked Senda
                 neuralEngineOnly: Set<String> = PhononHost.neuralEngineModels,
                 memoryAllows: @escaping (Int) -> Bool = { ConversionWorkers.memoryAllows(extraMB: $0) }) {
         host = PhononHost(store: store, computeUnit: computeUnit, calibrates: false, maxOpenModels: 2, logsTiming: false,
-                          shortTextBytes: 0, reading: { reading })
+                          shortTextBytes: 0, skipsFailedPieces: false, reading: { reading })
         self.reading = reading
         self.maxCopies = max(1, maxCopies)
         self.neuralEngineOnly = neuralEngineOnly
@@ -153,6 +153,7 @@ public final class ConversionPhononVoices: NeuralVoiceProvider, @unchecked Senda
                 // the kind of failure only, never the text
                 Diagnostics.error(.convert, "Phonon voice \(voice): \(result.failures.count) of \(result.pieces) pieces "
                     + "failed (\(result.failures.first ?? "-"))")
+                throw ConversionError.notSaid
             }
         }
     }

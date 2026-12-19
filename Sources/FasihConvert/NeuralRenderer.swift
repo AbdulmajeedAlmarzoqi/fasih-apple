@@ -95,13 +95,15 @@ final class NeuralRenderer: PieceRenderer {
             if cancel.isCancelled { return }
             guard !run.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
             if run.isArabic {
-                try arabic.speak(run.text, speaker: factory.speaker, rate: v.rate, pitch: v.pitch, volume: v.volume,
-                                 rateBoost: v.rateBoost, outputRate: factory.sampleRate, pieceLimit: factory.pieceLimit,
-                                 shouldStop: { cancel.isCancelled }, audio: output)
+                let r = try arabic.speak(run.text, speaker: factory.speaker, rate: v.rate, pitch: v.pitch, volume: v.volume,
+                                         rateBoost: v.rateBoost, outputRate: factory.sampleRate, pieceLimit: factory.pieceLimit,
+                                         shouldStop: { cancel.isCancelled }, audio: output)
+                if !r.failures.isEmpty { throw ConversionError.notSaid }
             } else if let english, let e = factory.english {
-                try english.speak(run.text, speaker: e.speaker, rate: v.rate, pitch: v.pitch, volume: v.volume,
-                                  rateBoost: v.rateBoost, outputRate: factory.sampleRate, pieceLimit: factory.pieceLimit,
-                                  shouldStop: { cancel.isCancelled }, audio: output)
+                let r = try english.speak(run.text, speaker: e.speaker, rate: v.rate, pitch: v.pitch, volume: v.volume,
+                                          rateBoost: v.rateBoost, outputRate: factory.sampleRate, pieceLimit: factory.pieceLimit,
+                                          shouldStop: { cancel.isCancelled }, audio: output)
+                if !r.failures.isEmpty { throw ConversionError.notSaid }
             } else {
                 if latin == nil { latin = try factory.latin.makeRenderer() }
                 try latin?.render(run.text, cancel: cancel, output: output)

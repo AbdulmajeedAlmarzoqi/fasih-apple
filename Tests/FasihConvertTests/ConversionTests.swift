@@ -74,6 +74,8 @@ final class ConversionTests: XCTestCase {
         var length: (Int) -> Int = { 100 * ($0 % 7 + 1) }
         var failures = 0
         var stallPiece: Int?
+        /// Whether that piece goes on even when it is stopped.
+        var ignoresStop = false
         /// Called as a piece starts, with its index.
         var onStart: (Int) -> Void = { _ in }
         private let lock = NSLock()
@@ -106,7 +108,7 @@ final class ConversionTests: XCTestCase {
             factory.began()
             defer { factory.ended() }
             if i == factory.stallPiece {
-                while !cancel.isCancelled { Thread.sleep(forTimeInterval: 0.01) }
+                while !cancel.isCancelled || factory.ignoresStop { Thread.sleep(forTimeInterval: 0.01) }
                 return
             }
             Thread.sleep(forTimeInterval: factory.delay(i))
@@ -224,10 +226,239 @@ final class ConversionTests: XCTestCase {
         let factory = StandInFactory(workers: 2)
         factory.stallPiece = 3
         let conversion = AudioConversion(pieces: Self.pieces(10), factory: factory)
-        conversion.stallTimeout = 0.5
-        XCTAssertThrowsError(try conversion.run(into: MemoryWriter())) {
+        conversion.stallTimeout = 0.3
+        // 3.0: stopped and tried once more, then left out
+        let writer = MemoryWriter()
+        let summary = try conversion.run(into: writer)
+        XCTAssertEqual(summary.missing, ["3"])
+        XCTAssertFalse(writer.samples.contains(1003))
+        XCTAssertTrue(writer.samples.contains(1004))
+        // one that does not come back even when it is stopped ends the conversion
+        factory.ignoresStop = true
+        defer { factory.ignoresStop = false }
+        let hung = AudioConversion(pieces: Self.pieces(10), factory: factory)
+        hung.stallTimeout = 0.3
+        hung.stallGrace = 0.3
+        XCTAssertThrowsError(try hung.run(into: MemoryWriter())) {
             XCTAssertEqual($0 as? ConversionError, .voiceStopped(piece: 4))
         }
+    }
+
+    // MARK: - what cannot be said, and going on after a stop (3.0)
+
+    /// A voice that says each text as 220 ms of its own level and 150 ms of silence, cannot say a text that holds one of
+    /// `bad`, and counts what it was given.
+    final class Reader: PieceRendererFactory, @unchecked Sendable {
+        let sampleRate = 24000, maximumWorkers = 2
+        var bad: [String] = []
+        /// Called before each text: how many were given so far.
+        var onText: (Int) -> Void = { _ in }
+        private let lock = NSLock()
+        private var texts: [String] = []
+        var said: [String] { lock.withLock { texts } }
+
+        func makeRenderer() throws -> PieceRenderer { Voice(self) }
+
+        static func sound(_ text: String) -> [Int16] {
+            let level = Int16(500 + text.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 9973 })
+            return [Int16](repeating: level, count: 24 * 220) + [Int16](repeating: 0, count: 24 * 150)
+        }
+
+        final class Voice: PieceRenderer {
+            let reader: Reader
+            init(_ reader: Reader) { self.reader = reader }
+            func render(_ text: String, cancel: CancelToken, output: (UnsafeBufferPointer<Int16>) -> Void) throws {
+                let n = reader.lock.withLock { () -> Int in
+                    reader.texts.append(text)
+                    return reader.texts.count
+                }
+                reader.onText(n)
+                if reader.bad.contains(where: text.contains) { throw ConversionError.notSaid }
+                Reader.sound(text).withUnsafeBufferPointer(output)
+            }
+        }
+    }
+
+    static func ms(_ w: MemoryWriter) -> Int { w.samples.count * 1000 / 24000 }
+
+    static let five = ["أ.", "ب.", "ج.", "د.", "هـ."].enumerated().map { TextPiece($1, endsParagraph: $0 == 2 || $0 == 4) }
+
+    /// test_convert.py: at twice the speed the pauses chosen are halved; slower speech keeps them.
+    func testPausesFollowAFasterSpeech() throws {
+        func run(_ speed: Double) throws -> Int {
+            let w = MemoryWriter()
+            _ = try AudioConversion(pieces: Self.five, factory: Reader(), pauses: .init(sentence: 1000, paragraph: 2000), speed: speed).run(into: w)
+            return Self.ms(w)
+        }
+        XCTAssertEqual(try run(2), 5 * 240 + 3 * 500 + 1000)
+        XCTAssertEqual(try run(0.5), 5 * 240 + 3 * 1000 + 2000)
+        XCTAssertEqual(ConversionVoice(voice: "Aseel", rate: 100).speed, 2)
+        XCTAssertEqual(ConversionVoice(voice: "Aseel", rateBoost: true).speed, 2.3)
+        XCTAssertEqual(AudioConversion(pieces: Self.five, factory: Reader(), pauses: .voice, speed: 3).pauses, .voice)
+    }
+
+    /// test_convert.py's BadSynth: a sentence that cannot be said is tried again, then left out with half a second of
+    /// silence, and told; in a piece of several sentences, only that sentence.
+    func testWhatCannotBeSaidIsLeftOutAndTold() throws {
+        let reader = Reader()
+        reader.bad = ["ب."]
+        let w = MemoryWriter()
+        let summary = try AudioConversion(pieces: Self.five, factory: reader, pauses: .init(sentence: 100, paragraph: 100)).run(into: w)
+        XCTAssertEqual(summary.missing, ["ب."])
+        XCTAssertEqual(reader.said.filter { $0 == "ب." }.count, 2)
+        XCTAssertEqual(Self.ms(w), 4 * 240 + 3 * 100 + 500)
+        // one piece of three sentences
+        let whole = Reader()
+        whole.bad = ["الثانية"]
+        let one = MemoryWriter()
+        let s = try AudioConversion(pieces: [TextPiece("الجملة الأولى. الجملة الثانية. الجملة الثالثة.", endsParagraph: true)], factory: whole,
+                                    pauses: .voice).run(into: one)
+        XCTAssertEqual(s.missing, ["الجملة الثانية."])
+        XCTAssertEqual(one.samples, Reader.sound("الجملة الأولى.") + [Int16](repeating: 0, count: 12000) + Reader.sound("الجملة الثالثة."))
+    }
+
+    /// A voice that can say nothing at all, or breaks in the middle of a book, ends the conversion with its error, not
+    /// with a file of silence; what it said before is kept to go on from.
+    func testAVoiceThatBreaksEndsTheConversion() throws {
+        let nothing = Reader()
+        nothing.bad = [".", "هـ"]
+        XCTAssertThrowsError(try AudioConversion(pieces: Self.five, factory: nothing).run(into: MemoryWriter())) {
+            XCTAssertEqual($0 as? ConversionError, .notSaid)
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-journal-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let journal = ConversionJournal(key: "breaks", folder: dir)
+        let pieces = (0..<60).map { TextPiece("جملة \($0 < 20 ? "سليمة" : "معطلة") \($0).", endsParagraph: true) }
+        let breaks = Reader()
+        breaks.bad = ["معطلة"]
+        let c = AudioConversion(pieces: pieces, factory: breaks)
+        c.journal = journal
+        XCTAssertThrowsError(try c.run(into: MemoryWriter())) { XCTAssertEqual($0 as? ConversionError, .notSaid) }
+        XCTAssertEqual(journal.kept().pieces, 20)
+        // it works again: the conversion goes on from there
+        let mended = Reader()
+        let again = AudioConversion(pieces: pieces, factory: mended)
+        again.journal = journal
+        let w = MemoryWriter(), straight = MemoryWriter()
+        let summary = try again.run(into: w)
+        XCTAssertEqual(summary.resumed, 20)
+        XCTAssertEqual(mended.said.count, 40)
+        _ = try AudioConversion(pieces: pieces, factory: Reader()).run(into: straight)
+        XCTAssertEqual(w.samples, straight.samples)
+    }
+
+    /// test_convert.py: every piece is kept; one cut short by a crash is not counted; the conversion goes on from there
+    /// and gives the same file, what was left out told again; a journal of another text is not used.
+    func testGoingOnWhereItStopped() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-journal-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let journal = ConversionJournal(key: "book", folder: dir)
+        func run(_ reader: Reader, pieces: [TextPiece] = ConversionTests.five, journal: ConversionJournal?)
+            throws -> (AudioConversion.Summary, [Int16], [AudioConversion.Progress]) {
+            let c = AudioConversion(pieces: pieces, factory: reader, pauses: .init(sentence: 100, paragraph: 300))
+            c.journal = journal
+            let w = MemoryWriter()
+            var reports: [AudioConversion.Progress] = []
+            let s = try c.run(into: w) { reports.append($0) }
+            return (s, w.samples, reports)
+        }
+        let first = Reader()
+        first.bad = ["ب."]
+        let (_, whole, _) = try run(first, journal: journal)
+        let kept = journal.kept()
+        XCTAssertEqual(kept.pieces, 5)
+        XCTAssertEqual(kept.fraction, 1)
+        let f = try FileHandle(forUpdating: journal.url)
+        try f.truncate(atOffset: kept.end - 10)
+        try f.close()
+        XCTAssertEqual(journal.kept().pieces, 4)
+        let rest = Reader()
+        let (summary, samples, reports) = try run(rest, journal: journal)
+        XCTAssertEqual(rest.said, ["هـ."])
+        XCTAssertEqual(samples, whole)
+        XCTAssertEqual(summary.resumed, 4)
+        XCTAssertEqual(summary.missing, ["ب."], "left out before the stop")
+        XCTAssertEqual(reports.map(\.piecesDone), [1, 2, 3, 4, 5])
+        XCTAssertEqual(reports.last?.fraction, 1)
+        // all of it was made: nothing is spoken again
+        let none = Reader()
+        XCTAssertEqual(try run(none, journal: journal).1, whole)
+        XCTAssertEqual(none.said, [])
+        // another text under the same name
+        let other = Reader()
+        _ = try run(other, pieces: Array(Self.five.dropLast()), journal: journal)
+        XCTAssertEqual(other.said.count, 4)
+        journal.remove()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.url.path))
+    }
+
+    /// Cancelled in the middle, then converted again: only the rest is spoken. With no room left on the device, the
+    /// conversion goes on without keeping anything.
+    func testGoingOnAfterACancel() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-journal-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let pieces = (0..<40).map { TextPiece("جملة رقم \($0).", endsParagraph: $0 % 4 == 3) }
+        let journal = ConversionJournal(key: "cancel", folder: dir)
+        let reader = Reader()
+        let c = AudioConversion(pieces: pieces, factory: reader)
+        c.journal = journal
+        reader.onText = { n in if n == 25 { c.cancel() } }
+        XCTAssertThrowsError(try c.run(into: MemoryWriter())) { XCTAssertEqual($0 as? ConversionError, .cancelled) }
+        let kept = journal.kept().pieces
+        XCTAssertGreaterThan(kept, 10)
+        XCTAssertLessThan(kept, 30)
+        let rest = Reader()
+        let again = AudioConversion(pieces: pieces, factory: rest)
+        again.journal = journal
+        let w = MemoryWriter(), straight = MemoryWriter()
+        XCTAssertEqual(try again.run(into: w).resumed, kept)
+        XCTAssertEqual(rest.said.count, 40 - kept)
+        _ = try AudioConversion(pieces: pieces, factory: Reader()).run(into: straight)
+        XCTAssertEqual(w.samples, straight.samples)
+
+        let full = ConversionJournal(key: "full", folder: dir)
+        full.freeSpace = { _ in 900 << 20 }
+        let noRoom = AudioConversion(pieces: pieces, factory: Reader())
+        noRoom.journal = full
+        let without = MemoryWriter()
+        _ = try noRoom.run(into: without)
+        XCTAssertEqual(without.samples, straight.samples)
+        XCTAssertTrue(full.isAbandoned)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: full.url.path))
+    }
+
+    /// The same text with the same settings is the same conversion; anything that changes its sound makes it another, and
+    /// what changes nothing (the app's own voice and rate) does not.
+    func testWhatAConversionIs() {
+        let voice = ConversionVoice(voice: "Aseel"), settings = FasihSettings()
+        func key(_ text: String = "مرحبا", _ v: ConversionVoice? = nil, _ p: AudioConversion.Pauses = .standard, _ s: FasihSettings? = nil,
+                 _ d: [(original: String, replacement: String)] = []) -> String {
+            ConversionJournal.key(text: text, voice: v ?? voice, pauses: p, settings: s ?? settings, dictionary: d)
+        }
+        XCTAssertEqual(key(), key())
+        XCTAssertEqual(key().count, 24)
+        var faster = voice, app = settings, pieces = settings
+        faster.rate = 60
+        app.voice = "Riad"
+        app.rate = 80
+        pieces.pieceLimit = 200
+        XCTAssertEqual(key(), key("مرحبا", nil, .standard, app))
+        let others = [key("مرحبا بك"), key("مرحبا", faster), key("مرحبا", nil, .voice), key("مرحبا", nil, .standard, pieces),
+                      key("مرحبا", nil, .standard, nil, [("فصيح", "فَصِيح")])]
+        XCTAssertEqual(Set(others + [key()]).count, 6)
+    }
+
+    func testOldJournalsAreRemoved() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-journal-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for (name, days) in [("old", 15.0), ("new", 2.0)] {
+            let f = dir.appendingPathComponent(name + ".pcm")
+            try Data([1]).write(to: f)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -days * 86400)], ofItemAtPath: f.path)
+        }
+        ConversionJournal.removeOld(in: dir)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), ["new.pcm"])
     }
 
     func testVoicesThatDoNotStart() throws {

@@ -29,6 +29,15 @@ final class ConvertModel {
         let format: AudioFileFormat
         let duration: TimeInterval
         let size: Int64
+        /// The sentences the voice could not read, left out (3.0).
+        var missing: [String] = []
+    }
+
+    /// What is kept of a conversion of this text with these settings that stopped (3.0): the person chooses whether to go
+    /// on from there.
+    struct Unfinished: Equatable {
+        /// The part of the text converted, 0...1.
+        let fraction: Double
     }
 
     /// An alert: a title and a short message.
@@ -63,6 +72,10 @@ final class ConvertModel {
     private(set) var progress: AudioConversion.Progress?
     private(set) var output: Output?
     var problem: Problem?
+    /// Set when the text to convert was partly converted before: asked about (`resume`, `startOver`).
+    var unfinished: Unfinished?
+    /// Whether the conversion that just stopped can go on where it stopped.
+    private(set) var canResume = false
     /// The converted file's player (the Audio File section).
     let preview = AudioPreview()
     /// The window the conversion is shown in (Mac), whose being in front lets VoiceOver hear its progress.
@@ -223,9 +236,36 @@ final class ConvertModel {
         var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
     }
 
+    /// Converts the text, or asks first (`unfinished`) when a conversion of it with these settings stopped before its end.
     func convert(settings: FasihSettings) {
         guard canConvert else { return }
-        let text = sourceText
+        let kept = ConversionJournal(key: journalKey(settings)).kept()
+        if kept.pieces > 0 {
+            unfinished = Unfinished(fraction: kept.fraction)
+        } else {
+            start(settings: settings)
+        }
+    }
+
+    /// Goes on with a conversion that stopped.
+    func resume(settings: FasihSettings) {
+        start(settings: settings)
+    }
+
+    /// Converts the text from its beginning, what was kept of it removed.
+    func startOver(settings: FasihSettings) {
+        ConversionJournal(key: journalKey(settings)).remove()
+        start(settings: settings)
+    }
+
+    private func journalKey(_ settings: FasihSettings) -> String {
+        ConversionJournal.key(text: sourceText, voice: voice, pauses: pauses, settings: settings,
+                              dictionary: PronunciationDictionary.shared.entries.map { ($0.original, $0.replacement) })
+    }
+
+    private func start(settings: FasihSettings) {
+        guard canConvert else { return }
+        let text = sourceText, key = journalKey(settings)
         let title = title
         let file = AudioFileSettings(format: format, bitrate: bitrate, title: title)
         let voice = voice
@@ -236,6 +276,7 @@ final class ConvertModel {
         let job = Job()
         self.job = job
         isConverting = true
+        canResume = false
         progress = nil
         spoken = SpokenProgress()
         activity.begin(title: title)
@@ -244,6 +285,9 @@ final class ConvertModel {
             let result: Result<AudioConversion.Summary, Error>
             // the voice chosen, when it could not start and another read instead
             var fallback: (voice: String, standIn: String)?
+            // each finished piece is kept until the file is complete, so a conversion that stops can go on
+            ConversionJournal.removeOld()
+            let journal = ConversionJournal(key: key)
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 // the voice library is read here, off the main thread; a neural voice (2.2) with its own renderers; a
@@ -251,7 +295,9 @@ final class ConvertModel {
                 let factory: PieceRendererFactory = NeuralVoiceInfo.parse(voice.voice) != nil
                     ? try NeuralRendererFactory(voice: voice, settings: settings, vocoder: settings.neuralVocoder)
                     : EngineRendererFactory(voice: voice, settings: settings)
-                let conversion = AudioConversion(text: text, factory: factory, pauses: pauses, pieceLimit: settings.pieceLimit)
+                let conversion = AudioConversion(text: text, factory: factory, pauses: pauses, speed: voice.speed,
+                                                 pieceLimit: settings.pieceLimit)
+                conversion.journal = journal
                 job.attach(conversion)
                 let writer = try AudioFileWriters.make(file, url: url, sampleRate: factory.sampleRate)
                 do {
@@ -260,6 +306,7 @@ final class ConvertModel {
                         DispatchQueue.main.async { MainActor.assumeIsolated { ConvertModel.shared.update(p, job: job) } }
                     }
                     try writer.finish()
+                    journal.remove()
                     result = .success(summary)
                     fallback = (factory as? EngineRendererFactory)?.fallback
                 } catch {
@@ -270,10 +317,13 @@ final class ConvertModel {
                 try? FileManager.default.removeItem(at: folder)
                 result = .failure(job.isCancelled ? ConversionError.cancelled : error)
             }
+            let canResume = journal.kept().pieces > 0
+            if !canResume { journal.remove() }
             let fellBack = fallback
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    ConvertModel.shared.finish(result, url: url, title: title, format: file.format, job: job, fallback: fellBack)
+                    ConvertModel.shared.finish(result, url: url, title: title, format: file.format, job: job, fallback: fellBack,
+                                               canResume: canResume)
                 }
             }
         }
@@ -301,14 +351,16 @@ final class ConvertModel {
     }
 
     private func finish(_ result: Result<AudioConversion.Summary, Error>, url: URL, title: String, format: AudioFileFormat,
-                        job: Job, fallback: (voice: String, standIn: String)? = nil) {
+                        job: Job, fallback: (voice: String, standIn: String)?, canResume: Bool) {
         guard job === self.job else { return }
         self.job = nil
         isConverting = false
+        self.canResume = canResume
         switch result {
         case .success(let summary):
             let size = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.int64Value ?? 0
-            output = Output(url: url, title: title, format: format, duration: summary.audioSeconds, size: size)
+            output = Output(url: url, title: title, format: format, duration: summary.audioSeconds, size: size,
+                            missing: summary.missing)
             activity.end(success: true)
             AccessibilityNotification.Announcement(
                 String(localized: "Conversion complete. \(Self.duration(summary.audioSeconds)) of audio.")).post()
@@ -316,16 +368,26 @@ final class ConvertModel {
             if let fallback {
                 problem = Problem(title: String(localized: "Couldn’t Load “\(voiceName(fallback.voice))”"),
                                   message: String(localized: "The text was read with “\(voiceName(fallback.standIn))” instead."))
+            } else if !summary.missing.isEmpty {
+                problem = Problem(title: String(localized: "Some Text Wasn’t Converted"),
+                                  message: String(localized: "The voice couldn’t read some sentences, so they were left out. They’re listed with the audio file."))
             }
         case .failure(let error):
             progress = nil
             activity.end(success: false)
             if (error as? ConversionError) == .cancelled {
-                AccessibilityNotification.Announcement(String(localized: "Conversion canceled.")).post()
+                AccessibilityNotification.Announcement(String(localized: "Conversion canceled.")
+                    + (canResume ? " " + Self.resumeHint : "")).post()
             } else {
-                problem = Problem(title: String(localized: "Couldn’t Convert Text"), message: Self.message(converting: error))
+                problem = Problem(title: String(localized: "Couldn’t Convert Text"),
+                                  message: Self.message(converting: error) + (canResume ? " " + Self.resumeHint : ""))
             }
         }
+    }
+
+    /// How a conversion that stopped goes on.
+    static var resumeHint: String {
+        String(localized: "To continue where it stopped, convert the text again with the same settings.")
     }
 
     /// A voice's name as the voice menu shows it.
@@ -341,6 +403,8 @@ final class ConvertModel {
             return String(localized: "The voice couldn’t be loaded. Try again, or choose another voice.")
         case ConversionError.voiceStopped:
             return String(localized: "The voice stopped responding. Try again, or choose another voice.")
+        case ConversionError.notSaid:
+            return String(localized: "The voice couldn’t read the text. Try again, or choose another voice.")
         case ConversionError.noText, ConversionError.noSpeech:
             return String(localized: "The text has nothing that can be read aloud.")
         case is AudioFileError:

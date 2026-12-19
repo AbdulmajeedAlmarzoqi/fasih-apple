@@ -12,7 +12,8 @@ import os
 /// own, which only that worker's thread uses.
 public protocol PieceRenderer: AnyObject {
     /// Speaks `text` and gives its sound to `output` as it is made: 16-bit mono at its factory's `sampleRate`. Returns
-    /// when the piece is done, or soon after `cancel` is set.
+    /// when the piece is done, or soon after `cancel` is set. Throws when the voice could not say all of it (3.0: the
+    /// piece is then tried again, and what cannot be said is left out and told).
     func render(_ text: String, cancel: CancelToken, output: (UnsafeBufferPointer<Int16>) -> Void) throws
 }
 
@@ -50,6 +51,9 @@ public struct ConversionVoice: Codable, Equatable, Sendable {
         self.rateBoost = rateBoost
     }
 
+    /// How much faster than the voice's own rate it speaks (3.0): the pauses chosen are shortened as much.
+    public var speed: Double { PhononProsody.speed(rate: rate, rateBoost: rateBoost) }
+
     /// The voice settings of the app's own speech.
     public init(settings: FasihSettings) {
         self.init(voice: settings.voice, secondaryVoice: settings.secondaryVoice, rate: settings.rate, pitch: settings.pitch,
@@ -66,6 +70,8 @@ public enum ConversionError: Error, Equatable {
     case noText
     /// The text was read, but nothing was heard (only symbols that are not read).
     case noSpeech
+    /// The voice could not say a text (3.0).
+    case notSaid
     case cancelled
 }
 
@@ -138,7 +144,7 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         // 2.2: an English neural voice chosen as the secondary voice reads the Latin text, as in the app's own speech;
         // each worker has its own (they share the mapped weights)
         let vocoder = neuralVocoder
-        engine.neuralVoices = NeuralHost(vocoder: { vocoder })
+        engine.neuralVoices = NeuralHost(vocoder: { vocoder }, skipsFailedPieces: false)
         // 2.23: the Phonon voices, one provider for every worker (each copy of a model speaks for one worker at a time)
         engine.phononVoices = phonon
         // a downloaded voice that cannot start is read by another, said in the log (never the text) and to the app
@@ -164,7 +170,8 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
     }
 }
 
-/// One engine: a piece is one utterance, through Fasih's driver logic and output stage, as the app speaks it.
+/// One engine: a piece is one utterance, through Fasih's driver logic and output stage, as the app speaks it. What the
+/// engine refuses, which speech marks with a short tone, makes the piece fail (3.0).
 final class EngineRenderer: PieceRenderer {
     let engine: SpeechEngine
     let primary: String
@@ -177,9 +184,13 @@ final class EngineRenderer: PieceRenderer {
     }
 
     func render(_ text: String, cancel: CancelToken, output: (UnsafeBufferPointer<Int16>) -> Void) throws {
+        var refused = false
+        engine.textRefused = { refused = true }
+        defer { engine.textRefused = nil }
         withoutActuallyEscaping(output) { output in
             engine.speak(SpeechSequence(text: text), primary: primary, options: options, sink: Sink(output), cancel: cancel)
         }
+        if refused { throw ConversionError.notSaid }
     }
 
     private final class Sink: SpeechSink {

@@ -107,6 +107,16 @@
         }
       }
     },
+    "%@ of this text has already been converted.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سبق تحويل %@ من هذا النص."
+          }
+        }
+      }
+    },
     "%@ per second": {
       "localizations": {
         "ar": {
@@ -1847,6 +1857,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "متابعة"
+          }
+        }
+      }
+    },
+    "Continue Converting?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل تريد متابعة التحويل؟"
           }
         }
       }
@@ -6520,6 +6540,16 @@
         }
       }
     },
+    "Some Text Wasn’t Converted": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُحوَّل بعض النص"
+          }
+        }
+      }
+    },
     "Some transcripts contain Latin letters. For a voice that also reads English, choose Arabic and English.": {
       "localizations": {
         "ar": {
@@ -6672,6 +6702,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "المرحلة %1$lld من %2$lld: %3$@%4$@"
+          }
+        }
+      }
+    },
+    "Start Over": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البدء من جديد"
           }
         }
       }
@@ -7494,6 +7534,26 @@
         }
       }
     },
+    "The voice couldn’t read some sentences, so they were left out. They’re listed with the audio file.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت على الصوت قراءة بعض الجمل، فلم تُحوَّل. تجدها مع الملف الصوتي."
+          }
+        }
+      }
+    },
+    "The voice couldn’t read the text. Try again, or choose another voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت على الصوت قراءة النص. أعد المحاولة أو اختر صوتًا آخر."
+          }
+        }
+      }
+    },
     "The voice will be installed on this device.": {
       "localizations": {
         "ar": {
@@ -7760,6 +7820,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا يمكن استخدام اسم هذا الصوت، لذا لا يمكن تثبيته."
+          }
+        }
+      }
+    },
+    "To continue where it stopped, convert the text again with the same settings.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "للمتابعة من حيث توقّف، حوِّل النص مرة أخرى بالإعدادات نفسها."
           }
         }
       }
@@ -8357,12 +8427,12 @@
         }
       }
     },
-    "Voice Default keeps the pauses the voice makes when it speaks.": {
+    "Voice Default keeps the pauses the voice makes when it speaks. Other pauses get shorter at faster speaking rates.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يُبقي «حسب الصوت» على الوقفات التي يقفها الصوت أثناء الكلام."
+            "value": "يُبقي «حسب الصوت» على الوقفات التي يقفها الصوت أثناء الكلام. وتقصر الوقفات الأخرى كلما زادت سرعة النطق."
           }
         }
       }
@@ -8981,6 +9051,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "قائمة جمل"
+          }
+        }
+      }
+    },
+    "Sentences Left Out": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الجمل غير المحوَّلة"
           }
         }
       }

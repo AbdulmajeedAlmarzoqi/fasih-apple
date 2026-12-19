@@ -152,6 +152,9 @@ public final class SpeechEngine: @unchecked Sendable {
     /// voice that started again: upstream's missing-voice note (`_note_missing_voice`, cleared by `_clear_missing_note`), for the app to
     /// show. Called on the engine's thread, the engine's lock held: keep it short.
     public var voiceFellBack: ((_ voice: String, _ standIn: String) -> Void)?
+    /// A text of the utterance could not be said and was left out, marked by a short tone (3.0: a conversion tries it
+    /// again and tells what it left out). Called on the engine's thread, the engine's lock held: keep it short.
+    public var textRefused: (() -> Void)?
     public var voiceStarted: ((_ voice: String) -> Void)?
     /// `_prepare_lock` (2.21): one sentence is prepared at a time, also when one of a stopped utterance is still
     /// finishing ahead.
@@ -399,6 +402,7 @@ public final class SpeechEngine: @unchecked Sendable {
         defer { lock.unlock() }
         guard engine != nil else { return }
         let player = Player(sampleRate: sampleRate, sink: sink, cancel: cancel)
+        player.refused = textRefused
         player.output.trimEnabled = options.trimLeadingSilence
         player.output.beginUtterance()   // 1.3: no dead air before the first sound
         let secondary = secondaryVoice(options)
@@ -1199,6 +1203,8 @@ final class Player {
     private(set) var wroteAudio = false
     /// Frames given to the sink so far.
     private(set) var written = 0
+    /// Told of each text left out (`refusalCue`).
+    var refused: (() -> Void)?
     private var resampler: Resampler?
 
     init(sampleRate: Int, sink: SpeechSink, cancel: CancelToken) {
@@ -1295,6 +1301,7 @@ final class Player {
     /// engine refused was left out.
     func refusalCue() {
         guard !cancel.isCancelled else { return }
+        refused?()
         let n = outputRate * 40 / 1000
         let fade = outputRate * 5 / 1000
         var samples = [Int16](repeating: 0, count: n)
