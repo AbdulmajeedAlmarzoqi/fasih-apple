@@ -205,8 +205,9 @@ final class EngineRenderer: PieceRenderer {
 
 /// How many voices speak at once.
 public enum ConversionWorkers {
-    /// Mac: the processor's cores less one (left for the app and VoiceOver), at most 6, as Fasih 2.2 does. iPhone and
-    /// iPad: two where the memory the app may still use allows it, else one (`iOSWorkers`).
+    /// Mac: one for every core of the processor, as many as half the free memory allows (3.0.1, as upstream since 3.0; six at
+    /// most before): they give way to everything else then (`priority`), so no core is kept free. iPhone and iPad: two where
+    /// the memory the app may still use allows it, else one (`iOSWorkers`).
     ///
     /// 2.23: each copy of a Phonon model speaks for one worker at a time (`ConversionPhononVoices`: on a Mac up to three
     /// copies of a model, the first on the Neural Engine, as the free memory allows; on iPhone and iPad one). With a
@@ -217,12 +218,32 @@ public enum ConversionWorkers {
     /// iPhone and iPad keep free before a second worker.
     public static func recommended(premium: Bool, phononModels: Int = 0, phononMain: Bool = false, phononCopies: Int = 1) -> Int {
         #if os(macOS)
-        let n = max(1, min(6, ProcessInfo.processInfo.activeProcessorCount - 1))
+        let n = macWorkers(premium: premium, cores: ProcessInfo.processInfo.activeProcessorCount, available: availableMemory())
         #else
         let n = iOSWorkers(premium: premium, cores: ProcessInfo.processInfo.activeProcessorCount,
                            available: availableMemory() ?? 0, phononModels: phononModels)
         #endif
         return phononMain ? min(n, max(1, phononCopies) + 1) : n
+    }
+
+    static func macWorkers(premium: Bool, cores: Int, available: UInt64?) -> Int {
+        guard let available else { return max(1, cores) }
+        let each = UInt64(premium ? premiumWorkerMB : compactWorkerMB) << 20
+        return max(1, min(cores, Int(available / 2 / each)))
+    }
+
+    /// The workers' priority: below what the user does meanwhile when there are as many as the Mac has cores, so VoiceOver,
+    /// this app and the others are served first. Measured on an 18-core Mac, 20 minutes of speech against six workers at
+    /// the user's priority: 2.6 s instead of 3.3 with a compact voice, 1.3 s instead of 2.2 with a premium one, 3.3 s instead
+    /// of 3.9 with a neural one, and a sentence spoken meanwhile starts as soon as before. Fewer workers keep the user's
+    /// priority: a Phonon voice's few (a fifth slower below it), a short text's, and an iPhone's or iPad's, which would be
+    /// kept to its slower cores.
+    static func priority(workers: Int, cores: Int = ProcessInfo.processInfo.activeProcessorCount) -> QualityOfService {
+        #if os(macOS)
+        return workers >= cores ? .utility : .userInitiated
+        #else
+        return .userInitiated
+        #endif
     }
 
     /// Two engines need two performance cores' worth of work to gain from (every device iOS 18 runs on has them), and

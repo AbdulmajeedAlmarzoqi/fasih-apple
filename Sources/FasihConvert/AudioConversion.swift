@@ -198,7 +198,7 @@ public final class AudioConversion: @unchecked Sendable {
         for w in 0..<(resumed < pieces.count ? workerCount : 0) {
             let t = Thread { [self] in work(w, maxAhead: maxAhead) }
             t.stackSize = 4 << 20
-            t.qualityOfService = .userInitiated
+            t.qualityOfService = ConversionWorkers.priority(workers: workerCount)
             t.name = "Fasih conversion \(w + 1)"
             cond.lock()
             running += 1

@@ -207,7 +207,15 @@ final class ConversionTests: XCTestCase {
         XCTAssertEqual(ConversionWorkers.iOSWorkers(premium: false, cores: 6, available: 400 << 20), 1)
         XCTAssertEqual(ConversionWorkers.iOSWorkers(premium: false, cores: 2, available: 4 << 30), 1)
         #if os(macOS)
-        XCTAssertEqual(ConversionWorkers.recommended(premium: false), max(1, min(6, ProcessInfo.processInfo.activeProcessorCount - 1)))
+        // a Mac: every core, as many as half the free memory allows, below the user's priority when they take them all
+        XCTAssertGreaterThanOrEqual(ConversionWorkers.recommended(premium: false), 1)
+        XCTAssertLessThanOrEqual(ConversionWorkers.recommended(premium: false), ProcessInfo.processInfo.activeProcessorCount)
+        XCTAssertEqual(ConversionWorkers.macWorkers(premium: false, cores: 10, available: 16 << 30), 10)
+        XCTAssertEqual(ConversionWorkers.macWorkers(premium: false, cores: 10, available: nil), 10)
+        XCTAssertLessThan(ConversionWorkers.macWorkers(premium: false, cores: 10, available: 500 << 20), 10)
+        XCTAssertEqual(ConversionWorkers.macWorkers(premium: false, cores: 10, available: 0), 1)
+        XCTAssertEqual(ConversionWorkers.priority(workers: 10, cores: 10), .utility)
+        XCTAssertEqual(ConversionWorkers.priority(workers: 4, cores: 10), .userInitiated)
         #endif
     }
 
