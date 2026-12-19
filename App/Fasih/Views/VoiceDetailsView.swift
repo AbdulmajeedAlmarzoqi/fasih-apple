@@ -311,9 +311,10 @@ private struct VoiceDetailsForm: View {
                 Text(licenses.map { VoiceDescriptions.arabicInterface ? $0.summaryArabic : $0.summary }.joined(separator: "\n"))
                     .footnoteStyle()
             } else if facts.kind == .phonon {
-                // the model's licence (not for commercial use), then the voice's: read one after the other
+                // the model's licence (not for commercial use), then the voice's, unless the voice is the user's: read one
+                // after the other
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach([PhononCatalog.modelLicense, PhononCatalog.voicesLicense], id: \.self) { l in
+                    ForEach([PhononCatalog.modelLicense] + (facts.isDeletable ? [] : [PhononCatalog.voicesLicense]), id: \.self) { l in
                         Text(VoiceDescriptions.arabicInterface ? l.summaryArabic : l.summary)
                     }
                 }
@@ -333,6 +334,9 @@ private struct VoiceDetailsForm: View {
         case .author(let a): (LocalizedStringResource("Author", comment: "Voice Details: who made the voice"), a)
         case .source(let s): (LocalizedStringResource("Source"), Format.source(s))
         case .license(.stated(let l)): (LocalizedStringResource("License"), l)
+        case .added(let date): (LocalizedStringResource("Date Added", comment: "Voice Details: when the user added the voice"),
+                                date.formatted(date: .abbreviated, time: .omitted))
+        case .modelLicense(let l): (LocalizedStringResource("Model License", comment: "Voice Details: the license of the model a voice of the user’s speaks with"), l)
         case .license(.noncommercial): (LocalizedStringResource("License"), String(localized: "Noncommercial", comment: "A licence: not for commercial use"))
         }
     }
@@ -353,9 +357,14 @@ private struct VoiceDetailsForm: View {
                 let folder = paths.neuralVoices.appendingPathComponent(v.model.id)
                 return VoiceDetails.facts(neural: v, size: VoiceDetails.size(of: folder))
             case .phonon(let v):
+                let store = PhononHost.shared.store
+                if v.isAdded, let added = store.addedVoices(ofModel: v.model).first(where: { $0.id == v.id }) {
+                    // the user's voice: its own, and the file it was made from
+                    return VoiceDetails.facts(phonon: v, size: [store.voiceFile(model: v.model, name: v.name), store.originalFile(of: added)]
+                        .reduce(0) { $0 + VoiceDetails.size(ofFile: $1) })
+                }
                 // the size of its model, which holds all its voices
-                let folder = paths.phononVoices.appendingPathComponent(v.model)
-                return VoiceDetails.facts(phonon: v, size: VoiceDetails.size(of: folder))
+                return VoiceDetails.facts(phonon: v, size: VoiceDetails.size(of: paths.phononVoices.appendingPathComponent(v.model)))
             case .catalog(let c):
                 let folder = paths.catalogVoices.appendingPathComponent(c.key)
                 let language = c.languageCode ?? c.languageID.lowercased()
@@ -370,6 +379,7 @@ private struct VoiceDetailsForm: View {
         switch voice {
         case .fasih(_, let p?): .pack(p)
         case .catalog(let c): .catalog(c)
+        case .phonon(let v) where v.isAdded: .phonon(v)
         default: nil
         }
     }
@@ -420,7 +430,7 @@ private struct VoiceDetailsForm: View {
         } footer: {
             if case .neural = voice {
                 Text("Neural voices are deleted with their model in the Voice Store.").footnoteStyle()
-            } else if case .phonon = voice {
+            } else if case .phonon(let v) = voice, !v.isAdded {
                 Text("Phonon voices are deleted with their model in the Voice Store.").footnoteStyle()
             }
         }
@@ -604,6 +614,7 @@ extension Format {
         case .rhvoice: "RHVoice"
         case .neural: String(localized: "Neural Voices")
         case .gradium: "Gradium"
+        case .user: String(localized: "Added by You", comment: "Voice Details: a voice’s source, a file of the user’s")
         }
     }
 

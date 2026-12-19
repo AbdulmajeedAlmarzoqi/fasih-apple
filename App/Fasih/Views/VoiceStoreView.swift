@@ -10,6 +10,8 @@ import SwiftUI
 struct VoiceStoreView: View {
     @Environment(VoiceStore.self) private var store
     @State private var search = ""
+    /// Add Voice File… of the Phonon voices (3.0).
+    @State private var importing: VoiceFileRequest?
 
     var body: some View {
         let query = SearchText.normalize(search)
@@ -48,13 +50,14 @@ struct VoiceStoreView: View {
                 // 2.2: the neural voices' models and vocoders, downloaded and deleted here
                 NeuralVoicesSections()
                 // 2.23: the Phonon voices' models, Arabic first
-                PhononStoreSection()
+                PhononStoreSection(onAddVoice: { importing = .phonon })
             } else {
                 results(for: query, in: groups)
             }
         }
         .neuralItemDialogs()
         .phononModelDialogs()
+        .installVoiceFile($importing)
         #if os(iOS)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search Languages or Voices"))
         #else

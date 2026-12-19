@@ -32,7 +32,8 @@ struct MacVoicesView: View {
     @State private var order = StoreLanguageView.Order.name
     @State private var confirmRemove: RemovableVoice?
     @State private var confirmRemoveAll: [RemovableVoice]?
-    @State private var importing = false
+    /// A voice file to choose: of any kind, or a Phonon voice (Add Voice File… of the Phonon voices).
+    @State private var importing: VoiceFileRequest?
     /// Voice Details of the selected voice, beside the list (Voices only).
     @State private var showInspector = false
     /// The width of the languages and the voices (without the inspector), and the window they are in.
@@ -121,7 +122,7 @@ struct MacVoicesView: View {
                 if showsNeural {
                     MacNeuralItemsView()
                 } else if showsPhonon {
-                    MacPhononModelsView()
+                    MacPhononModelsView { importing = .phonon }
                 } else if let selected {
                     voiceList(selected)
                 } else {
@@ -148,8 +149,8 @@ struct MacVoicesView: View {
         .toolbar {
             if mode == .store, !showsNeural, !showsPhonon, selected?.hasPacks == true { filterMenu }
             ToolbarItem {
-                Button("Install a Voice from a File…", systemImage: "square.and.arrow.down.on.square") { importing = true }
-                    .help("Install a voice pack (.zip), official or not, or a voice saved as an NVDA add-on")
+                Button("Install a Voice from a File…", systemImage: "square.and.arrow.down.on.square") { importing = .any }
+                    .help("Install a voice pack (.zip), official or not, a voice saved as an NVDA add-on, or a Phonon voice (.safetensors)")
             }
             if mode == .installed {
                 ToolbarItem {
@@ -170,12 +171,12 @@ struct MacVoicesView: View {
         .removeVoicesDialog($confirmRemoveAll)
         .neuralItemDialogs()
         .phononModelDialogs()
-        .installVoiceFile(isPresented: $importing)
+        .installVoiceFile($importing)
         .onChange(of: model.menuCommand, initial: true) { _, command in
             guard mode == .installed else { return }
             if command == .installVoiceFile {
                 model.menuCommand = nil
-                importing = true
+                importing = .any
             } else if command == .getInfo {
                 model.menuCommand = nil
                 setInspector(!showInspector)
@@ -639,6 +640,7 @@ struct VoiceActions {
         switch v {
         case .installed(let f): store.installed[f.id].map { .pack($0) }
         case .installedCatalog(let c): .catalog(c)
+        case .phonon(let p) where p.isAdded: .phonon(p)
         default: nil
         }
     }
