@@ -96,6 +96,11 @@ public enum PhononVoiceAdder {
         try move(filePart, to: store.originalFile(of: added))
         try move(voicePart, to: store.voiceFile(model: key, name: name))
         try store.saveAddedVoices(store.addedVoices().filter { $0.id != replaced?.id && $0.id != added.id } + [added], write: write)
+        // the writer does not say when it could not write: a voice that is not in the list was not added
+        guard store.addedVoices().contains(added) else {
+            if replaced?.name != name { removeFiles(of: added, store: store) }
+            throw CocoaError(.fileWriteUnknown)
+        }
         store.calibrations.removeAll(where: { $0 == added.id || $0 == replaced?.id }, write: write)
         return added
     }
@@ -162,7 +167,8 @@ public enum PhononVoiceAdder {
     /// name a newer export now gives one of its own gets another name; a voice file that is neither the model's nor the
     /// user's (deleted while the model was updating) is removed. Returns whether anything changed.
     @discardableResult
-    public static func reconcile(_ store: PhononStore, projections: Projections = PhononProjection.of, write: PhononInstaller.Writer = PhononInstaller.unprotectedWrite) -> Bool {
+    public static func reconcile(_ store: PhononStore, projections: Projections = PhononProjection.of,
+                                 write: PhononInstaller.Writer = PhononInstaller.unprotectedWrite) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         let fm = FileManager.default

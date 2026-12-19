@@ -356,6 +356,16 @@ final class VoiceFileTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: store.originalFile(of: sami)), Self.voice())
     }
 
+    /// The list could not be written: the voice is not said to be added, and nothing of it is left.
+    func testAVoiceThatCouldNotBeListedIsNotAdded() throws {
+        let p = try installed()
+        XCTAssertThrowsError(try PhononVoiceAdder.add(PhononVoiceFile(data: Self.voice()), name: "Sami", language: "ar", toModel: "ar",
+                                                      store: store, projections: { _ in p }, write: { _, _ in }))
+        XCTAssertEqual(store.addedVoices(), [])
+        XCTAssertEqual(store.voices().map(\.name), ["Ammar", "Bilal"])
+        XCTAssertEqual(try leftovers(), [])
+    }
+
     /// Every file of a voice of the user's under the store: those of `.added`, and the voices that are not the bundle's.
     func leftovers() throws -> [String] {
         let own = ["Bilal", "Ammar"].map { "ar/voices/\($0).safetensors" } + ["ar/host.safetensors"]
