@@ -16,7 +16,7 @@ the RHVoice engine, and the people who made each voice, as its description says.
 free for iPhone, iPad and Mac. Support and privacy policy:
 [abdulmajeedalmarzoqi.github.io/fasih-apple](https://abdulmajeedalmarzoqi.github.io/fasih-apple/).
 
-**What's new:** [Fasih 3.0](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases/tag/v3.0), and
+**What's new:** [Fasih 3.0.1](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases/tag/v3.0.1), and
 every version on the [releases page](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases).
 
 ## What it does (feature for feature with the NVDA add-on)
