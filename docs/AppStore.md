@@ -83,55 +83,15 @@ The name and subtitle are searched already, so their words are left out.
 
 ## What's New in 3.0
 
+The introduction alone, on the App Store and in TestFlight (What to Test); the full list is in the app's What's New, from the release on GitHub. The version is released manually on both platforms, not automatically after approval.
+
 - English:
 
   Fasih 3.0 brings voice training on Mac, Convert to Audio, neural and Phonon voices, and three new languages. It also includes the latest improvements from the Fasih add-on for NVDA, along with performance and stability improvements.
 
-  • Train your own voice on Mac from your recordings, as a compact or premium voice
-  • Sync the voices you train or install across your devices with iCloud
-  • Download Arabic neural voices from the Voice Store, for noncommercial use
-  • Download Phonon voices by Gradium in Arabic and 14 other languages, for noncommercial use
-  • Add a Phonon voice of your own from a file, such as one you made in Gradium Studio
-  • Share a voice file with Fasih from another app, such as a messaging app, to install it
-  • Premium voices can learn from their own recordings to sound more natural
-  • Premium voices start speaking sooner and keep their natural sound when you change the pitch
-  • Premium voices end a word at a pause more naturally, such as words ending in ta marbuta
-  • Each kind of voice has its own place in the Voice Store: Fasih, neural, Phonon and RHVoice voices
-  • The info button next to each voice shows its details, such as its size, version and license
-  • Save a document, book or text as an audio file in MP3, M4A, WAV or Opus format
-  • Continue a conversion that was interrupted from where it stopped
-  • Listen to the file before you share it
-  • Fasih now reads German, Norwegian (Bokmål) and Turkish
-  • Proofreading reads diacritics exactly as written, for lessons, poetry and the Qur’an
-  • Choose how numbers, dates, times, prices and abbreviations are read
-  • Short text, such as a single word or a menu item, is diacritized more accurately
-  • The name of God and words in Qur’anic spelling are read more accurately
-  • Optional diagnostics help find and fix problems. They never include what Fasih reads, and are shared only if you choose
-
 - Arabic:
 
   يقدّم فصيح 3.0 تدريب الأصوات على Mac، والتحويل إلى صوت، والأصوات العصبية وأصوات Phonon، وثلاث لغات جديدة. ويتضمن أيضًا أحدث تحسينات إضافة فصيح لـ NVDA، إلى جانب تحسينات في الأداء والثبات.
-
-  • درِّب صوتك الخاص على Mac من تسجيلاتك، صوتًا مدمجًا أو ممتازًا
-  • زامِن الأصوات التي تدرّبها أو تثبّتها عبر أجهزتك باستخدام iCloud
-  • نزِّل أصواتًا عربية عصبية من متجر الأصوات، للاستخدام غير التجاري
-  • نزِّل أصوات Phonon من Gradium بالعربية و14 لغة أخرى، للاستخدام غير التجاري
-  • أضف صوت Phonon خاصًا بك من ملف، مثل صوت أنشأته في Gradium Studio
-  • شارِك ملف صوت مع فصيح من تطبيق آخر، مثل تطبيقات المراسلة، لتثبيته
-  • يمكن للأصوات الممتازة أن تتعلّم من تسجيلاتها لتصبح أكثر طبيعية
-  • تبدأ الأصوات الممتازة النطق أسرع، وتحتفظ بنبرتها الطبيعية عند تغيير طبقة الصوت
-  • تنتهي الكلمات عند الوقف بشكل أكثر طبيعية في الأصوات الممتازة، مثل المنتهية بتاء مربوطة
-  • لكل نوع من الأصوات مكانه في متجر الأصوات: أصوات فصيح والأصوات العصبية وأصوات Phonon وأصوات RHVoice
-  • يعرض زر المعلومات بجانب كل صوت تفاصيله، مثل حجمه وإصداره وترخيصه
-  • احفظ المستند أو الكتاب أو النص في ملف صوتي بصيغة MP3 أو M4A أو WAV أو Opus
-  • تابع التحويل من حيث توقّف إذا انقطع
-  • استمع إلى الملف قبل مشاركته
-  • أصبح فصيح يقرأ الألمانية والنرويجية (بوكمول) والتركية
-  • يقرأ «تدقيق التشكيل» الحركات كما كُتبت تمامًا، للدروس والشعر والقرآن الكريم
-  • اختر طريقة قراءة الأعداد والتواريخ والأوقات والأسعار والاختصارات
-  • تشكيل أدق للنصوص القصيرة، مثل الكلمة المنفردة أو عنصر القائمة
-  • قراءة أدق للفظ الجلالة وللكلمات المكتوبة بالرسم العثماني
-  • يساعد التشخيص الاختياري في اكتشاف المشكلات وإصلاحها، ولا يتضمن أبدًا ما يقرؤه فصيح، ولا يُشارَك إلا إذا اخترت ذلك
 
 ## What's New in 2.1.1
 
