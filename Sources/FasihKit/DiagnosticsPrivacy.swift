@@ -1,4 +1,5 @@
 import FasihEngine
+import FasihPhonon
 import Foundation
 
 /// What keeps diagnostics free of the user's identity and content: redaction of every message, the user's own voices
@@ -98,8 +99,9 @@ extension Diagnostics {
 
     // MARK: - the user's own voices
 
-    /// The voices the user trained or installed from a file (a pack with no address to download it from): named
-    /// "user voice 1", "user voice 2"… in diagnostics, in the order of their identifiers.
+    /// The voices the user trained or installed from a file (a pack with no address to download it from), then the Phonon
+    /// voices they added from a file: named "user voice 1", "user voice 2"… in diagnostics, in the order of their
+    /// identifiers.
     public struct UserVoices: Sendable {
         public struct Entry: Sendable {
             public var names: [String]
@@ -109,9 +111,9 @@ extension Diagnostics {
         }
         public let entries: [Entry]
 
-        public init(packs: [VoicePack], sizes: [String: Int64] = [:]) {
+        public init(packs: [VoicePack], phonon: [PhononAddedVoice] = [], sizes: [String: Int64] = [:]) {
             let mine = packs.filter { $0.dataUrl.isEmpty }.sorted { $0.id < $1.id }
-            entries = mine.enumerated().map { i, p in
+            let voices = mine.enumerated().map { i, p in
                 let label = "user voice \(i + 1)"
                 var detail = "\(label) (\(p.assumedLanguage), \(p.isPremium ? "premium" : "compact")"
                 if let size = sizes[p.id] { detail += ", \(size / 1_000_000) MB" }
@@ -120,6 +122,13 @@ extension Diagnostics {
                 let names = [p.id, p.name, p.name_ar, p.arabicName].filter { $0.count >= 2 }
                 return Entry(names: Array(Set(names)).sorted { $0.count > $1.count }, label: label, detail: detail)
             }
+            let added = phonon.sorted { $0.id < $1.id }.enumerated().map { i, v in
+                let label = "user voice \(mine.count + i + 1)"
+                // its id in the app, its end in the system's, and its name
+                let names = [v.id, "phonon.\(v.model).\(v.name)", v.name].filter { $0.count >= 2 }
+                return Entry(names: names, label: label, detail: "\(label) (\(v.language), Phonon \(v.model))")
+            }
+            entries = voices + added
         }
 
         /// The label of a voice known by its name or identifier, if it is one of the user's.
@@ -158,15 +167,18 @@ extension Diagnostics {
     }
 
     private static let userVoicesLock = NSLock()
-    nonisolated(unsafe) private static var cachedUserVoices: (stamp: Date?, voices: UserVoices)?
+    nonisolated(unsafe) private static var cachedUserVoices: (stamp: [Date?], voices: UserVoices)?
 
-    /// The user's voices now (looked at again when the voices folder changed).
+    /// The user's voices now (looked at again when the voices folder, or the list of Phonon voices added, changed).
     public static var userVoices: UserVoices {
-        let stamp = (try? FileManager.default.attributesOfItem(atPath: FasihPaths.shared.packs.path))?[.modificationDate] as? Date
+        let phonon = PhononHost.shared.store
+        let stamp = [FasihPaths.shared.packs, phonon.addedListURL].map {
+            (try? FileManager.default.attributesOfItem(atPath: $0.path))?[.modificationDate] as? Date
+        }
         userVoicesLock.lock()
         defer { userVoicesLock.unlock() }
         if let c = cachedUserVoices, c.stamp == stamp { return c.voices }
-        let voices = UserVoices(packs: VoiceLibrary.shared.installedPacks)
+        let voices = UserVoices(packs: VoiceLibrary.shared.installedPacks, phonon: phonon.addedVoices())
         cachedUserVoices = (stamp, voices)
         return voices
     }
@@ -191,7 +203,7 @@ extension Diagnostics {
         for p in packs where p.dataUrl.isEmpty {
             sizes[p.id] = folderSize(FasihPaths.shared.packs.appendingPathComponent(p.id))
         }
-        return UserVoices(packs: packs, sizes: sizes)
+        return UserVoices(packs: packs, phonon: PhononHost.shared.store.addedVoices(), sizes: sizes)
     }
 
     private static func folderSize(_ url: URL) -> Int64 {

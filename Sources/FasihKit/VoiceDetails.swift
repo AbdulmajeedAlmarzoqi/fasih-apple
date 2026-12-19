@@ -34,6 +34,8 @@ public enum VoiceDetails {
         case neural
         /// Gradium's Phonon voices.
         case gradium
+        /// The user: a Phonon voice they added from a file of their own.
+        case user
     }
 
     public enum License: Equatable, Sendable {
@@ -55,6 +57,10 @@ public enum VoiceDetails {
         case source(Source)
         case author(String)
         case license(License)
+        /// When the user added the voice.
+        case added(Date)
+        /// The licence of the model a voice of the user's speaks with, which is not the voice's own.
+        case modelLicense(String)
     }
 
     public struct Facts: Equatable, Sendable {
@@ -105,10 +111,16 @@ public enum VoiceDetails {
 
     /// A Phonon voice: a voice of its model, which takes `size` on this device for all its voices. Its licence is its
     /// model's (CC BY-NC 4.0: not for commercial use); its gender is Gradium's catalogue's (none for a character voice).
+    /// A voice the user added from a file is theirs: `size` is its own, no licence is claimed for it but its model's, which
+    /// it speaks with, and it is deleted on its own.
     public static func facts(phonon voice: PhononVoiceInfo, size: Int64?) -> Facts {
         var rows: [Row] = []
         if let size { rows.append(.size(size)) }
         rows.append(.phononModel(voice.model))
+        if let added = voice.added {
+            rows += [.source(.user), .added(added), .modelLicense(PhononCatalog.licenseName)]
+            return Facts(kind: .phonon, bilingual: false, language: voice.language, gender: nil, rows: rows, isDeletable: true)
+        }
         rows.append(.source(.gradium))
         rows.append(.license(.stated(PhononCatalog.licenseName)))
         return Facts(kind: .phonon, bilingual: false, language: voice.language, gender: voice.gender, rows: rows,
@@ -148,6 +160,12 @@ public enum VoiceDetails {
             total += Int64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0)
         }
         return total
+    }
+
+    /// What one file takes on disk (0 when it is not there).
+    public static func size(ofFile url: URL) -> Int64 {
+        let v = try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey])
+        return Int64(v?.totalFileAllocatedSize ?? v?.fileAllocatedSize ?? 0)
     }
 
     private static func nonEmpty(_ s: String?) -> String? {

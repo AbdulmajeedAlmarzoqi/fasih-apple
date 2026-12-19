@@ -63,9 +63,13 @@ extension PhononCatalogModel {
 }
 
 /// A short line in a Phonon voice's own language, with its name where its language writes names in Latin letters.
+///
+/// A voice the user added may have any name: one written in other letters than its language's would be read by another
+/// voice, or spelled, so it is left out.
 enum PhononSamples {
     static func text(for voice: PhononVoiceInfo) -> String {
         let n = voice.name
+        if voice.isAdded, !named(n, inLettersOf: voice.language) { return unnamed(voice.language) }
         switch voice.language {
         case "ar": return "مرحبًا، أنا \(voice.nameArabic). يسعدني أن أقرأ لك."
         case "fr": return "Bonjour, je m’appelle \(n)."
@@ -82,6 +86,32 @@ enum PhononSamples {
         case "ko": return "안녕하세요. 만나서 반갑습니다."
         case "hi": return "नमस्ते, आपसे मिलकर खुशी हुई।"
         default: return "Hello, my name is \(n)."
+        }
+    }
+
+    private static func named(_ name: String, inLettersOf language: String) -> Bool {
+        let letters = name.unicodeScalars.filter(\.properties.isAlphabetic)
+        let arabic = letters.filter { (0x0600...0x06FF).contains($0.value) }.count
+        return !letters.isEmpty && (language == "ar" ? arabic == letters.count : letters.allSatisfy { $0.value < 0x0250 })
+    }
+
+    private static func unnamed(_ language: String) -> String {
+        switch language {
+        case "ar": "مرحبًا، يسعدني أن أقرأ لك."
+        case "fr": "Bonjour, je lis pour vous."
+        case "de": "Hallo, ich lese für Sie."
+        case "es": "Hola, leo para usted."
+        case "pt": "Olá, eu leio para você."
+        case "it": "Ciao, leggo per te."
+        case "nl": "Hallo, ik lees voor u."
+        case "fi": "Hei, luen sinulle."
+        case "no": "Hei, jeg leser for deg."
+        case "sv": "Hej, jag läser för dig."
+        case "pl": "Cześć, czytam dla ciebie."
+        case "ja": "こんにちは。よろしくお願いします。"
+        case "ko": "안녕하세요. 만나서 반갑습니다."
+        case "hi": "नमस्ते, आपसे मिलकर खुशी हुई।"
+        default: "Hello, I read for you."
         }
     }
 }
@@ -107,6 +137,10 @@ enum PhononNotes {
     static var otherLanguages: String {
         String(localized: "Phonon voices in other languages read text in their language as secondary voices.")
     }
+    /// Under Add Voice File….
+    static var addVoice: String {
+        String(localized: "Add a voice you made or downloaded in Gradium Studio, or one from Gradium’s voice catalog.")
+    }
     static var unsupported: String {
         String(localized: "Phonon voices need a Mac with Apple silicon.")
     }
@@ -119,6 +153,8 @@ enum PhononNotes {
 struct PhononStoreSection: View {
     /// A search's text (normalized): only the models it finds.
     var query = ""
+    /// Add Voice File… was chosen.
+    var onAddVoice: () -> Void = {}
     @Environment(VoiceStore.self) private var voiceStore
 
     var body: some View {
@@ -136,6 +172,12 @@ struct PhononStoreSection: View {
                     Text("Phonon Voices").headerStyle()
                 } footer: {
                     Text(PhononNotes.optional).footnoteStyle()
+                }
+                // 3.0: a voice from the user's own file
+                Section {
+                    Button("Add Voice File…", action: onAddVoice)
+                } footer: {
+                    Text(PhononNotes.addVoice).footnoteStyle()
                 }
             } else {
                 let found = ([PhononCatalog.arabic] + PhononCatalogModel.otherModelsByTitle).filter { $0.matches(query) }
@@ -183,6 +225,8 @@ struct PhononOtherLanguagesView: View {
 #if os(macOS)
 /// The Voice Store's Phonon voices on Mac, in the place of a language's voices: Arabic, then the other languages.
 struct MacPhononModelsView: View {
+    /// Add Voice File… was chosen (3.0).
+    let onAddVoice: () -> Void
     @Environment(VoiceStore.self) private var voiceStore
 
     var body: some View {
@@ -203,13 +247,18 @@ struct MacPhononModelsView: View {
             .accessibilityLabel(Text("Phonon Voices"))
             // notes in a bar under the list, as for the languages' voices
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(PhononNotes.optional).fixedSize(horizontal: false, vertical: true)
-                    Text(PhononNotes.otherLanguages).fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(PhononNotes.optional).fixedSize(horizontal: false, vertical: true)
+                        Text(PhononNotes.otherLanguages).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Add Voice File…", action: onAddVoice)
+                        .help(PhononNotes.addVoice)
+                        .accessibilityHint(Text(PhononNotes.addVoice))
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .background(.bar)
@@ -249,8 +298,15 @@ struct PhononModelRow: View {
     }
     private var playing: Bool { sampleVoice.map { speaker.isPlayingSample(of: $0.id) } ?? false }
 
+    /// The voices the user added to it: "Added by You: Sami and Mona".
+    private var addedList: String? {
+        let names = store.addedVoices(of: model).map(\.name)
+        return names.isEmpty ? nil : String(localized: "Added by You: \(names.formatted(.list(type: .and)))")
+    }
+
     private var state: [String?] {
-        [installed ? String(localized: "Installed") : nil,
+        [addedList,
+         installed ? String(localized: "Installed") : nil,
          update ? String(localized: "Update Available") : nil,
          DownloadProgressView.summary(phase),
          playing ? String(localized: "Playing") : nil]
@@ -283,6 +339,9 @@ struct PhononModelRow: View {
                 Text(model.details.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary)
                 if let list = model.voiceList {
                     Text(list).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if let addedList {
+                    Text(addedList).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 DownloadProgressView(phase: phase, name: model.title)
             }
@@ -319,6 +378,9 @@ struct PhononModelRow: View {
                     Text(model.details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
                     if let list = model.voiceList {
                         Text(list).font(.footnote).foregroundStyle(.fasihSecondary)
+                    }
+                    if let addedList {
+                        Text(addedList).font(.footnote).foregroundStyle(.fasihSecondary)
                     }
                     if installed {
                         Label("Installed", systemImage: "checkmark.circle.fill")
@@ -486,8 +548,13 @@ private struct PhononModelDialogs: ViewModifier {
                     model.settings = s
                 }
                 Button("Cancel", role: .cancel) { store.pendingDelete = nil }
-            } message: { _ in
-                Text("Its Phonon voices will be removed. You can download them again at any time.")
+            } message: { item in
+                let added = store.addedVoices(of: item).map(\.name)
+                if added.isEmpty {
+                    Text("Its Phonon voices will be removed. You can download them again at any time.")
+                } else {
+                    Text("Its Phonon voices will be removed, including those you added: \(added.formatted(.list(type: .and))). To use yours again, you’ll need their files.")
+                }
             }
     }
 }
@@ -495,10 +562,12 @@ private struct PhononModelDialogs: ViewModifier {
 // MARK: - the user's voices
 
 /// A Phonon voice the user has (iPhone and iPad). Activating it plays a few words in it (again: stops them); an Arabic
-/// one can be made the voice Fasih speaks with in this app. It is deleted with its model, in the Voice Store. Its info
-/// button opens its details.
+/// one can be made the voice Fasih speaks with in this app. It is deleted with its model, in the Voice Store; one the
+/// user added, on its own. Its info button opens its details.
 struct PhononVoiceRow: View {
     let voice: PhononVoiceInfo
+    /// Delete, for a voice the user added.
+    let onRemove: () -> Void
     let onInfo: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
@@ -544,12 +613,18 @@ struct PhononVoiceRow: View {
             .accessibilityHint(playing ? Text("Stops the sample.") : Text("Plays a sample."))
             .accessibilityAction { toggleSample() }
             .accessibilityActions {
+                // VoiceOver lists them last to first: Delete is the last it offers
+                if voice.isAdded { Button("Delete", action: onRemove) }
                 Button("More Info", action: onInfo)
                 if canUse { Button("Use in This App") { use() } }
             }
             .contextMenu {
                 Button(playing ? "Stop Sample" : "Play Sample", systemImage: playing ? "stop" : "play") { toggleSample() }
                 if canUse { Button("Use in This App", systemImage: "checkmark.circle") { use() } }
+                if voice.isAdded {
+                    Divider()
+                    Button("Delete", systemImage: "trash", role: .destructive, action: onRemove)
+                }
             }
             VoiceInfoButton(name: voice.displayName, action: onInfo)
         }

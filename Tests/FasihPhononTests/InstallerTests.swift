@@ -34,6 +34,11 @@ final class InstallerTests: XCTestCase {
     /// catalogue entry that pins it. `change` alters the zip's entries (path -> bytes) after bundle.json is written.
     func makeBundle(key: String, languages: [String], voices: [String], built: Int = 1_797_000_001,
                     change: (inout [(String, Data)]) -> Void = { _ in }) throws -> (model: PhononCatalogModel, zip: URL) {
+        try Self.makeBundle(in: dir, key: key, languages: languages, voices: voices, built: built, change: change)
+    }
+
+    static func makeBundle(in dir: URL, key: String, languages: [String], voices: [String], built: Int = 1_797_000_001,
+                           change: (inout [(String, Data)]) -> Void = { _ in }) throws -> (model: PhononCatalogModel, zip: URL) {
         let name = "phonon-40m-\(key)-coreml"
         var files: [(String, Data)] = [
             ("NOTICE.txt", Data("Phonon by Gradium, a test bundle \(built).\n".utf8)),
@@ -415,7 +420,9 @@ final class InstallerTests: XCTestCase {
     }
 
     /// A bundle zipped as the release's zip is (in a folder of its name), stored.
-    func zipBundle(_ source: URL, as pinned: PhononCatalogModel) throws -> URL {
+    func zipBundle(_ source: URL, as pinned: PhononCatalogModel) throws -> URL { try Self.zipBundle(source, as: pinned, in: dir) }
+
+    static func zipBundle(_ source: URL, as pinned: PhononCatalogModel, in dir: URL) throws -> URL {
         let manifest = try XCTUnwrap(PhononBundle.manifest(at: source))
         let zip = dir.appendingPathComponent(pinned.zipName)
         let writer = try ZipWriter(url: zip)

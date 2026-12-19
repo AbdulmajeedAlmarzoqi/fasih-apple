@@ -535,6 +535,7 @@ final class VoiceStore {
             switch v {
             case .pack(let p): remove(p, settings: &settings, announcing: false)
             case .catalog(let c): remove(c, settings: &settings, announcing: false)
+            case .phonon(let v): phonon.remove(v, settings: &settings, announcing: false)
             }
         }
         if voices.count == 1 {

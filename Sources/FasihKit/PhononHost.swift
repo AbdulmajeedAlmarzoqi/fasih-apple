@@ -44,6 +44,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     var listLifetime = PhononHost.listLifetime
     /// The open models by role: the main (Arabic) voice's and the secondary voice's.
     private var speakers: [Role: (model: String, speaker: PhononSpeaker)] = [:]
+    /// The voices being measured, or that could not be, each with its file (`calibrationKey`).
     private var calibrating: Set<String> = []
     /// Models found to make only silence on the CPU in this process: opened on the Neural Engine from then on.
     private var silentOnCPU: Set<String> = []
@@ -239,9 +240,19 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
         return .neutral
     }
 
+    /// A voice and the file it speaks with: a voice the user replaced is another to measure.
+    private func calibrationKey(_ info: PhononVoiceInfo) -> String { info.id + " " + (store.voiceMark(info) ?? "-") }
+
+    /// Saves a voice's calibration, unless the voice was replaced or deleted while it was measured (`mark`: its file then).
+    private static func save(_ c: PhononCalibration, for info: PhononVoiceInfo, mark: String?, in store: PhononStore) {
+        guard store.voiceMark(info) == mark else { return }
+        store.calibrations.save(c, for: info.id) { data, url in FasihPaths.shared.writeUnprotected(data, to: url) }
+    }
+
     private func calibrateLater(_ info: PhononVoiceInfo) {
+        let key = calibrationKey(info)
         lock.lock()
-        let started = calibrating.insert(info.id).inserted
+        let started = calibrating.insert(key).inserted
         lock.unlock()
         guard started else { return }
         let store = self.store
@@ -249,7 +260,7 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
             do {
                 let c = try Self.calibrate(info, store: store)
                 Diagnostics.log(.engine, "Phonon voice \(info.id) measured: gain \(c.gainDB) dB, pace \(c.pace), tone \(c.eq)")
-                self?.measured(info.id)
+                self?.measured(key)
             } catch {
                 // not tried again in this process: a voice that cannot be measured keeps the neutral calibration
                 Diagnostics.error(.engine, "Phonon voice \(info.id) could not be measured: \(Diagnostics.describe(error))")
@@ -258,9 +269,9 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     }
 
     /// A voice measured: measured again when its calibration is removed ("Measure Voices Again", a new export).
-    private func measured(_ id: String) {
+    private func measured(_ key: String) {
         lock.lock()
-        calibrating.remove(id)
+        calibrating.remove(key)
         lock.unlock()
     }
 
@@ -278,8 +289,9 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
             for info in voices where info.model == model {
                 if isCancelled() { return done }
                 guard store.calibrations.calibration(of: info.id) == nil else { continue }
+                let key = calibrationKey(info), mark = store.voiceMark(info)
                 lock.lock()
-                let started = calibrating.insert(info.id).inserted
+                let started = calibrating.insert(key).inserted
                 lock.unlock()
                 guard started else { continue }
                 do {
@@ -289,8 +301,8 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
                     }
                     let c = try PhononCalibrator.calibrate(speaker: speaker!, voice: info.name, language: info.language,
                                                            gender: info.gender)
-                    store.calibrations.save(c, for: info.id) { data, url in FasihPaths.shared.writeUnprotected(data, to: url) }
-                    measured(info.id)
+                    Self.save(c, for: info, mark: mark, in: store)
+                    measured(key)
                     done += 1
                 } catch {
                     Diagnostics.error(.engine, "Phonon voice \(info.id) could not be measured: \(Diagnostics.describe(error))")
@@ -305,10 +317,11 @@ public final class PhononHost: NeuralVoiceProvider, @unchecked Sendable {
     /// as upstream measures with a host of its own. Returns what was saved.
     @discardableResult
     public static func calibrate(_ info: PhononVoiceInfo, store: PhononStore) throws -> PhononCalibration {
+        let mark = store.voiceMark(info)
         let speaker = try PhononSpeaker(folder: store.directory(ofModel: info.model), language: info.language,
                                         computeUnit: computeUnit(forModel: info.model, rule: .cpu), compile: false)
         let c = try PhononCalibrator.calibrate(speaker: speaker, voice: info.name, language: info.language, gender: info.gender)
-        store.calibrations.save(c, for: info.id) { data, url in FasihPaths.shared.writeUnprotected(data, to: url) }
+        save(c, for: info, mark: mark, in: store)
         return c
     }
 

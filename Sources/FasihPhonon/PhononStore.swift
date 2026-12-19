@@ -67,8 +67,12 @@ public struct PhononVoiceInfo: Hashable, Identifiable, Sendable {
     public let gender: String?
     /// The region of its accent, from Gradium's catalogue ("US" for "en-us"), when it says.
     public let region: String?
+    /// When the user added it, for a voice of theirs (`PhononAddedVoice`); nil for a voice of its model.
+    public var added: Date?
 
     public var isArabic: Bool { language == "ar" }
+    /// Whether the user added it from a file: it is theirs, not Gradium's, and is deleted on its own.
+    public var isAdded: Bool { added != nil }
 
     public static func id(model: String, name: String) -> String { "\(prefix)\(model):\(name)" }
 
@@ -99,8 +103,10 @@ public struct PhononInstalledModel: Equatable, Sendable {
     public let key: String
     public let folder: URL
     public let languages: [String]
-    /// Its voices, "default" left out (the model's own unnamed voice is not offered).
+    /// Its voices, "default" left out (the model's own unnamed voice is not offered), and those the user added.
     public let voices: [String]
+    /// The voices the user added to it, among `voices`.
+    public let added: [PhononAddedVoice]
     public let built: Int
     /// Whether its Core ML models are compiled for this device: until then its voices are not offered.
     public let isCompiled: Bool
@@ -110,7 +116,8 @@ public struct PhononInstalledModel: Equatable, Sendable {
 /// extension reads what the app installs: one Core ML bundle per model, in a folder named after it (its language for
 /// a language's model: `ar`, `en`, `it`...), as Gradium's exporter writes it. Beside them, written only by the app:
 /// `voices.json` (what Gradium's catalogue says of each voice: its language and gender; the Arabic voices' are known
-/// here) and `calibration.json` (`PhononCalibrationStore`). The speech extension only reads.
+/// here), `calibration.json` (`PhononCalibrationStore`) and `.added` (the voices the user added, `addedVoices`). The speech
+/// extension only reads.
 ///
 /// A model's voices are offered once its bundle is complete and compiled (the app compiles it: `compile`).
 public final class PhononStore: @unchecked Sendable {
@@ -178,11 +185,17 @@ public final class PhononStore: @unchecked Sendable {
         let fm = FileManager.default
         let keys = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
         var out: [PhononInstalledModel] = []
+        let allAdded = addedVoices()
         for key in keys where !key.hasPrefix(".") && !key.contains(":") {
             let dir = directory(ofModel: key)
             guard let m = PhononBundle.manifest(at: dir), PhononBundle.isComplete(dir) else { continue }
-            let voices = (m.voices ?? Self.voiceFiles(dir)).filter { !["default", "default-voice"].contains($0.lowercased()) }
-            out.append(PhononInstalledModel(key: key, folder: dir, languages: m.languages ?? [], voices: voices.sorted(),
+            var added = allAdded.filter { $0.model == key && fm.fileExists(atPath: Self.voiceFile(in: dir, name: $0.name).path) }
+            let own = (m.voices ?? Self.voiceFiles(dir).filter { v in !added.contains { PhononVoiceName.same($0.name, v) } })
+                .filter { !PhononVoiceName.isDefault($0) }
+            // an added voice never hides one of the model's
+            added.removeAll { a in own.contains { PhononVoiceName.same($0, a.name) } }
+            out.append(PhononInstalledModel(key: key, folder: dir, languages: m.languages ?? [],
+                                            voices: (own + added.map(\.name)).sorted(), added: added,
                                             built: m.built, isCompiled: PhononBundle.isCompiled(dir)))
         }
         return out.sorted { a, b in a.key == "ar" || b.key == "ar" ? a.key == "ar" && b.key != "ar" : a.key < b.key }
@@ -194,13 +207,20 @@ public final class PhononStore: @unchecked Sendable {
     }
 
     /// The voices that can speak: those of the installed models that are compiled, the Arabic ones first (upstream's
-    /// `voices`). A voice's language is the catalogue's, else its model's first.
+    /// `voices`). A voice's language is the catalogue's, else its model's first; an added voice's, the one the user chose
+    /// (nothing is known of its gender or accent, and Gradium's voice of the same name in another model says nothing of it).
     public func voices(includingUncompiled: Bool = false) -> [PhononVoiceInfo] {
         let saved = savedDetails()
         var out: [PhononVoiceInfo] = []
         for m in installedModels() where m.isCompiled || includingUncompiled {
             let langs = m.languages.isEmpty ? ["en"] : m.languages
             for name in m.voices {
+                if let a = m.added.first(where: { $0.name == name }) {
+                    out.append(PhononVoiceInfo(id: a.id, model: m.key, name: name, nameArabic: name,
+                                               language: langs.contains(a.language) ? a.language : langs[0],
+                                               gender: nil, region: nil, added: a.added))
+                    continue
+                }
                 let known = Self.knownVoices[name]
                 let details = saved[name] ?? known?.details
                 var lang = details?.language ?? langs[0]
@@ -221,23 +241,22 @@ public final class PhononStore: @unchecked Sendable {
     }
 
     /// What `voices()` depends on, read cheaply: each model's folder and its bundle.json (which file it is, when it last
-    /// changed, its size) and the catalogue entries saved (`voices.json`). An install or an update puts a new folder in
-    /// place, a removal takes one away, compiling adds `.mlmodelc` folders to it: each changes this. Calibrations do not
+    /// changed, its size), its `voices` folder, the voices the user added (their list) and the catalogue entries saved
+    /// (`voices.json`). An install or an update puts a new folder in place, a removal takes one away, compiling adds
+    /// `.mlmodelc` folders to it, a voice added, replaced or deleted changes its `voices` folder: each changes this, and
+    /// the last four its model's line, so that an open copy of the model is closed and read again. Calibrations do not
     /// (they are read on their own). Upstream 2.23 likewise reads its install state again only when its manifest
     /// changed: listing the models reads every bundle.json and looks at every file it lists.
     public func installStamp() -> [String] {
-        func mark(_ path: String) -> String {
-            var st = stat()
-            guard stat(path, &st) == 0 else { return "-" }
-            return "\(st.st_ino) \(st.st_mtimespec.tv_sec).\(st.st_mtimespec.tv_nsec) \(st.st_size)"
-        }
-        var out = ["voices.json " + mark(detailsURL.path)]
+        func mark(_ path: String) -> String { Self.mark(path) }
+        var out = ["voices.json " + mark(detailsURL.path), ".added " + mark(addedListURL.path)]
         let keys = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
         for key in keys where !key.hasPrefix(".") && !key.contains(":") {
             let dir = directory(ofModel: key)
             var isDir: ObjCBool = false
             guard FileManager.default.fileExists(atPath: dir.path, isDirectory: &isDir), isDir.boolValue else { continue }
-            out.append(key + " " + mark(dir.path) + " " + mark(dir.appendingPathComponent("bundle.json").path))
+            out.append(key + " " + mark(dir.path) + " " + mark(dir.appendingPathComponent("bundle.json").path)
+                + " " + mark(dir.appendingPathComponent("voices").path))
         }
         return out
     }

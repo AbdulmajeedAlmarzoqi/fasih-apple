@@ -90,6 +90,8 @@ final class VoiceSyncModel {
         switch voice {
         case .pack(let p): VoiceSync.key(pack: p.id)
         case .catalog(let c): VoiceSync.key(catalog: c.key)
+        // never kept in iCloud: no key it can hold (`VoiceSync.isSafe`), so nothing of it is ever written there
+        case .phonon(let v): v.id
         }
     }
 

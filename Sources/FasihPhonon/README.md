@@ -12,6 +12,7 @@ loud, as fast at the same rate, with the same tonal balance.
 | `ptts` (package `xn-ptts`, 0.9.0) | Gradium's Swift package and its compiled core, `PhononCore.xcframework` (Apple silicon only). FasihPhonon calls the core's C interface (`ptts.h`) as upstream's `phonon_host.c` does. |
 | `CPhonon` | The port of upstream's `phonon_host.c`: the sound of each 80 ms frame (pitch, speed, silence gate, tone, level and limiter, the hold-back and its mode, upstream's 'H', the early stop, the timing log's lines). The same as upstream's own C (at 46b2691) sample for sample, block for block and line for line (`ChainTests`, `HostTests.testRealFramesMatchUpstream`): the speed by Sonic, as Fasih's own voices change theirs (CSonic: RHVoice's copy under names of its own, the file upstream compiles), and the early stop after 1.5 s of silence, longer than Phonon's pause at a comma (0.5-0.7 s). C API: `include/fasih_phonon.h`. `ptts_intel.c`: the Intel half of the Mac app links without the core. |
 | `FasihPhonon` | The Swift API below. Its calls into the core are compiled out on Intel (`#if arch(arm64)`): `PhononModel` throws `PhononError.unsupported` there and no voice is listed. |
+| `FasihPhononImport` | A voice from the user's own file (the app only; the speech extension never adds one): `PhononVoiceFile` reads it, `PhononProjection` makes it a model's voice (`CPhononVoice`), `PhononVoiceAdder` adds, keeps and deletes it. `projections/`: each model's speaker projection, CC BY-NC 4.0 (`NOTICE.md`), made by `Tools/phonon/make_projections.py`. |
 | `FasihKit` | `PhononHost`, the speech engine's provider in the app and the speech extension; `SystemVoices` offers the voices to the system; `FasihSettings` holds the four Phonon settings. |
 
 ## Where things are
@@ -23,6 +24,8 @@ loud, as fast at the same rate, with the same tonal balance.
 - Beside them, written by the app only: `voices.json` (Gradium's catalogue entries: language, locale, gender;
   `PhononStore.saveDetails`, from `voices.jsonl` with `PhononStore.details(fromCatalog:)`) and `calibration.json`
   (`PhononCalibrationStore`).
+- `.added`, the voices the user added (PhononAddedVoices.swift): `voices.json` (each one's model, name, language and
+  date) and `<model>/<name>.safetensors`, the files as the user gave them.
 - Voice ids: `phonon:<model>:<name>`, as upstream's (`phonon:ar:Bilal`, `phonon:base:Captain Silas Blackwater`). The
   system's identifiers: `com.abdulmajeedalmarzoqi.fasih.voice.phonon.<model>.<name>`.
 
@@ -40,6 +43,36 @@ place in one step, saves its voices' details and removes its calibrations; then 
 (`prepare`) and measures its voices in the background (`PhononHost.calibrate(_:)`). An installed model whose bundle.json
 is not the pinned one is offered as an update (`needsUpdate`). App/Fasih/Model/PhononVoiceStore.swift is the app's side;
 a development build downloads from another folder with `-FasihPhononVoicesURL file:///…/export/`.
+
+## A voice from the user's own file
+
+Upstream 3.0's "Add voice file". A Phonon voice file (`.safetensors`: one designed or cloned in Gradium Studio with
+"Download for Phonon", or one of Gradium's catalogue) holds up to ten seconds of speech as a speaker encoder wrote them:
+`speaker_wavs`, F32, [1, 512, frames], at most 125 frames, the length the Core ML graphs are made for. The same file
+works with every model, so the language asked for is the one the voice will read. Upstream hands it to Gradium's core,
+which projects it into the model's own width; a Core ML bundle has no projection, and the core refuses (`ptts_add_voice`),
+so the app does it: `emb[1, frames, 512] = transpose(speaker_wavs) x transpose(W)`, `W` being the checkpoint's
+`flow_lm.condition_provider.conditioners.speaker_wavs.output_proj.weight`. `VoiceFileTests` checks it against the
+exporter's own files: all 165 voices of the 11 models are the same, byte for byte.
+
+- What is refused (`PhononVoiceFile.Problem`): a file that is not safetensors, is over 16 MB, or holds no F32 voice of that
+  width; one longer than ten seconds; one cut short or with values that are not numbers; one whose `model_ext` (or `sig` and
+  `epoch`) names another encoder than the models' `embeddings_ext`, as Gradium's loader does. A file that records nothing is
+  accepted. An already projected `emb` is accepted only for the model its `model_ext` names (`create_voice` writes the
+  model's own), since every model projects differently and nothing else would tell.
+- The name is cleaned as upstream cleans the file's (`PhononVoiceName`), and never hides one of the model's own voices:
+  theirs are refused (in English or Arabic, whatever the case, the accents' form or the harakat), one the user added is
+  replaced.
+- Where it goes: the voice made for the model into the model's `voices/`, where the core lists voices by their files' names,
+  and the user's file into `.added`. `installStamp()` follows both, so an open copy of the model is closed and read again, in
+  the speech extension too.
+- An update replaces the model's folder in one step: the voices are made again for the new export and are in it before it
+  takes the old one's place (`PhononInstaller.install(addingVoices:)`, `PhononVoiceAdder.putBack`); `reconcile` does the
+  same after an install and at launch for one that was missed. A voice is added only to the export its projection belongs
+  to (`PhononProjection.bundleSHA256`, the one `PhononCatalog` pins).
+- Deleting a model deletes the voices added to it: the question names them.
+- They are not kept in iCloud, nor in the device's backups (the whole store is left out of them), and diagnostics name them
+  "user voice N".
 
 ## The app's part
 
@@ -69,6 +102,7 @@ PhononHost.shared.voices           // [PhononVoiceInfo] that can speak: id, mode
                                    // (the store looked at every 3 s, its files read again only when installStamp() changed)
 PhononHost.shared.arabicVoices     // main voices (FasihSettings.voice = id)
 PhononHost.shared.otherVoices      // secondary voices (FasihSettings.secondaryVoice = id)
+store.installedModels()[0].added    // the voices the user added to a model; PhononVoiceInfo.isAdded, added (the date)
 store.diskSize(ofModel: key)
 PhononModel.isSupported            // false on an Intel Mac: offer nothing there
 
@@ -145,6 +179,8 @@ English voice, and it is tried again after a minute (upstream's fallbacks).
   took the pause between two such sentences in one piece for the end, and cut the second).
 - Variation set back to -1 sets the model's own temperature again (upstream kept the last one until its host
   restarted).
+- Add voice file asks for a name, and which language only when the installed models read more than one; upstream takes
+  the file's name, and copies the file as it is into the model's folder.
 - No GPU setting (Core ML picks the Neural Engine), and no log of the text a voice is given.
 - The spoken notice when the main voice falls back (`_FALLBACK_NOTICE`) is not said, as for the neural voices: the
   fallback is in the log, and `SynthesisHost.fallback` holds it for the app.

@@ -1,17 +1,25 @@
 import FasihEngine
 import FasihKit
+import FasihPhononImport
 import SwiftUI
 import UniformTypeIdentifiers
 
 // Fasih 2.1's voice files, as the add-on has them: Install a Voice from a File (a voice pack from
 // Fasih's trainer or its voices release, official or not, a voice saved as a ready add-on, or a zip
 // of a voice folder), and Save (voices as voice packs, to keep, to install on another device, or to
-// share, Fasih on Windows included).
+// share, Fasih on Windows included). 3.0: the same importer takes a Phonon voice (.safetensors).
 
 enum VoiceFileTypes {
-    /// A voice pack (.zip) or a voice saved as an NVDA add-on (.nvda-addon, a zip too).
-    static let all: [UTType] = [.zip, UTType(filenameExtension: "nvda-addon", conformingTo: .zip) ?? .zip]
+    /// A voice pack (.zip) or a voice saved as an NVDA add-on (.nvda-addon, a zip too), or a Phonon voice.
+    static let all: [UTType] = [.zip, UTType(filenameExtension: "nvda-addon", conformingTo: .zip) ?? .zip, phonon]
+    /// A Phonon voice (Gradium's .safetensors), a type no system declares.
+    static let phonon = UTType(filenameExtension: "safetensors") ?? .data
+
+    static func isPhonon(_ url: URL) -> Bool { url.pathExtension.lowercased() == "safetensors" }
 }
+
+/// What is asked for: a voice file of any kind (Install a Voice from a File…), or a Phonon voice (Add Voice File…).
+enum VoiceFileRequest { case any, phonon }
 
 extension VoicePackFile.Problem {
     var message: String {
@@ -49,9 +57,9 @@ extension VoicePackFile.Candidate {
 }
 
 extension View {
-    /// Install a Voice from a File: the file to choose, then what it holds, to install or not.
-    func installVoiceFile(isPresented: Binding<Bool>) -> some View {
-        modifier(InstallVoiceFile(isPresented: isPresented))
+    /// Install a Voice from a File, and Add Voice File: the file to choose, then what it holds, to install or not.
+    func installVoiceFile(_ request: Binding<VoiceFileRequest?>) -> some View {
+        modifier(InstallVoiceFile(request: request))
     }
 
     /// Save: what `request` names is written as voice packs, then the folder to keep them in is chosen.
@@ -62,18 +70,39 @@ extension View {
 }
 
 private struct InstallVoiceFile: ViewModifier {
-    @Binding var isPresented: Bool
+    @Binding var request: VoiceFileRequest?
     @Environment(AppModel.self) private var model
     @Environment(VoiceStore.self) private var store
+    @State private var choosing = false
+    @State private var types = VoiceFileTypes.all
     @State private var candidate: VoicePackFile.Candidate?
+    @State private var phononCandidate: PhononVoiceCandidate?
+    /// What failed was a Phonon voice, which is added to a model, not installed.
+    @State private var adding = false
     @State private var error: String?
     @State private var reading = false
 
     func body(content: Content) -> some View {
         content
-            .fileImporter(isPresented: $isPresented, allowedContentTypes: VoiceFileTypes.all) { result in
-                if case .success(let url) = result { read(url) }
+            .onChange(of: request, initial: true) { _, asked in
+                guard let asked else { return }
+                request = nil
+                adding = asked == .phonon
+                // no model to add it to: said before a file is chosen
+                if asked == .phonon, let problem = store.phonon.targets().problem {
+                    error = problem
+                    return
+                }
+                types = asked == .phonon ? [VoiceFileTypes.phonon] : VoiceFileTypes.all
+                choosing = true
             }
+            .fileImporter(isPresented: $choosing, allowedContentTypes: types) { result in
+                if case .success(let url) = result {
+                    adding = VoiceFileTypes.isPhonon(url)
+                    if adding { readPhonon(url) } else { read(url) }
+                }
+            }
+            .sheet(item: $phononCandidate) { PhononVoiceFileSheet(candidate: $0) }
             .alert(candidate.map { replacing($0) ? Text("Replace “\($0.pack.displayName)”?") : Text("Install “\($0.pack.displayName)”?") }
                    ?? Text(verbatim: ""),
                    isPresented: Binding(get: { candidate != nil }, set: { if !$0 { discard() } }),
@@ -85,7 +114,8 @@ private struct InstallVoiceFile: ViewModifier {
                     ? String(localized: "A voice with this name is already installed. The new one replaces it.")
                     : String(localized: "The voice is installed on this device.")]).joined(separator: "\n"))
             }
-            .alert("The Voice Couldn’t Be Installed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            .alert(adding ? "The Voice Couldn’t Be Added" : "The Voice Couldn’t Be Installed",
+                   isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) { error = nil }
             } message: {
                 Text(error ?? "")
@@ -93,6 +123,30 @@ private struct InstallVoiceFile: ViewModifier {
             .overlay {
                 if reading { ProgressView("Reading the File…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) }
             }
+    }
+
+    /// Reads a Phonon voice (a quarter of a megabyte, into memory), then shows what it holds; says why when no model on
+    /// this device can speak with it.
+    private func readPhonon(_ url: URL) {
+        reading = true
+        Task {
+            defer { reading = false }
+            do {
+                let file = try await Task.detached(priority: .userInitiated) { () throws -> PhononVoiceFile in
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    return try PhononVoiceFile(contentsOf: url)
+                }.value
+                let targets = store.phonon.targets(for: file)
+                if case .models(let models) = targets {
+                    phononCandidate = PhononVoiceCandidate(file: file, fileName: url.lastPathComponent, models: models)
+                } else {
+                    error = targets.problem
+                }
+            } catch {
+                self.error = PhononVoiceStore.addingProblem(error)
+            }
+        }
     }
 
     private func replacing(_ c: VoicePackFile.Candidate) -> Bool { store.installed[c.pack.id] != nil }

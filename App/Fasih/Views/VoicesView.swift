@@ -1,6 +1,7 @@
 import FasihEngine
 import FasihKit
 import FasihNeural
+import FasihPhonon
 import SwiftUI
 
 /// Voices: the user's voices by language, then the voice store. The search field finds a
@@ -15,7 +16,7 @@ struct VoicesView: View {
     @Environment(VoiceStore.self) private var store
     @State private var confirmRemove: RemovableVoice?
     @State private var search = ""
-    @State private var importing = false
+    @State private var importing: VoiceFileRequest?
     /// The voice whose details are open (its info button).
     @State private var details: VoiceRef?
 
@@ -63,10 +64,10 @@ struct VoicesView: View {
         .navigationDestination(item: $details) { VoiceDetailsView(voice: $0) }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Install a Voice from a File", systemImage: "square.and.arrow.down.on.square") { importing = true }
+                Button("Install a Voice from a File", systemImage: "square.and.arrow.down.on.square") { importing = .any }
             }
         }
-        .installVoiceFile(isPresented: $importing)
+        .installVoiceFile($importing)
     }
 
     /// The languages and the voices a search finds; a voice is the same row as in its language.
@@ -99,7 +100,7 @@ struct VoicesView: View {
                     NeuralVoiceRow(voice: voice) { details = .neural(voice.id) }
                 }
                 ForEach(phonon) { voice in
-                    PhononVoiceRow(voice: voice) { details = .phonon(voice.id) }
+                    PhononVoiceRow(voice: voice) { confirmRemove = .phonon(voice) } onInfo: { details = .phonon(voice.id) }
                 }
                 ForEach(catalog, id: \.key) { voice in
                     InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) } onInfo: { details = .catalog(voice.key) }
@@ -149,7 +150,8 @@ struct InstalledLanguageView: View {
             store.installed[v.id].map {
                 Choice(voice: .pack($0), details: Format.spoken([Format.gender(v.gender), v.isPremium ? Format.voiceKind(premium: true) : nil]))
             }
-        } + group.catalogVoices.map { Choice(voice: .catalog($0), details: "RHVoice") }
+        } + group.phononVoices.filter(\.isAdded).map { Choice(voice: .phonon($0), details: Format.phonon) }
+            + group.catalogVoices.map { Choice(voice: .catalog($0), details: "RHVoice") }
     }
 
     var body: some View {
@@ -185,7 +187,7 @@ struct InstalledLanguageView: View {
                             NeuralVoiceRow(voice: voice) { details = .neural(voice.id) }
                         }
                         ForEach(group.phononVoices) { voice in
-                            PhononVoiceRow(voice: voice) { details = .phonon(voice.id) }
+                            PhononVoiceRow(voice: voice) { confirmRemove = .phonon(voice) } onInfo: { details = .phonon(voice.id) }
                         }
                         ForEach(group.catalogVoices, id: \.key) { voice in
                             InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) } onInfo: { details = .catalog(voice.key) }
@@ -228,7 +230,11 @@ struct InstalledLanguageView: View {
             }
             #endif
         }
-        .onChange(of: store.revision) { selected = selected.intersection(Set(choices.map(\.id))) }
+        #if os(iOS)
+        // the tab bar would cover Save and Delete, as Select's own bar takes its place
+        .toolbarVisibility(selecting ? .hidden : .automatic, for: .tabBar)
+        #endif
+        .onChange(of: "\(store.revision)-\(store.phonon.revision)") { selected = selected.intersection(Set(choices.map(\.id))) }
         .removeVoiceDialog($confirmRemove)
         .removeVoicesDialog($confirmRemoveAll)
         .navigationDestination(item: $details) { VoiceDetailsView(voice: $0) }
@@ -275,18 +281,25 @@ enum SearchAnnouncement {
 enum RemovableVoice: Identifiable {
     case pack(VoicePack)
     case catalog(CatalogVoiceInfo)
+    /// A Phonon voice the user added from a file (3.0).
+    case phonon(PhononVoiceInfo)
 
     var id: String {
         switch self {
         case .pack(let p): "pack-" + p.id
         case .catalog(let c): "rhvoice-" + c.key
+        case .phonon(let v): "phonon-" + v.id
         }
     }
+
+    /// The user's own Phonon voice: no download brings it back, only its file.
+    var isAddedPhonon: Bool { if case .phonon = self { true } else { false } }
 
     var name: String {
         switch self {
         case .pack(let p): p.displayName
         case .catalog(let c): c.voiceName
+        case .phonon(let v): v.displayName
         }
     }
 }
@@ -323,6 +336,8 @@ private struct RemoveVoicesDialog: ViewModifier {
         } message: { list in
             Text(Format.spoken(list.map(\.name)) + "\n" + (list.contains(where: sync.isSynced)
                 ? String(localized: "These voices are in iCloud. Remove them from this device only, or delete them from all your devices.")
+                : list.contains(where: \.isAddedPhonon)
+                ? String(localized: "To use a voice you added again, you’ll need its file.")
                 : String(localized: "You can download them again at any time.")))
         }
     }
@@ -360,6 +375,7 @@ private struct RemoveVoiceDialog: ViewModifier {
                 switch voice {
                 case .pack: Text("You can download it again at any time from the Voice Store.")
                 case .catalog: Text("You can download it again at any time.")
+                case .phonon: Text("To use this voice again, you’ll need its file.")
                 }
             }
         }
@@ -373,6 +389,7 @@ private struct RemoveVoiceDialog: ViewModifier {
         switch voice {
         case .pack(let p): store.remove(p, settings: &s)
         case .catalog(let c): store.remove(c, settings: &s)
+        case .phonon(let v): store.phonon.remove(v, settings: &s)
         }
         model.settings = s
     }

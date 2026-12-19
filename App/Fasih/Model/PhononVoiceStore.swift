@@ -1,6 +1,7 @@
 import AVFAudio
 import FasihKit
 import FasihPhonon
+import FasihPhononImport
 import Foundation
 import Observation
 import SwiftUI
@@ -12,7 +13,8 @@ import SwiftUI
 /// first sentence of each is already matched. An installed model that is another export than the catalogue's is
 /// offered as an update.
 ///
-/// They are optional, not part of Fasih, and can be downloaded again at any time: not kept in iCloud, nor backed up.
+/// They are optional, not part of Fasih, and can be downloaded again at any time: not kept in iCloud, nor backed up. The
+/// voices the user adds to them from files (upstream 3.0's "Add voice file", `PhononVoiceAdder`) stay on this device.
 /// On an Intel Mac there is nothing to offer (Gradium's core is built for Apple silicon only).
 @MainActor @Observable
 final class PhononVoiceStore {
@@ -50,6 +52,8 @@ final class PhononVoiceStore {
         guard isSupported else { return }
         PhononInstaller.removeUnfinished(in: host.store)
         refresh()
+        // an install the app was quit during may have left a model without the user's voices
+        if !store.addedVoices().isEmpty { Task { await reconcile() } }
         // voices left unmeasured (the app was quit while it measured them) are measured once the app has settled
         let calibrations = store.calibrations
         if voices.contains(where: { calibrations.calibration(of: $0.id) == nil }) {
@@ -126,8 +130,13 @@ final class PhononVoiceStore {
                 if updating { host.close() }
                 let preparing: @Sendable () -> Void = { Task { @MainActor in self.phases[key] = .preparing } }
                 try await Task.detached(priority: .userInitiated) {
-                    try PhononInstaller.install(model, zip: zip, into: store, compiling: preparing)
+                    // the voices the user added are in the new copy before it takes the old one's place
+                    try PhononInstaller.install(model, zip: zip, into: store, compiling: preparing, addingVoices: {
+                        PhononVoiceAdder.putBack(in: $0, model: key, store: store)
+                    })
                 }.value
+                // one added or deleted while the model was updating
+                await Task.detached(priority: .userInitiated) { _ = PhononVoiceAdder.reconcile(store) }.value
                 phases[key] = .preparing
                 // compiled for the Neural Engine where it now lives (seconds on a Mac, the first time only)
                 let started = Date()
@@ -191,8 +200,8 @@ final class PhononVoiceStore {
 
     // MARK: - deleting
 
-    /// Deletes a model. The app's voice and secondary voice, if they were among its voices, go back to Fasih's (the
-    /// speech extension's open model keeps its files until it closes).
+    /// Deletes a model, and the voices the user added to it (the question said so). The app's voice and secondary voice, if
+    /// they were among its voices, go back to Fasih's (the speech extension's open model keeps its files until it closes).
     func remove(_ model: PhononCatalogModel, settings: inout FasihSettings) {
         measuring?.cancel()
         host.close()
@@ -208,6 +217,71 @@ final class PhononVoiceStore {
         announce(String(localized: "Phonon voices deleted: \(model.title)."))
         // the other models' voices not measured yet are measured on
         measure()
+    }
+
+    // MARK: - the user's own voices
+
+    /// The models a voice file can be added to, or why there is none.
+    enum VoiceFileTarget: Equatable {
+        case models([PhononInstalledModel])
+        /// No Phonon voices on this device, or on an Intel Mac, none possible.
+        case none, unsupported
+        /// Only earlier exports, which the app updates before it adds to them.
+        case outdated
+        /// None of the installed models can speak with this voice.
+        case otherModel
+    }
+
+    /// Where `file` can go (nil: any file, before one is chosen). A file of Gradium's works with every Phonon model, so
+    /// the models are those installed; one already made for a single model fits that one.
+    func targets(for file: PhononVoiceFile? = nil) -> VoiceFileTarget {
+        guard isSupported else { return .unsupported }
+        let ready = store.installedModels().filter(\.isCompiled)
+        guard !ready.isEmpty else { return .none }
+        let fitting = ready.filter { m in PhononProjection.of(m.key).map { file?.fits($0) ?? true } ?? false }
+        guard !fitting.isEmpty else { return .otherModel }
+        let current = fitting.filter { PhononVoiceAdder.isCurrent($0.key, store: store) }
+        return current.isEmpty ? .outdated : .models(current)
+    }
+
+    /// Adds the user's voice to a model, replacing the one of the same name they had added, and measures it in the
+    /// background. An open copy of the model is closed and read again, here and in the speech extension.
+    func add(_ file: PhononVoiceFile, name: String, language: String, toModel key: String) async throws {
+        measuring?.cancel()
+        let store = store
+        let voice = try await Task.detached(priority: .userInitiated) {
+            try PhononVoiceAdder.add(file, name: name, language: language, toModel: key, store: store)
+        }.value
+        changed()
+        Diagnostics.log(.voices, "phonon \(key): a voice of the user's added (\(language), \(file.frames) frames)")
+        announce(String(localized: "“\(voice.name)” was added."))
+        measure()
+    }
+
+    /// Deletes a voice the user added. The app's voice and secondary voice, if it was one of them, go back to Fasih's.
+    func remove(_ voice: PhononVoiceInfo, settings: inout FasihSettings, announcing: Bool = true) {
+        guard voice.isAdded else { return }
+        measuring?.cancel()
+        do {
+            try PhononVoiceAdder.remove(voice.id, store: store)
+        } catch {
+            Diagnostics.error(.voices, "phonon \(voice.model): a voice of the user's could not be deleted: \(Diagnostics.describe(error))")
+        }
+        changed()
+        if settings.voice == voice.id { settings.voice = "Aseel" }
+        if settings.secondaryVoice == voice.id { settings.secondaryVoice = nil }
+        Diagnostics.log(.voices, "phonon \(voice.model): a voice of the user's deleted")
+        if announcing { announce(String(localized: "\(voice.displayName) was deleted.")) }
+        measure()
+    }
+
+    /// The voices the user added to a model, by name.
+    func addedVoices(of model: PhononCatalogModel) -> [PhononAddedVoice] { installed[model.key]?.added ?? [] }
+
+    /// The user's voices and the installed models brought together (`PhononVoiceAdder.reconcile`).
+    private func reconcile() async {
+        let store = store
+        if await Task.detached(priority: .utility, operation: { PhononVoiceAdder.reconcile(store) }).value { changed() }
     }
 
     // MARK: - measuring

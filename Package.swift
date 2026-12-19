@@ -16,6 +16,8 @@ let package = Package(
         .library(name: "FasihNeural", targets: ["FasihNeural"]),
         // Fasih 2.23's optional Phonon voices (Gradium's model, downloaded): Sources/FasihPhonon/README.md.
         .library(name: "FasihPhonon", targets: ["FasihPhonon"]),
+        // Fasih 3.0: a Phonon voice from the user's own file (the app only): Sources/FasihPhonon/README.md.
+        .library(name: "FasihPhononImport", targets: ["FasihPhononImport"]),
     ],
     dependencies: [
         // Gradium's Phonon for Apple platforms (MIT or Apache 2.0): its Swift package and its compiled core
@@ -146,8 +148,15 @@ let package = Package(
         .target(name: "FasihPhonon", dependencies: ["CPhonon", "FasihTextSupport", "FasihNeuralText",
                                                     .product(name: "ptts", package: "xn-ptts")],
                 path: "Sources/FasihPhonon", exclude: ["README.md", "licenses"], linkerSettings: [.linkedFramework("Accelerate")]),
+        // A Phonon voice from the user's own file (Fasih 3.0): read, made into a voice of a model with that model's speaker
+        // projection (projections/: one tensor of each of Gradium's models, CC BY-NC 4.0, 512 KB each, see its
+        // NOTICE.md), and kept through updates. The app only: the speech extension never adds a voice.
+        // CPhononVoice: the projection itself (C, for its speed in a development build).
+        .target(name: "CPhononVoice", path: "Sources/CPhononVoice"),
+        .target(name: "FasihPhononImport", dependencies: ["CPhononVoice", "FasihPhonon", "FasihKit"], path: "Sources/FasihPhononImport",
+                resources: [.copy("projections")]),
         .testTarget(name: "FasihPhononTests", dependencies: ["FasihPhonon", "CPhonon", "FasihTextSupport", "FasihKit",
-                                                             "FasihEngine", "FasihText"],
+                                                             "FasihPhononImport", "FasihEngine", "FasihText"],
                     path: "Tests/FasihPhononTests", exclude: ["Fixtures"]),
         // phonon-probe: a Phonon bundle timed (load, voice, first audio, real-time factor, memory); see its main.swift.
         .executableTarget(name: "phonon-probe",

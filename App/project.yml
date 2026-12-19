@@ -71,6 +71,9 @@ targetTemplates:
       # Convert to Audio: the app only, not the speech extension
       - package: FasihKit
         product: FasihConvert
+      # a Phonon voice from a file, with the models' speaker projections: the app only, too
+      - package: FasihKit
+        product: FasihPhononImport
     settings:
       base:
         PRODUCT_NAME: Fasih

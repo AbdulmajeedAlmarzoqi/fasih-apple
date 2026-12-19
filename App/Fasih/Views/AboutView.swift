@@ -92,12 +92,14 @@ enum Credits {
     }
 
     /// Fasih 2.23's Phonon voices: Gradium's model, voices and voice catalogue, converted to Core ML, with their licences
-    /// (`PhononCatalog.licenses`), and the notice that they are for noncommercial use only.
+    /// (`PhononCatalog.licenses`), and the notice that they are for noncommercial use only. The models are downloads, but
+    /// one part of each comes with the app: its speaker projection (FasihPhononImport), for the voices the user adds.
     static var phonon: Credit {
         let arabic = VoiceDescriptions.arabicInterface
         let lines = PhononCatalog.licenses.map { "• " + (arabic ? $0.summaryArabic : $0.summary) }
         return Credit(title: String(localized: "Phonon Voices"),
-                      detail: ([String(localized: "Optional downloads by Gradium, not part of Fasih: the Phonon model, its voices, and its voice catalog, converted to Core ML. For noncommercial use only.")]
+                      detail: ([String(localized: "Optional downloads by Gradium, not part of Fasih: the Phonon model, its voices, and its voice catalog, converted to Core ML. For noncommercial use only."),
+                                String(localized: "Fasih includes one part of each Phonon model, its speaker projection, to add voices from files.")]
                                + lines).joined(separator: "\n"),
                       url: URL(string: "https://github.com/gradium-ai/xn-ptts"))
     }

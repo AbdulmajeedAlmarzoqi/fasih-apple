@@ -171,11 +171,13 @@ public enum PhononInstaller {
         store.calibrations.removeAll(where: { PhononVoiceInfo.parse($0)?.model == model.key }, write: write)
     }
 
-    /// The whole install of a downloaded zip: unpacked and checked, compiled, put in place. `stage` hears when the
-    /// compiling starts. `compile` stands in for Core ML in tests.
+    /// The whole install of a downloaded zip: unpacked and checked, compiled, put in place. `compiling` hears when the
+    /// compiling starts. `addingVoices`: given the finished folder just before it is put in place, to put back in it the
+    /// voices the user added to the model (FasihPhononImport's `PhononVoiceAdder.putBack`), so an update never takes them
+    /// away. `compile` stands in for Core ML in tests.
     public static func install(_ model: PhononCatalogModel, zip: URL, into store: PhononStore,
                                write: Writer = unprotectedWrite, isCancelled: () -> Bool = { false },
-                               compiling: () -> Void = {},
+                               compiling: () -> Void = {}, addingVoices: (URL) -> Void = { _ in },
                                compile: (URL, String) throws -> Void = { try PhononInstaller.compile($0, language: $1) }) throws {
         let staging = try unpack(model, zip: zip, into: store, isCancelled: isCancelled)
         defer { try? FileManager.default.removeItem(at: staging) }
@@ -183,6 +185,7 @@ public enum PhononInstaller {
         compiling()
         try compile(staging, model.languages.first ?? "none")
         if isCancelled() { throw CancellationError() }
+        addingVoices(staging)
         try putInPlace(staging, model: model, store: store, write: write)
     }
 
@@ -209,11 +212,17 @@ public enum PhononInstaller {
         return installed != model.bundleSHA256.lowercased()
     }
 
-    /// Removes an installed model: its folder, and its voices' calibrations. The voices' details stay (a name says the
-    /// same of a voice whichever model has it). The caller closes the model first (`PhononHost.close()`).
+    /// Removes an installed model: its folder, the voices the user added to it (the app's question says so: nothing of a
+    /// voice of theirs stays where they can no longer see it), and its voices' calibrations. The voices' details stay (a
+    /// name says the same of a voice whichever model has it). The caller closes the model first (`PhononHost.close()`).
     public static func remove(_ key: String, store: PhononStore, write: Writer = unprotectedWrite) throws {
+        let fm = FileManager.default
         let dir = store.directory(ofModel: key)
-        if FileManager.default.fileExists(atPath: dir.path) { try FileManager.default.removeItem(at: dir) }
+        if fm.fileExists(atPath: dir.path) { try fm.removeItem(at: dir) }
+        let all = store.addedVoices()
+        if all.contains(where: { $0.model == key }) { try store.saveAddedVoices(all.filter { $0.model != key }, write: write) }
+        let originals = store.addedFolder.appendingPathComponent(key, isDirectory: true)
+        if fm.fileExists(atPath: originals.path) { try fm.removeItem(at: originals) }
         store.calibrations.removeAll(where: { PhononVoiceInfo.parse($0)?.model == key }, write: write)
     }
 
