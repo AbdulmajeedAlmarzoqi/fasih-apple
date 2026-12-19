@@ -46,10 +46,16 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
     }
 
     enum DownloadError: LocalizedError {
-        case damaged, http(Int), cancelled
+        /// `notTheFileListed` (3.0.1): all of it came, twice, and it is not the file the list describes (the list is older than
+        /// the server's file): trying again does not help.
+        case damaged, notTheFileListed, http(Int), cancelled
         var errorDescription: String? {
             switch self {
             case .damaged: return String(localized: "The downloaded file is damaged. Try downloading it again.")
+            case .notTheFileListed:
+                return String(localized: "The file on the server has changed. Try again after updating Fasih.")
+            case .http(404), .http(410):
+                return String(localized: "The file is no longer on the server. Try again after updating Fasih.")
             case .http(let c): return String(localized: "The server returned error \(c). Try again later.")
             case .cancelled: return String(localized: "The download was canceled.")
             }
@@ -103,7 +109,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         locked { progress.total = known.count == items.count ? Int64(known.reduce(0, +)) : nil }
         // 2.23: nothing is downloaded for a list that gives a file no hash, or a size over the cap
         for item in items where item.hashes.isEmpty || Int64(item.expectedSize ?? 0) > DownloadSafety.maxDownload {
-            throw DownloadError.damaged
+            throw DownloadError.notTheFileListed
         }
         var out: [String: URL] = [:]
         let awake = KeepAwake()
@@ -125,8 +131,9 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
                     break
                 }
                 try? FileManager.default.removeItem(at: tmp)
-                // a file damaged on the way: downloaded once more, from the start
-                guard !checked else { throw DownloadError.damaged }
+                // a file damaged on the way: downloaded once more, from the start. A transfer cut short never comes this far
+                // (URLSession fails it), so a second whole file that does not match is another file
+                guard !checked else { throw DownloadError.notTheFileListed }
                 checked = true
                 locked { progress.received = doneBefore }
             }
