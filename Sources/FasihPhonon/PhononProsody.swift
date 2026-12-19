@@ -54,7 +54,7 @@ public enum PhononProsody {
     }
 
     /// The driver's pause between two pieces (`_neural_pieces`): 380 ms after a sentence, 160 ms after a piece cut at a
-    /// comma or a space; for a Phonon voice it shortens with the rate, as Fasih's own voices' does
+    /// comma, none after one cut between two words; for a Phonon voice it shortens with the rate, as Fasih's own voices' does
     /// (`PAUSE_FOLLOWS_RATE`): `int(ms / speed)`.
     public static func pauseMilliseconds(afterPieceMilliseconds ms: Int, rate: Int, rateBoost: Bool) -> Int {
         Int(Double(ms) / speed(rate: rate, rateBoost: rateBoost))

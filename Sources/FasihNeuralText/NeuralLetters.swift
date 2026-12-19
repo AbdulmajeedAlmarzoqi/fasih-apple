@@ -77,13 +77,16 @@ extension NeuralArabic {
         var j = i + 2
         if w[j] == A.sukun { j += 1 }
         guard j < w.count, sunLetters.contains(w[j]) else { return w }
-        let letter = w[j]
+        let letter = w[j], sukunOnLam = j == i + 3
         j += 1
-        var vowels: [Unicode.Scalar] = []
+        var vowels: [Unicode.Scalar] = [], shadda = false
         while j < w.count, (0x064B...0x0652).contains(w[j].value) {
+            if w[j] == A.shadda { shadda = true }
             if w[j] != A.shadda && w[j] != A.sukun { vowels.append(w[j]) }
             j += 1
         }
+        // ٱلْتَقَى، ٱلْتِفَاتٌ: a lam with its sukun before a letter without shadda is no article
+        if sukunOnLam && !shadda { return w }
         // the vowel, then the shadda, as Unicode orders them
         return Array(w[..<i]) + [A.alif, A.lam, letter] + vowels + [A.shadda] + w[j...]
     }

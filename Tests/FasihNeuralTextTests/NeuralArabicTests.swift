@@ -234,6 +234,23 @@ final class NeuralLettersTests: XCTestCase {
         }
         XCTAssert(bad.isEmpty, "\(bad.count) of \(entries.count) differ:\n" + bad.prefix(8).joined(separator: "\n"))
     }
+
+    /// `_clauses` (3.0, "Wait before speaking"): the driver's own, on pieces put together at random; nothing is lost but
+    /// spaces, and a number or a time is never cut.
+    func testClauses() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/neural_letters.json")
+        let fixture = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let entries = fixture["clauses"] as! [[[String]]]
+        XCTAssertGreaterThanOrEqual(entries.count, 400)
+        for e in entries {
+            let got = NeuralArabic.clauses(e[0])
+            XCTAssertEqual(got.count, e[1].count)
+            for (g, w) in zip(got, e[1]) where !NeuralArabicFixtureTests.same(g, w) {
+                XCTFail("\(e[0]): \(NeuralArabicFixtureTests.show(g)) want \(NeuralArabicFixtureTests.show(w))")
+            }
+        }
+        XCTAssertEqual(NeuralArabic.clauses(["ذَهَبَ، ثُمَّ عَادَ: ٱلسَّاعَةَ 3:30.", "نَعَمْ"]), ["ذَهَبَ،", "ثُمَّ عَادَ:", "ٱلسَّاعَةَ 3:30.", "نَعَمْ"])
+    }
 }
 
 /// `tokenIDs` of a 400-character diacritized piece: well under 5 ms in a release build.

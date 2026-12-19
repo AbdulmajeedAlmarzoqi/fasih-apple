@@ -1,4 +1,4 @@
-// CPhonon: the port of upstream Fasih 2.23's phonon_host.c (Riad Assoum, at 82152be: 3.0), its sound chain and the hold-back,
+// CPhonon: the port of upstream Fasih 2.23's phonon_host.c (Riad Assoum, at 69a994d: 3.0), its sound chain and the hold-back,
 // the same code with its state in a struct (see include/fasih_phonon.h). Each function keeps upstream's name and body;
 // what is written differently is marked. Floating point: no contraction (a*b+c fused), as upstream's builds have none
 // (zig cc for x86-64), so the sound is the same sample for sample on every Mac and iPhone.
@@ -22,13 +22,8 @@ typedef struct { double b0, b1, b2, a1, a2, z1, z2; int on; } Bq;
 
 #define BLK 240                                     /* 10 ms */
 #define LA 240
-/* 3.0: the least sound held back at the start of a sentence that waits: two frames at Rate boost. One frame left the first
- * word with a break whenever the second frame came a little late */
-#define START_FLOOR_S 0.06
-/* 3.0 (50ac82c): nothing is learned from the sentences before. Each sentence is judged on its own frames, and its length on
- * a fixed pace: about 1.45 frames of speech a letter, the most measured on long Arabic sentences (1.2 to 1.43). Learning
- * the pace from earlier texts went wrong in both directions: a screen reader's short messages taught far too many frames a
- * letter (a sentence then waited seconds), and a quick sentence before taught a speed the next one did not keep (it broke) */
+/* 3.0 (50ac82c): a sentence's length is judged on a fixed pace, not learned from the sentences before: about 1.45 frames of
+ * speech a letter, the most measured on long Arabic sentences (1.2 to 1.43) */
 #define FRAMES_PER_LETTER 1.45
 
 struct fp_chain {
@@ -48,16 +43,14 @@ struct fp_chain {
     int16_t *pcm; int64_t pcm_cap;
     /* one request */
     struct {
-        float gain; double ahead, tempo, t0, spent, worst, last_t, t_first; int64_t first_frames, frames_in, frames_est, quiet_raw, voiced_raw, letters;
+        float gain; double tempo, t0, spent, t_first; int64_t first_frames, frames_in, frames_est, quiet_raw, voiced_raw, letters;
         int ended; Buf a, b, c;
     } rq;
-    /* 3.0 (27f8749): upstream's 'A': sound still waiting to be heard before the next sentence (seconds) */
-    double next_ahead;
     /* 3.0: the time spent in the audio callback, waiting for whoever takes the sound: not this device's pace, and left out
      * of every time measured below */
     double out_wait;
-    /* 2.23: 'H': whether a sentence waits until it can no longer break (1, upstream's host until it is told) or starts
-     * at once (0) */
+    /* 'H': whether a piece is heard only once all of it is made (1, upstream's host until it is told) or as soon as its
+     * first sound is (0) */
     int hold_mode;
     /* 2.23: Fasih's timing log (upstream's FASIH_PROFILE_FILE): its lines go to this callback, when one is set */
     fp_log_fn log; void *log_ctx;
@@ -286,12 +279,9 @@ int fp_chain_frame(fp_chain *c, const float *pcm, size_t n) {
     if (c->failed) return 0;
     double t = now_s(c) - c->out_wait;                        /* the time spent making sound, not waiting to send it */
     int64_t frames = (int64_t)(n / 1920 ? n / 1920 : 1);
-    double step = (t - c->rq.last_t) / (double)frames;        /* what each of these frames took */
-    c->rq.last_t = t;
     c->rq.spent = t - c->rq.t0;
     if (c->rq.frames_in == 0) { c->rq.t_first = t; c->rq.first_frames = frames; }   /* the first frames carry the start-up */
     c->rq.frames_in += frames;
-    if (c->rq.frames_in > 1 && step > c->rq.worst) c->rq.worst = step;
     chain(c, pcm, (int64_t)n, 0);
     /* the model's closing silence: after the last word it goes on making up to most of a second of silence, which is
      * cut anyway; once there has been more silence than any pause inside a sentence, it is stopped there, so the next
@@ -308,67 +298,28 @@ int fp_chain_frame(fp_chain *c, const float *pcm, size_t n) {
             return 0;
         }
     }
-    if (!c->started && c->sg.started) {
-        /* what is left will take about this long a frame (the average, or the slowest frame so far if that is slower:
-         * the start is the slowest part, and a computer busy with something else slows down); the sound held back must
-         * outlast it, with a margin */
-        /* 2.23: the pace of the frames after the first ones (which carry the model's start-up). The slowest single frame
-         * no longer decides: one hiccup (another program busy for a tenth of a second) made a long sentence wait seconds
-         * although it was made twice as fast as it is spoken; the margin below covers such hiccups. */
+    /* 3.0 (6c91b22): "Wait before speaking" is certain, not estimated: a piece is heard only once all of it is made (at the
+     * end of the request, fp_chain_finish), so nothing inside it can ever run dry. Upstream still works out here how much to
+     * hold back and then does not use it; only what its timing log says is kept */
+    if (!c->started && c->sg.started && !c->hold_mode) {
+        /* the pace of the frames after the first ones (which carry the model's start-up), once three of them are made */
         double per = c->rq.spent / (double)c->rq.frames_in;
         if (c->rq.frames_in - c->rq.first_frames >= 3) per = (t - c->rq.t_first) / (double)(c->rq.frames_in - c->rq.first_frames);
-        /* 3.0: before three frames past the start-up, the pace is that of all frames so far, start-up included: slower
-         * than the steady pace, so it errs towards waiting, and the sound starts only once that is known (below) */
         double out_per = 0.080 / c->rq.tempo;                 /* seconds of sound one frame gives, after the speed */
-        /* a short text whose sound has stopped for a tenth of a second is said: nothing is left to wait for */
-        int word_done = c->rq.frames_est * out_per < 0.35 && c->rq.voiced_raw > 0 && c->rq.quiet_raw >= (int64_t)(0.10 * RATE);
         /* 2.23: less where pauses are shortened: what the frames so far gave (once the speech has started) */
         if (c->rq.frames_in - c->rq.first_frames >= 3) {
             double got = (double)c->held_n / RATE / (double)c->rq.frames_in;
             if (got < out_per) out_per = 0.5 * (got + out_per);
         }
-        int64_t left = c->rq.frames_est - c->rq.frames_in; if (left < 0) left = 0;
-        double need = per > 0.85 * out_per ? (per - 0.85 * out_per) * left * 1.3 + 0.15 : 0.0;
-        /* a word or two (under about a third of a second of sound) is held back whole when the computer is slower than
-         * the speech: waiting for its last syllable costs less than a break inside it */
-        if (per > out_per && c->rq.frames_est * out_per < 0.35) {   /* 2.23: only when it truly cannot keep up */
-            need = c->rq.frames_est * out_per;
-            /* the word is over once its sound has stopped after enough of it: then it goes at once, not after the
-             * model's closing silence (which took a short word another quarter of a second or more) */
-            if (word_done) need = 0;
+        /* at once: the first sound goes as soon as it is made */
+        /* upstream writes the line to its timing log; here it goes to the log callback (Fasih's diagnostics) */
+        if (c->log) {
+            char line[256];
+            snprintf(line, sizeof line, "phonon: sound starts %.0f ms into the sentence, %lld of about %lld frames made, %.1f ms a frame (%.1f ms of sound each), %.0f ms held back",
+                     1000 * (now_s(c) - c->rq.t0), (long long)c->rq.frames_in, (long long)c->rq.frames_est, 1000 * per, 1000 * out_per, 1000.0 * c->held_n / RATE);
+            c->log(c->log_ctx, line);
         }
-        /* a computer near the speech's own pace is measured on a few more frames before the sound starts: the first
-         * ones say too little, and a guess too low there breaks the speech a few seconds in */
-        int sure = word_done || c->rq.frames_in - c->rq.first_frames >= 8 || c->rq.frames_in >= c->rq.frames_est ||
-                   (per < 0.7 * out_per && c->rq.frames_in - c->rq.first_frames >= 3);
-        /* 3.0: never less than the floor; a word that is over (word_done), or shorter than that, is sent whole */
-        double least = START_FLOOR_S;
-        if (need < least && !word_done) need = least;
-        /* 3.0 (45a9c68): a long sentence keeps a cushion against the computer slowing down in its middle (another program):
-         * a tenth of the sound it will make, from the floor up to 0.6 s. The pace alone let a 14-second sentence start with
-         * 80 ms held back, and a moment's slowdown later in it broke the speech */
-        double cushion = 0.1 * c->rq.frames_est * out_per;
-        if (cushion > 0.6) cushion = 0.6;
-        if (need < cushion && !word_done) need = cushion;
-        /* 3.0 (27f8749): the sound of the sentence before that is still to be heard plays first, so this one has that much
-         * of a head start: only the rest is held back. A text cut into pieces (an index mark, a long sentence) waited its
-         * whole hold after each piece was heard, which is the wait people heard between pieces */
-        if (c->rq.ahead > 0) {
-            double head = 0.7 * c->rq.ahead;        /* what is still to be heard is an estimate: not all of it is trusted */
-            need -= head;
-            if (need <= 0) { need = 0; if (head >= least) sure = 1; }
-        }
-        if (!c->hold_mode) { need = 0; sure = 1; }      /* at once: the first sound goes as soon as it is made */
-        if (sure && (double)c->held_n / RATE >= need) {
-            /* upstream writes the line to its timing log; here it goes to the log callback (Fasih's diagnostics) */
-            if (c->log) {
-                char line[256];
-                snprintf(line, sizeof line, "phonon: sound starts %.0f ms into the sentence, %lld of about %lld frames made, %.1f ms a frame (%.1f ms of sound each), %.0f ms held back",
-                         1000 * (now_s(c) - c->rq.t0), (long long)c->rq.frames_in, (long long)c->rq.frames_est, 1000 * per, 1000 * out_per, 1000.0 * c->held_n / RATE);
-                c->log(c->log_ctx, line);
-            }
-            release_held(c);
-        }
+        release_held(c);
     }
     return !c->failed;
 }
@@ -413,13 +364,12 @@ int fp_chain_begin(fp_chain *c, const fp_params *p, const char *text, fp_audio_f
     bq_set(&c->eq[1], 1, 2500.0, CLAMP(em, -9.0f, 9.0f), 0.9);
     bq_set(&c->eq[2], 2, 6000.0, CLAMP(eh, -9.0f, 9.0f), 0.7);
     lim_start(c);
-    c->rq.ahead = c->next_ahead; c->next_ahead = 0;
     c->rq.gain = gain; c->rq.tempo = tempo; c->out_wait = 0; c->rq.t0 = now_s(c); c->rq.spent = 0; c->rq.frames_in = 0;
     /* the frames still to come that hold speech; harakat, spaces and punctuation are not counted (the model's closing
      * silence is made too, but nothing waits for it) */
     c->rq.letters = fp_letters(text ? text : "");
     c->rq.frames_est = (int64_t)(FRAMES_PER_LETTER * c->rq.letters + 3);
-    c->rq.worst = 0; c->rq.last_t = c->rq.t0; c->rq.quiet_raw = c->rq.voiced_raw = 0; c->rq.ended = 0;
+    c->rq.quiet_raw = c->rq.voiced_raw = 0; c->rq.ended = 0;
     return 0;
 }
 
@@ -431,7 +381,15 @@ int fp_chain_heard(const fp_chain *c) { return c->rq.voiced_raw > 0; }
 /* upstream's speak(), after the model returned with the sentence done */
 void fp_chain_finish(fp_chain *c) {
     chain(c, NULL, 0, 1);
-    if (!c->started) release_held(c);
+    if (!c->started) {
+        if (c->log && c->hold_mode) {
+            char line[160];
+            snprintf(line, sizeof line, "phonon: the whole piece made before it is heard, %.0f ms into the sentence, %.0f ms of sound",
+                     1000 * (now_s(c) - c->rq.t0), 1000.0 * c->held_n / RATE);
+            c->log(c->log_ctx, line);
+        }
+        release_held(c);
+    }
     if (c->log) {
         char line[160];
         snprintf(line, sizeof line, "phonon: %lld letters, %lld frames made in %.0f ms (%.1fx as fast as spoken)", (long long)c->rq.letters,
@@ -466,8 +424,5 @@ void fp_chain_set_clock(fp_chain *c, fp_clock_fn clock, void *ctx) { c->clock = 
 /* upstream's 'H' */
 void fp_chain_set_hold(fp_chain *c, int hold) { c->hold_mode = hold ? 1 : 0; }
 int fp_chain_hold(const fp_chain *c) { return c->hold_mode; }
-
-/* upstream's 'A' */
-void fp_chain_set_ahead(fp_chain *c, double seconds) { c->next_ahead = isfinite(seconds) && seconds > 0 && seconds < 60 ? seconds : 0; }
 
 void fp_chain_set_log(fp_chain *c, fp_log_fn log, void *ctx) { c->log = log; c->log_ctx = ctx; }

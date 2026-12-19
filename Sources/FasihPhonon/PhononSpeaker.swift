@@ -17,8 +17,9 @@ public struct PhononSpeechResult: Equatable, Sendable {
 /// How a Phonon voice reads (upstream's Phonon settings, FasihSettings): with Fasih's own harakat or the writer's alone
 /// (`ownDiacritics`, which the text pipeline applies), the final haraka of a sentence written out when Fasih keeps it
 /// (`finalVowels`, on by default), the variation (-1: the model's own temperature; 0...100: temperature / 100; 30 by
-/// default, as upstream 2.23), and whether a piece waits before speaking until this device can keep up with all of it,
-/// so its speech never breaks (`waitBeforeSpeaking`, upstream's `smooth_start`; off by default: it starts at once).
+/// default, as upstream 2.23), and whether it waits before speaking: a sentence's clauses one after the other, each heard
+/// only once all of it is made, so its speech never breaks (`waitBeforeSpeaking`, upstream's `smooth_start`; off by
+/// default: it starts at once).
 public struct PhononReading: Equatable, Sendable {
     public var finalVowels = true
     public var variation = 30
@@ -140,12 +141,12 @@ public final class PhononSpeaker: @unchecked Sendable {
 
     /// One request through the chain (upstream's host 'S'), the text given as it is. `log` hears the timing log's lines
     /// (`PhononChain.run`).
-    public func speakPiece(_ text: String, request: PhononRequest, ahead: Double = 0, shouldStop: () -> Bool = { false },
+    public func speakPiece(_ text: String, request: PhononRequest, shouldStop: () -> Bool = { false },
                            log: ((String) -> Void)? = nil,
                            audio: (UnsafeBufferPointer<Int16>) -> Bool) throws -> PhononChain.End {
         lock.lock()
         defer { lock.unlock() }
-        return try chain.run(text, request: request, ahead: ahead, shouldStop: shouldStop, log: log,
+        return try chain.run(text, request: request, shouldStop: shouldStop, log: log,
                              frames: { t, frame in try model.speak(t, frame: frame) }, audio: audio)
     }
 
@@ -165,31 +166,29 @@ public final class PhononSpeaker: @unchecked Sendable {
 
     /// Speaks a text (what the driver gathers between two index marks) with `voice` of `language`: in pieces of at most
     /// `pieceLimit` characters (`_neural_pieces`; 0: whole sentences), with the driver's pauses between them (380 ms
-    /// after a sentence, 160 ms after a comma, shorter as the rate goes up), each piece given the text a Phonon voice
+    /// after a sentence, 160 ms after a comma, none between two words, shorter as the rate goes up), each piece given the text a Phonon voice
     /// reads, at Fasih's 0...100 `rate`, `pitch` and `volume` with `rateBoost`, matched by `calibration`. A piece the
     /// voice cannot read is skipped (its kind in `failures`); the error is thrown only when no piece could be read.
-    /// `ends` (3.0): the text ends what is said or a sentence of it; the last piece only is then read as an end. `ahead`
-    /// (3.0): the seconds of sound given so far and still to be heard, asked before each piece when the voice waits before
-    /// speaking (`waitBeforeSpeaking`): the piece then holds back only what is missing.
+    /// `ends` (3.0): the text ends what is said or a sentence of it; the last piece only is then read as an end.
     /// `log` hears each piece's lines of the timing log (upstream's: when its sound starts and why, what it took;
     /// numbers only, never the text).
     @discardableResult
     public func speak(_ text: String, voice: String, language: String, rate: Int = 50, pitch: Int = 50, volume: Int = 50,
                       rateBoost: Bool = false, reading: PhononReading = PhononReading(),
                       calibration: PhononCalibration = .neutral, pieceLimit: Int = 400, ends: Bool = true,
-                      ahead: () -> Double = { 0 }, shouldStop: () -> Bool = { false },
+                      shouldStop: () -> Bool = { false },
                       log: ((String) -> Void)? = nil,
                       audio: (UnsafeBufferPointer<Int16>) -> Void) throws -> PhononSpeechResult {
         try withoutActuallyEscaping(shouldStop) { shouldStop in try withoutActuallyEscaping(audio) { audio in
-            try withoutActuallyEscaping(ahead) { ahead in try speakPieces(text, voice: voice, language: language, rate: rate, pitch: pitch, volume: volume,
+            try speakPieces(text, voice: voice, language: language, rate: rate, pitch: pitch, volume: volume,
                             rateBoost: rateBoost, reading: reading, calibration: calibration, pieceLimit: pieceLimit,
-                            ends: ends, ahead: ahead, shouldStop: shouldStop, log: log, audio: audio) }
+                            ends: ends, shouldStop: shouldStop, log: log, audio: audio)
         } }
     }
 
     private func speakPieces(_ text: String, voice: String, language: String, rate: Int, pitch: Int, volume: Int,
                              rateBoost: Bool, reading: PhononReading, calibration: PhononCalibration, pieceLimit: Int,
-                             ends: Bool, ahead: @escaping () -> Double, shouldStop: @escaping () -> Bool, log: ((String) -> Void)?,
+                             ends: Bool, shouldStop: @escaping () -> Bool, log: ((String) -> Void)?,
                              audio: @escaping (UnsafeBufferPointer<Int16>) -> Void) throws -> PhononSpeechResult {
         let start = Date()
         var result = PhononSpeechResult()
@@ -202,7 +201,9 @@ public final class PhononSpeaker: @unchecked Sendable {
         // upstream 3.0 also gives the first clause of a long piece on its own (`_short_first`), for a computer that takes
         // long to read a text before its first sound: here that is a hundredth of a second (measured on iPhone 15 Pro
         // Max: 28 ms to the first sound, 18 with it), not worth a break of 0.7 s after the first comma
-        let pieces = Self.pieces(t, limit: max(0, pieceLimit))
+        var pieces = Self.pieces(t, limit: max(0, pieceLimit))
+        // 3.0: waiting before speaking, a piece is heard once it is all made: the sentence's clauses, one after the other
+        if reading.waitBeforeSpeaking { pieces = NeuralArabic.clauses(pieces) }
         var lastError: Error?
         for (k, piece) in pieces.enumerated() {
             if shouldStop() {
@@ -237,8 +238,7 @@ public final class PhononSpeaker: @unchecked Sendable {
                 }
                 try prepare(voice: voice, language: language, temperature: temperature)
                 var take: [Int16] = []
-                let end = try speakPiece(said, request: request, ahead: reading.waitBeforeSpeaking ? ahead() : 0,
-                                         shouldStop: shouldStop, log: log) { block in
+                let end = try speakPiece(said, request: request, shouldStop: shouldStop, log: log) { block in
                     if result.firstAudioSeconds == nil { result.firstAudioSeconds = Date().timeIntervalSince(start) }
                     result.samples += block.count
                     if short != nil { take.append(contentsOf: block) }
@@ -292,7 +292,7 @@ public final class PhononSpeaker: @unchecked Sendable {
     }
 
     /// The pause after a piece (`NeuralArabic.pauseMilliseconds`): 380 ms after a sentence, the sentence ends above
-    /// included; 160 ms after a piece cut at a comma or a space.
+    /// included; 160 ms after a piece cut at a comma, none after one cut between two words.
     public static func pauseMilliseconds(afterPiece piece: String) -> Int {
         if let end = piece.unicodeScalars.reversed().first(where: { !$0.properties.isWhitespace }), otherSentenceEnds.contains(end) {
             return 380

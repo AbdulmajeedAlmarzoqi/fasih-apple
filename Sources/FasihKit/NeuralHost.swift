@@ -161,7 +161,7 @@ public final class NeuralHost: NeuralVoiceProvider, @unchecked Sendable {
     }
 
     public func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
-                      pieceLimit: Int, ends: Bool = true, ahead: () -> Double = { 0 }, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
+                      pieceLimit: Int, ends: Bool = true, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
         guard let info = self.voice(voice) else { throw NeuralError.notInstalled(voice) }
         let s = try speaker(for: info)
         let result = try s.speak(text, speaker: info.speaker, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,

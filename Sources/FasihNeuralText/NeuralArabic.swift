@@ -76,16 +76,47 @@ public enum NeuralArabic {
         return out
     }
 
+    /// `_clauses` (3.0): pieces for a voice that is heard only once a piece is all made ("Wait before speaking"): the
+    /// clauses of each, cut only at a space after a comma, a semicolon or a colon, where the voices pause anyway; never
+    /// between two words, where the last word of a piece would be read as at a pause.
+    public static func clauses(_ pieces: [String]) -> [String] {
+        pieces.flatMap { piece -> [String] in
+            var out: [String] = []
+            var cur = String.UnicodeScalarView()
+            var last: Unicode.Scalar?
+            for c in piece.unicodeScalars {
+                // the spaces after the mark go with the cut: stripped from what follows
+                if c.pyIsSpace, let last, isClauseEnd(last) {
+                    out.append(String(cur).pyStrip)
+                    cur = String.UnicodeScalarView()
+                } else {
+                    cur.append(c)
+                }
+                last = c
+            }
+            out.append(String(cur).pyStrip)
+            return out.filter { !$0.isEmpty }
+        }
+    }
+
+    /// ، , ؛ ; :
+    private static func isClauseEnd(_ c: Unicode.Scalar) -> Bool {
+        switch c {
+        case "\u{060C}", ",", "\u{061B}", ";", ":": return true
+        default: return false
+        }
+    }
+
     /// The silence the driver plays between a piece and the next one: 380 ms after a piece
-    /// that ends in . ! ? ؟ or ۔ (trailing spaces aside), 160 ms after one cut at a comma or
-    /// a space. As in the Python, a piece with nothing but spaces counts as an ending (its
+    /// that ends in . ! ? ؟ or ۔ (trailing spaces aside), 160 ms after one that ends at a comma,
+    /// a semicolon or a colon, and none after one cut between two words (3.0). As in the Python, a piece with nothing but spaces counts as an ending (its
     /// last character is "", which `in` finds in any string).
     public static func pauseMilliseconds(afterPiece piece: String) -> Int {
         let end = piece.unicodeScalars.reversed().first { !$0.pyIsSpace }
         guard let end else { return 380 }
         switch end {
         case ".", "!", "?", "\u{061F}", "\u{06D4}": return 380
-        default: return 160
+        default: return isClauseEnd(end) ? 160 : 0
         }
     }
 

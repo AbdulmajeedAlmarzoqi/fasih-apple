@@ -7,8 +7,8 @@ import XCTest
 /// chain throughout, so what it learns carries over) on a synthetic signal that has what speech has for the chain
 /// (an onset after near silence, short and long pauses, a fade, loud peaks, the model's closing silence), across
 /// tempo, pitch, gain, tone and pause values, on a fast and on a slow computer (a clock that moves by a fixed step at
-/// every reading, so the hold-back decides the same way every run; the first frame may take longer, the model's
-/// start-up), waiting before speaking and starting at once (upstream's 'H'), with a stop and a refused request.
+/// every reading, for the timing log; the first frame may take longer, the model's start-up), waiting before speaking and
+/// starting at once (upstream's 'H'), with a stop and a refused request.
 ///
 /// Always: the output's SHA-256 per request against Fixtures/chain_upstream.json, made from upstream's own C. With
 /// upstream's checkout (FASIH_REPO, or ../upstream/Fasih beside the package): upstream's file is compiled with
@@ -23,10 +23,8 @@ final class ChainTests: XCTestCase {
         /// What the first frame takes (the model's start-up); 0: `stepNS`.
         var firstStepNS: Int64 = 0
         var stopAtFrame: Int32 = -1
-        /// Upstream's 'H': wait until the sound cannot break (true), or start at once.
+        /// Upstream's 'H': heard once all of it is made (true), or from its first sound.
         var hold = true
-        /// Upstream's 'A' (3.0): seconds of sound still to be heard before this request.
-        var ahead: Float = 0
         var frameSize: UInt32 = 1920
         var samples: [Float]
     }
@@ -146,13 +144,7 @@ final class ChainTests: XCTestCase {
             // the first frames carry the start-up: the sound starts once three more are known
             Case(text: longText, request: r(2.3, 1, 1), stepNS: 8_000_000, firstStepNS: 120_000_000, samples: c),
             Case(text: longText, request: r(2.3, 1, 1), stepNS: 8_000_000, firstStepNS: 120_000_000, hold: false, samples: a),
-            // 3.0 (27f8749): sound still to be heard before a request: it holds back that much less, or nothing
-            Case(text: longText, request: r(1, 1, 1), stepNS: 90_000_000, ahead: 0.3, samples: b),
-            Case(text: longText, request: r(1, 1, 1), stepNS: 90_000_000, ahead: 8, samples: b),
-            Case(text: longText, request: r(2.3, 1, 1), stepNS: 30_000_000, firstStepNS: 200_000_000, ahead: 0.08, samples: c),
-            Case(text: letter, request: r(1, 1, 1), stepNS: 150_000_000, ahead: 0.5, samples: shortWord(seed: 41)),
-            Case(text: longText, request: r(1, 1, 1), stepNS: 90_000_000, hold: false, ahead: 1, samples: a),
-            // 3.0 (45a9c68): a long sentence keeps a cushion on a quick computer, and a word none
+            // a long text of three sentences on a quick computer, and a word
             Case(text: longText + " " + longText + " " + longText, request: r(1, 1, 1), stepNS: 10_000_000, samples: a + b + c),
             Case(text: shortText, request: r(1, 1, 1), stepNS: 10_000_000, samples: shortWord(seed: 42, seconds: 0.3)),
         ]
@@ -182,7 +174,7 @@ final class ChainTests: XCTestCase {
             func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
             var frame = 0
             do {
-                let end = try chain.run(c.text, request: c.request, ahead: Double(c.ahead), shouldStop: { Int32(frame) == c.stopAtFrame },
+                let end = try chain.run(c.text, request: c.request, shouldStop: { Int32(frame) == c.stopAtFrame },
                                         silentFrames: .max, log: log, frames: { _, give in
                     let size = Int(c.frameSize)
                     var at = 0
@@ -271,7 +263,6 @@ final class ChainTests: XCTestCase {
             put(c.firstStepNS)
             put(c.stopAtFrame)
             put(Int32(c.hold ? 1 : 0))
-            put(c.ahead)
             put(c.frameSize)
             put(UInt32(c.samples.count))
             for s in c.samples { put(s) }
@@ -456,10 +447,10 @@ final class ChainTests: XCTestCase {
     /// One request on a chain of its own, on a clock that moves by `step` seconds at every reading
     /// (`first`: what the first frame takes, the model's start-up): how many frames were given when its first sound was
     /// released, how many in all, its sound and the timing log's lines.
-    static func firstSound(_ text: String, _ samples: [Float], request: PhononRequest = PhononRequest(), ahead: Double = 0, hold: Bool,
-                           step: Double, first: Double = 0, chain given: PhononChain? = nil)
+    static func firstSound(_ text: String, _ samples: [Float], request: PhononRequest = PhononRequest(), hold: Bool,
+                           step: Double, first: Double = 0)
         -> (at: Int?, frames: Int, sound: [Int16], lines: [String]) {
-        let chain = given ?? PhononChain()
+        let chain = PhononChain()
         var now = 1000.0, reads = 0
         chain.setClock {
             defer {
@@ -470,7 +461,7 @@ final class ChainTests: XCTestCase {
         }
         chain.hold = hold
         var frames = 0, at: Int?, sound: [Int16] = [], lines: [String] = []
-        _ = try? chain.run(text, request: request, ahead: ahead, silentFrames: .max, log: { lines.append($0) }, frames: { _, give in
+        _ = try? chain.run(text, request: request, silentFrames: .max, log: { lines.append($0) }, frames: { _, give in
             var k = 0
             while k < samples.count {
                 let n = min(1920, samples.count - k)
@@ -487,136 +478,40 @@ final class ChainTests: XCTestCase {
         return (at, frames, sound, lines)
     }
 
-    /// Upstream's 'H': waiting, a slow computer (a frame takes 150 ms, 80 ms of speech) holds a long sentence back
-    /// until nearly all of it is made; at once (the setting's default), its first sound goes in the frame where the
+    /// Upstream's 'H' (3.0: certain, not estimated): waiting, nothing is heard until the last frame is made, however fast or
+    /// slow the device, a sentence or a letter; at once (the setting's default), the first sound goes in the frame where the
     /// speech starts (the fourth: 0.25 s of silence before it). The same sound either way.
-    func testHoldModeWaitsOrStartsAtOnce() {
+    func testHoldModeWaitsForTheWholeOrStartsAtOnce() {
         let b = Self.speechLike(seed: 7)
-        let wait = Self.firstSound(Self.longText, b, hold: true, step: 0.15)
         let now = Self.firstSound(Self.longText, b, hold: false, step: 0.15)
         XCTAssertEqual(now.at, 4)
-        XCTAssertGreaterThan(wait.at ?? 0, 30, "held back")
-        XCTAssertEqual(wait.sound, now.sound)
-        // a fast computer waits only for a cushion: 0.6 s of sound, the most a long sentence keeps (45a9c68)
-        XCTAssertEqual(Self.firstSound(Self.longText, b, hold: true, step: 0.01).at, 11)
-        XCTAssertTrue(PhononChain().hold, "upstream's host waits until it is told")
-    }
-
-    /// 3.0: the time whoever takes the sound makes the chain wait is not this device's pace: after a sentence whose sound
-    /// was taken slowly (0.2 s a block, as a full queue does), the next one starts as soon as on a device never waited for.
-    func testWaitingToHandSoundOverIsNotTheDevicesPace() {
-        let b = Self.speechLike(seed: 7)
-        func secondStart(takenIn wait: Double) -> Int? {
-            let chain = PhononChain()
-            var now = 1000.0, at: Int?
-            chain.setClock { now += 0.005; return now }
-            for sentence in 1...2 {
-                var frames = 0
-                at = nil
-                _ = try? chain.run(Self.longText, request: PhononRequest(tempo: 2.3), silentFrames: .max, frames: { _, give in
-                    for k in stride(from: 0, to: b.count, by: 1920) {
-                        frames += 1
-                        if !(b[k..<min(b.count, k + 1920)].withUnsafeBufferPointer { give($0) }) { return .stopped }
-                    }
-                    return .done
-                }, audio: { _ in
-                    if at == nil { at = frames }
-                    if sentence == 1 { now += wait }
-                    return true
-                })
-            }
-            return at
+        for step in [0.002, 0.07, 0.15] {
+            let wait = Self.firstSound(Self.longText, b, hold: true, step: step, first: 0.7)
+            XCTAssertEqual(wait.at, wait.frames, "step \(step)")
+            XCTAssertEqual(wait.sound, now.sound)
         }
-        XCTAssertNotNil(secondStart(takenIn: 0))
-        XCTAssertEqual(secondStart(takenIn: 0.2), secondStart(takenIn: 0))
-    }
-
-    /// 3.0: waiting, a long sentence keeps a tenth of its sound back, however fast the device (at 2.3x a frame is 35 ms; 84
-    /// of them, 0.29 s); at once, the first frame with sound goes.
-    func testWaitingKeepsACushionAtRateBoost() {
-        let b = Self.speechLike(seed: 7), fast = PhononRequest(tempo: 2.3)
-        let now = Self.firstSound(Self.longText, b, request: fast, hold: false, step: 0.002)
-        let wait = Self.firstSound(Self.longText, b, request: fast, hold: true, step: 0.002)
-        XCTAssertGreaterThan(wait.at ?? 0, now.at ?? .max)
-        XCTAssertLessThanOrEqual(wait.at ?? .max, (now.at ?? 0) + 8)
-        XCTAssertEqual(wait.sound, now.sound)
-    }
-
-    /// The steady pace decides, not the model's start-up: a first frame that takes 0.7 s, then frames made four times
-    /// as fast as they are spoken, starts with the cushion alone, as with no start-up; a computer near the speech's pace
-    /// holds back more.
-    func testSteadyPaceDecides() {
-        let b = Self.speechLike(seed: 7)
-        XCTAssertEqual(Self.firstSound(Self.longText, b, hold: true, step: 0.02, first: 0.7).at, 11)
-        XCTAssertEqual(Self.firstSound(Self.longText, b, hold: true, step: 0.02).at, 11)
-        // near the speech's pace (70 ms a frame for 80 ms of speech): measured on eight frames after the first before
-        // the sound starts, and then with enough held back
-        let near = Self.firstSound(Self.longText, b, hold: true, step: 0.07)
-        XCTAssertGreaterThan(near.at ?? 0, 11)
-        XCTAssertLessThan(near.at ?? .max, near.frames)
-    }
-
-    /// 3.0 (50ac82c): nothing is learned from one sentence to the next: the same sentence starts at the same frame after a
-    /// slow sentence, after a quick one and after short words, as on a new chain.
-    func testNothingIsLearnedFromTheSentencesBefore() {
-        let b = Self.speechLike(seed: 7)
-        func start(after before: (PhononChain) -> Void) -> Int? {
-            let chain = PhononChain()
-            before(chain)
-            return Self.firstSound(Self.longText, b, hold: true, step: 0.05, first: 0.2, chain: chain).at
-        }
-        let alone = start { _ in }
-        XCTAssertNotNil(alone)
-        XCTAssertEqual(start { for _ in 1...3 { _ = Self.firstSound(Self.longText, b, hold: true, step: 0.15, chain: $0) } }, alone)
-        XCTAssertEqual(start { for _ in 1...3 { _ = Self.firstSound(Self.longText, b, hold: true, step: 0.005, chain: $0) } }, alone)
-        XCTAssertEqual(start { for k in 1...3 { _ = Self.firstSound(Self.letter, Self.shortWord(seed: UInt32(k)), hold: true, step: 0.02, chain: $0) } }, alone)
-    }
-
-    /// 3.0 (27f8749): the sound still to be heard of what came before is a head start: the more there is, the sooner the
-    /// next piece starts, for that piece only; the same sound either way.
-    func testSoundStillToBeHeardIsAHeadStart() {
-        let b = Self.speechLike(seed: 7)
-        func start(_ ahead: Double, chain: PhononChain = PhononChain()) -> (at: Int?, sound: [Int16]) {
-            let run = Self.firstSound(Self.longText, b, ahead: ahead, hold: true, step: 0.09, chain: chain)
-            return (run.at, run.sound)
-        }
-        let none = start(0), some = start(0.8), plenty = start(20)
-        XCTAssertGreaterThan(none.at ?? 0, some.at ?? .max)
-        XCTAssertGreaterThan(some.at ?? 0, plenty.at ?? .max)
-        XCTAssertEqual(plenty.at, 4, "the speech's first frame")
-        XCTAssertEqual(none.sound, plenty.sound)
-        let chain = PhononChain()
-        _ = start(20, chain: chain)
-        XCTAssertEqual(start(0, chain: chain).at, none.at, "for that piece only")
-        XCTAssertEqual(start(.nan).at, none.at)
-    }
-
-    /// A letter on a computer slower than the speech is held back whole, and goes once its sound has stopped for a
-    /// tenth of a second (the second quiet frame after it), not after the model's closing silence (the early stop, 1.5 s
-    /// later). On a computer that keeps up it is not held whole.
-    func testShortWordGoesOnceItsSoundEnds() {
         let word = Self.shortWord(seed: 21)
-        let slow = Self.firstSound(Self.letter, word, hold: true, step: 0.15)
-        XCTAssertEqual(slow.at, 5)
-        XCTAssertGreaterThan(slow.frames, 7)
-        let atOnce = Self.firstSound(Self.letter, word, hold: false, step: 0.15)
+        let held = Self.firstSound(Self.letter, word, hold: true, step: 0.15), atOnce = Self.firstSound(Self.letter, word, hold: false, step: 0.15)
+        XCTAssertEqual(held.at, held.frames)
         XCTAssertEqual(atOnce.at, 2)
-        XCTAssertEqual(slow.sound, atOnce.sound)
-        let keepsUp = Self.firstSound(Self.letter, word, hold: true, step: 0.02)
-        XCTAssertLessThan(keepsUp.at ?? .max, 5)
+        XCTAssertEqual(held.sound, atOnce.sound)
+        XCTAssertTrue(PhononChain().hold, "upstream's host waits until it is told")
     }
 
     /// The timing log: when the sound starts and why, then what the request took; numbers only, never the text.
     func testTimingLogLines() {
-        let run = Self.firstSound(Self.longText, Self.speechLike(seed: 7), hold: true, step: 0.02, first: 0.7)
+        let run = Self.firstSound(Self.longText, Self.speechLike(seed: 7), hold: false, step: 0.02, first: 0.7)
         XCTAssertEqual(run.lines.count, 2)
         XCTAssertTrue(run.lines[0].hasPrefix("phonon: sound starts "), run.lines[0])
-        XCTAssertTrue(run.lines[0].contains(" into the sentence, 11 of about "), run.lines[0])
+        XCTAssertTrue(run.lines[0].contains(" into the sentence, 4 of about "), run.lines[0])
         XCTAssertTrue(run.lines[0].hasSuffix(" ms held back"), run.lines[0])
         XCTAssertTrue(run.lines[1].hasPrefix("phonon: \(PhononChain.letters(Self.longText)) letters, \(run.frames) frames made in "),
                       run.lines[1])
         XCTAssertTrue(run.lines[1].hasSuffix("x as fast as spoken)"), run.lines[1])
-        for line in run.lines { XCTAssertFalse(line.unicodeScalars.contains { $0.value >= 0x0600 && $0.value <= 0x06FF }, line) }
+        let held = Self.firstSound(Self.longText, Self.speechLike(seed: 7), hold: true, step: 0.02, first: 0.7)
+        XCTAssertEqual(held.lines.count, 2)
+        XCTAssertTrue(held.lines[0].hasPrefix("phonon: the whole piece made before it is heard, "), held.lines[0])
+        for line in run.lines + held.lines { XCTAssertFalse(line.unicodeScalars.contains { $0.value >= 0x0600 && $0.value <= 0x06FF }, line) }
         // the callback is the request's only: the next request without one logs nothing
         let chain = PhononChain()
         var lines: [String] = []

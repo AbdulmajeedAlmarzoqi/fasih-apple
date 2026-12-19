@@ -23,8 +23,6 @@ final class NeuralRoutingTests: XCTestCase {
             var sampleRate: Int
             var pieceLimit = 400
             var ends = true
-            /// Seconds of sound still to be heard when it was asked to speak.
-            var ahead = 0.0
         }
         var languages = ["neural:fake:0": "ar", "neural:fake:1": "ar", "neural:en-fake:0": "en_US"]
         var calls: [Call] = []
@@ -48,9 +46,9 @@ final class NeuralRoutingTests: XCTestCase {
         }
 
         func speak(_ text: String, voice: String, rate: Int, pitch: Int, volume: Int, rateBoost: Bool, sampleRate: Int,
-                   pieceLimit: Int, ends: Bool, ahead: () -> Double, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
+                   pieceLimit: Int, ends: Bool, shouldStop: () -> Bool, audio: (UnsafeBufferPointer<Int16>) -> Void) throws {
             calls.append(Call(text: text, voice: voice, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
-                              sampleRate: sampleRate, pieceLimit: pieceLimit, ends: ends, ahead: ahead()))
+                              sampleRate: sampleRate, pieceLimit: pieceLimit, ends: ends))
             if fails { throw NSError(domain: "FakeNeural", code: 1) }
             let block = [Int16](repeating: level, count: 240)
             var given = 0
@@ -129,23 +127,6 @@ final class NeuralRoutingTests: XCTestCase {
         XCTAssertGreaterThan(cut.count, 2)
         XCTAssertEqual(cut.filter { $0 }.count, 1)
         XCTAssertEqual(cut.last, true)
-    }
-
-    /// 3.0: a voice is told how much of the utterance's sound is still to be heard, Fasih's own voices' included; none
-    /// before the first sound, nor of the utterance before.
-    func testTheSoundStillToBeHeard() {
-        let fake = FakeNeural()
-        fake.samplesPerCall = 48000                     // two seconds, given at once
-        let text = SpeechSequence(text: "فتح الباب Open the door ودخل إلى البيت Close it ثم جلس")
-        for _ in 1...2 {
-            fake.calls = []
-            _ = speak(text, primary: "neural:fake:0", neural: fake)
-            XCTAssertEqual(fake.calls.count, 3)
-            guard fake.calls.count == 3 else { return }
-            XCTAssertEqual(fake.calls[0].ahead, 0)
-            XCTAssertGreaterThan(fake.calls[1].ahead, 1.5, "its own two seconds and Bdl's words")
-            XCTAssertGreaterThan(fake.calls[2].ahead, fake.calls[1].ahead + 1)
-        }
     }
 
     // MARK: - routing

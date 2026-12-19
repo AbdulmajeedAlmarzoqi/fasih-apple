@@ -14,8 +14,8 @@
  *
  * REQUESTS (little endian): "FPRQ", uint32 count, then per request: uint32 n, text[n] (UTF-8), float tempo, pitch,
  * gain, eq_low_db, eq_mid_db, eq_high_db, max_pause, int64 clock_step_ns, int64 first_step_ns (what the first frame
- * takes; 0: clock_step_ns), int32 stop_at_frame (-1: none), int32 hold ('H': 1 waits, 0 starts at once), float ahead
- * ('A': seconds of sound still to be heard), uint32 frame_size, uint32 samples, float samples[samples].
+ * takes; 0: clock_step_ns), int32 stop_at_frame (-1: none), int32 hold ('H': 1 waits, 0 starts at once), uint32
+ * frame_size, uint32 samples, float samples[samples].
  * OUT: what upstream's host writes for each request, one after the other: blocks of uint32 count + int16[count],
  * ending with uint32 0 (0xFFFFFFFF: refused).
  * PROFILE: upstream's timing log (what FASIH_PROFILE_FILE names), written there when given. */
@@ -90,13 +90,11 @@ int main(int argc, char **argv) {
         float params[7];
         int64_t step, first;
         int32_t stop_at, hold;
-        float ahead;
         uint32_t frame, samples;
         if (!rd_exact(req, &n, 4)) return 1;
         char *text = malloc(n + 1);
         if (!rd_exact(req, text, n) || !rd_exact(req, params, sizeof params) || !rd_exact(req, &step, 8) ||
             !rd_exact(req, &first, 8) || !rd_exact(req, &stop_at, 4) || !rd_exact(req, &hold, 4) ||
-            !rd_exact(req, &ahead, 4) ||
             !rd_exact(req, &frame, 4) || !rd_exact(req, &samples, 4)) return 1;
         float *x = malloc(sizeof(float) * (samples ? samples : 1));
         if (!rd_exact(req, x, sizeof(float) * samples)) return 1;
@@ -109,7 +107,6 @@ int main(int argc, char **argv) {
         cur_x = x; cur_n = samples; cur_frame = frame ? frame : 1920; cur_stop_at = stop_at;
         fake_step_ns = step; fake_first_ns = first; fake_reads = 0;
         hold_mode = hold ? 1 : 0;                   /* what the driver's 'H' does */
-        next_ahead = isfinite(ahead) && ahead > 0 && ahead < 60 ? ahead : 0;       /* and its 'A' */
         if (speak() < 0) {
             /* a stop leaves the 'C' it read; nothing else ends a request this way here */
             fprintf(stderr, "request %u: the host would exit\n", r);

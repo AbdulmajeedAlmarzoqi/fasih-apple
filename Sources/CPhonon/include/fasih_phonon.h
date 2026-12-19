@@ -1,5 +1,5 @@
 // CPhonon: the sound of Fasih's Phonon voices (Fasih 2.23), the port of upstream's phonon_host.c (Riad Assoum,
-// addon_src/phonon_host/phonon_host.c, at 46b2691). Phonon (Gradium's model) speaks at 24 kHz in frames of 80 ms; each
+// addon_src/phonon_host/phonon_host.c, at 69a994d). Phonon (Gradium's model) speaks at 24 kHz in frames of 80 ms; each
 // frame goes through the same chain as in upstream's host, with the same code, so the sound is the same sample for
 // sample (Tests/FasihPhononTests/ChainTests.swift, against upstream's own C):
 //   - pitch: Catmull-Rom resampling by p (p > 1 raises the pitch and shortens the sound);
@@ -9,14 +9,9 @@
 //     (both ends of a long pause kept); the first 40 ms after a word go out at once;
 //   - tone: a low shelf at 250 Hz, a peak at 2.5 kHz (Q 0.9) and a high shelf at 6 kHz, each within +-9 dB;
 //   - level: the gain, then a look-ahead limiter (240 samples, ceiling 0.97);
-//   - the hold-back (2.23): the sound is held at the start until what is ready lasts longer than what is left to make
-//     will take, from a fixed number of frames a letter and the steady cost of a frame in this sentence (the frames after
-//     the first, which carry the model's start-up; not the slowest frame); a short utterance, under
-//     0.35 s, is held whole only on a computer slower than the speech, and goes once its sound has stopped for 0.1 s;
-//     a computer near the speech's pace is measured on a few more frames first. 3.0: at least 60 ms is held, and a tenth
-//     of a long sentence's sound (0.6 s at most), less what is still to be heard of the sound before it (upstream's 'A');
-//     the time spent in the audio callback is not counted as the computer's; nothing is learned from one sentence to the
-//     next. With the hold off (upstream's 'H' 0, the setting's default), the first sound goes as soon as it is made;
+//   - the hold-back ("Wait before speaking", upstream's 'H'): with it on, a piece is heard only once all of it is made
+//     (3.0: certain, where it was estimated from the pace of the frames), so it can never run dry; off (the setting's
+//     default), the first sound goes as soon as it is made;
 //   - the early stop: once speech was heard and 1.5 s of the model's own silence followed it, past 70% of the frames
 //     expected, the model is stopped there (2.23: Phonon pauses 0.5-0.7 s at a comma, which 0.4 s cut, and ends by
 //     itself about 0.25 s after its last word).
@@ -62,19 +57,15 @@ typedef void (*fp_log_fn)(void *ctx, const char *line);
 
 fp_chain *fp_chain_new(void);
 void fp_chain_free(fp_chain *c);
-/// Tests only: the clock the hold-back reads, as upstream's host reads it: once at fp_chain_begin, once at every frame,
-/// before and after every block of sound given, and once more for the timing log's line when the sound starts.
+/// Tests only: the clock the timing log reads, as upstream's host reads it: once at fp_chain_begin, once at every frame,
+/// before and after every block of sound given, and once more for the log's line when the sound starts.
 void fp_chain_set_clock(fp_chain *c, fp_clock_fn clock, void *ctx);
 /// The timing log: each line to `log` (NULL: none, the default), as upstream's host writes them to its timing log.
 void fp_chain_set_log(fp_chain *c, fp_log_fn log, void *ctx);
-/// Upstream's 'H' (2.23): 1 (upstream's host until it is told, and a new chain's), a request's sound waits until this
-/// device can keep up with the rest of it, so the speech never breaks; 0, its first sound goes as soon as it is made.
-/// Takes effect at the next frame.
+/// Upstream's 'H': 1 (upstream's host until it is told, and a new chain's), a request is heard only once all of it is made
+/// (3.0), so it never breaks; 0, its first sound goes as soon as it is made. Takes effect at the next frame.
 void fp_chain_set_hold(fp_chain *c, int hold);
 int fp_chain_hold(const fp_chain *c);
-/// Upstream's 'A' (3.0): seconds of sound given before and still to be heard, for the next request only: with the hold on,
-/// it holds back that much less.
-void fp_chain_set_ahead(fp_chain *c, double seconds);
 
 /// Starts a request for `text` (UTF-8, what the model is given: its letters are counted). 0, or -1 when the parameters
 /// are out of range (upstream's host answers such a request with a failure) or memory ran out.

@@ -78,6 +78,7 @@ final class SpeakerTests: XCTestCase {
         XCTAssertEqual(PhononProsody.pauseSamples(milliseconds: 380), 9120)
         XCTAssertEqual(PhononSpeaker.pauseMilliseconds(afterPiece: "ذهب."), 380)
         XCTAssertEqual(PhononSpeaker.pauseMilliseconds(afterPiece: "ذهب،"), 160)
+        XCTAssertEqual(PhononSpeaker.pauseMilliseconds(afterPiece: "ذهب "), 0, "3.0: none after one cut between two words")
         XCTAssertEqual(PhononSpeaker.pauseMilliseconds(afterPiece: "おはようございます。"), 380)
     }
 
