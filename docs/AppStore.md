@@ -16,6 +16,7 @@ The App Store Connect record (one app record for iPhone, iPad and Mac, bundle ID
 - Support URL: https://abdulmajeedalmarzoqi.github.io/fasih-apple/
 - Privacy policy URL: https://abdulmajeedalmarzoqi.github.io/fasih-apple/privacy.html (the `gh-pages` branch; PRIVACY.md is the same text)
 - Export compliance: uses only exempt encryption (HTTPS); `ITSAppUsesNonExemptEncryption` is NO in the app
+- Version release: manual, on iOS and macOS. The version's GitHub release (`vX.Y`, its notes are docs/releases/X.Y.md) is published first, because What's New in the app reads it
 
 ## Name and subtitle
 
