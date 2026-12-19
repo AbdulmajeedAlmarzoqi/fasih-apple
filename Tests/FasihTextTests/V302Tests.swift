@@ -2,7 +2,7 @@ import FasihTextSupport
 import XCTest
 @testable import FasihText
 
-/// Fasih's changes after 3.0 (upstream 7c8177a), in 3.0.2, with the fix of Tools/reference/patches: letters standing alone
+/// Fasih's changes after 3.0 (upstream c86931f), in 3.0.2: letters standing alone
 /// are named, a prefix joined to a Latin word or a quotation mark is not one of them and keeps its vowel, the word before a
 /// Latin word is in its pausal form, الى and ألى are read إِلَى, a built-in phrase leaves its first word's case to the
 /// sentence, and an ISO time stamp is read whole. Against the original Python (Tests/Corpus/*_v302.txt).

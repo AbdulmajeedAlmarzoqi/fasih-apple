@@ -341,7 +341,7 @@ for h in sentences sentence_groups; do
   run "driver.$h.v301" $REF driver $h < "$C/sentences_v301.txt"
 done
 
-# --- Fasih's changes after 3.0 (upstream 7c8177a, with patches/), in 3.0.2: Tests/Corpus/*_v302.txt ---
+# --- Fasih's changes after 3.0 (upstream c86931f), in 3.0.2: Tests/Corpus/*_v302.txt ---
 V302=$C/arabic_v302.txt
 run pipeline_v302_rawi      $REF process --diacritizer rawi < "$V302"
 run pipeline_v302_rawi_barq $REF process --diacritizer rawi_barq < "$V302"
