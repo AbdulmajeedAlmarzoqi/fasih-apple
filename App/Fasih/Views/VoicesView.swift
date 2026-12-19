@@ -230,6 +230,10 @@ struct InstalledLanguageView: View {
             }
             #endif
         }
+        #if os(iOS)
+        // the tab bar would cover Save and Delete, as Select's own bar takes its place
+        .toolbarVisibility(selecting ? .hidden : .automatic, for: .tabBar)
+        #endif
         .onChange(of: "\(store.revision)-\(store.phonon.revision)") { selected = selected.intersection(Set(choices.map(\.id))) }
         .removeVoiceDialog($confirmRemove)
         .removeVoicesDialog($confirmRemoveAll)

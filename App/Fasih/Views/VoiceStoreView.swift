@@ -258,6 +258,10 @@ struct StoreLanguageView: View {
             }
             #endif
         }
+        #if os(iOS)
+        // the tab bar would cover Save and Download, as Select's own bar takes its place
+        .toolbarVisibility(selecting ? .hidden : .automatic, for: .tabBar)
+        #endif
         // VoiceOver hears how many voices a search or filter leaves, once the typing pauses
         .task(id: "\(search)|\(kind)|\(gender)") { await announceCount(of: packs.count + catalog.count) }
     }
