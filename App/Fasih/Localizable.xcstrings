@@ -4171,6 +4171,16 @@
         }
       }
     },
+    "Long sentences are spoken one clause at a time, each only when it’s ready, so speech never breaks. Speech may start later.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُنطق الجمل الطويلة عبارةً بعد عبارة، وكل عبارة بعد اكتمال تجهيزها، فلا يتقطّع الكلام. وقد يتأخر بدء النطق قليلًا."
+          }
+        }
+      }
+    },
     "Low": {
       "localizations": {
         "ar": {
@@ -5227,16 +5237,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تتطلب أصوات Phonon جهاز Mac مزوّدًا بشريحة Apple."
-          }
-        }
-      }
-    },
-    "Phonon voices start speaking only when this device can keep up with the whole sentence, so speech never breaks. Speech may start later.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا تبدأ أصوات Phonon النطق إلا عندما يستطيع هذا الجهاز مواكبة الجملة كاملة، فلا ينقطع الكلام، وقد يتأخر بدؤه."
           }
         }
       }

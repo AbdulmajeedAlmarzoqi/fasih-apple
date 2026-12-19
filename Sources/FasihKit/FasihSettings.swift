@@ -15,9 +15,11 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     /// installed: Vocos 22 kHz, as upstream, else the one installed (`NeuralStore.vocoder(preferring:)`).
     public var neuralVocoder: String?
     /// The neural voices' noise reduction, 0...100, and the fastest their model itself speaks, in tenths (3.0.1, upstream's
-    /// "Neural voice settings"): `neuralSound`, the two as the voices take them.
+    /// "Neural voice settings"), and whether they wait before speaking (`phononWaitBeforeSpeaking`'s; off, as the sound is
+    /// never late on these devices: see `NeuralSound`): `neuralSound`, as the voices take them.
     public var neuralNoiseReduction = NeuralSound.defaultNoiseReduction
     public var neuralMaximumPaceTenths = NeuralSound.defaultMaximumPaceTenths
+    public var neuralWaitBeforeSpeaking = false
     /// Rate, pitch, volume (0...100, 50 = the voice's default) and rate boost, for the app's
     /// own speech; VoiceOver brings its own rate, pitch and volume.
     public var rate: Int = 50
@@ -85,9 +87,9 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     /// their value, -1 included, as upstream's do...
     public var phononVariation = 30
     public static let phononVariations = -1...100
-    /// ...and whether a Phonon voice waits before speaking until this device can keep up with the whole sentence, so its
-    /// speech never breaks (2.23, upstream's "Wait before speaking so speech never breaks", `smooth_start`; off: it starts
-    /// as soon as its first sound is made, as Phonon's own add-on does).
+    /// ...and whether a Phonon voice waits before speaking, so its speech never breaks (2.23, upstream's "Wait before
+    /// speaking so speech never breaks", `smooth_start`; 3.0: a long sentence goes clause by clause, each heard only once all
+    /// of it is made); off: it starts as soon as its first sound is made, as Phonon's own add-on does.
     public var phononWaitBeforeSpeaking = false
     /// Check for updates automatically (once a day), and offer beta versions.
     public var checkForUpdatesAutomatically = true
@@ -128,11 +130,12 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         voice = v(.voice, d.voice)
         secondaryVoice = (try? c.decodeIfPresent(String.self, forKey: .secondaryVoice)) ?? nil
         neuralVocoder = (try? c.decodeIfPresent(String.self, forKey: .neuralVocoder)) ?? nil
-        // absent before 3.0.1: what the neural voices always used
+        // absent before 3.0.1: their defaults
         let sound = NeuralSound(noiseReduction: v(.neuralNoiseReduction, d.neuralNoiseReduction),
                                 maximumPaceTenths: v(.neuralMaximumPaceTenths, d.neuralMaximumPaceTenths))
         neuralNoiseReduction = sound.noiseReduction
         neuralMaximumPaceTenths = sound.maximumPaceTenths
+        neuralWaitBeforeSpeaking = v(.neuralWaitBeforeSpeaking, d.neuralWaitBeforeSpeaking)
         rate = v(.rate, d.rate)
         pitch = v(.pitch, d.pitch)
         volume = v(.volume, d.volume)
@@ -200,7 +203,8 @@ public struct FasihSettings: Codable, Equatable, Sendable {
 
     /// The neural voices' own settings, as they take them.
     public var neuralSound: NeuralSound {
-        NeuralSound(noiseReduction: neuralNoiseReduction, maximumPaceTenths: neuralMaximumPaceTenths)
+        NeuralSound(noiseReduction: neuralNoiseReduction, maximumPaceTenths: neuralMaximumPaceTenths,
+                    waitBeforeSpeaking: neuralWaitBeforeSpeaking)
     }
 
     /// The quality settings the engine speaks with: those the voices are written for.

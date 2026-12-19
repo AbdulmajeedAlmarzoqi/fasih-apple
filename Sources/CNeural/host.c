@@ -617,7 +617,7 @@ int fn_voice_warm(fn_voice *v) {
     // the acoustic model on a short input, and the vocoder on a short silent mel (neural_host warms the vocoder at
     // the block sizes speech uses, which ONNX Runtime prepares per shape; here the point is reading the weights)
     static const int64_t ids[] = {4, 1};
-    fn_params p = {1, 0, 1, 0, 0.025f, 1, 1, 0, 0};
+    fn_params p = {.pace = 1, .pitch_mul = 1, .gain = 1, .tempo = 1};
     nn_tensor mel;
     if (run_am(v, ids, 2, &p, &mel) != 0) return -1;
     nn_release(&mel);
@@ -666,8 +666,7 @@ int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t n, const fn_params *
     double t_am = now_s() - t0;
     const float *mel = melt.data;
     int64_t T = melt.dims[2];
-    // upstream speaks at the model's own pace from 4x on, which its settings reach when the model may not speak faster
-    // than 1x (Rate boost at 100 is 4.6x): here the speed stops at 8x instead
+    // up to 8 (a low model speed at Rate boost); clamped, never dropped
     double tempo = p->tempo > 1.01f ? fmin(p->tempo, 8.0) : 1.0;
     double pitch = (p->pitch_mul > 0.25f && p->pitch_mul < 4.0f && fabs(p->pitch_mul - 1.0) > 0.005) ? p->pitch_mul : 1.0;
     v->use_sonic = tempo != 1.0 || pitch != 1.0;
@@ -720,7 +719,7 @@ int fn_voice_speak(fn_voice *v, const int64_t *ids, int32_t n, const fn_params *
         made += e - s;
         a = b;
         if (size < 256) size *= 2;
-        if (!v->started && ok) {
+        if (!v->started && ok && !p->whole) {
             // the rest will take about spent/made per frame (its context included); the sound held back must last
             // longer than that, with a margin
             double per = spent / (double)made;

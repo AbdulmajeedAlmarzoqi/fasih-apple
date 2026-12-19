@@ -633,7 +633,7 @@ struct PhononSettingsSection: View {
             Section {
                 Toggle("Wait Before Speaking", isOn: $settings.phononWaitBeforeSpeaking)
             } footer: {
-                Text("Phonon voices start speaking only when this device can keep up with the whole sentence, so speech never breaks. Speech may start later.")
+                Text("Long sentences are spoken one clause at a time, each only when it’s ready, so speech never breaks. Speech may start later.")
                     .footnoteStyle()
             }
             Section {

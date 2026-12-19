@@ -257,7 +257,9 @@ final class RunnerTests: XCTestCase {
 
     /// `denoise_strength` and the fastest pace of the model itself (upstream's "Neural voice settings").
     func testTheSettingsAreUpstreams() {
-        let usual = NeuralSound()
+        XCTAssertEqual(NeuralSound().noiseReduction, 0, "none unless asked for; upstream starts with 10")
+        XCTAssertFalse(NeuralSound().waitBeforeSpeaking)
+        let usual = NeuralSound(noiseReduction: 10)
         XCTAssertEqual(usual.denoise.strength, 0.025, accuracy: 1e-12)
         XCTAssertEqual(usual.denoise.gain, 1, accuracy: 1e-12)
         XCTAssertEqual(usual.maximumPace, 1.5)

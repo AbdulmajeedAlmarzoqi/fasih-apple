@@ -54,10 +54,13 @@ final class VoiceTests: XCTestCase {
         return try NeuralSpeaker(store: s, model: m, vocoder: v)
     }
 
+    /// The settings upstream starts with, its recorded sounds' (a noise reduction of 10; the app starts with none).
+    static let upstreams = NeuralSound(noiseReduction: 10)
+
     func samples(_ sp: NeuralSpeaker, _ text: String, speaker: Int = 1, rate: Int = 50, boost: Bool = false,
-                 outputRate: Int? = nil) throws -> [Int16] {
+                 outputRate: Int? = nil, sound: NeuralSound = upstreams) throws -> [Int16] {
         var out: [Int16] = []
-        let r = try sp.speak(text, speaker: speaker, rate: rate, rateBoost: boost, outputRate: outputRate) { out += $0 }
+        let r = try sp.speak(text, speaker: speaker, rate: rate, rateBoost: boost, outputRate: outputRate, sound: sound) { out += $0 }
         XCTAssertEqual(r.samples, out.count)
         XCTAssertTrue(r.failures.isEmpty, "\(r.failures)")
         return out
@@ -117,7 +120,7 @@ final class VoiceTests: XCTestCase {
         XCTAssertGreaterThan(Self.snr(fast, wantFast), 40)
         // 3.0: the pitch is Sonic's too, at the same length
         var high: [Int16] = []
-        try sp.speak(Self.sentence, speaker: 1, pitch: 75) { high += $0 }
+        try sp.speak(Self.sentence, speaker: 1, pitch: 75, sound: Self.upstreams) { high += $0 }
         let wantHigh = try fixture("upstream_mixer80_vocos22_speaker1_pitch75.pcm")
         XCTAssertEqual(high.count, wantHigh.count)
         XCTAssertGreaterThan(Self.snr(high, wantHigh), 40)
@@ -134,7 +137,7 @@ final class VoiceTests: XCTestCase {
             let d = try Data(contentsOf: RunnerTests.fixtures.appendingPathComponent(name))
             return d.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
         }
-        for (level, name) in [(NeuralSound.defaultNoiseReduction, "upstream_khaled_vocos22.pcm"),
+        for (level, name) in [(10, "upstream_khaled_vocos22.pcm"),
                               (60, "upstream_khaled_vocos22_denoise60.pcm")] {
             var got: [Int16] = []
             let r = try sp.speak(text, speaker: 0, sound: NeuralSound(noiseReduction: level)) { got += $0 }
@@ -223,6 +226,36 @@ final class VoiceTests: XCTestCase {
         XCTAssertEqual(none, 0)
         // and the voice speaks the next text whole
         XCTAssertEqual(try samples(sp, long), full)
+    }
+
+    /// "Wait before speaking" (3.0): a long sentence goes clause by clause, with the pause of a comma between them, and each
+    /// is given whole, at once; a text of one clause is the same sound as without it.
+    func testWaitingBeforeSpeaking() throws {
+        let sp = try speaker("mixer80", "vocos22")
+        let waits = NeuralSound(waitBeforeSpeaking: true)
+        XCTAssertTrue(sp.parameters(speaker: 1, sound: waits).waitsForTheWhole)
+        XCTAssertFalse(sp.parameters(speaker: 1).waitsForTheWhole)
+        func blocks(_ text: String, _ sound: NeuralSound) throws -> (pieces: Int, blocks: [[Int16]]) {
+            var out: [[Int16]] = []
+            let r = try sp.speak(text, speaker: 1, sound: sound) { out.append(Array($0)) }
+            return (r.pieces, out)
+        }
+        let one = "ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ صَبَاحًا ثُمَّ عَادَ إِلَى الْبَيْتِ بَعْدَ الظُّهْرِ مَعَ أَصْدِقَائِهِ."
+        let held = try blocks(one, waits), now = try blocks(one, NeuralSound())
+        XCTAssertEqual(held.pieces, 1)
+        XCTAssertEqual(held.blocks.flatMap { $0 }, now.blocks.flatMap { $0 })
+        var p = sp.parameters(speaker: 1, sound: waits), first = 0
+        let stats = try sp.voice.speak(ids: sp.tokenIDs(one), parameters: p) { if first == 0 { first = $0.count } }
+        XCTAssertEqual(first, stats.samples, "all of it at once")
+        // a slow device: nothing is heard before all of it is made
+        p.testSlowdown = 4
+        let slow = try sp.voice.speak(ids: sp.tokenIDs(one), parameters: p) { _ in }
+        XCTAssertGreaterThan(slow.firstAudioSeconds ?? 0, 0.9 * slow.totalSeconds)
+        // two clauses: 160 ms of silence between them
+        let two = try blocks(Self.sentence, waits)
+        XCTAssertEqual(two.pieces, 2)
+        XCTAssertTrue(two.blocks.contains { $0.count == 22050 * 160 / 1000 && $0.allSatisfy { $0 == 0 } })
+        XCTAssertEqual(try blocks(Self.sentence, NeuralSound()).pieces, 1)
     }
 
     func testHoldingBackOnASlowDeviceChangesNothingHeard() throws {

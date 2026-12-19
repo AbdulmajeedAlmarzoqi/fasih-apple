@@ -55,7 +55,7 @@ public final class NeuralRendererFactory: PieceRendererFactory, @unchecked Senda
                                                             rateBoost: voice.rateBoost), settings: settings, phonon: phonon)
         pipelineOptions = settings.speakOptions(forSystem: false).pipeline
         pieceLimit = settings.pieceLimit
-        sound = settings.neuralSound
+        sound = settings.forFile.neuralSound
         pipeline = SynthesisHost.shared.textPipeline()
         let dict = PronunciationDictionary.shared
         pipeline.setUserDictionary(dict.entries.map { ($0.original, $0.replacement) }, stamp: dict.stamp)

@@ -124,7 +124,7 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         isPremium = premium ?? VoiceLibrary.shared.allVoices.first { $0.name == voice.voice }?.isPremium ?? false
         resourcePaths = VoiceLibrary.shared.resourcePaths(quality: settings.engineQuality) + additionalVoices
         neuralVocoder = settings.neuralVocoder
-        neuralSound = settings.neuralSound
+        neuralSound = settings.forFile.neuralSound
         let phonon = phonon ?? ConversionPhononVoices(settings: settings)
         self.phonon = phonon
         phononModels = phonon.models(voice: voice.voice, secondaryVoice: voice.secondaryVoice)
@@ -200,6 +200,17 @@ final class EngineRenderer: PieceRenderer {
         init(_ output: @escaping (UnsafeBufferPointer<Int16>) -> Void) { self.output = output }
         func write(_ samples: [Int16]) { samples.withUnsafeBufferPointer(output) }
         func mark(_ name: String) {}
+    }
+}
+
+extension FasihSettings {
+    /// The settings as a conversion reads with them: without waiting before speaking, as a file never runs out of sound, so
+    /// a long sentence is read as one, not clause by clause.
+    var forFile: FasihSettings {
+        var s = self
+        s.neuralWaitBeforeSpeaking = false
+        s.phononWaitBeforeSpeaking = false
+        return s
     }
 }
 

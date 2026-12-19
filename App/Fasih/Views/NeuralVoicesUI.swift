@@ -408,7 +408,7 @@ struct NeuralVoiceRow: View {
 // MARK: - settings
 
 /// The neural voices' settings (Fasih 3.0's "Neural voice settings"), shown once a neural voice is installed: the vocoder,
-/// when both are installed; the vocoder's noise reduction; and how fast the model itself may speak.
+/// when both are installed; the vocoder's noise reduction; how fast the model itself may speak; and waiting before speaking.
 struct NeuralSettingsSection: View {
     @Binding var settings: FasihSettings
     @Environment(VoiceStore.self) private var store
@@ -448,6 +448,12 @@ struct NeuralSettingsSection: View {
                 }
             } footer: {
                 Text("At faster speaking rates, Fasih speeds up the finished audio instead. Higher values sound more natural but may slur words.")
+                    .footnoteStyle()
+            }
+            Section {
+                Toggle("Wait Before Speaking", isOn: $settings.neuralWaitBeforeSpeaking)
+            } footer: {
+                Text("Long sentences are spoken one clause at a time, each only when it’s ready, so speech never breaks. Speech may start later.")
                     .footnoteStyle()
             }
         }

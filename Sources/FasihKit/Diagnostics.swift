@@ -132,7 +132,7 @@ public enum Diagnostics {
             + "full case \(s.fullCaseEndings), proofreading \(s.proofreading), emojis \(s.readEmojis), trim \(s.trimLeadingSilence), "
             + "reading switches \(readingSwitches(s)), app rate \(s.rate) pitch \(s.pitch) volume \(s.volume) boost \(s.rateBoost), "
             + "vocoder \(s.neuralVocoder ?? "automatic"), neural noise reduction \(s.neuralNoiseReduction) "
-            + "fastest pace \(s.neuralSound.maximumPace), "
+            + "fastest pace \(s.neuralSound.maximumPace) wait \(s.neuralWaitBeforeSpeaking), "
             + "Phonon own diacritics \(s.phononOwnDiacritics) final vowels \(s.phononFinalVowels) variation \(s.phononVariation) "
             + "wait \(s.phononWaitBeforeSpeaking), "
             + "quality \(s.engineQuality.stamp.split(whereSeparator: \.isNewline).joined(separator: " "))"

@@ -2,6 +2,7 @@ import AVFoundation
 import FasihEngine
 @testable import FasihConvert
 import FasihKit
+import FasihPhonon
 import FasihText
 import Foundation
 import XCTest
@@ -398,6 +399,26 @@ final class ConversionTests: XCTestCase {
         XCTAssertEqual(other.said.count, 4)
         journal.remove()
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.url.path))
+    }
+
+    /// What changes the sound is in the key: the neural voices' noise reduction is; waiting before speaking is not, as a file
+    /// is read without it (it never runs out of sound).
+    func testTheKeyHoldsWhatChangesTheSound() {
+        func key(_ change: (inout FasihSettings) -> Void) -> String {
+            var s = FasihSettings()
+            change(&s)
+            return ConversionJournal.key(text: "نص", voice: ConversionVoice(voice: "Aseel"), pauses: .standard, settings: s)
+        }
+        let usual = key { _ in }
+        XCTAssertNotEqual(key { $0.neuralNoiseReduction = 30 }, usual)
+        XCTAssertNotEqual(key { $0.neuralMaximumPaceTenths = 20 }, usual)
+        XCTAssertNotEqual(key { $0.phononVariation = 80 }, usual)
+        XCTAssertEqual(key { $0.neuralWaitBeforeSpeaking = true; $0.phononWaitBeforeSpeaking = true }, usual)
+        var waits = FasihSettings()
+        waits.neuralWaitBeforeSpeaking = true
+        waits.phononWaitBeforeSpeaking = true
+        XCTAssertFalse(waits.forFile.neuralSound.waitBeforeSpeaking)
+        XCTAssertFalse(PhononReading(settings: waits.forFile).waitBeforeSpeaking)
     }
 
     /// Cancelled in the middle, then converted again: only the rest is spoken. With no room left on the device, the

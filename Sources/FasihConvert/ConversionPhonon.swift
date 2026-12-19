@@ -66,7 +66,7 @@ public final class ConversionPhononVoices: NeuralVoiceProvider, @unchecked Senda
 
     /// The app's Phonon voices, with the app's Phonon settings.
     public convenience init(settings: FasihSettings) {
-        self.init(store: PhononStore(folder: FasihPaths.shared.phononVoices), reading: PhononReading(settings: settings))
+        self.init(store: PhononStore(folder: FasihPaths.shared.phononVoices), reading: PhononReading(settings: settings.forFile))
     }
 
     /// The voices that can speak in a conversion (installed and compiled; none on an Intel Mac). Arabic ones are main

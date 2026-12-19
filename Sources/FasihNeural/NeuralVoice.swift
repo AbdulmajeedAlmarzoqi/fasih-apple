@@ -17,6 +17,8 @@ public struct NeuralParameters: Equatable, Sendable {
     public var tempo: Float = 1
     /// nil: the vocoder's own rate (22050 or 44100); otherwise the sound is resampled (the extension's 24000).
     public var outputRate: Int?
+    /// Heard only once all of it is made (`NeuralSound.waitBeforeSpeaking`).
+    public var waitsForTheWhole = false
     /// Tests only: the vocoder made this many times slower (upstream's FASIH_NEURAL_SLOW), to check the hold-back.
     public var testSlowdown: Float = 0
 
@@ -24,30 +26,37 @@ public struct NeuralParameters: Equatable, Sendable {
 
     var c: fn_params {
         fn_params(pace: pace, speaker: speaker, pitch_mul: pitchMultiplier, pitch_add: pitchOffset, denoise: denoise,
-                  gain: gain, tempo: tempo, out_rate: Int32(outputRate ?? 0), slow: testSlowdown)
+                  gain: gain, tempo: tempo, out_rate: Int32(outputRate ?? 0), whole: waitsForTheWhole ? 1 : 0, slow: testSlowdown)
     }
 }
 
 /// The neural voices' own settings (Fasih 3.0's "Neural voice settings"): how much of the vocoder's faint noise is taken
-/// out, and how fast the model itself may speak.
+/// out, how fast the model itself may speak, and whether it waits before speaking.
 public struct NeuralSound: Equatable, Sendable {
-    /// 0...100: 0 keeps the vocoder's faint hiss and buzz, high values take it out and make the voice flatter. 10 is what
-    /// Fasih always used (a strength of 0.025).
+    /// 0...100: 0, the default here, keeps the vocoder's faint hiss and buzz, the most natural; high values take it out and
+    /// make the voice flatter. 10 is what upstream starts with, and what Fasih always used before the setting (a strength of
+    /// 0.025).
     public var noiseReduction: Int
     /// The fastest the model itself speaks, in tenths (15: 1.5x); Sonic makes the rest of the speed. A model that speaks
     /// faster sounds more natural, but slurs sooner.
     public var maximumPaceTenths: Int
+    /// "Wait before speaking": a long sentence goes clause by clause (`NeuralArabic.clauses`), each heard only once all of it
+    /// is made, so speech never breaks inside one. Off by default here, on upstream: measured on an iPhone 15 Pro Max, the
+    /// sound was never late (86 texts in VoiceOver), and speech starts sooner, in about 27 ms.
+    public var waitBeforeSpeaking: Bool
 
     public static let noiseReductions = 0...100
     public static let maximumPaces = 10...20
-    public static let defaultNoiseReduction = 10
+    public static let defaultNoiseReduction = 0
     public static let defaultMaximumPaceTenths = 15
     /// The vocoder's strength at 100: past it Vocos takes away from the voice itself.
     static let fullStrength = 0.25
     /// Measured upstream on Khaled and Mixer: each 1.0 of strength takes about this much loudness (dB) away.
     static let loudnessTaken = 14.3
 
-    public init(noiseReduction: Int = defaultNoiseReduction, maximumPaceTenths: Int = defaultMaximumPaceTenths) {
+    public init(noiseReduction: Int = defaultNoiseReduction, maximumPaceTenths: Int = defaultMaximumPaceTenths,
+                waitBeforeSpeaking: Bool = false) {
+        self.waitBeforeSpeaking = waitBeforeSpeaking
         self.noiseReduction = min(Self.noiseReductions.upperBound, max(Self.noiseReductions.lowerBound, noiseReduction))
         self.maximumPaceTenths = min(Self.maximumPaces.upperBound, max(Self.maximumPaces.lowerBound, maximumPaceTenths))
     }

@@ -97,6 +97,7 @@ public final class NeuralSpeaker: @unchecked Sendable {
         p.denoise = Float(sound.denoise.strength)
         p.gain = Float(gain)
         p.outputRate = outputRate
+        p.waitsForTheWhole = sound.waitBeforeSpeaking
         return p
     }
 
@@ -122,7 +123,8 @@ public final class NeuralSpeaker: @unchecked Sendable {
         let params = parameters(speaker: speaker, rate: rate, pitch: pitch, volume: volume, rateBoost: rateBoost,
                                 outputRate: outputRate, sound: sound)
         let rateOut = outputRate ?? voice.sampleRate
-        let pieces = NeuralArabic.pieces(t, limit: model.pieceLimit(pieceLimit))
+        var pieces = NeuralArabic.pieces(t, limit: model.pieceLimit(pieceLimit))
+        if sound.waitBeforeSpeaking { pieces = NeuralArabic.clauses(pieces) }
         var lastError: Error?
         for (k, piece) in pieces.enumerated() {
             if shouldStop() {

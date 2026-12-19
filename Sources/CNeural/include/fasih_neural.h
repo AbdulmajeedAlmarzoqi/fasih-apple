@@ -36,6 +36,8 @@ typedef struct {
     float tempo;
     /// 0: the vocoder's own rate; otherwise the sound is resampled to this rate (windowed sinc).
     int32_t out_rate;
+    /// Nonzero: all the sound is given at the end, once it is made (upstream's 'H', "Wait before speaking").
+    int32_t whole;
     /// Tests only: the vocoder made this many times slower (upstream's FASIH_NEURAL_SLOW), above 1.
     float slow;
 } fn_params;

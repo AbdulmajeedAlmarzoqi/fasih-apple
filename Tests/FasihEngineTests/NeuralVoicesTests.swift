@@ -90,9 +90,10 @@ final class NeuralVoicesTests: XCTestCase {
         XCTAssertEqual(s.neuralSound, NeuralSound())
         s.neuralNoiseReduction = 40
         s.neuralMaximumPaceTenths = 20
+        s.neuralWaitBeforeSpeaking = true
         func decode(_ json: String) throws -> FasihSettings { try JSONDecoder().decode(FasihSettings.self, from: Data(json.utf8)) }
         let back = try JSONDecoder().decode(FasihSettings.self, from: JSONEncoder().encode(s))
-        XCTAssertEqual(back.neuralSound, NeuralSound(noiseReduction: 40, maximumPaceTenths: 20))
+        XCTAssertEqual(back.neuralSound, NeuralSound(noiseReduction: 40, maximumPaceTenths: 20, waitBeforeSpeaking: true))
         XCTAssertEqual(try decode(#"{"voice": "Riad"}"#).neuralSound, NeuralSound())
         XCTAssertEqual(try decode(#"{"neuralNoiseReduction": 300, "neuralMaximumPaceTenths": 1}"#).neuralSound,
                        NeuralSound(noiseReduction: 100, maximumPaceTenths: 10))
