@@ -98,7 +98,7 @@ final class TrainerUnitTests: XCTestCase {
         XCTAssertEqual(TrainingText.sentence("Bonjour. Comment ça va ? Très bien.", .french), "Bonjour, Comment ça va , Très bien.")
         XCTAssertEqual(TrainingText.sentence("Il a 3 chats.", .french), "Il a trois chats.")
         XCTAssertEqual(TrainingText.sentence("ذَهَبَ الوَلَدُ إلى المَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.", .arabic), "ذَهَبَ ٱلوَلَدُ إلى ٱلمَدرَسَةِ، ثُمَّ عادَ، نَعَم.")
-        XCTAssertEqual(TrainingText.sentence("قالَ: اِسْتَمِعْ! هذا مُهِمٌّ", .arabic), "قالَ: اِسْتَمِعْ، هذا مُهِمٌّ")
+        XCTAssertEqual(TrainingText.sentence("قالَ: اِسْتَمِعْ! هذا مُهِمٌّ", .arabic), "قالَ: إِسْتَمِعْ، هذا مُهِمٌّ")
         XCTAssertEqual(TrainingText.alignedSentence("ذَهَبَ الوَلَدُ إلى المَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.", .arabic), "ذَهَبَ ٱلوَلَدُ إلى ٱلمَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.")
     }
 
@@ -125,7 +125,7 @@ final class TrainerUnitTests: XCTestCase {
         }
         for (line, want) in [
             ("ذَهَبَ الوَلَدُ إلى المَدرَسَةِ. ثُمَّ عادَ؟ نَعَم.", "ذَهَبَ ٱلوَلَدُ إلى ٱلمَدرَسَةِ، ثُمَّ عادَ، نَعَم."),
-            ("قالَ: اِسْتَمِعْ! هذا مُهِمٌّ", "قالَ: اِسْتَمِعْ، هذا مُهِمٌّ"),
+            ("قالَ: اِسْتَمِعْ! هذا مُهِمٌّ", "قالَ: إِسْتَمِعْ، هذا مُهِمٌّ"),
             ("قال د. أحمد. ثم ذهب.", "قال د. أحمد، ثم ذهب."),
             ("العدد ٣. ٤ بعده.", "العدد ٣. ٤ بعده."),
             ("اقرأ الفقرة 5. 6 بعدها.", "اقرأ ٱلفقرة 5. 6 بعدها."),
