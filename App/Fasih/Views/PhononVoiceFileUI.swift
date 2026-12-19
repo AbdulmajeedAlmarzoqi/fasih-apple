@@ -103,8 +103,8 @@ struct PhononVoiceFileSheet: View {
     /// What is said of that model, with its size.
     private func neededNote(_ model: PhononCatalogModel) -> String {
         store.phonon.isInstalled(model)
-            ? String(localized: "Your Phonon voices for \(model.title) will be updated first (\(Format.bytes(model.size))).")
-            : String(localized: "The Phonon voices for \(model.title) will be downloaded first (\(Format.bytes(model.size))).")
+            ? String(localized: "Your Phonon voices for \(model.languagesTitle) will be updated first (\(Format.bytes(model.size))).")
+            : String(localized: "The Phonon voices for \(model.languagesTitle) will be downloaded first (\(Format.bytes(model.size))).")
     }
 
     static var nameTaken: String {
@@ -176,7 +176,7 @@ struct PhononVoiceFileSheet: View {
                 }
                 if let needed, adding != nil {
                     Section {
-                        DownloadProgressView(phase: store.phonon.phase(needed), name: needed.title)
+                        DownloadProgressView(phase: store.phonon.phase(needed), name: needed.languagesTitle)
                     }
                 }
             }

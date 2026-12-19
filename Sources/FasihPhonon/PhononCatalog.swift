@@ -49,6 +49,12 @@ public struct PhononCatalogModel: Hashable, Identifiable, Sendable {
     }
 
     public var id: String { key }
+    /// Gradium's name for the model, the same in every language: "Phonon 40m", "Phonon 40m multilingual". What it reads is
+    /// said apart (the app's `languagesTitle`).
+    public var name: String {
+        let parts = bundleName.split(separator: "-").map(String.init)       // phonon-40m-<language or multilingual>-coreml
+        return (["Phonon"] + parts.dropFirst().filter { $0 != "coreml" && !languages.contains($0) }).joined(separator: " ")
+    }
     public var isArabic: Bool { key == "ar" }
     /// The release asset's name: "phonon-40m-ar-coreml.zip".
     public var zipName: String { bundleName + ".zip" }

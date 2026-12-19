@@ -1,6 +1,6 @@
 import CryptoKit
 import FasihKit
-import FasihPhonon
+@testable import FasihPhonon
 import Foundation
 import XCTest
 
@@ -50,6 +50,23 @@ final class CatalogTests: XCTestCase {
         // a voice's name says which voice it is across every model (voices.json is by name)
         let names = models.flatMap(\.voices)
         XCTAssertEqual(Set(names).count, names.count)
+    }
+
+    /// A model's name is Gradium's, never the languages it reads (Voice Details once said "Arabic" for the model).
+    func testModelNamesAreNotLanguages() {
+        XCTAssertEqual(PhononCatalog.arabic.name, "Phonon 40m")
+        XCTAssertEqual(PhononCatalog.model("base")?.name, "Phonon 40m multilingual")
+        for m in PhononCatalog.models {
+            XCTAssertTrue(m.name.hasPrefix("Phonon 40m"), "\(m.key): \(m.name)")
+            let languages = m.languages + m.languages.flatMap { code in
+                ["en", "ar"].compactMap { Locale(identifier: $0).localizedString(forLanguageCode: code) }
+            }
+            XCTAssertTrue(Set(m.name.split(separator: " ").map(String.init)).isDisjoint(with: languages), "\(m.key): \(m.name)")
+            // and Voice Details gives that name for each of its voices
+            let voice = PhononVoiceInfo(id: PhononVoiceInfo.id(model: m.key, name: m.voices[0]), model: m.key, name: m.voices[0],
+                                        nameArabic: m.voices[0], language: m.languages[0], gender: nil, region: nil)
+            XCTAssertTrue(VoiceDetails.facts(phonon: voice, size: nil).rows.contains(.phononModel(name: m.name)), m.key)
+        }
     }
 
     /// Each model is a release asset of this project's `phonon-voices` release, on a secure address.

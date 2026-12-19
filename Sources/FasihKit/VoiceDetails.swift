@@ -52,8 +52,8 @@ public enum VoiceDetails {
         case version(String)
         /// A neural voice's model ("MixerTTS").
         case model(NeuralItem)
-        /// A Phonon voice's model, by its key ("ar", "base"): the languages it reads.
-        case phononModel(String)
+        /// A Phonon voice's model, by its own name ("Phonon 40m"), not the languages it reads: the voice's is said already.
+        case phononModel(name: String)
         case source(Source)
         case author(String)
         case license(License)
@@ -116,7 +116,7 @@ public enum VoiceDetails {
     public static func facts(phonon voice: PhononVoiceInfo, size: Int64?) -> Facts {
         var rows: [Row] = []
         if let size { rows.append(.size(size)) }
-        rows.append(.phononModel(voice.model))
+        rows.append(.phononModel(name: PhononCatalog.model(voice.model)?.name ?? "Phonon"))
         if let added = voice.added {
             rows += [.source(.user), .added(added), .modelLicense(PhononCatalog.licenseName)]
             return Facts(kind: .phonon, bilingual: false, language: voice.language, gender: nil, rows: rows, isDeletable: true)

@@ -310,7 +310,7 @@ final class VoiceFileTests: XCTestCase {
                                                                      bundleSHA256: p.bundleSHA256, built: 0, unpackedSize: 0,
                                                                      installedSize: 0), store: store), "bundle.json is untouched")
         let facts = VoiceDetails.facts(phonon: info, size: 512_000)
-        XCTAssertEqual(facts.rows, [.size(512_000), .phononModel("ar"), .source(.user), .added(try XCTUnwrap(info.added)),
+        XCTAssertEqual(facts.rows, [.size(512_000), .phononModel(name: "Phonon 40m"), .source(.user), .added(try XCTUnwrap(info.added)),
                                     .modelLicense("CC BY-NC 4.0")])
         XCTAssertTrue(facts.isDeletable)
 

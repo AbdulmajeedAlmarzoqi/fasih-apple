@@ -329,8 +329,7 @@ private struct VoiceDetailsForm: View {
         case .size(let n): (LocalizedStringResource("Size"), Format.bytes(n))
         case .version(let v): (LocalizedStringResource("Version", comment: "Voice Details: the voice's version"), v)
         case .model(let item): (LocalizedStringResource("Model", comment: "Voice Details: the neural model a voice belongs to"), item.title)
-        case .phononModel(let key): (LocalizedStringResource("Model", comment: "Voice Details: the neural model a voice belongs to"),
-                                     PhononCatalog.model(key)?.title ?? key)
+        case .phononModel(let name): (LocalizedStringResource("Model", comment: "Voice Details: the neural model a voice belongs to"), name)
         case .author(let a): (LocalizedStringResource("Author", comment: "Voice Details: who made the voice"), a)
         case .source(let s): (LocalizedStringResource("Source"), Format.source(s))
         case .license(.stated(let l)): (LocalizedStringResource("License"), l)

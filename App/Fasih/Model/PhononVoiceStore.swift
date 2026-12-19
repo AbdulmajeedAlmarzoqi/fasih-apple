@@ -99,7 +99,7 @@ final class PhononVoiceStore {
     func download(_ model: PhononCatalogModel) {
         guard isSupported, !isBusy(model) else { return }
         guard Self.hasRoom(for: model) else {
-            let message = String(localized: "There isn’t enough storage for \(model.title). It needs about \(Format.bytes(Self.needed(for: model))).")
+            let message = String(localized: "There isn’t enough storage for \(model.languagesTitle). It needs about \(Format.bytes(Self.needed(for: model))).")
             phases[model.key] = .failed(message)
             announce(message)
             return
@@ -151,7 +151,7 @@ final class PhononVoiceStore {
                 phases[key] = nil
                 changed()
                 Diagnostics.log(.downloads, "phonon \(key) \(model.built): installed, \(model.size / 1_000_000) MB")
-                announce(String(localized: "Phonon voices are ready: \(model.title)."))
+                announce(String(localized: "Phonon voices are ready: \(model.languagesTitle)."))
                 measure()
             } catch {
                 downloads[key] = nil
@@ -163,7 +163,7 @@ final class PhononVoiceStore {
                         + "(\(Diagnostics.describe(error)))")
                     let reason = Self.reason(error)
                     phases[key] = .failed(reason)
-                    announce(String(localized: "Phonon voices couldn’t be downloaded: \(model.title). \(reason)"))
+                    announce(String(localized: "Phonon voices couldn’t be downloaded: \(model.languagesTitle). \(reason)"))
                 }
                 refresh()
             }
@@ -214,7 +214,7 @@ final class PhononVoiceStore {
         if PhononVoiceInfo.parse(settings.voice)?.model == model.key { settings.voice = "Aseel" }
         if let sv = settings.secondaryVoice, PhononVoiceInfo.parse(sv)?.model == model.key { settings.secondaryVoice = nil }
         Diagnostics.log(.voices, "phonon \(model.key): deleted")
-        announce(String(localized: "Phonon voices deleted: \(model.title)."))
+        announce(String(localized: "Phonon voices deleted: \(model.languagesTitle)."))
         // the other models' voices not measured yet are measured on
         measure()
     }

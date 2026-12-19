@@ -33,8 +33,9 @@ extension PhononVoiceInfo {
 }
 
 extension PhononCatalogModel {
-    /// Its languages in the interface's language: "Arabic"; "English, French, German, Portuguese, and Spanish".
-    var title: String { languages.map(Format.language).formatted(.list(type: .and)) }
+    /// Its languages in the interface's language, by which the Voice Store lists it: "Arabic"; "English, French, German,
+    /// Portuguese, and Spanish". The model's own name is `name`.
+    var languagesTitle: String { languages.map(Format.language).formatted(.list(type: .and)) }
 
     /// Its voices' names, the Arabic ones in Arabic in an Arabic interface.
     var voiceNames: [String] {
@@ -61,7 +62,7 @@ extension PhononCatalogModel {
 
     /// The other languages' models in the order of their names.
     static var otherModelsByTitle: [PhononCatalogModel] {
-        PhononCatalog.otherModels.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        PhononCatalog.otherModels.sorted { $0.languagesTitle.localizedStandardCompare($1.languagesTitle) == .orderedAscending }
     }
 }
 
@@ -277,7 +278,7 @@ struct PhononModelRow: View {
             symbol(size: 34)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(model.title).font(.body.weight(.semibold))
+                    Text(model.languagesTitle).font(.body.weight(.semibold))
                     if installed {
                         Text("Installed").font(.caption).foregroundStyle(.secondary)
                             .padding(.horizontal, 6).padding(.vertical, 1)
@@ -294,12 +295,12 @@ struct PhononModelRow: View {
                 if let addedList {
                     Text(addedList).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                DownloadProgressView(phase: phase, name: model.title)
+                DownloadProgressView(phase: phase, name: model.languagesTitle)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isStaticText)
-            .accessibilityLabel(Text(verbatim: Format.spoken([model.title] + model.details + [model.voiceList] + state)))
+            .accessibilityLabel(Text(verbatim: Format.spoken([model.languagesTitle] + model.details + [model.voiceList] + state)))
             HStack(spacing: 8) {
                 sampleButton
                 controls
@@ -325,7 +326,7 @@ struct PhononModelRow: View {
             HStack(alignment: .center, spacing: 12) {
                 symbol(size: 44)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(model.title).font(.headline)
+                    Text(model.languagesTitle).font(.headline)
                     Text(model.details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
                     if let list = model.voiceList {
                         Text(list).font(.footnote).foregroundStyle(.fasihSecondary)
@@ -367,11 +368,11 @@ struct PhononModelRow: View {
                 .rowButtons()
                 .controlSize(.small)
             }
-            DownloadProgressView(phase: phase, name: model.title)
+            DownloadProgressView(phase: phase, name: model.languagesTitle)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(model.title))
+        .accessibilityLabel(Text(model.languagesTitle))
         .accessibilityValue(Text(Format.spoken(model.details + [model.voiceList] + state)))
         .accessibilityAddTraits(busy ? [] : .isButton)
         .accessibilityAddTraits(isDownloading ? .updatesFrequently : [])
@@ -474,7 +475,7 @@ struct PhononModelRow: View {
     }
 
     /// A button's name with the model's ("Download, Arabic"), so the buttons of different rows are told apart.
-    private func named(_ action: String) -> Text { Text(verbatim: Format.spoken([action, model.title])) }
+    private func named(_ action: String) -> Text { Text(verbatim: Format.spoken([action, model.languagesTitle])) }
 }
 
 extension View {
@@ -490,7 +491,7 @@ private struct PhononModelDialogs: ViewModifier {
     func body(content: Content) -> some View {
         let store = voiceStore.phonon
         content
-            .alert(Text("Delete “\(store.pendingDelete?.title ?? "")”?"),
+            .alert(Text("Delete “\(store.pendingDelete?.languagesTitle ?? "")”?"),
                    isPresented: Binding(get: { isActive && store.pendingDelete != nil }, set: { if !$0 { store.pendingDelete = nil } }),
                    presenting: store.pendingDelete) { item in
                 Button("Delete", role: .destructive) {

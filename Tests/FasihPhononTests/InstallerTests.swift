@@ -294,10 +294,10 @@ final class InstallerTests: XCTestCase {
         XCTAssertEqual(facts.language, "en")
         XCTAssertFalse(facts.isDeletable, "deleted with its model, in the Voice Store")
         XCTAssertFalse(facts.hasVoiceNetwork)
-        XCTAssertEqual(facts.rows, [.size(155_000_000), .phononModel("base"), .source(.gradium), .license(.stated("CC BY-NC 4.0"))])
+        XCTAssertEqual(facts.rows, [.size(155_000_000), .phononModel(name: "Phonon 40m multilingual"), .source(.gradium), .license(.stated("CC BY-NC 4.0"))])
         let bilal = try XCTUnwrap(host.voice("phonon:ar:Bilal"))
         XCTAssertEqual(VoiceDetails.facts(phonon: bilal, size: nil).gender, "male")
-        XCTAssertEqual(VoiceDetails.facts(phonon: bilal, size: nil).rows.first, .phononModel("ar"))
+        XCTAssertEqual(VoiceDetails.facts(phonon: bilal, size: nil).rows.first, .phononModel(name: "Phonon 40m"))
 
         // the base model removed: its voices go, the Arabic ones stay
         try PhononInstaller.remove("base", store: store)
