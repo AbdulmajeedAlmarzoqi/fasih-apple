@@ -85,7 +85,7 @@ The name and subtitle are searched already, so their words are left out.
 
 - English:
 
-  Fasih 3.0 brings voice training on Mac, Convert to Audio, neural and Phonon voices, and three new languages. It also includes the latest improvements from Fasih for NVDA, along with performance and stability improvements.
+  Fasih 3.0 brings voice training on Mac, Convert to Audio, neural and Phonon voices, and three new languages. It also includes the latest improvements from the Fasih add-on for NVDA, along with performance and stability improvements.
 
   • Train your own voice on Mac from your recordings, as a compact or premium voice
   • Sync the voices you train or install across your devices with iCloud
@@ -110,7 +110,7 @@ The name and subtitle are searched already, so their words are left out.
 
 - Arabic:
 
-  يقدّم فصيح 3.0 تدريب الأصوات على Mac، والتحويل إلى صوت، والأصوات العصبية وأصوات Phonon، وثلاث لغات جديدة. ويتضمن أيضًا أحدث تحسينات فصيح لـNVDA، إلى جانب تحسينات في الأداء والثبات.
+  يقدّم فصيح 3.0 تدريب الأصوات على Mac، والتحويل إلى صوت، والأصوات العصبية وأصوات Phonon، وثلاث لغات جديدة. ويتضمن أيضًا أحدث تحسينات إضافة فصيح لـ NVDA، إلى جانب تحسينات في الأداء والثبات.
 
   • درِّب صوتك الخاص على Mac من تسجيلاتك، صوتًا مدمجًا أو ممتازًا
   • زامِن الأصوات التي تدرّبها أو تثبّتها عبر أجهزتك باستخدام iCloud
