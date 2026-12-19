@@ -18,7 +18,7 @@ struct PrivacyPolicyView: View {
                 Text("On Your Device").headerStyle()
             }
             Section {
-                Bulleted("If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Sync is off by default, and Fasih’s developer can’t access this data.")
+                Bulleted("If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Neural and Phonon voices aren’t synced. Sync is off by default, and Fasih’s developer can’t access this data.")
             } header: {
                 Text("iCloud").headerStyle()
             }

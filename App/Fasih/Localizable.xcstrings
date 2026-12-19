@@ -747,6 +747,16 @@
         }
       }
     },
+    "A part of Fasih is missing. Install the app again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جزء من فصيح مفقود. ثبّت التطبيق من جديد."
+          }
+        }
+      }
+    },
     "A premium voice can learn from its own recordings to join its sounds more smoothly.": {
       "localizations": {
         "ar": {
@@ -857,6 +867,16 @@
         }
       }
     },
+    "Add a voice you made or downloaded in Gradium Studio, or one from Gradium’s voice catalog.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف صوتًا أنشأته أو نزّلته من Gradium Studio، أو صوتًا من فهرس أصوات Gradium."
+          }
+        }
+      }
+    },
     "Add Entry": {
       "localizations": {
         "ar": {
@@ -873,6 +893,67 @@
           "stringUnit": {
             "state": "translated",
             "value": "إضافة التاريخ الهجري"
+          }
+        }
+      }
+    },
+    "Add only voices you have permission to use.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تُضِف إلا الأصوات التي لديك إذن باستخدامها."
+          }
+        }
+      }
+    },
+    "Add Voice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة صوت"
+          }
+        }
+      }
+    },
+    "Add Voice File…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة ملف صوت…"
+          }
+        }
+      }
+    },
+    "Added by You": {
+      "comment": "Voice Details: a voice’s source, a file of the user’s",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضفته أنت"
+          }
+        }
+      }
+    },
+    "Added by You: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضفتها أنت: %@"
+          }
+        }
+      }
+    },
+    "Adding Voice…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ إضافة الصوت…"
           }
         }
       }
@@ -2050,6 +2131,17 @@
         }
       }
     },
+    "Date Added": {
+      "comment": "Voice Details: when the user added the voice",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تاريخ الإضافة"
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "ar": {
@@ -3116,6 +3208,16 @@
         }
       }
     },
+    "Fasih includes one part of each Phonon model, its speaker projection, to add voices from files.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتضمن فصيح جزءًا واحدًا من كل نموذج من نماذج فونون، وهو إسقاط المتحدث، لإضافة الأصوات من الملفات."
+          }
+        }
+      }
+    },
     "Fasih now speaks with %@ in this app.": {
       "localizations": {
         "ar": {
@@ -3228,6 +3330,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "أول تسجيل: %1$@ — %2$@"
+          }
+        }
+      }
+    },
+    "First, download the Phonon voices of the language this voice will read. They’re in the Voice Store.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نزِّل أولًا أصوات فونون للغة التي سيقرؤها هذا الصوت. تجدها في متجر الأصوات."
+          }
+        }
+      }
+    },
+    "First, update your Phonon voices in the Voice Store.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حدِّث أولًا أصوات فونون في متجر الأصوات."
           }
         }
       }
@@ -3392,12 +3514,12 @@
         }
       }
     },
-    "If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Sync is off by default, and Fasih’s developer can’t access this data.": {
+    "If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Neural and Phonon voices aren’t synced. Sync is off by default, and Fasih’s developer can’t access this data.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "إذا فعّلت “مزامنة الأصوات” في الإعدادات، تُحفظ الأصوات التي تضيفها في حسابك على iCloud لتتمكن أجهزتك الأخرى من تثبيتها. تُحفظ الأصوات التي تدرّبها أو تضيفها من ملف كاملةً، وتُحفظ الأصوات الأخرى بأسمائها فقط. المزامنة متوقفة افتراضيًا، ولا يستطيع مطوّر فصيح الوصول إلى هذه البيانات."
+            "value": "إذا فعّلت “مزامنة الأصوات” في الإعدادات، تُحفظ الأصوات التي تضيفها في حسابك على iCloud لتتمكن أجهزتك الأخرى من تثبيتها. تُحفظ الأصوات التي تدرّبها أو تضيفها من ملف كاملةً، وتُحفظ الأصوات الأخرى بأسمائها فقط. ولا تشمل المزامنة الأصوات العصبية وأصوات فونون. المزامنة متوقفة افتراضيًا، ولا يستطيع مطوّر فصيح الوصول إلى هذه البيانات."
           }
         }
       }
@@ -3576,12 +3698,12 @@
         }
       }
     },
-    "Install a voice pack (.zip), official or not, or a voice saved as an NVDA add-on": {
+    "Install a voice pack (.zip), official or not, a voice saved as an NVDA add-on, or a Phonon voice (.safetensors)": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تثبيت حزمة صوت (‎.zip) رسمية أو غير رسمية، أو صوت محفوظ إضافةً لـ NVDA"
+            "value": "تثبيت حزمة صوت (‎.zip) رسمية أو غير رسمية، أو صوت محفوظ إضافةً لـ NVDA، أو صوت فونون (‎.safetensors)"
           }
         }
       }
@@ -3662,6 +3784,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ويبحث أيضًا، مرة يوميًا أو عند طلبك، عن إصدارات أحدث من الأصوات التي نزّلتها، ويمكنك إيقاف ذلك من الإعدادات."
+          }
+        }
+      }
+    },
+    "Its Phonon voices will be removed, including those you added: %@. To use yours again, you’ll need their files.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستُزال أصوات فونون هذه، ومنها الأصوات التي أضفتها: %@. ولاستخدام أصواتك مرة أخرى، ستحتاج إلى ملفاتها."
           }
         }
       }
@@ -4158,6 +4290,17 @@
         }
       }
     },
+    "Model License": {
+      "comment": "Voice Details: the license of the model a voice of the user’s speaks with",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ترخيص النموذج"
+          }
+        }
+      }
+    },
     "Model’s Own": {
       "localizations": {
         "ar": {
@@ -4244,6 +4387,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الاسم: %@"
+          }
+        }
+      }
+    },
+    "Names can have letters, numbers, spaces, and hyphens. This voice will be named “%@”.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكن أن يحتوي الاسم على أحرف وأرقام ومسافات وشرطات. سيكون اسم هذا الصوت “%@”."
           }
         }
       }
@@ -4654,6 +4807,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يسأل فصيح App Store مرة يوميًا عن توفّر إصدار أحدث منه. ولا يتضمن الطلب سوى معرّف فصيح ومنطقتك."
+          }
+        }
+      }
+    },
+    "One of this language’s Phonon voices already has this name. Choose another name.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحمل أحد أصوات فونون لهذه اللغة هذا الاسم. اختر اسمًا آخر."
           }
         }
       }
@@ -7255,6 +7418,16 @@
         }
       }
     },
+    "The Voice Couldn’t Be Added": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت إضافة الصوت"
+          }
+        }
+      }
+    },
     "The voice couldn’t be loaded. Try again, or choose another voice.": {
       "localizations": {
         "ar": {
@@ -7291,6 +7464,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يقرأ الصوت هذه الجملة ليعرّف بنفسه."
+          }
+        }
+      }
+    },
+    "The voice stays on this device. Phonon models are for noncommercial use only.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يبقى الصوت على هذا الجهاز. نماذج فونون للاستخدام غير التجاري فقط."
           }
         }
       }
@@ -7425,12 +7608,32 @@
         }
       }
     },
+    "This file isn’t a Phonon voice.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا الملف ليس صوت فونون."
+          }
+        }
+      }
+    },
     "This network is in iCloud. Remove it from this device only, or delete it from all your devices.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "هذه الشبكة موجودة في iCloud. أزلها من هذا الجهاز فقط، أو احذفها من جميع أجهزتك."
+          }
+        }
+      }
+    },
+    "This voice file is damaged.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف الصوت هذا تالف."
           }
         }
       }
@@ -7455,6 +7658,16 @@
         }
       }
     },
+    "This voice is longer than 10 seconds, the most a Phonon voice can have.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا الصوت أطول من 10 ثوانٍ، وهو الحد الأقصى لصوت فونون."
+          }
+        }
+      }
+    },
     "This voice is too large to save as a file.": {
       "localizations": {
         "ar": {
@@ -7471,6 +7684,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "هذا الصوت يتحدث %@، وهي لغة غير موجودة في فصيح."
+          }
+        }
+      }
+    },
+    "This voice was made for another Phonon model and can’t be used here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُنشئ هذا الصوت لنموذج فونون آخر، ولا يمكن استخدامه هنا."
           }
         }
       }
@@ -7495,12 +7718,32 @@
         }
       }
     },
+    "To use a voice you added again, you’ll need its file.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لاستخدام صوت أضفته مرة أخرى، ستحتاج إلى ملفه."
+          }
+        }
+      }
+    },
     "To use Fasih with VoiceOver, choose a Fasih voice in the VoiceOver settings on this %@.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "لاستخدام فصيح مع التعليق الصوتي، اختر أحد أصوات فصيح في إعدادات التعليق الصوتي على %@."
+          }
+        }
+      }
+    },
+    "To use this voice again, you’ll need its file.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لاستخدام هذا الصوت مرة أخرى، ستحتاج إلى ملفه."
           }
         }
       }
@@ -8214,12 +8457,12 @@
         }
       }
     },
-    "Voices you add are installed on your other devices when Fasih opens. Voices you train or add from a file are stored in iCloud; others download from their source.": {
+    "Voices you add are installed on your other devices when Fasih opens. Voices you train or add from a file are stored in iCloud; others download from their source. Neural and Phonon voices aren’t synced.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تُثبَّت الأصوات التي تضيفها على أجهزتك الأخرى عند فتح فصيح. تُحفظ الأصوات التي تدرّبها أو تضيفها من ملف في iCloud، وتُنزَّل الأصوات الأخرى من مصدرها."
+            "value": "تُثبَّت الأصوات التي تضيفها على أجهزتك الأخرى عند فتح فصيح. تُحفظ الأصوات التي تدرّبها أو تضيفها من ملف في iCloud، وتُنزَّل الأصوات الأخرى من مصدرها. ولا تشمل المزامنة الأصوات العصبية وأصوات فونون."
           }
         }
       }
@@ -8530,6 +8773,16 @@
         }
       }
     },
+    "You already added a voice named “%@”. The new one will replace it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سبق أن أضفت صوتًا باسم “%@”. سيحل الصوت الجديد محله."
+          }
+        }
+      }
+    },
     "You can change this in Settings.": {
       "localizations": {
         "ar": {
@@ -8736,6 +8989,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” جاهز."
+          }
+        }
+      }
+    },
+    "“%@” was added.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمت إضافة “%@”."
           }
         }
       }

@@ -18,7 +18,7 @@ None. Fasih does not collect, store on any server, sell or share any personal in
 
 ## iCloud
 
-If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Sync is off by default, and Fasih’s developer can’t access this data.
+If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Neural and Phonon voices aren’t synced. Sync is off by default, and Fasih’s developer can’t access this data.
 
 ## Diagnostics
 
@@ -72,7 +72,7 @@ Abdulmajeed Almarzoqi, through the GitHub issues page: https://github.com/Abdulm
 
 ## iCloud
 
-إذا فعّلت “مزامنة الأصوات” في الإعدادات، تُحفظ الأصوات التي تضيفها في حسابك على iCloud لتتمكن أجهزتك الأخرى من تثبيتها. تُحفظ الأصوات التي تدرّبها أو تضيفها من ملف كاملةً، وتُحفظ الأصوات الأخرى بأسمائها فقط. المزامنة متوقفة افتراضيًا، ولا يستطيع مطوّر فصيح الوصول إلى هذه البيانات.
+إذا فعّلت “مزامنة الأصوات” في الإعدادات، تُحفظ الأصوات التي تضيفها في حسابك على iCloud لتتمكن أجهزتك الأخرى من تثبيتها. تُحفظ الأصوات التي تدرّبها أو تضيفها من ملف كاملةً، وتُحفظ الأصوات الأخرى بأسمائها فقط. ولا تشمل المزامنة الأصوات العصبية وأصوات فونون. المزامنة متوقفة افتراضيًا، ولا يستطيع مطوّر فصيح الوصول إلى هذه البيانات.
 
 ## التشخيص
 

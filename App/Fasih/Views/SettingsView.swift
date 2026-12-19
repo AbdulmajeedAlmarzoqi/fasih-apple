@@ -309,7 +309,7 @@ struct VoiceSyncSettingsSection: View {
         } header: {
             Text("iCloud").headerStyle()
         } footer: {
-            Text("Voices you add are installed on your other devices when Fasih opens. Voices you train or add from a file are stored in iCloud; others download from their source.")
+            Text("Voices you add are installed on your other devices when Fasih opens. Voices you train or add from a file are stored in iCloud; others download from their source. Neural and Phonon voices aren’t synced.")
                 .footnoteStyle()
         }
     }
