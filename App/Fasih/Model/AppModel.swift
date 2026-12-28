@@ -100,7 +100,8 @@ final class AppModel {
         // a bundled voice moved to a download in an earlier version, or a removed pack (2.2: or neural voice; 2.23: or
         // Phonon voice, or one an Intel Mac cannot speak)
         if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == settings.voice })
-            && !NeuralHost.shared.isArabicVoice(settings.voice) && PhononHost.shared.voice(settings.voice)?.isArabic != true {
+            && !NeuralHost.shared.isArabicVoice(settings.voice) && PhononHost.shared.voice(settings.voice)?.isArabic != true
+            && TinyHost.shared.voice(settings.voice)?.isMain != true {
             settings.voice = "Aseel"
         }
         // voices not yet written for the quality chosen (settings from a version without

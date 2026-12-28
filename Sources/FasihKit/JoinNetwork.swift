@@ -10,8 +10,8 @@ import Foundation
 /// or two on a Mac, a few on an iPhone, and, for a large voice, about 200 MB, so the app does it (`learn`), never the
 /// speech extension.
 ///
-/// Fasih 2.23 learns four passes over the voice's joins, and its files are version 2 (`version`): a network learned
-/// before (version 1) is not used by the engine (`condition` says it is out of date) until the voice learns it again.
+/// Fasih 3.1 measures the pitch at each edge from pitch marks. Its files are version 3 (`version`). Older networks
+/// stay on disk but the engine leaves them unused until the user chooses to learn again.
 public enum JoinNetwork {
     /// The network's file and the switch, in a premium voice's data folder.
     public static let fileName = "join.fasihnet"

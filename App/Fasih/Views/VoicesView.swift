@@ -76,6 +76,7 @@ struct VoicesView: View {
         let languages = groups.filter { $0.language.matches(query) }
         let voices = groups.flatMap(\.voices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }
         let neural = groups.flatMap(\.neuralVoices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }
+        let tiny = groups.flatMap(\.tinyVoices).filter { $0.matchesInstalled(query) }
         let phonon = groups.flatMap(\.phononVoices).filter { $0.matches(query) }
         let catalog = groups.flatMap(\.catalogVoices).filter { SearchText.matches(query, $0.voiceName) }
         if !languages.isEmpty {
@@ -91,7 +92,7 @@ struct VoicesView: View {
                 Text("Languages").headerStyle()
             }
         }
-        if !voices.isEmpty || !neural.isEmpty || !phonon.isEmpty || !catalog.isEmpty {
+        if !voices.isEmpty || !neural.isEmpty || !phonon.isEmpty || !tiny.isEmpty || !catalog.isEmpty {
             Section {
                 ForEach(voices, id: \.installedRowID) { voice in
                     InstalledVoiceRow(voice: voice) { confirmRemove = .pack($0) } onInfo: { details = .fasih(voice.id) }
@@ -102,6 +103,9 @@ struct VoicesView: View {
                 ForEach(phonon) { voice in
                     PhononVoiceRow(voice: voice) { confirmRemove = .phonon(voice) } onInfo: { details = .phonon(voice.id) }
                 }
+                ForEach(tiny) { voice in
+                    InstalledTinyVoiceRow(voice: voice) { details = .tiny(voice.id) }
+                }
                 ForEach(catalog, id: \.key) { voice in
                     InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) } onInfo: { details = .catalog(voice.key) }
                 }
@@ -109,7 +113,7 @@ struct VoicesView: View {
                 Text("Voices").headerStyle()
             }
         }
-        if languages.isEmpty && voices.isEmpty && neural.isEmpty && phonon.isEmpty && catalog.isEmpty {
+        if languages.isEmpty && voices.isEmpty && neural.isEmpty && phonon.isEmpty && tiny.isEmpty && catalog.isEmpty {
             ContentUnavailableView.search(text: search).listRowBackground(Color.clear)
         }
     }
@@ -119,6 +123,7 @@ struct VoicesView: View {
         return groups.filter { $0.language.matches(query) }.count
             + groups.flatMap(\.voices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }.count
             + groups.flatMap(\.neuralVoices).filter { SearchText.matches(query, $0.name, $0.nameArabic) }.count
+            + groups.flatMap(\.tinyVoices).filter { $0.matchesInstalled(query) }.count
             + groups.flatMap(\.phononVoices).filter { $0.matches(query) }.count
             + groups.flatMap(\.catalogVoices).filter { SearchText.matches(query, $0.voiceName) }.count
     }
@@ -137,21 +142,37 @@ struct InstalledLanguageView: View {
     @State private var selecting = false
     @State private var selected: Set<String> = []
 
-    /// A downloaded voice, which can be chosen (one that came with the app can be neither saved nor deleted).
+    /// A bundled Fasih voice may be exported, but can never be deleted.
     struct Choice: Identifiable {
-        let voice: RemovableVoice
+        let id: String
+        let name: String
         let details: String
-        var id: String { voice.id }
-        var pack: VoicePack? { if case .pack(let p) = voice { p } else { nil } }
+        let removable: RemovableVoice?
+        let pack: VoicePack?
+
+        init(_ voice: RemovableVoice, details: String) {
+            self.id = voice.id
+            self.name = voice.name
+            self.details = details
+            self.removable = voice
+            self.pack = nil
+        }
+
+        init(_ pack: VoicePack, bundled: Bool) {
+            id = "pack-" + pack.id
+            name = pack.displayName
+            details = Format.spoken([Format.gender(pack.gender), Format.voiceKind(premium: pack.isPremium),
+                                     bundled ? String(localized: "Included") : nil])
+            self.pack = pack
+            removable = bundled ? nil : .pack(pack)
+        }
     }
 
     private func choices(_ group: InstalledLanguage) -> [Choice] {
-        group.voices.compactMap { v in
-            store.installed[v.id].map {
-                Choice(voice: .pack($0), details: Format.spoken([Format.gender(v.gender), v.isPremium ? Format.voiceKind(premium: true) : nil]))
-            }
-        } + group.phononVoices.filter(\.isAdded).map { Choice(voice: .phonon($0), details: Format.phonon) }
-            + group.catalogVoices.map { Choice(voice: .catalog($0), details: "RHVoice") }
+        group.voices.compactMap { voice in
+            store.exportable(voice).map { Choice($0, bundled: voice.bundled) }
+        } + group.phononVoices.filter(\.isAdded).map { Choice(.phonon($0), details: Format.phonon) }
+            + group.catalogVoices.map { Choice(.catalog($0), details: "RHVoice") }
     }
 
     var body: some View {
@@ -163,14 +184,14 @@ struct InstalledLanguageView: View {
                 if selecting {
                     Section {
                         ForEach(choices) { c in
-                            SelectableVoiceRow(name: c.voice.name, details: c.details, isSelected: selected.contains(c.id)) {
+                            SelectableVoiceRow(name: c.name, details: c.details, isSelected: selected.contains(c.id)) {
                                 if selected.contains(c.id) { selected.remove(c.id) } else { selected.insert(c.id) }
                             }
                         }
                     } header: {
                         Text("\(chosen.count) Selected").headerStyle()
                     } footer: {
-                        Text("Save keeps voices as voice packs (.zip), to install on another device or to share; Fasih on Windows installs them too.").footnoteStyle()
+                        Text("Save Fasih voices as voice packs or NVDA add-ons.").footnoteStyle()
                     }
                 } else {
                     Section {
@@ -188,6 +209,9 @@ struct InstalledLanguageView: View {
                         }
                         ForEach(group.phononVoices) { voice in
                             PhononVoiceRow(voice: voice) { confirmRemove = .phonon(voice) } onInfo: { details = .phonon(voice.id) }
+                        }
+                        ForEach(group.tinyVoices) { voice in
+                            InstalledTinyVoiceRow(voice: voice) { details = .tiny(voice.id) }
                         }
                         ForEach(group.catalogVoices, id: \.key) { voice in
                             InstalledCatalogVoiceRow(voice: voice) { confirmRemove = .catalog(voice) } onInfo: { details = .catalog(voice.key) }
@@ -224,8 +248,9 @@ struct InstalledLanguageView: View {
                     Button("Save \(packs.count) Voices") { saveVoices?.callAsFunction(packs); selecting = false; selected = [] }
                         .disabled(packs.isEmpty)
                     Spacer()
-                    Button("Delete \(chosen.count) Voices", role: .destructive) { confirmRemoveAll = chosen.map(\.voice) }
-                        .disabled(chosen.isEmpty)
+                    let removable = chosen.compactMap(\.removable)
+                    Button("Delete \(removable.count) Voices", role: .destructive) { confirmRemoveAll = removable }
+                        .disabled(removable.isEmpty)
                 }
             }
             #endif
@@ -512,7 +537,7 @@ struct InstalledVoiceRow: View {
         case .installing: EmptyView()
         default:
             if let pack { Button("Delete") { onRemove(pack) } }
-            if let pack, let saveVoices { Button("Save Voice") { saveVoices([pack]) } }
+            if let pack = store.exportable(voice), let saveVoices { Button("Save Voice") { saveVoices([pack]) } }
             if let update { Button("Update") { store.install(update, quality: model.settings.engineQuality) } }
         }
         Button("More Info", action: onInfo)
@@ -562,7 +587,7 @@ struct InstalledVoiceRow: View {
             if let update {
                 Button("Update", systemImage: "arrow.down.circle") { store.install(update, quality: model.settings.engineQuality) }
             }
-            if let pack, let saveVoices {
+            if let pack = store.exportable(voice), let saveVoices {
                 Button("Save Voice…", systemImage: "square.and.arrow.up") { saveVoices([pack]) }
             }
             if let pack {
@@ -860,4 +885,80 @@ struct CatalogVoiceRow: View {
 
 private extension FasihVoice {
     var installedRowID: String { "installed-\(id)" }
+}
+
+// MARK: - Installed Tiny-voca voices
+
+extension TinyVoice {
+    func matchesInstalled(_ query: String) -> Bool {
+        SearchText.matches(query, [label, model.label(speaker, language: "en"), model.label(speaker, language: "ar"),
+                                  model.label(speaker, language: "fr"), "Tiny-voca", "تايني فوكا", model.author,
+                                  model.dialectName ?? "", speaker.style ?? "", Format.language(language)])
+    }
+
+    var installedDetails: [String] {
+        var tags = ["Tiny-voca", model.dialectName ?? Format.language(language)]
+        if let gender { tags.append(Format.gender(gender)) }
+        if model.bilingual { tags.append(String(localized: "Bilingual")) }
+        if !isMain { tags.append(String(localized: "Secondary Voice")) }
+        return tags
+    }
+}
+
+/// A sample plays with the installed speaker. Deletion belongs to its model, which other voices may share.
+private struct InstalledTinyVoiceRow: View {
+    let voice: TinyVoice
+    let onInfo: () -> Void
+    @Environment(Speaker.self) private var speaker
+    @Environment(AppModel.self) private var model
+
+    private var playing: Bool { speaker.isPlayingSample(of: voice.id) }
+    private var current: Bool { model.settings.voice == voice.id }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button(action: toggleSample) {
+                SampleRow(playing: playing) {
+                    VoiceAvatar(name: voice.label, female: voice.gender == "female")
+                } info: {
+                    Text(voice.label).font(.headline)
+                    Text(voice.installedDetails.joined(separator: " · ")).font(.subheadline).foregroundStyle(.fasihSecondary)
+                    if current {
+                        Label("Used in This App", systemImage: "checkmark.circle.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.fasihAccent)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(voice.label))
+            .accessibilityValue(Text(Format.spoken(voice.installedDetails + [
+                current ? String(localized: "used in this app") : nil,
+                playing ? String(localized: "Playing") : nil
+            ])))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(playing ? Text("Stops the sample.") : Text("Plays a sample."))
+            .accessibilityAction { toggleSample() }
+            .accessibilityActions {
+                Button("More Info", action: onInfo)
+                if voice.isMain && !current { Button("Use in This App", action: use) }
+            }
+            .contextMenu {
+                Button(playing ? "Stop Sample" : "Play Sample", systemImage: playing ? "stop" : "play", action: toggleSample)
+                if voice.isMain && !current { Button("Use in This App", systemImage: "checkmark.circle", action: use) }
+            }
+            VoiceInfoButton(name: voice.label, action: onInfo)
+        }
+    }
+
+    private func use() {
+        model.settings.voice = voice.id
+        AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(voice.label) in this app.")).post()
+    }
+
+    private func toggleSample() {
+        speaker.toggleSample(of: voice.id) { speaker.playSample(of: voice) }
+    }
 }

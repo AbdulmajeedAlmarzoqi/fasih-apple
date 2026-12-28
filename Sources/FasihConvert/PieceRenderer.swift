@@ -90,6 +90,7 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
     /// Whether the voice is a Phonon voice: it then reads nearly all the text, each copy of its model speaking for one
     /// worker at a time.
     public let phononReadsTheText: Bool
+    private let tiny: TinyHost
     /// The copies of the voice's model the conversion may open (`ConversionPhononVoices`): 1 for any other voice.
     public let phononCopies: Int
     private let options: SpeakOptions
@@ -119,6 +120,7 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         self.voice = voice
         var o = settings.speakOptions(forSystem: false)
         o.secondaryVoice = voice.secondaryVoice
+        o.forAudioFile = true
         o.params = .nvda(rate: voice.rate, pitch: voice.pitch, volume: voice.volume, rateBoost: voice.rateBoost)
         options = o
         isPremium = premium ?? VoiceLibrary.shared.allVoices.first { $0.name == voice.voice }?.isPremium ?? false
@@ -127,6 +129,8 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         neuralSound = settings.forFile.neuralSound
         let phonon = phonon ?? ConversionPhononVoices(settings: settings)
         self.phonon = phonon
+        let reading = settings.tinyReading
+        tiny = TinyHost(background: true, reading: { reading })
         phononModels = phonon.models(voice: voice.voice, secondaryVoice: voice.secondaryVoice)
         phononReadsTheText = phonon.isMainVoice(voice.voice)
         phononCopies = phononReadsTheText ? phononModels.first.map { phonon.plannedCopies(ofModel: $0) } ?? 1 : 1
@@ -141,14 +145,19 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
     }
 
     public func makeRenderer() throws -> PieceRenderer {
-        guard let engine = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: resourcePaths, pipeline: pipeline)
-        else { throw ConversionError.voiceUnavailable }
-        // 2.2: an English neural voice chosen as the secondary voice reads the Latin text, as in the app's own speech;
-        // each worker has its own (they share the mapped weights)
         let vocoder = neuralVocoder, sound = neuralSound
-        engine.neuralVoices = NeuralHost(vocoder: { vocoder }, sound: { sound }, skipsFailedPieces: false)
+        return try makeRenderer(neural: NeuralHost(vocoder: { vocoder }, sound: { sound }, skipsFailedPieces: false))
+    }
+
+    func makeRenderer(neural: NeuralHost) throws -> PieceRenderer {
+        guard let engine = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: resourcePaths, pipeline: pipeline,
+                                        voiceGains: VoiceLibrary.shared.rhVoiceGains,
+                                        symbolDirectory: FasihPaths.shared.data.appendingPathComponent("symbols"))
+        else { throw ConversionError.voiceUnavailable }
+        engine.neuralVoices = neural
         // 2.23: the Phonon voices, one provider for every worker (each copy of a model speaks for one worker at a time)
         engine.phononVoices = phonon
+        engine.tinyVoices = tiny
         // a downloaded voice that cannot start is read by another, said in the log (never the text) and to the app
         engine.report = { Diagnostics.error(.convert, $0) }
         engine.voiceFellBack = { [weak self] voice, standIn in
@@ -159,7 +168,8 @@ public final class EngineRendererFactory: PieceRendererFactory, @unchecked Senda
         }
         // the voice chosen (one of Fasih's, or a Phonon voice), or the add-on's fallback when it is no longer installed
         var primary = voice.voice
-        if !engine.voices.contains(where: { $0.name == primary }) && !phononReadsTheText {
+        if !engine.voices.contains(where: { $0.name == primary }) && !phononReadsTheText
+            && !neural.isArabicVoice(primary) && tiny.language(of: primary) == nil {
             let arabic = engine.arabicVoices.map(\.name)
             guard let fallback = ["Aseel", "Riad", "Jamal"].first(where: arabic.contains) ?? arabic.first else {
                 throw ConversionError.voiceUnavailable

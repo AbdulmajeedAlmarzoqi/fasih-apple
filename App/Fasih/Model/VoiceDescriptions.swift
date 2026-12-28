@@ -31,17 +31,31 @@ enum VoiceDescriptions {
         "rana": "صوت نسائي دُرِّب على نحو سبع ساعات قرأتها لفصيح المتحدثةُ الثانية في نموذج FastPitch العربي من nipponjo، وهي من عائلة صوتَي سامي ونور.",
     ]
 
+    static let french = [
+        "aseel": "Voix masculine entraînée par PlanetBlindTech avec la méthode de Fasih, à partir de 12 heures de parole générées avec l’accord de M. Aseel Bashir. C’est la voix par défaut.",
+        "riad": "La voix de Riad Assoum, le développeur de Fasih. Environ trois heures et demie de parole ont été générées à partir d’un extrait de sa voix avec SILMA TTS.",
+        "elise": "Première voix française de RHVoice, entraînée sur la base de données SIWIS. Fasih la choisit par défaut pour le français.",
+        "bdl": "Voix anglaise Bdl de RHVoice (CMU ARCTIC), au même volume qu’Aseel. Fasih la choisit par défaut pour l’anglais."
+    ]
+
+    static var frenchInterface: Bool { Bundle.main.preferredLocalizations.first == "fr" }
     static var arabicInterface: Bool { (Locale.preferredLanguages.first ?? "").hasPrefix("ar") }
 }
 
 extension VoicePack {
     var localizedDescription: String {
-        VoiceDescriptions.arabicInterface ? (description_ar ?? VoiceDescriptions.arabic[id] ?? description) : description
+        if VoiceDescriptions.frenchInterface {
+            return description_fr ?? VoiceDescriptions.french[id] ?? description
+        }
+        return VoiceDescriptions.arabicInterface ? (description_ar ?? VoiceDescriptions.arabic[id] ?? description) : description
     }
 }
 
 extension FasihVoice {
     var localizedDescription: String {
-        VoiceDescriptions.arabicInterface ? (descriptionArabic ?? VoiceDescriptions.arabic[id] ?? description) : description
+        if VoiceDescriptions.frenchInterface {
+            return descriptionFrench ?? VoiceDescriptions.french[id] ?? description
+        }
+        return VoiceDescriptions.arabicInterface ? (descriptionArabic ?? VoiceDescriptions.arabic[id] ?? description) : description
     }
 }

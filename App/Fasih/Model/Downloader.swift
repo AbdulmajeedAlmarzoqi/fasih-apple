@@ -41,7 +41,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         var fraction: Double? { total.map { $0 > 0 ? min(1, Double(received) / Double($0)) : 0 } }
         var remaining: TimeInterval? {
             guard let total, bytesPerSecond > 1, !waitingForNetwork else { return nil }
-            return Double(total - received) / bytesPerSecond
+            return Double(max(0, total - received)) / bytesPerSecond
         }
     }
 
@@ -93,6 +93,16 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         self.folder = folder
         self.onProgress = onProgress
         super.init()
+    }
+
+    /// Downloads every item; returns key -> local file.
+    func run() async throws -> [String: URL] {
+        // A session retains its delegate until invalidation. Create it only after preflight,
+        // including when a caller cancelled or failed to create its destination folder.
+        try checkCancelled()
+        for item in items where item.hashes.isEmpty || !DownloadSafety.validSize(item.expectedSize) {
+            throw DownloadError.notTheFileListed
+        }
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = Self.stallTimeout
         // fails at once without a network: the download then waits for one itself (URLSession's
@@ -100,17 +110,9 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         config.waitsForConnectivity = false
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
-    }
-
-    /// Downloads every item; returns key -> local file.
-    func run() async throws -> [String: URL] {
         start = Date()
         let known = items.compactMap(\.expectedSize)
         locked { progress.total = known.count == items.count ? Int64(known.reduce(0, +)) : nil }
-        // 2.23: nothing is downloaded for a list that gives a file no hash, or a size over the cap
-        for item in items where item.hashes.isEmpty || Int64(item.expectedSize ?? 0) > DownloadSafety.maxDownload {
-            throw DownloadError.notTheFileListed
-        }
         var out: [String: URL] = [:]
         let awake = KeepAwake()
         network.start(queue: DispatchQueue(label: "Fasih.Downloader.network"))
@@ -125,12 +127,17 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
             while true {
                 let tmp = try await transfer(item)
                 // 2.23: the file takes its place only once its hash matched; a damaged one is removed
-                if (try? DownloadSafety.matches(tmp, item.hashes)) == true {
-                    try? FileManager.default.removeItem(at: dest)
-                    try FileManager.default.moveItem(at: tmp, to: dest)
+                defer { try? FileManager.default.removeItem(at: tmp) }
+                let matches = try? DownloadSafety.matches(tmp, item.hashes, cancelled: { self.isCancelled || Task.isCancelled })
+                try checkCancelled()
+                if matches == true {
+                    if FileManager.default.fileExists(atPath: dest.path) {
+                        _ = try FileManager.default.replaceItemAt(dest, withItemAt: tmp)
+                    } else {
+                        try FileManager.default.moveItem(at: tmp, to: dest)
+                    }
                     break
                 }
-                try? FileManager.default.removeItem(at: tmp)
                 // a file damaged on the way: downloaded once more, from the start. A transfer cut short never comes this far
                 // (URLSession fails it), so a second whole file that does not match is another file
                 guard !checked else { throw DownloadError.notTheFileListed }
@@ -195,7 +202,10 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
 
     /// Starts (or continues) a transfer and waits for its file.
     private func attempt(_ url: URL, resumeData: Data?) async throws -> URL {
-        let background = BackgroundTime { [weak self] in self?.pauseForBackground() }
+        let t = resumeData.map { session.downloadTask(withResumeData: $0) } ?? session.downloadTask(with: url)
+        let background = BackgroundTime { [weak self, weak t] in
+            if let t { self?.pauseForBackground(t) }
+        }
         defer { background.end() }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<URL, Error>) in
@@ -206,8 +216,9 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
                     return
                 }
                 continuation = c
-                let t = resumeData.map { session.downloadTask(withResumeData: $0) } ?? session.downloadTask(with: url)
                 task = t
+                pausing = false
+                pausedResumeData = nil
                 samples.removeAll()
                 lock.unlock()
                 t.resume()
@@ -283,15 +294,19 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
 
     /// The system is about to suspend the app (iPhone and iPad): the transfer stops where it is,
     /// and continues from there when the app runs again.
-    private func pauseForBackground() {
-        guard let t = locked({ () -> URLSessionDownloadTask? in pausing = true; return task }) else { return }
-        t.cancel(byProducingResumeData: { [weak self] data in
-            self?.paused(with: data)
+    private func pauseForBackground(_ t: URLSessionDownloadTask) {
+        let current = locked {
+            guard task === t, continuation != nil, !cancelled else { return false }
+            pausing = true
+            return true
+        }
+        guard current else { return }
+        t.cancel(byProducingResumeData: { [weak self, weak t] data in
+            guard let self, let t else { return }
+            self.locked {
+                if self.task === t && self.pausing { self.pausedResumeData = data }
+            }
         })
-    }
-
-    private func paused(with data: Data?) {
-        locked { pausedResumeData = data }
     }
 
     /// The data a paused transfer continues from, which comes with its cancellation.
@@ -330,12 +345,14 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didResumeAtOffset fileOffset: Int64,
                     expectedTotalBytes: Int64) {
+        guard locked({ task === downloadTask && continuation != nil }) else { return }
         locked { progress.received = doneBefore + fileOffset }
         report(waiting: false, force: true)
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
                     totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        guard locked({ task === downloadTask && continuation != nil }) else { return }
         // 2.23: a file is at most 2 GB, whatever the server says or sends
         if totalBytesWritten > DownloadSafety.maxDownload || totalBytesExpectedToWrite > DownloadSafety.maxDownload {
             fail(downloadTask, DownloadError.damaged)
@@ -356,6 +373,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
     }
 
     func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask) {
+        guard locked({ self.task === task && continuation != nil }) else { return }
         report(waiting: true, force: true)
     }
 
@@ -370,13 +388,19 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         }
     }
 
-    /// Ends the current transfer with an error of the download's own (an insecure redirect, a file over the cap).
-    private func fail(_ failing: URLSessionTask, _ error: Error) {
-        let c = locked { () -> CheckedContinuation<URL, Error>? in
-            guard task === failing else { return nil }
+    // A cancelled task can finish after another item has started. Only the matching
+    // task may take its continuation, and only one delegate callback may take it.
+    private func takeContinuation(for completed: URLSessionTask) -> CheckedContinuation<URL, Error>? {
+        locked {
+            guard task === completed else { return nil }
             defer { continuation = nil }
             return continuation
         }
+    }
+
+    /// Ends the current transfer with an error of the download's own (an insecure redirect, a file over the cap).
+    private func fail(_ failing: URLSessionTask, _ error: Error) {
+        let c = takeContinuation(for: failing)
         failing.cancel()
         c?.resume(throwing: error)
     }
@@ -385,9 +409,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         // the file is deleted when this returns: keep it
         let keep = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-download-" + UUID().uuidString)
         // nothing waits for a file of a transfer that was canceled or failed: the system deletes it
-        guard let c = locked({ () -> CheckedContinuation<URL, Error>? in defer { continuation = nil }; return continuation }) else {
-            return
-        }
+        guard let c = takeContinuation(for: downloadTask) else { return }
         if let http = downloadTask.response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             c.resume(throwing: DownloadError.http(http.statusCode))
             return
@@ -407,8 +429,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let error else { return }
-        let c = locked { () -> CheckedContinuation<URL, Error>? in defer { continuation = nil }; return continuation }
-        c?.resume(throwing: error)
+        takeContinuation(for: task)?.resume(throwing: error)
     }
 }
 

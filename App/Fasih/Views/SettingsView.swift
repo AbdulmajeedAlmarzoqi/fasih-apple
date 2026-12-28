@@ -21,6 +21,7 @@ struct SettingsView: View {
             NeuralSettingsSection(settings: $model.settings)
             // 2.23: once a Phonon model is installed
             PhononSettingsSection(settings: $model.settings)
+            TinySettingsSection(settings: $model.settings)
         } secondary: {
             ReadingSettingsSection(settings: $model.settings)
             VoiceOverSettingsSection(settings: $model.settings)
@@ -81,6 +82,7 @@ struct VoiceSettingsSection: View {
                 #if os(iOS)
                 .pickerStyle(.navigationLink)
                 #endif
+            PercentSlider(title: "Secondary Voice Speed", value: $settings.secondaryRate, relativeSpeed: true)
         } header: {
             Text("Voices").headerStyle()
         } footer: {
@@ -200,8 +202,11 @@ struct ReadingSettingsSection: View {
             #if os(iOS)
             .pickerStyle(.navigationLink)
             #endif
+            ReadingVoicePicker(title: "Read Numbers With", selection: $settings.numbersVoice)
+            ReadingVoicePicker(title: "Read Symbols With", selection: $settings.symbolsVoice)
         } footer: {
-            Text(mixedDetail).footnoteStyle()
+            Text("Automatic chooses a voice for numbers and symbols based on the surrounding text and the mixed text setting.")
+                .footnoteStyle()
         }
         // Fasih 2.2's Arabic reading switches (the add-on's `_TEXTNORM_SETTINGS`)
         Section {
@@ -221,12 +226,22 @@ struct ReadingSettingsSection: View {
         }
     }
 
-    private var mixedDetail: LocalizedStringKey {
-        switch settings.mixedPriority {
-        case .auto: "Latin text is read as written by the secondary voice."
-        case .arabic: "Numbers, symbols and Roman numerals are read in Arabic."
-        case .secondary: "Numbers are also read by the secondary voice."
+}
+
+/// The default follows the language of the surrounding text. Each explicit choice overrides it.
+private struct ReadingVoicePicker: View {
+    let title: LocalizedStringKey
+    @Binding var selection: ArabicPipeline.ReadingVoice
+
+    var body: some View {
+        Picker(title, selection: $selection) {
+            Text("Automatic").tag(ArabicPipeline.ReadingVoice.auto)
+            Text("Main Voice").tag(ArabicPipeline.ReadingVoice.primary)
+            Text("Secondary Voice").tag(ArabicPipeline.ReadingVoice.secondary)
         }
+        #if os(iOS)
+        .pickerStyle(.navigationLink)
+        #endif
     }
 }
 
@@ -296,7 +311,7 @@ struct VoiceSyncSettingsSection: View {
         } header: {
             Text("iCloud").headerStyle()
         } footer: {
-            Text("Voices you add are installed on your other devices when Fasih opens. Voices you train or add from a file are stored in iCloud; others download from their source. Neural and Phonon voices aren’t synced.")
+            Text("Voices you add are installed on your other devices when Fasih opens. Voices you train or add from a file are stored in iCloud; others download from their source. Neural, Phonon, and Tiny-voca voices aren’t synced.")
                 .footnoteStyle()
         }
     }
@@ -370,6 +385,7 @@ struct MacSettingsView: View {
                     NeuralSettingsSection(settings: $model.settings)
                     // 2.23: once a Phonon model is installed
                     PhononSettingsSection(settings: $model.settings)
+                    TinySettingsSection(settings: $model.settings)
                 }
             }
             Tab("VoiceOver", systemImage: "voiceover") {
@@ -411,15 +427,22 @@ struct PercentSlider: View {
     let title: LocalizedStringKey
     @Binding var value: Int
 
-    private var percent: String { (Double(value) / 100).formatted(.percent.precision(.fractionLength(0))) }
+    /// The secondary rate has the same 0–100 control, but 50 is the full speed of the main voice.
+    var relativeSpeed = false
+    var maximum = 100
+
+    private var percent: String {
+        let ratio = relativeSpeed ? pow(2, Double(value - 50) / 50) : Double(value) / 100
+        return ratio.formatted(.percent.precision(.fractionLength(0)))
+    }
 
     private var position: Binding<Double> {
-        Binding(get: { Double(value) }, set: { value = min(100, max(0, Int($0.rounded()))) })
+        Binding(get: { Double(value) }, set: { value = min(maximum, max(0, Int($0.rounded()))) })
     }
 
     private func adjust(_ direction: AccessibilityAdjustmentDirection) {
         switch direction {
-        case .increment: value = min(100, (value / 5) * 5 + 5)
+        case .increment: value = min(maximum, (value / 5) * 5 + 5)
         case .decrement: value = max(0, ((value + 4) / 5) * 5 - 5)
         @unknown default: break
         }
@@ -429,7 +452,7 @@ struct PercentSlider: View {
         #if os(macOS)
         LabeledContent {
             HStack(spacing: 10) {
-                Slider(value: position, in: 0...100) { Text(title) }
+                Slider(value: position, in: 0...Double(maximum)) { Text(title) }
                     .labelsHidden()
                     .accessibilityValue(Text(percent))
                     .accessibilityAdjustableAction(adjust)
@@ -449,7 +472,7 @@ struct PercentSlider: View {
                 Spacer()
                 Text(percent).monospacedDigit().foregroundStyle(.fasihSecondary)
             }
-            Slider(value: position, in: 0...100)
+            Slider(value: position, in: 0...Double(maximum))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)

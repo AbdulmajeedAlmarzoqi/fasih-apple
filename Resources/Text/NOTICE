@@ -1,0 +1,6 @@
+English homographs
+
+en_homograph_model.tsv is the model distributed by Riad Assoum in Fasih 3.2,
+learnt from Google's Wikipedia homograph data.
+https://github.com/google-research-datasets/WikipediaHomographData
+Apache License, Version 2.0 (see ../Models/LICENSE-Apache-2.0.txt).

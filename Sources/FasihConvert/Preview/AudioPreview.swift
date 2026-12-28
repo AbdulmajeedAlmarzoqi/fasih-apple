@@ -16,6 +16,12 @@ import Observation
     func previewDidFail(_ preview: AudioPreview)
 }
 
+/// Hosts that need to activate an audio session asynchronously (iPhone and iPad).
+/// Hosts without a session, including Mac, start the player immediately.
+@MainActor public protocol AudioPreviewSessionHost: AudioPreviewHost {
+    func activatePreview(_ preview: AudioPreview) async throws
+}
+
 /// The converted file's player (Convert to Audio's Audio File section): play and pause, skip back and forward, a
 /// position to move to, and the speed. One file at a time; loading it, decoding and the audio engine work off the main
 /// thread. Every command can be given at any moment, as often as wanted: one that doesn't apply does nothing, a
@@ -66,6 +72,8 @@ public final class AudioPreview {
     @ObservationIgnored private var loadGeneration = 0
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var resume: Task<Void, Never>?
+    @ObservationIgnored private var activation: Task<Void, Never>?
+    @ObservationIgnored private var playbackGeneration = 0
     @ObservationIgnored private var watcher: DispatchSourceFileSystemObject?
     @ObservationIgnored private var reconfigurations: [ContinuousClock.Instant] = []
     @ObservationIgnored private var stalledTicks = 0
@@ -144,7 +152,7 @@ public final class AudioPreview {
         resume = nil
         if isPlaying {
             isPlaying = false
-            output?.stop { [weak self] in self?.didRelease() }
+            stopOutput()
         }
         output?.close()
         output = nil
@@ -191,12 +199,35 @@ public final class AudioPreview {
         resume = nil
         // at the end: from the start
         if frame >= output.length { frame = 0 }
+        // A second tap pauses a pending start as well. No audio, position timer or
+        // watchdog runs until the audio session is ready.
         isPlaying = true
+        playbackGeneration += 1
+        if let session = host as? AudioPreviewSessionHost {
+            activation = Task { [weak self] in
+                guard let self, !Task.isCancelled else { return }
+                do {
+                    try await session.activatePreview(self)
+                    guard !Task.isCancelled, self.isPlaying, let output = self.output else { return }
+                    self.activation = nil
+                    self.startOutput(output)
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    self.activation = nil
+                    self.stopOnError("the audio session couldn't be activated (\(Diagnostics.describe(error)))")
+                }
+            }
+        } else {
+            startOutput(output)
+        }
+    }
+
+    private func startOutput(_ output: PreviewOutput) {
         reconfigurations = []
         stalledTicks = 0
         lastTickFrame = -1
         output.play(from: frame, rate: rate)
-        position = seconds(frame)
+        if !isScrubbing { position = seconds(frame) }
         updateTicker()
         host?.previewDidChange(self)
         PreviewLog.event("preview: play at \(Self.seconds(position)) s, \(rate)x")
@@ -206,9 +237,9 @@ public final class AudioPreview {
         guard isPlaying, let output else { return }
         resume?.cancel()
         resume = nil
-        frame = output.currentFrame ?? frame
+        if activation == nil { frame = output.currentFrame ?? frame }
         isPlaying = false
-        output.stop { [weak self] in self?.didRelease() }
+        stopOutput()
         if !isScrubbing { position = seconds(frame) }
         updateTicker()
         host?.previewDidChange(self)
@@ -219,10 +250,16 @@ public final class AudioPreview {
         if isPlaying { pause() } else { play() }
     }
 
-    /// The audio hardware was released: the host deactivates the audio session, unless playback started again.
-    private func didRelease() {
-        guard !isPlaying else { return }
-        host?.previewDidStop(self)
+    /// Only the most recent stop can release the session. An earlier stop can still
+    /// be draining its audio engine when another play/pause pair finishes.
+    private func stopOutput() {
+        activation?.cancel()
+        activation = nil
+        let generation = playbackGeneration
+        output?.stop { [weak self] in
+            guard let self, !self.isPlaying, self.playbackGeneration == generation else { return }
+            self.host?.previewDidStop(self)
+        }
     }
 
     /// Moves to `seconds`, kept within the file; past the end while playing, as if the end were reached.
@@ -236,7 +273,7 @@ public final class AudioPreview {
             }
             resume?.cancel()
             resume = nil
-            output.play(from: target, rate: rate)
+            if activation == nil { output.play(from: target, rate: rate) }
             stalledTicks = 0
         }
         frame = target
@@ -252,7 +289,7 @@ public final class AudioPreview {
     /// Where playback is now (read from the output while playing).
     public var currentTime: TimeInterval {
         guard status == .ready else { return 0 }
-        if isPlaying, let f = output?.currentFrame { return seconds(f) }
+        if isPlaying, activation == nil, let f = output?.currentFrame { return seconds(f) }
         return seconds(frame)
     }
 
@@ -260,7 +297,7 @@ public final class AudioPreview {
         let chosen = Self.rates.min { abs($0 - rate) < abs($1 - rate) } ?? 1
         guard chosen != self.rate else { return }
         self.rate = chosen
-        output?.setRate(chosen)
+        if activation == nil { output?.setRate(chosen) }
         host?.previewDidChange(self)
         PreviewLog.event("preview: speed \(chosen)x")
     }
@@ -288,7 +325,7 @@ public final class AudioPreview {
     // MARK: - events
 
     private func handle(_ event: PreviewOutputEvent) {
-        guard let output else { return }
+        guard activation == nil, let output else { return }
         switch event {
         case .ended:
             if isPlaying { finish() }
@@ -320,13 +357,13 @@ public final class AudioPreview {
 
     /// The file played to its end: back to the start, paused.
     private func finish() {
-        guard let output else { return }
+        guard output != nil else { return }
         resume?.cancel()
         resume = nil
         isPlaying = false
         frame = 0
         if !isScrubbing { position = 0 }
-        output.stop { [weak self] in self?.didRelease() }
+        stopOutput()
         updateTicker()
         host?.previewDidChange(self)
         PreviewLog.event("preview: played to the end")
@@ -336,7 +373,7 @@ public final class AudioPreview {
         resume?.cancel()
         resume = nil
         isPlaying = false
-        output?.stop { [weak self] in self?.didRelease() }
+        stopOutput()
         position = seconds(frame)
         updateTicker()
         PreviewLog.error("preview: \(what)")
@@ -347,7 +384,7 @@ public final class AudioPreview {
     // MARK: - the position while playing
 
     private func updateTicker() {
-        if isPlaying && isVisible {
+        if isPlaying && isVisible && activation == nil {
             guard ticker == nil else { return }
             ticker = Task { [weak self] in
                 while !Task.isCancelled {
@@ -365,7 +402,7 @@ public final class AudioPreview {
     /// Reads where playback is (a few times a second, while playing on screen). Also a watchdog: playback that hasn't
     /// moved for five seconds ends if it is at the end (an end the output didn't report), else stops.
     func refresh() {
-        guard isPlaying, let output else { return }
+        guard isPlaying, activation == nil, let output else { return }
         let f = output.currentFrame ?? frame
         if !isScrubbing {
             let p = seconds(f)
@@ -395,7 +432,11 @@ public final class AudioPreview {
 
     private func frame(at seconds: TimeInterval) -> Int64 {
         guard let output, seconds.isFinite else { return 0 }
-        return min(max(0, Int64((seconds * output.sampleRate).rounded())), output.length)
+        // Clamp remote seek commands before the integer conversion, including a
+        // finite value whose product with the sample rate would overflow.
+        guard seconds > 0 else { return 0 }
+        let frames = (seconds * output.sampleRate).rounded()
+        return frames >= Double(output.length) ? output.length : Int64(frames)
     }
 
     private func seconds(_ frame: Int64) -> TimeInterval {

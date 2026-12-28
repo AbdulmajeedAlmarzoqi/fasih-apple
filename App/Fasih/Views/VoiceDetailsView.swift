@@ -19,6 +19,7 @@ enum VoiceRef: Hashable, Identifiable {
     case neural(String)
     /// A Phonon voice (`PhononVoiceInfo.id`).
     case phonon(String)
+    case tiny(String)
     /// A voice of RHVoice's catalogue (`CatalogVoiceInfo.key`).
     case catalog(String)
 
@@ -27,6 +28,7 @@ enum VoiceRef: Hashable, Identifiable {
         case .fasih(let id): "fasih-" + id
         case .neural(let id): "neural-" + id
         case .phonon(let id): "phonon-" + id
+        case .tiny(let id): "tiny-" + id
         case .catalog(let key): "rhvoice-" + key
         }
     }
@@ -132,6 +134,7 @@ struct VoiceDetailsView: View {
         case fasih(FasihVoice, VoicePack?)
         case neural(NeuralVoiceInfo)
         case phonon(PhononVoiceInfo)
+        case tiny(TinyVoice)
         case catalog(CatalogVoiceInfo)
     }
 
@@ -140,6 +143,7 @@ struct VoiceDetailsView: View {
         case .fasih(let id): store.voices.first { $0.id == id }.map { .fasih($0, store.installed[id]) }
         case .neural(let id): store.neural.voices.first { $0.id == id }.map { .neural($0) }
         case .phonon(let id): store.phonon.voices.first { $0.id == id }.map { .phonon($0) }
+        case .tiny(let id): store.tiny.voices.first { $0.id == id }.map { .tiny($0) }
         case .catalog(let key): store.catalogVoices.first { $0.key == key }.map { .catalog($0) }
         }
     }
@@ -175,6 +179,7 @@ private struct VoiceDetailsForm: View {
         case .fasih(let v, _): v.displayName
         case .neural(let v): v.displayName
         case .phonon(let v): v.displayName
+        case .tiny(let v): v.label
         case .catalog(let c): c.voiceName
         }
     }
@@ -189,6 +194,7 @@ private struct VoiceDetailsForm: View {
         case .fasih(let v, let p): "fasih-\(v.id)-\(p?.version ?? "")-\(store.revision)-\(p.flatMap { networks.file($0)?.size } ?? 0)"
         case .neural(let v): "neural-\(v.id)-\(store.neural.revision)"
         case .phonon(let v): "phonon-\(v.id)-\(store.phonon.revision)"
+        case .tiny(let v): "tiny-\(v.id)-\(store.tiny.revision)"
         case .catalog(let c): "rhvoice-\(c.key)-\(c.version)"
         }
     }
@@ -225,6 +231,7 @@ private struct VoiceDetailsForm: View {
             // a character voice has no gender in Gradium's catalogue: none is said
             tags += [Format.phonon, v.languageName(among: store.phonon.voices), v.genderName].compactMap { $0 }
             if !v.isArabic { tags.append(String(localized: "Secondary Voice")) }
+        case .tiny(let v): tags += v.installedDetails
         case .catalog(let c):
             tags += ["RHVoice", c.languageDisplayName]
             if let note = store.unavailableNote(c) { tags.append(note) }
@@ -237,6 +244,7 @@ private struct VoiceDetailsForm: View {
         case .fasih(let v, _): model.settings.voice == v.name
         case .neural(let v): model.settings.voice == v.id
         case .phonon(let v): model.settings.voice == v.id
+        case .tiny(let v): model.settings.voice == v.id
         case .catalog: false
         }
     }
@@ -280,6 +288,7 @@ private struct VoiceDetailsForm: View {
         case .fasih(let v, _): VoiceAvatar(name: v.displayName, female: v.isFemale, size: 56)
         case .neural(let v): VoiceAvatar(name: v.displayName, female: false, size: 56)
         case .phonon(let v): VoiceAvatar(name: v.displayName, female: v.gender == "female", size: 56)
+        case .tiny(let v): VoiceAvatar(name: v.label, female: v.gender == "female", size: 56)
         case .catalog:
             Image(systemName: "globe")
                 .font(.title2.bold())
@@ -329,7 +338,7 @@ private struct VoiceDetailsForm: View {
         case .size(let n): (LocalizedStringResource("Size"), Format.bytes(n))
         case .version(let v): (LocalizedStringResource("Version", comment: "Voice Details: the voice's version"), v)
         case .model(let item): (LocalizedStringResource("Model", comment: "Voice Details: the neural model a voice belongs to"), item.modelTitle)
-        case .phononModel(let name): (LocalizedStringResource("Model", comment: "Voice Details: the neural model a voice belongs to"), name)
+        case .phononModel(let name), .tinyModel(let name): (LocalizedStringResource("Model", comment: "Voice Details: the neural model a voice belongs to"), name)
         case .author(let a): (LocalizedStringResource("Author", comment: "Voice Details: who made the voice"), a)
         case .source(let s): (LocalizedStringResource("Source"), Format.source(s))
         case .license(.stated(let l)): (LocalizedStringResource("License"), l)
@@ -364,6 +373,7 @@ private struct VoiceDetailsForm: View {
                 }
                 // the size of its model, which holds all its voices
                 return VoiceDetails.facts(phonon: v, size: VoiceDetails.size(of: paths.phononVoices.appendingPathComponent(v.model)))
+            case .tiny(let v): return VoiceDetails.facts(tiny: v)
             case .catalog(let c):
                 let folder = paths.catalogVoices.appendingPathComponent(c.key)
                 let language = c.languageCode ?? c.languageID.lowercased()
@@ -388,6 +398,7 @@ private struct VoiceDetailsForm: View {
         case .fasih(let v, _): v.isArabic && !isAppVoice
         case .neural(let v): v.language == "ar" && !isAppVoice
         case .phonon(let v): v.isArabic && !isAppVoice
+        case .tiny(let v): v.isMain && !isAppVoice
         case .catalog: false
         }
     }
@@ -396,7 +407,7 @@ private struct VoiceDetailsForm: View {
         switch voice {
         case .fasih(let v, _): v.id
         case .catalog(let c): c.key
-        case .neural, .phonon: nil
+        case .neural, .phonon, .tiny: nil
         }
     }
 
@@ -419,7 +430,7 @@ private struct VoiceDetailsForm: View {
                 }
             }
             DownloadProgressView(phase: phase, name: name)
-            if let pack, let saveVoices {
+            if case .fasih(let v, _) = voice, let pack = store.exportable(v), let saveVoices {
                 Button("Save Voice…") { saveVoices([pack]) }
             }
             if let removable {
@@ -431,6 +442,8 @@ private struct VoiceDetailsForm: View {
                 Text("Neural voices are deleted with their model in the Voice Store.").footnoteStyle()
             } else if case .phonon(let v) = voice, !v.isAdded {
                 Text("Phonon voices are deleted with their model in the Voice Store.").footnoteStyle()
+            } else if case .tiny = voice {
+                Text("Tiny-voca voices are deleted with their model in the Voice Store.").footnoteStyle()
             }
         }
     }
@@ -443,6 +456,9 @@ private struct VoiceDetailsForm: View {
         case .neural(let v) where v.language == "ar":
             model.settings.voice = v.id
             AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(v.displayName) in this app.")).post()
+        case .tiny(let v) where v.isMain:
+            model.settings.voice = v.id
+            AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(v.label) in this app.")).post()
         case .phonon(let v) where v.isArabic:
             model.settings.voice = v.id
             AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(v.displayName) in this app.")).post()
@@ -613,6 +629,7 @@ extension Format {
         case .rhvoice: "RHVoice"
         case .neural: String(localized: "Neural Voices")
         case .gradium: "Gradium"
+        case .huggingFace: "Hugging Face"
         case .user: String(localized: "Added by You", comment: "Voice Details: a voice’s source, a file of the user’s")
         }
     }

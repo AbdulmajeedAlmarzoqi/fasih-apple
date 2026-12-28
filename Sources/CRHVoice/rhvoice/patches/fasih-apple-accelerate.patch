@@ -1,0 +1,79 @@
+--- a/src/core/world/world/fastmath.h
++++ b/src/core/world/world/fastmath.h
+@@ -4,6 +4,15 @@
+ #ifndef FASIH_FASTMATH_H
+ #define FASIH_FASTMATH_H
+ #include <math.h>
++#if defined(__APPLE__) && defined(__aarch64__)
++#pragma push_macro("FFT_FORWARD")
++#undef FFT_FORWARD
++#pragma push_macro("Z")
++#undef Z
++#include <Accelerate/Accelerate.h>
++#pragma pop_macro("Z")
++#pragma pop_macro("FFT_FORWARD")
++#endif
+ #if defined(__SSE2__)
+ #include <emmintrin.h>
+ #endif
+@@ -77,7 +86,11 @@
+ // y[i] = exp(x[i] * scale)
+ inline void exp_array(const double *x, double scale, double *y, int n) {
+   int i = 0;
+-#if defined(__SSE2__)
++#if defined(__APPLE__) && defined(__aarch64__)
++  vDSP_vsmulD(x, 1, &scale, y, 1, n);
++  vvexp(y, y, &n);
++  return;
++#elif defined(__SSE2__)
+   const __m128d s = _mm_set1_pd(scale);
+   for (; i + 2 <= n; i += 2) _mm_storeu_pd(y + i, exp2d(_mm_mul_pd(_mm_loadu_pd(x + i), s)));
+   if (i < n) { _mm_store_sd(y + i, exp2d(_mm_set1_pd(x[i] * scale))); ++i; }
+@@ -88,7 +101,12 @@
+ // y[i] = log(x[i]) / 2, x positive
+ inline void half_log_array(const double *x, double *y, int n) {
+   int i = 0;
+-#if defined(__SSE2__)
++#if defined(__APPLE__) && defined(__aarch64__)
++  vvlog(y, x, &n);
++  const double half = 0.5;
++  vDSP_vsmulD(y, 1, &half, y, 1, n);
++  return;
++#elif defined(__SSE2__)
+   const __m128d h = _mm_set1_pd(0.5), least = _mm_set1_pd(1e-300);
+   for (; i + 2 <= n; i += 2) _mm_storeu_pd(y + i, _mm_mul_pd(log2d(_mm_max_pd(_mm_loadu_pd(x + i), least)), h));
+   if (i < n) { _mm_store_sd(y + i, _mm_mul_pd(log2d(_mm_max_pd(_mm_set1_pd(x[i]), least)), h)); ++i; }
+@@ -98,6 +116,25 @@
+ 
+ // out[i] = exp(in[i][0] / size) * (cos(in[i][1] / size), sin(in[i][1] / size))
+ inline void polar_array(const double (*in)[2], double size, double (*out)[2], int n) {
++#if defined(__APPLE__) && defined(__aarch64__)
++  // WORLD passes the same array for input and output. Read a tile completely before writing;
++  // keep the scratch space fixed and small even if a new voice uses a larger transform.
++  constexpr int block = 128;
++  double re[block], im[block], sn[block], cs[block];
++  for (int i = 0; i < n; i += block) {
++    const int count = n - i < block ? n - i : block;
++    for (int k = 0; k < count; ++k) {
++      re[k] = in[i + k][0] / size;
++      im[k] = in[i + k][1] / size;
++    }
++    vvexp(re, re, &count);
++    vvsincos(sn, cs, im, &count);
++    for (int k = 0; k < count; ++k) {
++      out[i + k][0] = re[k] * cs[k];
++      out[i + k][1] = re[k] * sn[k];
++    }
++  }
++#else
+   for (int i = 0; i < n; ++i) {
+ #if defined(__SSE2__)
+     const int j = i + 1 < n ? i + 1 : i;
+@@ -114,6 +151,7 @@
+     out[i][0] = e * cos(in[i][1] / size); out[i][1] = e * sin(in[i][1] / size);
+ #endif
+   }
++#endif
+ }
+ }
+ #endif

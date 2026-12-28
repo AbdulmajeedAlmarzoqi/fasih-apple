@@ -69,7 +69,7 @@ final class LaunchFlow {
         if ["settings.json", "user-dic.json"].contains(where: { fm.fileExists(atPath: support.appendingPathComponent($0).path) }) {
             return true
         }
-        for folder in ["Packs", "RHVoice", "Neural", "Languages"] {
+        for folder in ["Packs", "RHVoice", "Neural", "Phonon", "TinyVoca", "Languages"] {
             let items = (try? fm.contentsOfDirectory(atPath: support.appendingPathComponent(folder).path)) ?? []
             if items.contains(where: { !$0.hasPrefix(".") }) { return true }
         }
@@ -219,7 +219,7 @@ final class WhatsNewModel {
         return ReleaseNotes.apiHost
     }
 
-    /// The app's language: Arabic, or English.
+    /// The app’s language, including French since Fasih 3.2.
     static var language: String { ReleaseNotes.baseLanguage(Bundle.main.preferredLocalizations.first ?? "en") }
 
     /// Fetches this version's notes from GitHub (once they are here, they stay for this run).

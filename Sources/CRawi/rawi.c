@@ -262,17 +262,20 @@ static inline void sigmoid(float *x, int n, float *tmp) {
 }
 
 /// One bidirectional LSTM layer: X [T][in] -> Y [T][2H] (forward half, then backward).
-static void bilstm(const rawi_model *m, int l, const float *X, size_t T, float *Y,
-                   float *G, float *g, float *h, float *c, float *tmp) {
+static int bilstm(const rawi_model *m, int l, const float *X, size_t T, float *Y,
+                   float *G, float *g, float *h, float *c, float *tmp, rawi_cancel_fn cancelled, void *context) {
     const int H = (int)m->H, in = (int)m->W[l][0].cols, H4 = 4 * H;
     for (int d = 0; d < 2; d++) {
         const float *W = m->W[l][d].f, *R = m->R[l][d].f, *B = m->B[l][d].f;
+        if (cancelled && cancelled(context)) return 1;
         // G[t] = W x_t + b, for every t at once
         cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, (int)T, H4, in, 1.0f, X, in, W, in, 0.0f, G, H4);
         for (size_t t = 0; t < T; t++) vDSP_vadd(G + t * H4, 1, B, 1, G + t * H4, 1, (vDSP_Length)H4);
         memset(h, 0, sizeof(float) * H);
         memset(c, 0, sizeof(float) * H);
         for (size_t s = 0; s < T; s++) {
+            // Keep the response to a VoiceOver stop independent of the length of the sentence.
+            if (cancelled && (s & 15) == 0 && cancelled(context)) return 1;
             size_t t = d == 0 ? s : T - 1 - s;
             memcpy(g, G + t * H4, sizeof(float) * H4);
             cblas_sgemv(CblasRowMajor, CblasNoTrans, H4, H, 1.0f, R, H, h, 1, 1.0f, g, 1);
@@ -291,6 +294,7 @@ static void bilstm(const rawi_model *m, int l, const float *X, size_t T, float *
             memcpy(Y + t * 2 * H + (size_t)d * H, h, sizeof(float) * H);
         }
     }
+    return 0;
 }
 
 int rawi_run(rawi_model *m, const int32_t *ids, size_t T, int32_t *classes) {
@@ -298,7 +302,13 @@ int rawi_run(rawi_model *m, const int32_t *ids, size_t T, int32_t *classes) {
 }
 
 int rawi_run_conf(rawi_model *m, const int32_t *ids, size_t T, int32_t *classes, float *conf) {
+    return rawi_run_interruptible(m, ids, T, classes, conf, NULL, NULL);
+}
+
+int rawi_run_interruptible(rawi_model *m, const int32_t *ids, size_t T, int32_t *classes, float *conf,
+                           rawi_cancel_fn cancelled, void *context) {
     if (T == 0) return 0;
+    if (cancelled && cancelled(context)) return 1;
     const size_t H = m->H, E = m->E, C = m->C;
     size_t floats = T * E + 2 * (T * 2 * H) + T * 4 * H + 4 * H + 3 * H + T * C + T;
     float *buf = malloc(floats * sizeof(float));
@@ -312,8 +322,13 @@ int rawi_run_conf(rawi_model *m, const int32_t *ids, size_t T, int32_t *classes,
         if (id < 0 || (uint32_t)id >= m->V) id = 1;   // <UNK>
         memcpy(X + t * E, m->emb.f + (size_t)id * E, sizeof(float) * E);
     }
-    bilstm(m, 0, X, T, Y1, G, g, h, c, tmp);
-    bilstm(m, 1, Y1, T, Y2, G, g, h, c, tmp);
+    if (bilstm(m, 0, X, T, Y1, G, g, h, c, tmp, cancelled, context) ||
+        bilstm(m, 1, Y1, T, Y2, G, g, h, c, tmp, cancelled, context) ||
+        (cancelled && cancelled(context))) {
+        end(m);
+        free(buf);
+        return 1;
+    }
     // heads: presence (is there a mark) and value (which mark), each row of the value head one class
     cblas_sgemv(CblasRowMajor, CblasNoTrans, (int)T, (int)(2 * H), 1.0f, Y2, (int)(2 * H), m->pw.f, 1, 0.0f, P, 1);
     cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, (int)T, (int)C, (int)(2 * H), 1.0f, Y2, (int)(2 * H),

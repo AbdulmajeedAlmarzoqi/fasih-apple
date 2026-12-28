@@ -188,6 +188,33 @@ public extension Segmentation {
         }.joined(separator: " ")
     }
 
+    internal static let lettersIn: [String: [Unicode.Scalar: String]] = [
+        "de": "a,be,ce,de,e,eff,ge,ha,i,jott,ka,ell,emm,enn,o,pe,ku,err,ess,te,u,vau,we,ix,ypsilon,zett",
+        "es": "a,be,ce,de,e,efe,ge,hache,i,jota,ka,ele,eme,ene,o,pe,cu,erre,ese,te,u,uve,uve doble,equis,i griega,zeta",
+        "pt": "á,bê,cê,dê,é,efe,gê,agá,i,jota,cá,ele,eme,ene,ó,pê,quê,erre,esse,tê,u,vê,dáblio,xis,ípsilon,zê",
+        "it": "a,bi,ci,di,e,effe,gi,acca,i,i lunga,cappa,elle,emme,enne,o,pi,cu,erre,esse,ti,u,vu,doppia vu,ics,ipsilon,zeta",
+    ].mapValues { Dictionary(uniqueKeysWithValues: zip("abcdefghijklmnopqrstuvwxyz".unicodeScalars, $0.pySplit(","))) }
+
+    /// _letter_in: spell a Latin letter in the language of the selected voice.
+    static func letterIn(_ c: String, language: String) -> String {
+        let language = language.pyLower.py(0, 2)
+        if language == "fr" { return FrPrep.letterName(c) ?? c }
+        let lower = c.pyLower.unicodeScalars
+        guard lower.count == 1, let letter = lower.first else { return c }
+        return (language == "en" ? englishLetterNames : lettersIn[language] ?? [:])[letter] ?? c
+    }
+
+    internal static let tinyFrench = re(#"[àâçéèêëîïôûùœæ]|\b(?:[ldnsjmtc]|qu)['’]|\b(?:le|la|les|des|du|un|une|et|est|pour|dans|avec|sur|au|aux|merci|bonjour|beaucoup|je|tu|nous|vous)\b"#, .ignoreCase)
+    internal static let tinyAmPm = re(#"(?<![\w'.])([AP])M(?![\w'])"#)
+    internal static let tinyA = re(#"(?<![\w'])(?:A|ay)(?= (?:[A-Z]|zero|one|two|three|four|five|six|seven|eight|nine|ten)\b)|(?<=\b[A-Z] )A(?![\w'])|(?<![\w'])a(?= dot )"#)
+
+    /// _en_tiny: spell numbers and A in an English run within a bilingual Tiny-voca sentence.
+    static func enTiny(_ text: String, french: Bool = false) -> String {
+        if french && tinyFrench.search(text) != nil { return fr(text) }
+        let prepared = enSpellVowelless(enNumbers(en(text)))
+        return tinyA.sub("eh", tinyAmPm.sub(#"\1 M"#, prepared))
+    }
+
     // MARK: - English neural and Phonon voices (a847f53)
 
     internal static let latinPunctuation: [Unicode.Scalar: Unicode.Scalar] = [
@@ -231,7 +258,12 @@ public extension Segmentation {
             m.group(1)! + " " + m.group(2)!.unicodeScalars.map { String($0) }.joined(separator: " ")
         }
         text = rxJoinedWords.sub(" ", text)
-        var t = en(text, homographs: homographs)
+        return enBilingualBreaks(enSpellVowelless(enNumbers(en(text, homographs: homographs))))
+    }
+
+    /// _en_numbers: say digits that are still present after English text preparation.
+    internal static func enNumbers(_ input: String) -> String {
+        var t = input
         // up to three letters glued to digits are an abbreviation, spelled (mp3 = M P three, H264 = H two hundred...)
         t = rxLettersBeforeDigits.sub(t) { m in m.group(1)!.pyUpper.unicodeScalars.map { String($0) }.joined(separator: " ") + " " }
         // digits glued to letters too (4K): " four", spaced so the letters stay a word of their own
@@ -254,7 +286,7 @@ public extension Segmentation {
         }
         // (the Python logs a failure and goes on with the text as it was before this step)
         if !failed { t = spelled }
-        return enBilingualBreaks(enSpellVowelless(t))
+        return t
     }
 
     /// `_VOWELLESS`: a word of two or more letters without a vowel (https, ftp, nvm): the

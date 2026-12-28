@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <queue>
+#include <array>
 #include <deque>
 #include "pitch.hpp"
 
@@ -78,11 +79,21 @@ namespace RHVoice
       double* app[1]{nullptr};
     };
     void world_init();
-    void world_frame(const frame_t& f, double lf0);
+    void world_frame(const frame_t& f, double lf0, bool silent=false);
     void world_drain();
     void world_write_block();
     void world_flush();
     void world_clear();
+    void world_rest();
+    void world_offer(const frame_t& f, double lf0);
+    void world_wake();
+    // Fasih 3.1.2: kept between messages
+    std::array<double,5> world_key{{0,0,0,0,0}};
+    std::string ms_path;
+    bool ms_read{false};
+    bool world_lead{false};                                    // nothing but silence so far in this message
+    double world_silent{8.0};                                  // the level (16-bit steps) under which a frame is silence
+    std::deque<std::pair<frame_t,double>> world_quiet;         // the last silent frames, not made yet
     bool world{false};
     bool world_soft_unvoiced{false};   // FULLCONTEXT_FORMAT ends in WORLD1: turn down lows in unvoiced frames
     void* ws{nullptr};

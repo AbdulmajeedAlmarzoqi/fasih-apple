@@ -1,6 +1,6 @@
 # App Store Connect: Fasih
 
-The App Store Connect record (one app record for iPhone, iPad and Mac, bundle ID `com.abdulmajeedalmarzoqi.fasih`), as entered for Fasih 3.0.
+The App Store Connect record (one app record for iPhone, iPad and Mac, bundle ID `com.abdulmajeedalmarzoqi.fasih`), with draft updates for Fasih 3.2.
 
 ## App information
 
@@ -39,7 +39,9 @@ Fasih brings natural Arabic voices to VoiceOver and Read & Speak on iPhone, iPad
 • Read English and French words within Arabic text, or use bilingual voices
 • Download more voices, including premium voices made from real recordings
 • Download Phonon voices by Gradium in Arabic and 14 other languages
-• Install voices from a file, and save them to share or use on other devices
+• Download Tiny-voca voices in Arabic and 19 other languages
+• Choose which voice reads numbers and symbols, and adjust the speed of the secondary voice
+• Install voices from a file, and save compact or premium voices as voice packs or NVDA add-ons
 • Choose how names and terms are pronounced with the pronunciation dictionary
 • Diacritize text, text files and Word documents
 • Convert documents and books to audio files
@@ -61,7 +63,9 @@ Fasih is open source. It is based on the Fasih add-on for NVDA by Riad Assoum (g
 • قراءة الكلمات الإنجليزية والفرنسية داخل النص العربي، ودعم الأصوات ثنائية اللغة
 • تنزيل أصوات إضافية، منها أصوات ممتازة مبنية على تسجيلات حقيقية
 • تنزيل أصوات Phonon من Gradium بالعربية و14 لغة أخرى
-• تثبيت الأصوات من ملف، وحفظها لمشاركتها أو استخدامها على أجهزة أخرى
+• تنزيل أصوات Tiny-voca بالعربية و19 لغة أخرى
+• اختيار صوت قراءة الأرقام والرموز وضبط سرعة الصوت الثانوي
+• تثبيت الأصوات من ملف وحفظ الأصوات المدمجة والممتازة كحزم أصوات أو إضافات NVDA
 • تحديد طريقة نطق الأسماء والمصطلحات من خلال قاموس النطق
 • تشكيل النصوص والملفات النصية ومستندات Word
 • تحويل المستندات والكتب إلى ملفات صوتية
@@ -80,6 +84,22 @@ The name and subtitle are searched already, so their words are left out.
 
 - English: TTS,text to speech,tashkeel,harakat,diacritization,Quran,screen reader,accessibility,blind
 - Arabic: تشكيل,نطق,تحويل النص إلى كلام,حركات,قارئ الشاشة,تسهيلات الاستخدام,القرآن,مكفوفين,قراءة
+
+## What's New in 3.2 (18)
+
+Use only these introductions in TestFlight and the App Store. Keep manual release on both platforms.
+
+- English
+
+  Fasih 3.2 introduces Tiny-voca voices, with 139 voices in Arabic and 19 other languages, including support for Saudi, Egyptian, and Levantine Arabic. You can now adjust the secondary voice’s speed independently and choose which voice reads numbers and symbols. Fasih is also available in French.
+
+  This update also includes the latest improvements from the Fasih add-on for NVDA to Arabic, English, and French pronunciation, along with performance, stability, and accessibility improvements.
+
+- Arabic
+
+  يقدّم فصيح 3.2 أصوات Tiny-voca، مع 139 صوتًا بالعربية و19 لغة أخرى، ودعم اللهجات السعودية والمصرية والشامية. ويتيح ضبط سرعة الصوت الثانوي بشكل مستقل، واختيار الصوت الذي يقرأ الأرقام والرموز، ويضيف واجهة باللغة الفرنسية.
+
+  يتضمن هذا التحديث أيضًا أحدث تحسينات إضافة فصيح لـ NVDA لقراءة العربية والإنجليزية والفرنسية، إلى جانب تحسينات في الأداء والثبات وتسهيلات الاستخدام.
 
 ## What's New in 3.0.2
 
@@ -143,17 +163,19 @@ The introduction alone, on the App Store and in TestFlight (What to Test); the f
 
 ## Notes for App Review
 
-Fasih adds Arabic system voices through an AVSpeechSynthesisProviderAudioUnit speech-synthesis extension (bundled with the app on iPhone, iPad and Mac). No account or sign-in is needed.
+Fasih provides Arabic system voices through the AVSpeechSynthesisProviderAudioUnit extension included with the app on iPhone, iPad and Mac. The app is free and works with the included voices without an account or a download.
 
-To try it:
-1. Open Fasih and tap Speak on the Listen tab to hear a voice in the app.
-2. To use it as a system voice: Settings > Accessibility > VoiceOver > Speech > (primary voice) > Voice, then choose one of Fasih's voices. The app's "Use Fasih with VoiceOver" screen shows the steps for the device in use.
-3. Voices tab: additional voices are voice data (models or recordings, no executable code) downloaded at the user's request from the Fasih project's GitHub releases and the RHVoice catalog. "Install a Voice from a File" reads the same voice data from a voice pack (.zip or .nvda-addon) the user chooses, and "Save Voice" writes voice packs to a folder the user chooses. Fasih also opens these files (and Phonon voice files, below) from other apps: it is in the share sheet and in Open With for them, and on Mac in the Share menu through a small share extension that only hands the files to the app. The app shows what a file holds and installs it only if the user agrees. The app works fully with its included voices without any download.
-4. Neural voices (Voices tab, optional): model data (ONNX weights, no executable code) downloaded at the user's request from Hugging Face, pinned to fixed revisions, or, for Khaled, from the Fasih project's GitHub releases; all are checked with SHA-256. They run in the app's own code with Accelerate. They are optional models for noncommercial use, as the app's About screen says; the app is free.
-5. Phonon voices (Voices tab, optional; Apple silicon): Core ML model data (weights, no executable code) converted from Gradium's Phonon models, downloaded at the user's request from this project's GitHub release "phonon-voices", pinned and checked with SHA-256, and compiled on the device by Core ML. They run through Gradium's open-source runtime (MIT or Apache 2.0), linked into the app. They are third-party models for noncommercial use (CC BY-NC 4.0), as the app's About screen says; the app is free. "Add Voice File" adds a Phonon voice (.safetensors: numbers describing a voice, no executable code) that the user chooses, such as one made in Gradium Studio; the app asks to add only voices the user has permission to use, and the voice stays on the device.
-6. German, Norwegian and Turkish: language data (pronunciation rules and lexicons, no executable code) downloaded from the Fasih project's GitHub releases when the user installs a voice in one of these languages.
-7. Convert to Audio (Listen tab on iPhone and iPad, File menu on Mac): makes an audio file of text or a document the user chooses, saved where the user chooses. On iPhone and iPad it continues in the background as a continued processing task, with its progress in the system's UI.
-8. Voice Training (Mac only): makes a voice from recordings in a folder the user chooses, entirely on the Mac.
-9. iCloud (Settings > iCloud, off by default): keeps the user's installed voices the same on their devices through the app's own iCloud container. Voices from a file or trained are copied there; downloaded voices are listed by name and downloaded again on the other device. Nothing is sent anywhere else.
+1. To try a voice in the app, open Listen and choose Speak.
+2. To try a system voice, follow “Use Fasih with VoiceOver” in the app for the device you’re using. On iPhone, go to Settings > Accessibility > VoiceOver > Speech, select the primary voice, then choose Voice and a Fasih voice.
+3. In Voices, the Voice Store offers optional voice data from the Fasih project’s GitHub releases and the RHVoice catalog. Users can also import voice packs (.zip or .nvda-addon) and export compact and premium voices in either format. The add-on format includes a text manifest. All imports and downloads are data only. The app does not run downloaded code.
+4. Open With and the share sheet let users open these files and Phonon voice files from other apps. On Mac, the Share extension passes files to Fasih. Users review and confirm each installation.
+5. Neural Voices downloads ONNX weights from pinned Hugging Face revisions or, for Khaled, the Fasih project’s GitHub releases. Fasih verifies their SHA-256 digests and runs the models locally with Accelerate.
+6. Phonon Voices on Apple silicon downloads Gradium’s models converted to Core ML from this app’s “phonon-voices” GitHub release. Fasih checks the SHA-256 digests. Core ML compiles the models on the device and the bundled Gradium runtime runs them. “Add Voice File” imports speaker data (.safetensors) from a file the user has permission to use. It stays on the device. Both Phonon and Neural Voices models are for noncommercial use, as described in About.
+7. Tiny-voca Voices checks Hugging Face for available models and displays each model’s author and available license information. Only user-selected models download from Hugging Face or the Fasih project’s GitHub releases. Fasih verifies their SHA-256 digests and runs them locally using the bundled Microsoft ONNX Runtime.
+8. German, Norwegian and Turkish voices download pronunciation rules and lexicons from the Fasih project’s GitHub releases.
+9. Convert to Audio (Listen on iPhone and iPad, File menu on Mac) saves text or a document as audio. On iPhone and iPad, conversion can continue in the background with system progress. Voice Training creates a voice on Mac from recordings the user selects.
+10. Sync Voices (Settings > iCloud) is off by default. When enabled, Fasih stores trained and file-based voices in the user’s private iCloud container. Other devices download catalog voices by name. Neural, Phonon and Tiny-voca voices are excluded.
 
-The app collects no data, has no accounts and no purchases. The app itself is updated only through the App Store. Fasih checks for newer versions of downloaded voice data, which can be turned off in Settings; asks the App Store's public lookup (itunes.apple.com/lookup, with only the app's bundle ID and the device's region) at most once a day whether a newer version of the app exists, and if so offers it with Update, which opens its App Store page, and Not Now; and fetches the installed version's release notes from its GitHub release for What's New. Fasih is open source under the GPL-3.0: https://github.com/AbdulmajeedAlmarzoqi/fasih-apple
+Fasih collects no user data and has no in-app purchases. Only the App Store updates the app. Fasih checks the public App Store listing once a day using the bundle ID and region, and retrieves the installed version’s release notes from GitHub. Users can turn off voice update checks in Settings.
+
+The GPL-3.0 source is available at https://github.com/AbdulmajeedAlmarzoqi/fasih-apple

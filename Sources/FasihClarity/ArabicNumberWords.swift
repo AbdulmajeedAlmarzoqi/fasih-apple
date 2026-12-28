@@ -292,7 +292,7 @@ extension ArabicTextNormalizer {
     static let ordF = ["", "الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة"]
 
     /// `_ordinal_def(n, fem)`: الأول ... التاسع والتسعون (definite), otherwise ال + cardinal.
-    static func ordinalDef(_ n: Int, fem: Bool = false) -> String {
+    static func ordinalDef(_ n: Int, fem: Bool = false, gen: Bool = false) -> String {
         let tbl = fem ? ordF : ordM
         if 1 <= n && n <= 10 {
             return tbl[n]
@@ -308,7 +308,7 @@ extension ArabicTextNormalizer {
         }
         if n < 100 {
             let (t, u) = n.quotientAndRemainder(dividingBy: 10)
-            let tensWord = "ال" + tens[t]!
+            let tensWord = "ال" + (gen ? tens[t]!.py(nil, -2) + "ين" : tens[t]!)
             if u == 0 {
                 return tensWord
             }

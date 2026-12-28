@@ -44,10 +44,11 @@ struct InstalledLanguage: Identifiable {
     let language: VoiceLanguage
     var voices: [FasihVoice] = []
     var neuralVoices: [NeuralVoiceInfo] = []
+    var tinyVoices: [TinyVoice] = []
     var phononVoices: [PhononVoiceInfo] = []
     var catalogVoices: [CatalogVoiceInfo] = []
     var id: String { language.id }
-    var count: Int { voices.count + neuralVoices.count + phononVoices.count + catalogVoices.count }
+    var count: Int { voices.count + neuralVoices.count + tinyVoices.count + phononVoices.count + catalogVoices.count }
 }
 
 /// The voices of one engine in one language not on this device yet: Fasih's packs, or RHVoice's voices.
@@ -84,6 +85,10 @@ extension VoiceStore {
             let l = VoiceLanguage(code: v.language, name: v.language)
             groups[l.id, default: InstalledLanguage(language: l)].phononVoices.append(v)
         }
+        for v in tiny.voices {
+            let l = VoiceLanguage(code: v.language, name: v.language)
+            groups[l.id, default: InstalledLanguage(language: l)].tinyVoices.append(v)
+        }
         for c in catalogVoices {
             let l = VoiceLanguage(code: code(of: c), name: c.languageName)
             groups[l.id, default: InstalledLanguage(language: l)].catalogVoices.append(c)
@@ -93,11 +98,11 @@ extension VoiceStore {
 
     /// The voices of an engine to download, by language: those of Fasih's voice list, or of RHVoice's catalogue once it
     /// is loaded (the neural and Phonon voices are downloaded by model, not by language).
-    func storeLanguages(of engine: StoreEngine) -> [StoreLanguage] {
+    func storeLanguages(of engine: StoreEngine, includingInstalled: Bool = false) -> [StoreLanguage] {
         var groups: [String: StoreLanguage] = [:]
         switch engine {
         case .fasih:
-            for (code, packs) in Dictionary(grouping: availablePacks, by: \.assumedLanguage) {
+            for (code, packs) in Dictionary(grouping: includingInstalled ? self.packs : availablePacks, by: \.assumedLanguage) {
                 groups[code] = StoreLanguage(language: VoiceLanguage(code: code, name: code), packs: packs)
             }
         case .rhvoice:
@@ -107,7 +112,7 @@ extension VoiceStore {
                 let l = VoiceLanguage(code: lang.lang2code, name: lang.name)
                 groups[l.id, default: StoreLanguage(language: l)].catalog.append(CatalogGroup(language: lang, voices: voices))
             }
-        case .neural, .phonon:
+        case .neural, .phonon, .tiny:
             break
         }
         return groups.values.sorted { VoiceLanguage.ordered($0.language, $1.language) }

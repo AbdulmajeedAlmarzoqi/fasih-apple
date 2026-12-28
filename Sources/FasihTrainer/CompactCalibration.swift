@@ -12,7 +12,7 @@ public enum CompactCalibration {
     /// The text the engine is given for a recording (eval_voice.py's mark_wasl, which is Arabic's for every language
     /// but French).
     static func spoken(_ text: String, _ language: TrainingLanguage) -> String {
-        language == .french ? FrPrep.prepare(text) : ArPrep.markWasl(text)
+        language == .french ? FrPrep.prepare(text) : ArPrep.scriptWasl(text)
     }
 
     /// pw.dio + pw.stonemask + pw.cheaptrick: the power spectra, frames rows of 513.
@@ -68,11 +68,12 @@ public enum CompactCalibration {
     }
 
     public enum Failure: LocalizedError {
-        case engine, nothing
+        case engine, nothing, silent
         public var errorDescription: String? {
             switch self {
             case .engine: return "the engine could not speak with the new voice"
             case .nothing: return "no sentence could be compared"
+            case .silent: return "The voice produced too little sound to calibrate."
             }
         }
     }
@@ -95,18 +96,28 @@ public enum CompactCalibration {
                                        config: dir.appendingPathComponent("cfg")) else { throw Failure.engine }
         let D = order + 1
         var gvd: [[Double]] = []
+        var silent = 0
         for (uid, y) in zip(ids, spoken) {
-            guard let y, !y.isEmpty else { continue }
+            guard let y, y.contains(where: { $0 > 1 || $0 < -1 }) else { silent += 1; continue }
             let x = try WAV.read(root.wav(uid)).samples.map(Double.init)
             let (mn, nn) = analyse(x), (ms, nsyn) = analyse(y.map(Double.init))
             let vs = variance(ms, rows: nsyn, D: D), vn = variance(mn, rows: nn, D: D)
             gvd.append((0..<D).map { log(vs[$0] / vn[$0]) })
         }
+        guard silent <= gvd.count else { throw Failure.silent }
         guard !gvd.isEmpty else { throw Failure.nothing }
         var mean = [Double](repeating: 0, count: D)
         for g in gvd { for k in 0..<D { mean[k] += g[k] } }
         let ratio = mean.map { exp($0 / Double(gvd.count)) }
+        try validate(ratio)
         try Npy.write(float64: ratio, shape: [D], to: root.work.appendingPathComponent("train2v2/vratio.npy"))
+    }
+
+    /// eval_voice.py / train.py: a silent calibration must never give a voice the strongest correction.
+    /// Check saved ratios too, since a training job can resume after an app update.
+    static func validate(_ ratio: [Double]) throws {
+        guard ratio.count > 1, ratio.allSatisfy(\.isFinite),
+              CompactWriter.median(Array(ratio.dropFirst().prefix(24))) >= 0.05 else { throw Failure.silent }
     }
 
     // ------------------------------------------------------------ the modulation spectrum
@@ -181,6 +192,7 @@ public enum CompactCalibration {
         guard let (_, spectrum) = Level.speakCapturing(pick.map { spoken($0.text, language) }, voice: voice, name: name, language: language,
                                                        config: dir.appendingPathComponent("cfg")) else { throw Failure.engine }
         let gen = spectrum.map(Double.init)
+        guard !gen.isEmpty, gen.count / D >= (nat.count / D) / 4 else { throw Failure.silent }
         let mn = modulationSpectrum(nat, rows: nat.count / D, D: D), mg = modulationSpectrum(gen, rows: gen.count / D, D: D)
         var g = (0..<(D * K)).map { exp((0.5 * 0.85) * (mn[$0] - mg[$0])) }
         g = g.map { min(max($0, 1 / 2.5), 2.5) }
@@ -201,6 +213,9 @@ public enum CompactCalibration {
             for d in 0..<D { g[d * K + k] = 1 + (g[d * K + k] - 1) * taper }
         }
         for d in 0..<D { g[d * K] = 1.0 }
+        // ms_estimate.py (3.1): coefficient 0 is loudness. It always has unity gain, so the
+        // 60 dB floor used only to estimate that coefficient cannot affect the result.
+        for k in 0..<K { g[k] = 1.0 }
         var out = "\(D) \(K) 200\n"
         for d in 0..<D { out += (0..<K).map { String(format: "%.4f", g[d * K + $0]) }.joined(separator: " ") + "\n" }
         return out

@@ -418,6 +418,7 @@ public enum NeuralArabic {
     static func waslSaid(_ w: [Unicode.Scalar]) -> [Unicode.Scalar] {
         guard w.count > 2, w[0] == A.wasla || w[0] == A.alif else { return w }
         if w[1] == A.lam { return [A.hamzaAbove, A.fatha] + w[1...] }       // ٱلْ at the start of speech: أَلْ
+        if w[1] == A.damma { return [A.hamzaAbove] + w[1...] }             // اُنْظُرْ: أُنْظُرْ
         // ٱذْهَبُوا at the start of speech: إِذْهَبُوا
         if w[2] == A.sukun || w[2] == A.shadda { return [A.hamzaBelow, A.kasra] + w[1...] }
         return w
@@ -520,6 +521,8 @@ public enum NeuralArabic {
     /// lam. Any other word is unchanged.
     static func said(_ w: [Unicode.Scalar], pause: Bool) -> [Unicode.Scalar] {
         let b = bare(w)
+        // أَوَلَوْ (even if) is different from أُولُو.
+        if b.elementsEqual("أولو".unicodeScalars), w.starts(with: "أَوَ".unicodeScalars) { return w }
         var hit = saidTable[b]
         var pre: [Unicode.Scalar] = []
         var k = 0

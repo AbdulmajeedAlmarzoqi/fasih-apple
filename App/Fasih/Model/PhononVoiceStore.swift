@@ -122,13 +122,17 @@ final class PhononVoiceStore {
             defer { try? FileManager.default.removeItem(at: work) }
             do {
                 let got = try await d.run()
-                downloads[key] = nil
+                guard downloads[key] === d else { return }
                 phases[key] = .installing
                 guard let zip = got["bundle"] else { throw Downloader.DownloadError.damaged }
                 // checked, unpacked, compiled for this device and put in place, off the main thread; an update replaces
                 // the model in one step, its open copy closed first
                 if updating { host.close() }
-                let preparing: @Sendable () -> Void = { Task { @MainActor in self.phases[key] = .preparing } }
+                let preparing: @Sendable () -> Void = {
+                    Task { @MainActor in
+                        if self.downloads[key] === d { self.phases[key] = .preparing }
+                    }
+                }
                 try await Task.detached(priority: .userInitiated) {
                     // the voices the user added are in the new copy before it takes the old one's place
                     try PhononInstaller.install(model, zip: zip, into: store, compiling: preparing, addingVoices: {
@@ -148,12 +152,14 @@ final class PhononVoiceStore {
                     // it still speaks: the app's model opens there again when a voice speaks
                     Diagnostics.error(.downloads, "phonon \(key): not prepared for the Neural Engine: \(Diagnostics.describe(error))")
                 }
+                downloads[key] = nil
                 phases[key] = nil
                 changed()
                 Diagnostics.log(.downloads, "phonon \(key) \(model.built): installed, \(model.size / 1_000_000) MB")
                 announce(String(localized: "Phonon voices are ready: \(model.languagesTitle)."))
                 measure()
             } catch {
+                guard downloads[key] === d else { return }
                 downloads[key] = nil
                 if case Downloader.DownloadError.cancelled = error {
                     phases[key] = nil
@@ -171,6 +177,7 @@ final class PhononVoiceStore {
     }
 
     func cancel(_ model: PhononCatalogModel) {
+        guard case .downloading = phases[model.key] else { return }
         downloads[model.key]?.cancel()
         downloads[model.key] = nil
         phases[model.key] = nil
@@ -269,10 +276,12 @@ final class PhononVoiceStore {
 
     /// Downloads a model, or its update, and waits until its voices can be added to; returns why it could not, if not.
     func downloadAndWait(_ model: PhononCatalogModel) async -> String? {
-        if !isBusy(model) { download(model) }
+        let startsHere = !isBusy(model)
+        if startsHere { download(model) }
+        let started = downloads[model.key]
         while isBusy(model) {
             do { try await Task.sleep(for: .milliseconds(200)) } catch {
-                cancel(model)
+                if startsHere && downloads[model.key] === started { cancel(model) }
                 return nil
             }
         }

@@ -98,7 +98,7 @@ final class V22StageTests: XCTestCase {
     func testTatweelHamza() {
         XCTAssertEqual(ArabicPipeline.cleanInvisible("سُـِٔلَ"), "سُـِٔلَ")
         XCTAssertEqual(ArabicPipeline.cleanInvisible("مـحـمـد"), "محمد")
-        XCTAssertEqual(ArabicPipeline.uthmani("سُـِٔلَ"), "سُءِلَ")
+        XCTAssertEqual(ArabicPipeline.uthmani("سُـِٔلَ"), "سُئِلَ")
     }
 
     /// Scripts no voice reads (7005628), URLs as one island (fdb0628), AM/PM and currency codes in Arabic.

@@ -1,5 +1,6 @@
 import FasihEngine
 import FasihNeural
+import FasihTinyVoca
 import FasihText
 import Foundation
 
@@ -11,6 +12,10 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     public var voice: String = "Aseel"
     /// Secondary voice for non-Arabic text; nil is "Automatic (a voice in the app's language, else English)".
     public var secondaryVoice: String?
+    /// The secondary voice's speed relative to the main voice (0: half, 50: unchanged, 100: twice).
+    public var secondaryRate = 50
+    public var numbersVoice: ArabicPipeline.ReadingVoice = .auto
+    public var symbolsVoice: ArabicPipeline.ReadingVoice = .auto
     /// The neural voices' vocoder (Fasih 2.2), when both are installed: "vocos22" or "vocos44". Nil, or one that is not
     /// installed: Vocos 22 kHz, as upstream, else the one installed (`NeuralStore.vocoder(preferring:)`).
     public var neuralVocoder: String?
@@ -77,6 +82,8 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     /// A longer sentence is cut at a sentence end, a comma or a space. 0: every sentence whole, however long (speech may
     /// then take longer to start). 0...4000, in steps of 50 in Settings.
     public var pieceLimit = FasihSettings.defaultPieceLimit
+    /// Fasih 3.2 uses one set of dialect, code-switching and liveliness settings across Tiny-voca models.
+    public var tinyReading = TinyReading()
     /// Phonon voices (Fasih 2.23, upstream's Phonon settings): a Phonon voice reads with its own diacritics, without
     /// Fasih's diacritizer (only the harakat the writer put or the dictionary gives reach it; off)...
     public var phononOwnDiacritics = false
@@ -129,6 +136,9 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         func v<T: Decodable>(_ k: CodingKeys, _ def: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? nil ?? def }
         voice = v(.voice, d.voice)
         secondaryVoice = (try? c.decodeIfPresent(String.self, forKey: .secondaryVoice)) ?? nil
+        secondaryRate = min(100, max(0, v(.secondaryRate, d.secondaryRate)))
+        numbersVoice = v(.numbersVoice, d.numbersVoice)
+        symbolsVoice = v(.symbolsVoice, d.symbolsVoice)
         neuralVocoder = (try? c.decodeIfPresent(String.self, forKey: .neuralVocoder)) ?? nil
         // absent before 3.0.1: their defaults
         let sound = NeuralSound(noiseReduction: v(.neuralNoiseReduction, d.neuralNoiseReduction),
@@ -165,6 +175,8 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         trimLeadingSilence = v(.trimLeadingSilence, d.trimLeadingSilence)
         // absent before 2.23: 400, as before
         pieceLimit = min(Self.pieceLimits.upperBound, max(Self.pieceLimits.lowerBound, v(.pieceLimit, d.pieceLimit)))
+        tinyReading = v(.tinyReading, d.tinyReading)
+        tinyReading.liveliness = min(200, max(0, tinyReading.liveliness))
         // absent before Phonon voices: their defaults
         phononOwnDiacritics = v(.phononOwnDiacritics, d.phononOwnDiacritics)
         phononFinalVowels = v(.phononFinalVowels, d.phononFinalVowels)
@@ -188,6 +200,8 @@ public struct FasihSettings: Codable, Equatable, Sendable {
         o.fullCase = fullCaseEndings
         o.proofreading = proofreading
         o.mixedPriority = mixedPriority
+        o.numbersVoice = numbersVoice
+        o.symbolsVoice = symbolsVoice
         o.diacritizer = diacritizer
         // the reading switches, as the driver passes them (`options["textnorm"]`)
         o.textnorm.counted = countedNouns
@@ -214,6 +228,7 @@ public struct FasihSettings: Codable, Equatable, Sendable {
     public func speakOptions(forSystem: Bool) -> SpeakOptions {
         var o = SpeakOptions()
         o.secondaryVoice = secondaryVoice
+        o.secondaryRate = secondaryRate
         o.pipeline = pipelineOptions
         o.trimLeadingSilence = trimLeadingSilence
         o.pieceLimit = pieceLimit

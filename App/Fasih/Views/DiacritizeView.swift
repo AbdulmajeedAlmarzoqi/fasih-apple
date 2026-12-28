@@ -9,12 +9,14 @@ struct DiacritizeView: View {
     @Environment(Speaker.self) private var speaker
     @State private var importing = false
     @State private var exporting = false
-    @State private var readError: String?
+    @State private var fileError: String?
+    @State private var savingFailed = false
+    @State private var readID = UUID()
     @AccessibilityFocusState private var resultFocused: Bool
     @FocusState private var inputFocused: Bool
 
     private var canDiacritize: Bool {
-        !model.running && !model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !model.running && model.input.contains { !$0.isWhitespace }
     }
 
     var body: some View {
@@ -27,11 +29,14 @@ struct DiacritizeView: View {
                 open(result)
             }
             .fileExporter(isPresented: $exporting, document: PlainTextDocument(text: model.output), contentType: .plainText,
-                          defaultFilename: String(localized: "Diacritized Text")) { _ in }
-            .alert("The File Couldn’t Be Opened", isPresented: Binding(get: { readError != nil }, set: { if !$0 { readError = nil } })) {
+                          defaultFilename: String(localized: "Diacritized Text")) { result in
+                if case .failure(let error) = result { showFileError(error, saving: true) }
+            }
+            .alert(savingFailed ? Text("Couldn’t Save “\(String(localized: "Diacritized Text"))”") : Text("The File Couldn’t Be Opened"),
+                   isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text(readError ?? "")
+                Text(fileError ?? "")
             }
             .onChange(of: app.menuCommand, initial: true) { _, command in perform(command) }
     }
@@ -224,8 +229,18 @@ struct DiacritizeView: View {
         #endif
     }
 
+    private func showFileError(_ error: Error, saving: Bool) {
+        if (error as? CocoaError)?.code == .userCancelled || error is CancellationError { return }
+        savingFailed = saving
+        fileError = error.localizedDescription
+    }
+
     private func open(_ result: Result<URL, Error>) {
+        if case .failure(let error) = result { showFileError(error, saving: false); return }
         guard case .success(let url) = result else { return }
+        let request = UUID()
+        readID = request
+        let original = model.input
         // read off the main thread: a long book or a large Word file must not freeze the screen
         Task {
             let read = await Task.detached(priority: .userInitiated) { () -> Result<String, Error> in
@@ -233,9 +248,11 @@ struct DiacritizeView: View {
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 return Result { try DiacritizeModel.readText(from: url) }
             }.value
+            // A slow iCloud read must not overwrite a later selection or text just typed.
+            guard request == readID, model.input == original else { return }
             switch read {
             case .success(let text): model.input = text
-            case .failure(let error): readError = error.localizedDescription
+            case .failure(let error): showFileError(error, saving: false)
             }
         }
     }

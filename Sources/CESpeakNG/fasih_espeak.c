@@ -84,7 +84,7 @@ static int set_voice(const char *voice) {
 void InitText(int control);
 
 // upstream's phonemes() (neural_host.c), on one text
-static char *phonemes(const char *t) {
+static char *phonemes(const char *t, int mode) {
     size_t n = strlen(t);
     size_t cap = 4 * n + 64, len = 0;
     char *o = malloc(cap);
@@ -96,7 +96,7 @@ static char *phonemes(const char *t) {
     InitText(0);
     const void *p = t;
     while (p && *(const char *)p) {
-        const char *r = espeak_TextToPhonemes(&p, 1 /* UTF-8 */, 0x02 /* IPA */);
+        const char *r = espeak_TextToPhonemes(&p, 1 /* UTF-8 */, mode);
         // NULL: eSpeak could not decode the rest, and p has not moved (upstream's `continue` would never end)
         if (!r) break;
         size_t l = strlen(r);
@@ -122,7 +122,17 @@ char *fasih_espeak_ipa(const char *utf8, const char *voice) {
     if (strlen(voice) >= sizeof voice_now) return NULL;
     char *ipa = NULL;
     pthread_mutex_lock(&lock);
-    if (started == 1 && set_voice(voice)) ipa = phonemes(utf8);
+    if (started == 1 && set_voice(voice)) ipa = phonemes(utf8, 2);
     pthread_mutex_unlock(&lock);
     return ipa;
+}
+
+char *fasih_espeak_tokens(const char *utf8, const char *voice, int native_names) {
+    if (!voice || !*voice || strlen(voice) >= sizeof voice_now) return NULL;
+    pthread_mutex_lock(&lock);
+    char *result = NULL;
+    if (started == 1 && set_voice(voice))
+        result = phonemes(utf8, (native_names ? 0 : 2) | ('_' << 8));
+    pthread_mutex_unlock(&lock);
+    return result;
 }

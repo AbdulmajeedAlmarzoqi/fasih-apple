@@ -113,9 +113,9 @@ final class V222DriverTests: XCTestCase {
         for (text, want) in [("21st", "twenty-first"), ("12th", "twelfth"), ("the 2st thing", "the 2st thing"),
                              ("at 10:45", "at ten forty-five"), ("3:05 pm", "three oh five P M"), ("9:00 a.m.", "nine A M."),   // 2.23: the stop stays
                              ("at 15:00", "at fifteen hundred"), ("10:45:30", "10:45:30"),
-                             ("Mon, Dec 16, 2026", "Monday, December 16, twenty twenty-six"),
+                             ("Mon, Dec 16, 2026", "Monday, December sixteenth, twenty twenty-six"),
                              ("Open Mon-Fri.", "Open Monday to Friday."), ("Fri, Sat and Sun", "Friday, Saturday and Sunday"),
-                             ("See you Fri. Bring food.", "See you Friday. Bring food."), ("Due 5 Jan.", "Due 5 January."),
+                             ("See you Fri. Bring food.", "See you Friday. Bring food."), ("Due 5 Jan.", "Due the fifth of January."),
                              ("I sat in the sun", "I sat in the sun"), ("Jan Smith", "Jan Smith"), ("We wed in Jan.", "We wed in Jan.")] {
             XCTAssertEqual(EnPrep.prepare(text), want, text)
         }

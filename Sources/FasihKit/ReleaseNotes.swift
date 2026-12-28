@@ -13,7 +13,7 @@ public struct ReleaseNotes: Codable, Equatable, Sendable {
         public var items: [String] = []
     }
 
-    /// The language of the notes: "en" or "ar".
+    /// The language of the notes: "en", "ar" or "fr".
     public var language: String
     public var intro: [String] = []
     public var sections: [Section] = []
@@ -29,7 +29,7 @@ public struct ReleaseNotes: Codable, Equatable, Sendable {
 
     // MARK: - reading
 
-    /// The notes of a release body in a language ("ar", "en"), else in English, else in its only part.
+    /// The notes of a release body in a language ("ar", "en", "fr"), else in English, else in its only part.
     public static func parse(_ body: String, language: String) -> ReleaseNotes? {
         let parts = Self.parts(of: body)
         let lang = Self.baseLanguage(language)
@@ -46,9 +46,13 @@ public struct ReleaseNotes: Codable, Equatable, Sendable {
         return nil
     }
 
-    /// "ar-SA" → "ar"; anything not Arabic is English (the languages the app has).
+    /// Match the app language independently of region. Earlier releases fall back to English.
     public static func baseLanguage(_ language: String) -> String {
-        language.lowercased().hasPrefix("ar") ? "ar" : "en"
+        switch language.prefix(while: { $0 != "-" && $0 != "_" }).lowercased() {
+        case "ar": "ar"
+        case "fr": "fr"
+        default: "en"
+        }
     }
 
     /// A release body's text by language.

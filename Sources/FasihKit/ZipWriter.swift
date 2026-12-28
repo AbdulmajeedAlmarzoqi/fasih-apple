@@ -42,6 +42,7 @@ public final class ZipWriter {
         defer { try? input.close() }
         try addEntry(path, compress: compress) { body in
             while let chunk = try autoreleasepool(invoking: { try input.read(upToCount: 1 << 20) }), !chunk.isEmpty {
+                try Task.checkCancellation()
                 try body(chunk)
             }
         }

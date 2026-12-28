@@ -378,8 +378,10 @@ final class PreviewEngineTests: XCTestCase {
             }
             out += UnsafeBufferPointer(start: buf.floatChannelData![0], count: Int(buf.frameLength))
             engine.waitUntilIdle()
-            // the end reaches the main thread through its queue
-            RunLoop.main.run(until: Date())
+            // Rendering 4,096 frames offline can take less than a single queue turn.
+            // Let AVAudioPlayerNode's asynchronous completion and the main-thread end
+            // event run before requesting the next slice, even under compiler load.
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.002))
             if ended { after += 1 }
         }
         return (out, ended)

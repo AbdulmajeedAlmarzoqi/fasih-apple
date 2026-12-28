@@ -21,6 +21,13 @@ public enum ESpeak {
         return String(cString: ipa)
     }
 
+    /// Separated IPA, or eSpeak names for tone-bearing Mandarin syllables.
+    public static func tokens(_ text: String, voice: String, native: Bool = false) -> String? {
+        guard start(), let p = fasih_espeak_tokens(text, voice, native ? 1 : 0) else { return nil }
+        defer { free(p) }
+        return String(cString: p)
+    }
+
     /// Starts eSpeak NG if it has not started (a few milliseconds: it reads its 0.8 MB of data into memory), and tells
     /// whether it is ready. `ipa` calls it; call it ahead to take that time elsewhere.
     @discardableResult

@@ -8,7 +8,7 @@ import Foundation
 ///   pack beside it, `Voices/KEY.zip` (its unit table, `units.map`, is made again on each device);
 /// - `Removed/KEY.json` for a voice deleted from all devices: each device deletes its copy, unless it was
 ///   installed there again later;
-/// - `Networks/KEY.v2.fasihnet` and `Networks/KEY.json`, a premium voice's join network (the version of its file in
+/// - `Networks/KEY.v3.fasihnet` and `Networks/KEY.json`, a premium voice's join network (the version of its file in
 ///   its name: `Networks/KEY.fasihnet` is a version 1 network, from Fasih 2.2 before 2.23) and its switch, and
 ///   `RemovedNetworks/KEY.json` for a network deleted from all devices (`networkPlan`).
 ///
@@ -129,14 +129,14 @@ public enum VoiceSync {
 
     // MARK: - join networks
 
-    /// A premium voice's join network in iCloud (Fasih 2.2's Voice Networks): `Networks/KEY.v2.fasihnet`, learned once
+    /// A premium voice's join network in iCloud (Fasih 2.2's Voice Networks): `Networks/KEY.v3.fasihnet`, learned once
     /// on one device and valid on every copy of the same voice, and `Networks/KEY.json`, whether the voice uses it and
     /// when that was last chosen.
     ///
     /// Each version of the network files has a name of its own (`networkFileName`), so devices with different versions
     /// of Fasih never write over each other's networks: a version 1 network (`KEY.fasihnet`, which Fasih 2.2 before
     /// 2.23 learned and syncs) is never downloaded here, and never keeps this version's from going up. Once this
-    /// version's is in iCloud, the version 1 copy is deleted from iCloud, once (`NetworkPlan.removeLegacy`): a device
+    /// version's is in iCloud, older copies are deleted from iCloud, once (`NetworkPlan.removeLegacy`): a device
     /// with an earlier Fasih may upload its copy again, and it is then left alone. The switch is the same for every
     /// version.
     public struct NetworkInfo: Codable, Equatable, Sendable {
@@ -201,7 +201,7 @@ public enum VoiceSync {
         public var clearRemovals: [String] = []
         /// Networks removed from this device only earlier, and learned here again: synced again.
         public var include: [String] = []
-        /// Version 1 networks in iCloud whose voice has this version's there now (or is getting it): deleted from iCloud.
+        /// Older networks in iCloud whose voice has this version's there now (or is getting it): deleted from iCloud.
         public var removeLegacy: [String] = []
         public init() {}
         public var isEmpty: Bool { self == NetworkPlan() }
@@ -215,7 +215,7 @@ public enum VoiceSync {
     /// devices would keep writing over each other.
     /// `remoteFiles` are the networks iCloud has in this version; `hasNetwork` is a network of this version that fits
     /// the voice here, so a network learned by an earlier Fasih (here or in iCloud) is neither uploaded nor downloaded,
-    /// and this version's replaces it. `remoteLegacy`: the version 1 networks iCloud has; `legacyRemoved`: those this
+    /// and this version's replaces it. `remoteLegacy`: the earlier networks iCloud has; `legacyRemoved`: those this
     /// device has deleted from iCloud before, which are not deleted again.
     public static func networkPlan(local: [LocalNetwork], remoteFiles: Set<String>, remoteSwitches: [String: NetworkInfo],
                                    removals: [NetworkRemoval] = [], excluded: Set<String> = [],
@@ -243,7 +243,7 @@ public enum VoiceSync {
                 }
             }
             let uploads = l.hasNetwork && (cleared || !remoteFiles.contains(l.key))
-            // this version's network is in iCloud, or goes up now: the version 1 copy there is deleted (once)
+            // this version's network is in iCloud, or goes up now: older copies there are deleted (once)
             if remoteLegacy.contains(l.key) && !legacyRemoved.contains(l.key) && (remoteFiles.contains(l.key) || uploads) {
                 plan.removeLegacy.append(l.key)
             }
@@ -339,8 +339,7 @@ public enum VoiceSync {
             try coordinatedWrite(removal(key)) { try data.write(to: $0, options: .atomic) }
             try? delete(entry(key))
             try? delete(pack(key))
-            try? delete(network(key))
-            try? delete(legacyNetwork(key))
+            for version in 1...JoinNetwork.version { try? delete(network(key, version: version)) }
             try? delete(networkSwitch(key))
         }
 
@@ -350,9 +349,21 @@ public enum VoiceSync {
         public func uploadNetwork(_ key: String, from file: URL) throws {
             precondition(VoiceSync.isSafe(key))
             try prepare()
-            try coordinatedWrite(network(key)) { u in
-                _ = try? FileManager.default.removeItem(at: u)
-                try FileManager.default.copyItem(at: file, to: u)
+            let fm = FileManager.default
+            let url = network(key)
+            // Copy the complete new network before replacing the last usable one. In
+            // particular, a voice may disappear locally while its upload is pending.
+            let temporary = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                                       appropriateFor: url, create: true)
+            defer { try? fm.removeItem(at: temporary) }
+            let staged = temporary.appendingPathComponent(url.lastPathComponent)
+            try fm.copyItem(at: file, to: staged)
+            try coordinatedWrite(url) { target in
+                if fm.fileExists(atPath: target.path) {
+                    _ = try fm.replaceItemAt(target, withItemAt: staged, options: .usingNewMetadataOnly)
+                } else {
+                    try fm.moveItem(at: staged, to: target)
+                }
             }
         }
 
@@ -363,21 +374,22 @@ public enum VoiceSync {
             try prepare()
             let data = try Self.encoder.encode(NetworkRemoval(key: key, removed: date))
             try coordinatedWrite(networkRemoval(key)) { try data.write(to: $0, options: .atomic) }
-            try? delete(network(key))
-            try? delete(legacyNetwork(key))
+            for version in 1...JoinNetwork.version { try? delete(network(key, version: version)) }
             try? delete(networkSwitch(key))
         }
 
-        /// A voice's version 1 network deleted from iCloud, once this version's is there (`NetworkPlan.removeLegacy`).
+        /// A voice's earlier networks deleted from iCloud, once this version's is there (`NetworkPlan.removeLegacy`).
         public func removeLegacyNetwork(_ key: String) throws {
             precondition(VoiceSync.isSafe(key))
-            try delete(legacyNetwork(key))
+            for version in 1..<JoinNetwork.version { try delete(network(key, version: version)) }
         }
 
         public func clearNetworkRemoval(_ key: String) throws { try delete(networkRemoval(key)) }
 
         public func readNetworkRemoval(_ url: URL) throws -> NetworkRemoval {
-            try Self.decoder.decode(NetworkRemoval.self, from: coordinatedRead(url))
+            let record = try Self.decoder.decode(NetworkRemoval.self, from: coordinatedRead(url))
+            try checkKey(record.key, for: url)
+            return record
         }
 
         /// The networks' removals as the folder lists them (tests, and a Mac whose iCloud files are all here).
@@ -413,8 +425,30 @@ public enum VoiceSync {
 
         public func clearRemoval(_ key: String) throws { try delete(removal(key)) }
 
-        public func readEntry(_ url: URL) throws -> Entry { try Self.decoder.decode(Entry.self, from: coordinatedRead(url)) }
-        public func readRemoval(_ url: URL) throws -> Removal { try Self.decoder.decode(Removal.self, from: coordinatedRead(url)) }
+        /// A conflicted copy or half-updated metadata must never act on a different voice.
+        private func checkKey(_ key: String, for url: URL) throws {
+            guard VoiceSync.isSafe(key), key == url.deletingPathExtension().lastPathComponent else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+        }
+
+        public func readEntry(_ url: URL) throws -> Entry {
+            let record = try Self.decoder.decode(Entry.self, from: coordinatedRead(url))
+            try checkKey(record.key, for: url)
+            let key: String?
+            switch record.kind {
+            case .store, .file: key = record.pack.map { VoiceSync.key(pack: $0.id) }
+            case .catalog: key = record.catalog.map { VoiceSync.key(catalog: $0.key) }
+            }
+            guard record.key == key else { throw CocoaError(.fileReadCorruptFile) }
+            return record
+        }
+
+        public func readRemoval(_ url: URL) throws -> Removal {
+            let record = try Self.decoder.decode(Removal.self, from: coordinatedRead(url))
+            try checkKey(record.key, for: url)
+            return record
+        }
 
         /// Copies a file voice's pack out of iCloud, to install it.
         public func copyPack(_ key: String, to url: URL) throws {

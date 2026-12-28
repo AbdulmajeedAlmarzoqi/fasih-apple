@@ -188,10 +188,11 @@ final class V21DriverTests: XCTestCase {
     func testNumberWords() throws {
         XCTAssertEqual(try EnPrep.words(0), "zero")
         XCTAssertEqual(try EnPrep.words(999_999), "nine hundred ninety-nine thousand nine hundred ninety-nine")
-        XCTAssertEqual(try EnPrep.words(1_000_000), "one thousand thousand")
+        XCTAssertEqual(try EnPrep.words(1_000_000), "one million")
         XCTAssertEqual(try EnPrep.words(-15), "five")
         XCTAssertThrowsError(try EnPrep.words(-21))
         XCTAssertEqual(try EnPrep.words(digits: "12345678901234567890"),
-                       try EnPrep.words(digits: "12345678901234567") + " thousand eight hundred ninety")
+                       "twelve million three hundred forty-five thousand six hundred seventy-eight trillion "
+                       + "nine hundred one billion two hundred thirty-four million five hundred sixty-seven thousand eight hundred ninety")
     }
 }

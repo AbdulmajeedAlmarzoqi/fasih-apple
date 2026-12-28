@@ -16,23 +16,29 @@ the RHVoice engine, and the people who made each voice, as its description says.
 free for iPhone, iPad and Mac. Support and privacy policy:
 [abdulmajeedalmarzoqi.github.io/fasih-apple](https://abdulmajeedalmarzoqi.github.io/fasih-apple/).
 
-**What's new:** [Fasih 3.0.2](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases/tag/v3.0.2), and
+**What's new:** [Fasih 3.2](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases/tag/v3.2), and
 every version on the [releases page](https://github.com/AbdulmajeedAlmarzoqi/fasih-apple/releases).
 
-## What it does (feature for feature with the NVDA add-on)
+## What it does
+
+The app is available in Arabic, English and French. The Voice Store displays the description of
+each Fasih voice in the app’s language when the publisher provides a translation.
 
 | NVDA add-on | Here |
 |---|---|
 | Arabic voices Aseel and Riad bundled, Bdl (English) and Elise (French) | Bundled the same way, ready to speak even before the device's first unlock |
-| Tools > Fasih > Download voices: Fasih voice packs with Listen, Update available, Remove | Voices and the Voice Store (opened from Voices on iPhone and iPad, a sidebar section on Mac), where each engine has a screen of its own. Voice Store > Fasih Voices: the same catalogue (Fasih's `voices` release), samples, updates, removal; size, speed, time elapsed and left; checksum checked |
+| Download voices | Find Fasih voices in the Voice Store by language, type, gender, or installation status. Sort by name or size. The public metadata for GitHub’s voices release also enables sorting by download count or publication date. Downloads use the checksums in the voice catalogue. |
+| Export voices | Choose Save Voice in a voice’s details, or select several voices and choose Save. Compact and premium voices, including those trained locally or installed from a file, can be saved as voice packs (.zip) or data-only NVDA add-ons (.nvda-addon). Aseel, Riad and Elise can also be exported. |
 | Download voices: every RHVoice Voice Manager voice by language | Voice Store > RHVoice Voices: RHVoice's catalogue voices, by language |
 | Tools > Fasih > Neural voices (2.2): nipponjo's MixerTTS and FastPitch models, Riad Assoum's Khaled (3.0), and Vocos vocoders, for noncommercial use, with their Settings (3.0: vocoder, noise reduction, the fastest the model itself speaks, waiting before speaking) | Voice Store > Neural Voices (the models by language, then the vocoders): the same downloads, pinned and checked with SHA-256, run with Accelerate instead of ONNX Runtime; their settings are in Settings once one is installed, with no noise reduction and no wait unless asked for; for noncommercial use only |
+| Tiny-voca voices (3.2) | The Voice Store lists 139 voices in 39 models across 20 languages. It checks Hugging Face for additional compatible models and labels them as untested. Arabic, Persian and Urdu support main voices. Settings include Egyptian, Levantine and Saudi dialects, diacritics, bilingual reading and liveliness. Models are downloaded on request and run on the device. |
 | Fasih > Phonon voices (3.0): Gradium's Phonon models (Arabic, the model of English, French, German, Spanish and Portuguese, and nine other languages) with their Settings, for noncommercial use | Voice Store > Phonon Voices (Arabic first, then Other Languages): the same models converted to Core ML and published as assets of this project's `phonon-voices` release, pinned (`Sources/FasihPhonon/PhononCatalogData.swift`) and checked with SHA-256 file by file, compiled for the device on download and measured against Fasih's voices in the background. Arabic voices are main voices, the others secondary voices; their settings (own diacritics, final vowel, variation, Wait Before Speaking, Measure Voices Again) are in Settings once one is installed. Add Voice File… (upstream 3.0), Install a Voice from a File…, or sharing the file with Fasih from another app adds a voice of your own from a `.safetensors` file (one made in Gradium Studio, or of Gradium's catalogue) to any installed model; it stays on the device, is kept through updates, and is deleted from its details. Apple silicon only (none on an Intel Mac); for noncommercial use only |
 | Tools > Fasih > Train a voice (2.2): a compact or premium voice from one speaker's recordings | Voice Training on Mac (File > Train New Voice…): the same stages and voice packs, entirely on the Mac |
 | Tools > Fasih > Voice networks (2.2, premium voices) | The info button next to each voice opens Voice Details: its size, version, source and licence, and for a premium voice its voice network (learn it, how often it picks the right piece, compare the voice with and without it, learn it again, delete it) |
 | German, Norwegian (Bokmål) and Turkish (2.2 language packs) | Downloaded with a voice of the language from the Voice Store |
 | — | iCloud: Settings > iCloud > Sync Voices (off by default) keeps the voices you install or train, and their voice networks, on all your devices |
-| Secondary voice (Automatic or any installed voice), language-tagged passages to a voice of that language | Settings > Voices; `xml:lang` in the system's SSML picks the voice |
+| Secondary voice | In Settings > Voices, choose a secondary voice and adjust its speed from half to twice the main voice’s speed. Language tags in the system’s speech requests select voices for those languages. |
+| Numbers and symbols | In Settings > Reading, choose Automatic, Main Voice or Secondary Voice independently for numbers and symbols. |
 | Clarity, Breathiness, Sharpening, Modulation postfilter, Consonant repair | Settings > Voice quality (voices rewritten from the base model and patches, 1.5 s after the last change) |
 | Read emojis and symbols by name, Pausal ending, Full case endings, Proofreading (2.2: the harakat read exactly as written), Mixed Arabic and Latin text, Diacritizer (Rawi / Barq), Start speaking without leading silence | Settings > Reading, and on the Listen tab |
 | How numbers, dates, times, prices and abbreviations are read (2.2) | Settings > Reading > Numbers and Abbreviations |
@@ -70,8 +76,10 @@ Sources/
                     and the port of Fasih's neural host (block scheduling, limiter; the speed by Sonic)
   FasihNeuralText   the neural voices' Arabic front end: Fasih's neural.py, and Nawar Halabi's
                     phonetiser as nipponjo's tts_arabic adapts it
-  CESpeakNG         eSpeak NG 1.52.0's text-to-phonemes code, English only
-  FasihESpeak       English text to IPA for the English neural voices, with eSpeak NG's data
+  CTinyVoca         Tiny-voca inference with Microsoft ONNX Runtime (24 kHz mono)
+  FasihTinyVoca     Arabic and dialect phonetics, multilingual tokenization, discovery and calibration
+  CESpeakNG         eSpeak NG 1.52.0's text-to-phonemes code
+  FasihESpeak       IPA for neural and Tiny-voca voices, and Mandarin phonemes with tones
   FasihNeural       the neural voices: catalogue, downloads, speakers (app and extension)
   CPhonon           the port of Fasih's phonon_host.c (pitch, speed, silence, tone, level of each frame)
   CSonic            Sonic, RHVoice's speed changer, under its own names: the speed of the Phonon
@@ -125,6 +133,7 @@ swift test --filter PipelineTests   # the text pipeline against the original Pyt
 swift test -c release --filter EngineTests   # end to end, with timings; WAVs in .build-wav/
 swift test -c release --filter StressTests   # long texts and numbers, fast navigation, under load
 FASIH_CONVERT_BENCHMARK=1 swift test -c release --filter ConversionBenchmark   # speech per second, memory
+FASIH_TINY_MODELS=<folder-of-onnx-models> swift test -c release --filter Tiny  # each model saved as <catalog key>.onnx
 FASIH_PHONON_BUNDLES=<folder of Core ML bundles> swift test --filter FasihPhononTests   # Phonon voices, every language
 ```
 
@@ -170,15 +179,18 @@ folders named.
 - **Opus** (libopus 1.5.2, Xiph.Org and contributors): BSD-3-Clause (`Sources/COpus/COPYING`). **shine** 4.0.0
   (Gabriel Bouvigne, Pete Everett, Romain Beauxis and contributors), the MP3 encoder: LGPL-2.0-or-later
   (`Sources/CShine/COPYING`).
-- **eSpeak NG** 1.52.0 and its English data, for the English neural voices: GPL-3.0-or-later
+- **eSpeak NG** 1.52.0 and its language data for the English neural and Tiny-voca voices: GPL-3.0-or-later
   (`Sources/CESpeakNG/COPYING`; the Unicode data in ucd-tools: `Sources/CESpeakNG/espeak-ng/COPYING.UCD`).
 - **NumPy**, **SciPy** and **scikit-learn** (BSD-3-Clause) and **PCG** (Melissa O'Neill, MIT), parts of which the Mac's
   voice trainer ports: `Sources/CTrainer/licenses`.
 - **Lexicons**: English from the CMU Pronouncing Dictionary (Carnegie Mellon University, BSD), Wiktionary
-  through WikiPron (CC BY-SA 4.0) and eSpeak NG; French from ipa-dict (MIT), Wiktionary and eSpeak NG; in the
+  through WikiPron (CC BY-SA 4.0) and eSpeak NG; French from ipa-dict (MIT), Wiktionary, Lexique 3 by Boris New and Christophe Pallier (CC BY-SA 4.0) and eSpeak NG; in the
   downloaded language packs, German from ipa-dict and WikiPron, and Norwegian from NB Uttale (Språkbanken, CC0).
   As Fasih records them (`licenses/THIRD-PARTY.md` and `lang_more/README.md` of
   [riadassoum/Fasih](https://github.com/riadassoum/Fasih)); each language pack carries a `NOTICE.md`.
+- **English pronunciation in context** uses a model learned from Google’s [Wikipedia Homograph Data](https://github.com/google-research-datasets/WikipediaHomographData) under Apache-2.0. The English and French lexicons’ CC BY-SA terms are in [CC-BY-SA-4.0.txt](Resources/FasihData/licenses/CC-BY-SA-4.0.txt).
+- **Localized symbol names** come from Unicode CLDR, © Unicode, Inc. [Unicode License v3](Resources/FasihData/licenses/CLDR.txt).
+- **Tiny-voca** by Muhammed Nazeem, with dialects from oddadmix and the Maknuune Palestinian Arabic lexicon by Shahd Dibas and the CAMeL Lab. The app uses [Microsoft ONNX Runtime](https://github.com/microsoft/onnxruntime) under the [MIT license](Sources/CTinyVoca/LICENSE-ONNXRuntime). Each model has its own license, listed in the Voice Store.
 - **The neural voices' Arabic phonetiser**: `Sources/FasihNeuralText/ArabicPhonetiser.swift` ports Nawar
   Halabi's [Arabic Phonetiser](https://github.com/nawarhalabi/Arabic-Phonetiser) as nipponjo's
   [tts_arabic](https://github.com/nipponjo/tts_arabic) adapts it. **That file is under CC BY-NC 4.0, for

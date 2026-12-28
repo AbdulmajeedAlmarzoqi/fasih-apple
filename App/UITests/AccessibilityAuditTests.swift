@@ -204,8 +204,8 @@ final class AccessibilityAuditTests: XCTestCase {
         link(title).tap()
         sleep(3)
         try audit(app, "\(language) voice store")
-        let engines = language == "ar" ? ["الأصوات العصبية", "أصوات Phonon", "أصوات RHVoice", "أصوات فصيح"]
-                                       : ["Neural Voices", "Phonon Voices", "RHVoice Voices", "Fasih Voices"]
+        let engines = language == "ar" ? ["الأصوات العصبية", "أصوات Tiny-voca", "أصوات Phonon", "أصوات RHVoice", "أصوات فصيح"]
+                                       : ["Neural Voices", "Tiny-voca Voices", "Phonon Voices", "RHVoice Voices", "Fasih Voices"]
         for engine in engines {
             guard link(engine).waitForExistence(timeout: 5) else { return XCTFail("no \(engine) in the voice store") }
             link(engine).tap()

@@ -18,7 +18,7 @@ R=$REPO/Sources/CRHVoice/rhvoice/src
 xcrun clang++ -O2 -std=gnu++17 -w -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION -D_LIBCPP_DISABLE_DEPRECATION_WARNINGS \
   -I"$REPO/Sources/CRHVoice/include" -I"$R/include" -I"$R/hts_engine" -I"$R/third-party/utf8" -I"$R/third-party/rapidxml" \
   -I"$REPO/Sources/CRHVoice/boost" -I"$RHV/src/third-party/tclap" -o "$B/bin/RHVoice-make-hts-labels" \
-  "$RHV/src/utils/make-hts-labels.cpp" "$REPO/.build/release/CRHVoice.o" "$REPO/.build/release/COpus.o"
+  "$RHV/src/utils/make-hts-labels.cpp" "$REPO/.build/release/CRHVoice.o" "$REPO/.build/release/COpus.o" -framework Accelerate
 # premium voices: Fasih's fasih-us-encode and fasih-us-usage (its unit/src), with this project's libopus
 UP=${FASIH_UPSTREAM:-$REPO/../upstream/Fasih}
 U=$UP/unit/src
@@ -28,5 +28,5 @@ xcrun clang++ -O2 -std=c++17 -w -DFASIH_US_OPUS -I"$U" -I"$REPO/Sources/COpus/in
   "$U/us_usage.cpp" "$U/us_core.cpp" "$U/us_vocoder.cpp" "$B/bin/miniz.o" "$REPO/.build/release/COpus.o"
 # compact voices: the engine as a library for the original's calibration (ctypes)
 xcrun clang++ -dynamiclib -o "$B/bin/libRHVoice.dylib" "$REPO/.build/release/CRHVoice.o" "$REPO/.build/release/COpus.o" \
-  -install_name @rpath/libRHVoice.dylib
+  -framework Accelerate -install_name @rpath/libRHVoice.dylib
 echo "ready: $B/venv/bin/python Tools/trainer-reference/make_reference.py CORPUS OUT [workers] [language] [gender]"

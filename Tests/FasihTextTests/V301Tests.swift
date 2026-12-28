@@ -45,7 +45,7 @@ final class V301TextTests: XCTestCase {
 
     /// A madda on a long alif only lengthens it; at a word's start the alif with madda is آ.
     func testMaddaOnALongAlif() throws {
-        for (src, want) in [("ٱلسَّمَا\u{0653}ءِ", "ٱلسَّمَاءِ"), ("ٱلضَّا\u{0653}لِّينَ", "ٱلضَّالِّينَ"), ("جَا\u{0653}ءَ", "جَاءَ"),
+        for (src, want) in [("ٱلسَّمَا\u{0653}ءِ", "ٱلسَّمَاءِ"), ("ٱلضَّا\u{0653}لِّينَ", "ٱلضَّالِّينَ"), ("جَا\u{0653}ءَ", "جَاءَ"),
                             ("ا\u{0653}لْ", "آلْ"), ("أُو۟لَٰٓئِكَ", "أُلَائِكَ")] {
             assertSame(ArabicPipeline.uthmani(src), want, src)
         }

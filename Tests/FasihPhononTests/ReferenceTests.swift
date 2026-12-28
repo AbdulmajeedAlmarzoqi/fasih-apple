@@ -46,10 +46,59 @@ final class ReferenceTests: XCTestCase {
                                 lang, ref.voice, lufs, ref.lufs, speaking, ref.speakingSeconds ?? 0, bands[0], bands[1], bands[2],
                                 ref.bands[0], ref.bands[1], ref.bands[2]))
             XCTAssertEqual(lufs, ref.lufs, accuracy: 0.2, lang)
-            XCTAssertEqual(speaking, ref.speakingSeconds ?? 0, accuracy: 0.1, lang)
+            if lang == "fr" {
+                // The Phonon target (9.08 s) predates both the v3.1 lexicon and the new duration
+                // tree. Fasih 3.2's original French resources give 9.34 s, 8.95 without the tree.
+                // Keep the published target for measuring Phonon. Check Elise against v3.2 instead.
+                XCTAssertEqual(ref.speakingSeconds, 9.08)
+                XCTAssertEqual(speaking, 9.34, accuracy: 0.1, lang)
+                XCTAssertEqual(speaking - (try eliseWithoutDurationTree(text)), 0.39, accuracy: 0.05)
+            } else {
+                XCTAssertEqual(speaking, ref.speakingSeconds ?? 0, accuracy: 0.1, lang)
+            }
             for i in 0..<3 { XCTAssertEqual(bands[i], ref.bands[i], accuracy: 0.3, "\(lang) band \(i)") }
         }
         print(lines.map { "PHONON-REFERENCE " + $0 }.joined(separator: "\n"))
+    }
+
+    func testEliseMatchesOriginalFrenchResources() throws {
+        let repo = ProcessInfo.processInfo.environment["FASIH_REPO"].map { URL(fileURLWithPath: $0) }
+            ?? Self.root.deletingLastPathComponent().appendingPathComponent("upstream/Fasih")
+        let raw = repo.appendingPathComponent("lang_fr/French")
+        guard FileManager.default.fileExists(atPath: raw.appendingPathComponent("dur-mod.dt").path) else {
+            throw XCTSkip("Set FASIH_REPO to the Fasih 3.2 checkout")
+        }
+        var paths = VoiceLibrary.shared.resourcePaths(quality: VoiceQuality())
+        let index = try XCTUnwrap(paths.firstIndex { $0.hasSuffix("/languages/French") })
+        paths[index] = raw.path
+        let reference = try XCTUnwrap(SpeechEngine(dataPath: FasihPaths.shared.engineData.path,
+                                                   resourcePaths: paths, pipeline: SynthesisHost.shared.textPipeline()))
+        let bundled = try XCTUnwrap(SynthesisHost.shared.currentEngine(settings: FasihSettings()))
+        let text = try XCTUnwrap(PhononReference.calibrationText["fr"])
+        let a = Self.speak(text, voice: "Aseel", secondary: "Elise", engine: reference)
+        let b = Self.speak(text, voice: "Aseel", secondary: "Elise", engine: bundled)
+        XCTAssertFalse(a.isEmpty)
+        XCTAssertTrue(a.elementsEqual(b), "Bundled French must produce the same samples as the original FSTs and duration tree")
+    }
+
+    private func eliseWithoutDurationTree(_ text: String) throws -> Double {
+        let fm = FileManager.default
+        let directory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let french = directory.appendingPathComponent("French")
+        try fm.createDirectory(at: french, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: directory) }
+        var paths = VoiceLibrary.shared.resourcePaths(quality: VoiceQuality())
+        let index = try XCTUnwrap(paths.firstIndex { $0.hasSuffix("/languages/French") })
+        let original = URL(fileURLWithPath: paths[index])
+        let files = try fm.contentsOfDirectory(at: original, includingPropertiesForKeys: nil)
+        XCTAssertTrue(files.contains { $0.lastPathComponent == "dur-mod.dt" })
+        for file in files where file.lastPathComponent != "dur-mod.dt" {
+            try fm.createSymbolicLink(at: french.appendingPathComponent(file.lastPathComponent), withDestinationURL: file)
+        }
+        paths[index] = french.path
+        let engine = try XCTUnwrap(SpeechEngine(dataPath: FasihPaths.shared.engineData.path,
+                                               resourcePaths: paths, pipeline: SynthesisHost.shared.textPipeline()))
+        return PhononMeasure.speakingSeconds(PhononMeasure.floats(Self.speak(text, voice: "Aseel", secondary: "Elise", engine: engine)))
     }
 
     /// The measures themselves, as upstream's tests check them.

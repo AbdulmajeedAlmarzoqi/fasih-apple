@@ -21,7 +21,7 @@ public enum EnPrep {
     /// `_en` then speaks the text unchanged.
     struct Raised: Error {}
 
-    /// `words`: 0..999,999 in words (larger numbers repeat "thousand", as in the Python), for the
+    /// `words`: in words, including millions, billions and trillions, for the
     /// places the engine does not handle (years, dates, Roman numerals). A negative number from
     /// a Roman numeral such as VVVVVX (-15) indexes ONES from its end, as Python does, and below
     /// -20 raises.
@@ -32,7 +32,11 @@ public enum EnPrep {
         }
         if n < 100 { return tens[n / 10] + (n % 10 != 0 ? "-" + ones[n % 10] : "") }
         if n < 1000 { return try ones[n / 100] + " hundred" + (n % 100 != 0 ? " " + words(n % 100) : "") }
-        return try words(n / 1000) + " thousand" + (n % 1000 != 0 ? " " + words(n % 1000) : "")
+        for (size, name) in [(1_000_000_000_000, "trillion"), (1_000_000_000, "billion"), (1_000_000, "million"), (1000, "thousand")]
+        where n >= size {
+            return try words(n / size) + " " + name + (n % size != 0 ? " " + words(n % size) : "")
+        }
+        throw Raised()
     }
 
     /// `words(int(s))` for a run of decimal digits of any length (Python's integers have no
@@ -46,9 +50,8 @@ public enum EnPrep {
 
     static func words(digits d: ArraySlice<Int>) throws -> String {
         if d.count <= 18 { return try words(d.reduce(0) { $0 * 10 + $1 }) }
-        // n >= 1000: words(n // 1000) + " thousand" + words(n % 1000)
-        let low = d.suffix(3).reduce(0) { $0 * 10 + $1 }
-        return try words(digits: d.dropLast(3)) + " thousand" + (low != 0 ? " " + words(low) : "")
+        let low = d.suffix(12).reduce(0) { $0 * 10 + $1 }
+        return try words(digits: d.dropLast(12)) + " trillion" + (low != 0 ? " " + words(low) : "")
     }
 
     /// `words` for the bilingual voices' numbers (the driver's `_en_bilingual`).
@@ -87,7 +90,7 @@ public enum EnPrep {
         if n < 100 { return tens[n / 10].py(nil, -1) + "ies" }
         if n % 100 == 0 { return try year(n) + "s" }
         let w = try year(n)
-        return w.py(nil, -1) + "ies"
+        return n % 100 == 10 ? w + "s" : w.py(nil, -1) + "ies"
     }
 
     static let romanValues: [Unicode.Scalar: Int] = ["I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000]
@@ -133,7 +136,7 @@ public enum EnPrep {
         return p
     }
 
-    static let rxScheme = re("(https?|ftp)://", .ignoreCase)
+    static let rxScheme = re("(https?|ftp|file)://", .ignoreCase)
     static let rxAddressSplit = re(#"([./\\\-_:?=&#~%+@])"#)
 
     /// `say_address`.
@@ -141,7 +144,7 @@ public enum EnPrep {
         var s = input
         var out: [String] = []
         if let m = rxScheme.match(s) {
-            out.append(spell(m.group(1)!) + " colon slash slash")
+            out.append((m.group(1)!.pyLower == "file" ? "file" : spell(m.group(1)!)) + " colon slash slash")
             s = m.after
         }
         for piece in rxAddressSplit.split(s) where !piece.isEmpty {
@@ -170,23 +173,38 @@ public enum EnPrep {
         "left": "Left", "right": "Right", "applications": "Applications", "apps": "Applications", "prtsc": "Print Screen",
     ]
     /// `UNITS`, in the Python dict's order (the order of the alternatives built from it).
-    static let unitList: [(String, String)] = [
+    static let unitList = [
         ("km", "kilometres"), ("kg", "kilograms"), ("g", "grams"), ("mg", "milligrams"), ("cm", "centimetres"),
-        ("mm", "millimetres"), ("km/h", "kilometres per hour"), ("mph", "miles per hour"), ("mi", "miles"), ("ft", "feet"),
-        ("lb", "pounds"), ("lbs", "pounds"), ("oz", "ounces"), ("ml", "millilitres"), ("l", "litres"), ("kb", "kilobytes"),
-        ("mb", "megabytes"), ("gb", "gigabytes"), ("tb", "terabytes"), ("kbps", "kilobits per second"),
-        ("mbps", "megabits per second"), ("ghz", "gigahertz"), ("mhz", "megahertz"), ("khz", "kilohertz"), ("hz", "hertz"),
-        ("ms", "milliseconds"), ("°c", "degrees Celsius"), ("°f", "degrees Fahrenheit"), ("mah", "milliamp hours"),
-        ("w", "watts"), ("kw", "kilowatts"), ("v", "volts"),
+        ("mm", "millimetres"), ("km/h", "kilometres per hour"), ("mph", "miles per hour"), ("mi", "miles"),
+        ("ft", "feet"), ("lb", "pounds"), ("lbs", "pounds"), ("oz", "ounces"), ("ml", "millilitres"),
+        ("l", "litres"), ("kb", "kilobytes"), ("mb", "megabytes"), ("gb", "gigabytes"), ("tb", "terabytes"),
+        ("kbps", "kilobits per second"), ("mbps", "megabits per second"), ("ghz", "gigahertz"), ("mhz", "megahertz"),
+        ("khz", "kilohertz"), ("hz", "hertz"), ("ms", "milliseconds"), ("°c", "degrees Celsius"),
+        ("°f", "degrees Fahrenheit"), ("mah", "milliamp hours"), ("w", "watts"), ("kw", "kilowatts"), ("v", "volts"),
+        ("gbps", "gigabits per second"), ("kwh", "kilowatt hours"), ("db", "decibels"), ("fps", "frames per second"),
+        ("px", "pixels"), ("kcal", "kilocalories"), ("min", "minutes"), ("mins", "minutes"), ("sec", "seconds"),
+        ("secs", "seconds"), ("hr", "hours"), ("hrs", "hours"), ("m²", "square metres"), ("m³", "cubic metres"),
+        ("km²", "square kilometres"), ("km³", "cubic kilometres"), ("cm²", "square centimetres"),
+        ("cm³", "cubic centimetres"), ("ft²", "square feet"), ("°", "degrees"), ("º", "degrees"),
     ]
-    static let units: [String: String] = Dictionary(uniqueKeysWithValues: unitList)
-    static let unitsOne: [String: String] = [
+    static let units = Dictionary(uniqueKeysWithValues: unitList)
+    static let unitNames = unitList.map(\.0).sorted { $0.pyLen > $1.pyLen }
+    static let unitsOne = [
         "kilometres": "kilometre", "kilograms": "kilogram", "grams": "gram", "milligrams": "milligram",
         "centimetres": "centimetre", "millimetres": "millimetre", "miles": "mile", "feet": "foot", "pounds": "pound",
-        "ounces": "ounce", "millilitres": "millilitre", "litres": "litre", "kilobytes": "kilobyte", "megabytes": "megabyte",
-        "gigabytes": "gigabyte", "terabytes": "terabyte", "hertz": "hertz", "milliseconds": "millisecond",
-        "degrees Celsius": "degree Celsius", "degrees Fahrenheit": "degree Fahrenheit", "watts": "watt",
-        "kilowatts": "kilowatt", "volts": "volt",
+        "ounces": "ounce", "millilitres": "millilitre", "litres": "litre", "kilobytes": "kilobyte",
+        "megabytes": "megabyte", "gigabytes": "gigabyte", "terabytes": "terabyte", "hertz": "hertz",
+        "milliseconds": "millisecond", "degrees Celsius": "degree Celsius",
+        "degrees Fahrenheit": "degree Fahrenheit", "watts": "watt", "kilowatts": "kilowatt", "volts": "volt",
+        "decibels": "decibel", "pixels": "pixel", "kilocalories": "kilocalorie", "minutes": "minute",
+        "seconds": "second", "hours": "hour", "degrees": "degree", "square metres": "square metre",
+        "cubic metres": "cubic metre", "square kilometres": "square kilometre",
+        "cubic kilometres": "cubic kilometre", "square centimetres": "square centimetre",
+        "cubic centimetres": "cubic centimetre", "square feet": "square foot",
+        "kilobits per second": "kilobit per second", "megabits per second": "megabit per second",
+        "gigabits per second": "gigabit per second", "kilowatt hours": "kilowatt hour",
+        "frames per second": "frame per second", "milliamp hours": "milliamp hour",
+        "kilometres per hour": "kilometre per hour", "miles per hour": "mile per hour",
     ]
     static let abbreviations: [(PyRegex, String)] = [
         (re(#"\bDr\.(?=\s+[A-Z])"#), "Doctor"), (re(#"\bProf\.(?=\s+[A-Z])"#), "Professor"), (re(#"\bMrs\."#), "Missus"),
@@ -199,11 +217,11 @@ public enum EnPrep {
     static let regnal = "Henry|Louis|Elizabeth|George|Edward|Charles|James|William|Richard|John|Pope|King|Queen|Pius|Leo|Benedict|"
         + "Gregory|Peter|Philip|Frederick|Napoleon|Mary|Anne|Victoria|Ramses|Mehmed|Suleiman|Selim|Murad|Alexander|Nicholas"
     static let counted = "War|Chapter|Part|Volume|Book|Act|Scene|Section|Phase|Episode|Season|Article|Appendix|Unit|Level|Grade"
-    static let currencies: [String: (String, String, String, String)] = [
+    static let currencies = [
         "$": ("dollar", "dollars", "cent", "cents"), "£": ("pound", "pounds", "penny", "pence"),
-        "€": ("euro", "euros", "cent", "cents"), "¥": ("yen", "yen", "", ""),
+        "€": ("euro", "euros", "cent", "cents"), "¥": ("yen", "yen", "", ""), "₩": ("won", "won", "", ""),
+        "₹": ("rupee", "rupees", "paisa", "paise"), "₺": ("lira", "lira", "", ""),
     ]
-
     static let rxDecimalComma = re(#"\d{1,3},\d{2}"#)
 
     /// `str(int(s))` of a run of decimal digits (any script): ASCII digits, no leading zero. Throws where Python's
@@ -228,6 +246,7 @@ public enum EnPrep {
         whole = whole.pyReplace(",", "")
         let w = whole.isEmpty ? "0" : try pyIntString(whole)
         let frac2: String? = frac.flatMap { $0.isEmpty ? nil : $0 }
+        if let frac2, frac2.pyRStrip("0").pyLen > 2 { return w + "." + frac2 + " " + many }
         let f: Int
         if let frac2 {
             let padded = frac2.pyLen < 2 ? frac2 + String(repeating: "0", count: 2 - frac2.pyLen) : frac2
@@ -253,7 +272,7 @@ public enum EnPrep {
     }
 
     // web and e-mail addresses, Windows paths, file names
-    static let rxURL = re(#"(?:(?:https?|ftp)://|www\.)[^\s<>\"]+[^\s<>\".,;:!?)]"#, .ignoreCase)
+    static let rxURL = re(#"(?:(?:https?|ftp|file)://|www\.)[^\s<>\"]+[^\s<>\".,;:!?)]"#, .ignoreCase)
     static let rxEmail = re(#"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b"#)
     static let rxWindowsPath = re(#"\b([A-Za-z]):\\((?:[^\\\s]+\\?)*)"#)
     /// The extensions longest first (ties in any order: two of the same length never match the same text).
@@ -266,13 +285,13 @@ public enum EnPrep {
     static let rxFunctionKey = re(#"^F(\d{1,2})$"#)
     static let rxCtrl = re(#"\bCtrl\b"#)
     // money: $12.50, £5, €1,000, 12.50 €
-    static let rxMoneyBefore = re(#"([$£€¥])\s?(\d[\d,]*)(?:\.(\d+))?\b"#)
-    static let rxMoneyAfter = re(#"\b(\d[\d,]*)(?:\.(\d{1,2}))?\s?([€$£¥])"#)
+    static let rxMoneyBefore = re(#"([$£€¥₩₹₺])\s?(\d[\d,]*)(?:\.(\d+))?\b"#)
+    static let rxMoneyAfter = re(#"\b(\d[\d,]*)(?:\.(\d{1,2}))?\s?([€$£¥₩₹₺])(?!\s?\d)"#)
     // dates: 2026-12-04, 04/12/2026, 12/04/2026 (American)
-    static let rxIsoDate = re(#"\b(\d{4})-(\d{1,2})-(\d{1,2})\b"#)
+    static let rxIsoDate = re(#"(?<![\w/-])(\d{4})([-/])(\d{1,2})\2(\d{1,2})(?![\w/]|-\d)"#)
     static let rxSlashDate = re(#"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})\b"#)
     // 2.22: ordinals, clock times, short weekday and month names in dates, a year after a month
-    static let rxOrdinal = re(#"\b(\d{1,3}(?:,\d{3})|\d{1,6})(st|nd|rd|th|ST|ND|RD|TH)\b"#)
+    static let rxOrdinal = re(#"(?<![\d,.])\b(\d{1,3}(?:,\d{3})+|\d{1,15})(st|nd|rd|th|ST|ND|RD|TH)\b"#)
     static let rxClock = re(#"(?<![\d:.])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])(?:\s?([AaPp])\.?\s?[Mm]\.?(?![A-Za-z]))?"#)
     /// 2.23: what follows a clock time whose AM. or p.m. ends a sentence: the end of the text, or a capital, a quote or a
     /// bracket that starts the next sentence
@@ -295,11 +314,11 @@ public enum EnPrep {
     static let rxDayRange = re(#"\b"# + shortDay + #"\.?(\s*(?:-|\u2013|to|through)\s*)"# + shortDay + #"\b"# + abbreviationDot)
     static let rxDayAlone = re(#"\b(Tues?|Thu(?:rs?)?|Fri)\b"# + abbreviationDot)
     static let rxDayInList = re(#"(day(?:,| and| or|, and|, or)\s+)(Mon|Wed|Sat|Sun)\b"# + abbreviationDot)
-    static let rxYearAfterMonth = re(#"\b("# + months.joined(separator: "|") + #")(\s+\d{1,2}(?:st|nd|rd|th)?,?|,)?\s+(1[1-9]\d\d|20\d\d)\b(?![\d:.,]\d)"#)
+    static let rxYearAfterMonth = re(#"\b("# + months.joined(separator: "|") + #")(\s+(?:\d{1,2}(?:st|nd|rd|th)?|[a-z]+(?:-[a-z]+)?(?:st|nd|rd|th)),?|,)?\s+(1[1-9]\d\d|20\d\d)\b(?![\d:.,]\d)"#)
     // decades and years
     static let rxDecade = re(#"\b(1[1-9]\d0|20[0-9]0)s\b"#)
     static let rxShortDecade = re(#"(?:'|\b)([2-9]0)s\b"#)
-    static let rxYearAfter = re(#"\b(in|since|by|until|till|from|to|of|year|before|after|around|circa|during|early|late|mid|summer|winter|spring|autumn|fall)\s+(1[1-9]\d\d|20[1-9]\d)\b(?!\s*(?:%|percent|[a-z]))"#, .ignoreCase)
+    static let rxYearAfter = re(#"\b(in|since|by|until|till|from|to|of|year|before|after|around|circa|during|early|late|mid|born|class|copyright|summer|winter|spring|autumn|fall)\s+(1[1-9]\d\d|20[1-9]\d)\b(?!\s*(?:%|percent|[a-z]))"#, .ignoreCase)
     static let rxYearEra = re(#"\b(1[1-9]\d\d|20\d\d)\s*(BC|BCE|AD|CE)\b"#)
     // Roman numerals: World War II, Chapter IV, Henry VIII, Louis XIV
     static let rxCounted = re(#"\b("# + counted + #")\s+([IVXLC]{1,6})\b"#)
@@ -311,11 +330,9 @@ public enum EnPrep {
     static let rxDecimal = re(#"\b(\d+)\.(\d+)\b"#)
     // units after a number
     static let rxUnit: PyRegex = {
-        let plain = unitList.map(\.0).filter { !$0.pyStartsWith("°") && !$0.pyStartsWith("km/") }
-        let sorted = plain.enumerated().sorted { a, b in
-            a.element.pyLen != b.element.pyLen ? a.element.pyLen > b.element.pyLen : a.offset < b.offset
-        }.map(\.element)
-        return re(#"\b(\d[\d,]*)\s?(km/h|°[CF]|"# + sorted.joined(separator: "|") + #")(?![\w/])"#, .ignoreCase)
+        let plain = unitNames.filter { !["km/h", "°c", "°f"].contains($0) }
+        return re(#"\b(\d[\d,]*|\d[\d,]*\s(?:thousand|million|billion|trillion)|a half|quarters?|thirds?)\s?(km/h|°[CF]|"#
+                  + plain.joined(separator: "|") + #")(?![\w/])"#, .ignoreCase)
     }()
     // symbols between words
     static let rxAmpersand = re(#"(?<=\w)\s*&\s*(?=\w)"#)
@@ -350,6 +367,7 @@ public enum EnPrep {
         // web and e-mail addresses, Windows paths, file names
         t = rxURL.sub(t) { sayAddress($0.value) }
         t = rxEmail.sub(t) { sayAddress($0.value) }
+        t = rxDomain.sub(t) { sayAddress($0.value) }
         t = rxWindowsPath.sub(t) { m in
             m.group(1)!.pyUpper + " colon backslash " + m.group(2)!.pySplit("\\").filter { !$0.isEmpty }.joined(separator: " backslash ")
         }
@@ -370,6 +388,10 @@ public enum EnPrep {
         })
         try check()
         t = rxCtrl.sub("Control", t)
+        if t.unicodeScalars.contains(where: { $0.pyIsDecimal || vulgar[String($0)] != nil }) {
+            t = amounts(maths(t), guarding: guarded)
+            try check()
+        }
         // abbreviations
         for (rx, rep) in abbreviations { t = rx.sub(rep, t) }
         // money: $12.50, £5, €1,000, 12.50 €
@@ -377,6 +399,7 @@ public enum EnPrep {
         try check()
         t = rxMoneyAfter.sub(t, guarded { m in try money(m.group(3)!, m.group(1)!, m.group(2)) })
         try check()
+        t = rxPer.sub(t) { $0.group(1)! + " per " + per[$0.group(2)!]! }
         // dates: 2026-12-04, 04/12/2026, 12/04/2026 (American)
         func date(_ d: Int, _ mo: Int, _ y: String) throws -> String? {
             if !((1...12).contains(mo) && (1...31).contains(d)) { return nil }
@@ -385,22 +408,26 @@ public enum EnPrep {
                                  : "the " + ordinal(d) + " of " + months[mo - 1] + " " + year(pyInt(y))
         }
         t = rxIsoDate.sub(t, guarded { m in
-            try date(pyInt(m.group(3)!), pyInt(m.group(2)!), m.group(1)!) ?? m.value
+            try date(pyInt(m.group(4)!), pyInt(m.group(3)!), m.group(1)!) ?? m.value
         })
         try check()
-        t = rxSlashDate.sub(t, guarded { m in
+        let slash = guarded { m in
             let a = pyInt(m.group(1)!), b = pyInt(m.group(2)!)
             var y = m.group(3)!
             if y.pyLen == 2 { y = pyInt(y) < 50 ? "20" + y : "19" + y }
             let (d, mo) = (dayFirst && b > 12 && 12 >= a) || (!dayFirst && a <= 12) ? (b, a) : (a, b)
             return try date(d, mo, y) ?? m.value
-        })
+        }
+        t = rxSlashDate.sub(t, slash)
+        t = rxDashedDate.sub(t, slash)
         try check()
         // 2.22: ordinals (1st, 22nd, 103rd) when the ending fits the number; a bilingual voice said "one st"
         t = rxOrdinal.sub(t, guarded { m in
-            let n = pyInt(m.group(1)!.pyReplace(",", "")), suffix = m.group(2)!.pyLower
+            let number = try pyIntString(m.group(1)!.pyReplace(",", ""))
+            guard number.pyLen <= 15 else { return m.value }
+            let n = pyInt(number), suffix = m.group(2)!.pyLower
             let want = (10...20).contains(n % 100) ? "th" : ([1: "st", 2: "nd", 3: "rd"][n % 10] ?? "th")
-            return try suffix == want && n < 1_000_000 ? ordinal(n) : m.value
+            return try suffix == want ? ordinal(n) : m.value
         })
         try check()
         // 2.22: clock times (10:45, 3:05 pm, 9:00 a.m.); a bilingual voice read them in pieces
@@ -417,9 +444,15 @@ public enum EnPrep {
             return said + (ap.map { " " + $0.py(nil, 1).pyUpper + " M" } ?? "") + end
         })
         try check()
+        t = rxHourAmPm.sub(t, guarded { m in
+            let dot = m.group(4) == "." && (m.group(3) != "." || rxHourEnd.match(m.after) != nil)
+            return try words(pyInt(m.group(1)!)) + " " + m.group(2)!.pyUpper + " M" + (dot ? "." : "")
+        })
+        try check()
         // 2.22: short weekday and month names in dates (Mon, 5 Jan; Fri. Dec 18; Mon-Fri): the dictionary said "mohn"
         // and "deck"
         t = rxMonthBeforeNumber.sub(t) { m in shortMonths[m.group(1)!]! }
+        t = rxMonthCase.sub(t) { m in shortMonths[m.value.pyStrip(".").capitalized] ?? m.value }
         t = rxMonthAfterNumber.sub(t) { m in m.group(1)! + shortMonths[m.group(2)!]! }
         t = rxDayInDate.sub(t) { m in shortDays[m.group(1)!]! }
         t = rxDayRange.sub(t) { m in
@@ -430,6 +463,19 @@ public enum EnPrep {
         for _ in 0..<2 {      // Mon, Wed and Sat in a list of days
             t = rxDayInList.sub(t) { m in m.group(1)! + shortDays[m.group(2)!]! }
         }
+        // 3.1: the day is an ordinal, with or without a year.
+        t = rxMonthLow.sub(t) { m in m.group(1)?.capitalized ?? (m.group(2)! + m.group(3)!.capitalized) }
+        t = rxDayMonth.sub(t, guarded { m in
+            let day = m.group(2)!
+            if day.pyIsDigit && !(1...31).contains(pyInt(day)) { return m.value }
+            let spoken = day.pyIsDigit ? try ordinal(pyInt(day)) : day
+            return (m.group(1) ?? "the ") + spoken + " of " + m.group(3)!
+        })
+        t = rxMonthDay.sub(t, guarded { m in
+            let d = pyInt(m.group(2)!)
+            return try (1...31).contains(d) ? m.group(1)! + " " + ordinal(d) : m.value
+        })
+        try check()
         // a year after a month (December 2026, December 16, 2026, 16 December 2026) is said as a year
         t = rxYearAfterMonth.sub(t, guarded { m in try m.group(1)! + (m.group(2) ?? "") + " " + year(pyInt(m.group(3)!)) })
         try check()
@@ -437,6 +483,7 @@ public enum EnPrep {
         t = rxDecade.sub(t, guarded { m in try decade(pyInt(m.group(1)!)) })
         t = rxShortDecade.sub(t, guarded { m in try decade(pyInt(m.group(1)!)) })
         t = rxYearAfter.sub(t, guarded { m in try m.group(1)! + " " + year(pyInt(m.group(2)!)) })
+        t = rxCopyrightYear.sub(t, guarded { m in try year(pyInt(m.value)) })
         t = rxYearEra.sub(t, guarded { m in try year(pyInt(m.group(1)!)) + " " + spell(m.group(2)!) })
         try check()
         // Roman numerals: World War II, Chapter IV, Henry VIII, Louis XIV
@@ -451,17 +498,19 @@ public enum EnPrep {
         // units after a number
         t = rxUnit.sub(t, guarded { m in
             let n = m.group(1)!
+            if m.group(2) == "G" { return m.value } // 5G is a network.
             // a unit matched without regard to case whose lowercase is no key (mſ: ſ matches s) raises KeyError
             guard var u = units[m.group(2)!.pyLower] else { throw Raised() }
-            if n.pyReplace(",", "") == "1" { u = unitsOne[u] ?? u }
+            if n.pyReplace(",", "") == "1" && rxPartOfNumber.search(m.before) == nil { u = unitsOne[u] ?? u }
             return n + " " + u
         })
         try check()
+        t = rxDegrees.sub(t) { $0.group(1) == "C" ? " degrees Celsius" : " degrees Fahrenheit" }
         // symbols between words
         t = rxAmpersand.sub(" and ", t)
         t = rxAt.sub("at ", t)
         t = rxHashtag.sub("hashtag ", t)
-        if let homographs { t = homographs.disambiguate(t) }
+        if let homographs { t = homographs.disambiguate(rxLetterA.sub("ay", t)) }
         // identifiers: snake_case and camelCase are read as separate words
         t = rxSnake.sub(" ", t)
         t = rxCamel.sub(t) { m in

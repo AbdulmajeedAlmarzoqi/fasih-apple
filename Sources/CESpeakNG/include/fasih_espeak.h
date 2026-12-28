@@ -25,6 +25,9 @@ int fasih_espeak_init(const char *data_path);
 /// memory runs out. Thread-safe: eSpeak NG keeps global state, so calls take turns.
 char *_Nullable fasih_espeak_ipa(const char *utf8, const char *_Nullable voice);
 
+/// Tiny-voca separates phones with underscores and uses native names for Mandarin tones.
+char *_Nullable fasih_espeak_tokens(const char *utf8, const char *voice, int native_names);
+
 #pragma clang assume_nonnull end
 
 #ifdef __cplusplus

@@ -356,6 +356,25 @@ done
 run dictionary_manager.apply_default_rules.v302 $REF call pbt.dictionary_manager.apply_default_rules < "$V302"
 run ar_textnorm.normalize.v302 $REF call arabic.ar_textnorm.normalize < "$C/ar_textnorm_v302.txt"
 
+# --- Fasih 3.1 through 3.2, including inputs from upstream's language tests ---
+V32=$C/arabic_v32.txt
+run pipeline_v32_rawi      $REF process --diacritizer rawi < "$V32"
+run pipeline_v32_rawi_barq $REF process --diacritizer rawi_barq < "$V32"
+run pipeline_v32_barq      $REF process --diacritizer shams < "$V32"
+run pipeline_v32_secondary $REF process --mark-numbers --opt numbers_voice=secondary < "$C/number_voice_v32.txt"
+run pipeline_v32_auto      $REF process --mark-numbers --opt mixed_priority=secondary < "$C/number_voice_v32.txt"
+run pipeline_v32_quran     $REF process < "$C/quran_v32.txt"
+run pipeline_v32_proofing  $REF process --opt proofing=true < "$C/quran_v32.txt"
+run pipeline_v32_standard  $REF process --opt standard_spelling=true < "$C/quran_v32.txt"
+run arabic_pipeline._uthmani.v32 $REF call arabic_pipeline._uthmani < "$C/quran_v32.txt"
+run arabic_pipeline._hidden_a.v32 $REF call arabic_pipeline._hidden_a < "$C/vowelled_v32.txt"
+run ar_prep.mark_wasl.v32  $REF call arabic.ar_prep.mark_wasl < "$C/vowelled_v32.txt"
+run ar_textnorm.normalize.v32 $REF call arabic.ar_textnorm.normalize < "$C/ar_textnorm_v32.txt"
+run driver.fr.french_v32 $REF driver fr < "$C/french_v32.txt"
+for h in en en_homographs en_bilingual en_us; do
+  run "driver.$h.english_v32" $REF driver "$h" < "$C/english_v32.txt"
+done
+
 # --- the short-text rule off (FASIH_SHORT_TEXT_BARQ=0): Rawi and Rawi + Barq on short lines too ---
 export FASIH_SHORT_TEXT_BARQ=0
 run pipeline_rawi.no_short_barq      $REF process --diacritizer rawi < "$ALL"

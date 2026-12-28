@@ -10,7 +10,7 @@ import Foundation
 /// 2. `OutputStage` (`loudness.py`): a DC/rumble high-pass (PlanetBlindTech's), +6 dB make-up
 ///    gain and a look-ahead limiter (2 ms look-ahead, about 60 ms release) that turns the gain
 ///    down smoothly on the loudest peaks instead of clipping; and, when "Start speaking without
-///    leading silence" is on, the silence before an utterance's first sound trimmed to 5 ms.
+///    leading silence" is on, 2 ms before an utterance's first sound (5 ms for audio files).
 public final class SilenceGate {
     static let threshold: Int16 = 50
 
@@ -79,9 +79,10 @@ public final class OutputStage {
     static let release = 1.024           // gain may rise by this factor per block (about 6 dB in 60 ms)
     static let hpPole = 0.9965           // DC-blocking high-pass, same as PlanetBlindTech's filter
     static let trimLevel: Int16 = 200    // about -44 dBFS: below this, an utterance's start is silence
-    static let trimKeep = 120            // 5 ms at 24 kHz kept before the first sound
+    var trimKeep = 48                    // 2 ms at 24 kHz kept before the first sound
 
-    let makeup: Double
+    private let baseGain: Double
+    private var makeup: Double
     /// Set when an utterance starts: drop its leading silence (if `trimEnabled`).
     public var trimNext = false
     /// "Start speaking without leading silence".
@@ -95,7 +96,8 @@ public final class OutputStage {
     private var carry: [Double] = []
 
     public init(gainDB: Double = 6.0) {
-        makeup = pow(10, gainDB / 20)
+        baseGain = pow(10, gainDB / 20)
+        makeup = baseGain
     }
 
     /// At the start of an utterance (the driver's `job()`).
@@ -105,7 +107,8 @@ public final class OutputStage {
     }
 
     /// `reset`: at the start of every engine message.
-    public func reset() {
+    public func reset(voiceGain: Double = 1) {
+        makeup = baseGain * voiceGain
         x1 = 0; y1 = 0
         held = []
         heldPeak = 0
@@ -116,12 +119,12 @@ public final class OutputStage {
     private func trim(_ a: [Int16]) -> [Int16] {
         let lvl = Self.trimLevel
         if let i = a.firstIndex(where: { $0 > lvl || $0 < -lvl }) {
-            let keep = Array((trimTail + a[max(0, i - Self.trimKeep)..<i]).suffix(Self.trimKeep))
+            let keep = Array((trimTail + a[max(0, i - trimKeep)..<i]).suffix(trimKeep))
             trimNext = false
             trimTail = []
             return keep + a[i...]
         }
-        trimTail = Array((trimTail + a.suffix(Self.trimKeep)).suffix(Self.trimKeep))
+        trimTail = Array((trimTail + a.suffix(trimKeep)).suffix(trimKeep))
         return []
     }
 

@@ -25,6 +25,17 @@ let package = Package(
         .package(url: "https://github.com/gradium-ai/xn-ptts.git", exact: "0.9.0"),
     ],
     targets: [
+        // Microsoft ONNX Runtime 1.24.2. The original Apple archive mirrored with its published SwiftPM checksum.
+        .binaryTarget(name: "onnxruntime",
+                      url: "https://github.com/w20labs/onnxruntime-swift-package-manager/releases/download/1.24.2/pod-archive-onnxruntime-c-1.24.2.zip",
+                      checksum: "f7100a992d2a8135168c8afd831e6a58b465349101982aa58b3e11d36e600b54"),
+        .target(name: "CTinyVoca", dependencies: ["onnxruntime"], exclude: ["LICENSE-ONNXRuntime"],
+                linkerSettings: [.linkedFramework("CoreML"), .linkedFramework("Network"), .linkedFramework("Security"),
+                                 .linkedFramework("SystemConfiguration"), .linkedFramework("IOKit", .when(platforms: [.macOS])),
+                                 .linkedFramework("UIKit", .when(platforms: [.iOS]))]),
+        .target(name: "FasihTinyVoca", dependencies: ["CTinyVoca", "FasihESpeak", "FasihPhonon", "FasihTextSupport"],
+                resources: [.copy("Data")]),
+        .testTarget(name: "FasihTinyVocaTests", dependencies: ["FasihTinyVoca", "FasihKit", "FasihEngine", "FasihPhonon"]),
         // Python `re` / `str` semantics for the ported code (PyRegex, PyString).
         .target(name: "FasihTextSupport", path: "Sources/FasihTextSupport"),
         // PlanetBlindTech's Arabic components (pbt/dictionary_manager.py, pbt/pbt_textnorm.py).
@@ -65,7 +76,8 @@ let package = Package(
                 // and std::iterator: keep them, without libc++'s deprecation warnings.
                 // FASIH_US_OPUS: premium voices' recordings are Opus packets (COpus).
                 cxxSettings: [.define("_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION"),
-                              .define("_LIBCPP_DISABLE_DEPRECATION_WARNINGS"), .define("FASIH_US_OPUS", to: "1")]),
+                              .define("_LIBCPP_DISABLE_DEPRECATION_WARNINGS"), .define("FASIH_US_OPUS", to: "1")],
+                linkerSettings: [.linkedFramework("Accelerate")]),
 
         // The speech engine: SSML from the system, Fasih's driver logic (voices per script,
         // sentences as utterances), RHVoice, the audio output stage, voice files and settings.
@@ -75,7 +87,7 @@ let package = Package(
         // dictionary in the App Group, the voice library, the engine host, system voices.
         // FasihNeural: the neural voices the engine speaks with (NeuralHost), in the app and the speech extension.
         // FasihPhonon: the Phonon voices (PhononHost), likewise.
-        .target(name: "FasihKit", dependencies: ["FasihEngine", "FasihText", "FasihNeural", "FasihPhonon"], path: "Sources/FasihKit"),
+        .target(name: "FasihKit", dependencies: ["FasihEngine", "FasihText", "FasihNeural", "FasihPhonon", "FasihTinyVoca"], path: "Sources/FasihKit"),
 
         // The voice trainer's numerical work (the original trainer's numpy, numba and pyworld): WORLD's analysis
         // files (WORLD's shared code comes from CRHVoice), features and alignment. See Sources/CTrainer/README.md.

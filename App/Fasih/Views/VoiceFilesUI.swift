@@ -255,8 +255,8 @@ private struct InstallVoiceFile: ViewModifier {
 
 /// Asks to save voices as voice packs (a row's Save Voice action, or several selected voices).
 struct SaveVoicesAction {
-    let save: ([VoicePack]) -> Void
-    func callAsFunction(_ packs: [VoicePack]) { save(packs) }
+    let request: Binding<[VoicePack]?>
+    func callAsFunction(_ packs: [VoicePack]) { request.wrappedValue = packs }
 }
 
 extension EnvironmentValues {
@@ -270,22 +270,43 @@ private struct SaveVoices: ViewModifier {
     @State private var choosing = false
     @State private var error: String?
 
+    @State private var pending: [VoicePack] = []
+    @State private var preparing: Task<Void, Never>?
+
+    private func prepare(_ packs: [VoicePack], as format: VoicePackFile.ExportFormat) {
+        guard !packs.isEmpty, preparing == nil else { return }
+        AccessibilityNotification.Announcement(packs.count == 1
+            ? String(localized: "Preparing \(packs[0].displayName)…")
+            : String(localized: "Preparing \(packs.count) voices…")).post()
+        preparing = Task {
+            defer { preparing = nil }
+            do {
+                files = try await store.prepareSave(packs, format: format)
+                choosing = true
+            } catch is CancellationError {
+            } catch Downloader.DownloadError.cancelled {
+            } catch {
+                self.error = VoiceStore.reason(error)
+            }
+        }
+    }
+
     func body(content: Content) -> some View {
         content
-            .environment(\.saveVoices, SaveVoicesAction { request = $0 })
-            .task(id: request?.map(\.id)) {
-                guard let packs = request, !packs.isEmpty else { return }
-                AccessibilityNotification.Announcement(packs.count == 1
-                    ? String(localized: "Preparing \(packs[0].displayName)…")
-                    : String(localized: "Preparing \(packs.count) voices…")).post()
-                do {
-                    files = try await store.prepareSave(packs)
-                    choosing = true
-                } catch {
-                    if case Downloader.DownloadError.cancelled = error {} else { self.error = VoiceStore.reason(error) }
-                }
+            .environment(\.saveVoices, SaveVoicesAction(request: $request))
+            .onChange(of: request) { _, requested in
+                guard let packs = requested, !packs.isEmpty else { return }
                 request = nil
+                if packs.allSatisfy({ store.isLocal($0) }) { pending = packs }
+                else { prepare(packs, as: .pack) }
             }
+            .alert("Save As", isPresented: Binding(get: { !pending.isEmpty }, set: { if !$0 { pending = [] } }),
+                   presenting: pending) { packs in
+                Button("Voice Pack (.zip)") { prepare(packs, as: .pack) }
+                Button("NVDA Add-on (.nvda-addon)") { prepare(packs, as: .addOn) }
+                Button("Cancel", role: .cancel) {}
+            }
+            .onDisappear { preparing?.cancel() }
             .fileMover(isPresented: $choosing, files: files) { result in
                 switch result {
                 case .success(let moved):
@@ -312,7 +333,12 @@ private struct SaveVoices: ViewModifier {
             }
             .overlay {
                 if store.saving > 0 {
-                    ProgressView("Preparing Voices…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12))
+                    VStack(spacing: 12) {
+                        ProgressView("Preparing Voices…")
+                        Button("Cancel", role: .cancel) { preparing?.cancel() }
+                    }
+                    .padding()
+                    .background(.regularMaterial, in: .rect(cornerRadius: 12))
                 }
             }
     }

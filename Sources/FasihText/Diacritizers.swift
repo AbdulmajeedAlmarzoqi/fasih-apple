@@ -10,6 +10,13 @@ public protocol DiacritizerBackend: AnyObject, Sendable {
     /// The add-on's identifier ("rawi", "rawi_barq" or "shams", which is Barq).
     var id: String { get }
     func diacritize(_ text: String) -> String
+    func diacritize(_ text: String, isCancelled: (() -> Bool)?) -> String
+}
+
+public extension DiacritizerBackend {
+    func diacritize(_ text: String, isCancelled: (() -> Bool)?) -> String {
+        isCancelled?() == true ? text : diacritize(text)
+    }
 }
 
 /// The diacritizers Fasih offers (the add-on's `_DIAC` list, in its order).
@@ -39,8 +46,7 @@ public enum DiacritizerNotice: String, Sendable {
 }
 
 /// Rawi's weights and vocabulary, loaded once and shared by the "rawi" and "rawi_barq"
-/// backends (the add-on runs one helper process per backend; here the model is read-only and
-/// thread-safe, so one copy serves both).
+/// backends. The model is read-only and thread-safe, so one copy serves both.
 final class RawiModel: @unchecked Sendable {
     let model: OpaquePointer
     let charToIdx: [Unicode.Scalar: Int32]
@@ -138,29 +144,38 @@ public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
 
     func decode(_ base: String, _ classes: [Int32]) -> String { decode(base, classes[...]) }
 
-    /// The model's raw mark classes for some ids (exposed for tests).
-    func classes(_ ids: [Int32]) -> [Int32]? {
+    /// The cancellation check belongs only to this request: an interruption of VoiceOver
+    /// must never cancel Convert to Audio, even when both use the same Rawi model.
+    private func infer(_ ids: [Int32], confidence: Bool, isCancelled: (() -> Bool)?) -> ([Int32], [Float])? {
         if notAnswering { return nil }
         var out = [Int32](repeating: 0, count: ids.count)
-        let rc = ids.withUnsafeBufferPointer { inp in
-            out.withUnsafeMutableBufferPointer { o in rawi_run(core.model, inp.baseAddress, ids.count, o.baseAddress) }
-        }
-        return rc == 0 ? out : nil
-    }
-
-    /// The classes and, per character, the model's confidence in them (`rawi_host ... conf`).
-    func classesWithConfidence(_ ids: [Int32]) -> ([Int32], [Float])? {
-        if notAnswering { return nil }
-        var out = [Int32](repeating: 0, count: ids.count)
-        var conf = [Float](repeating: 0, count: ids.count)
-        let rc = ids.withUnsafeBufferPointer { inp in
-            out.withUnsafeMutableBufferPointer { o in
-                conf.withUnsafeMutableBufferPointer { c in
-                    rawi_run_conf(core.model, inp.baseAddress, ids.count, o.baseAddress, c.baseAddress)
+        var conf = [Float](repeating: 0, count: confidence ? ids.count : 0)
+        let rc = ids.withUnsafeBufferPointer { input in
+            out.withUnsafeMutableBufferPointer { classes in
+                conf.withUnsafeMutableBufferPointer { scores in
+                    let values = confidence ? scores.baseAddress : nil
+                    guard var check = isCancelled else {
+                        return rawi_run_conf(core.model, input.baseAddress, ids.count, classes.baseAddress, values)
+                    }
+                    return withUnsafeMutablePointer(to: &check) { context in
+                        rawi_run_interruptible(core.model, input.baseAddress, ids.count, classes.baseAddress, values, {
+                            $0?.assumingMemoryBound(to: (() -> Bool).self).pointee() == true ? 1 : 0
+                        }, context)
+                    }
                 }
             }
         }
         return rc == 0 ? (out, conf) : nil
+    }
+
+    /// The model's raw mark classes for some ids (exposed for tests).
+    func classes(_ ids: [Int32], isCancelled: (() -> Bool)? = nil) -> [Int32]? {
+        infer(ids, confidence: false, isCancelled: isCancelled)?.0
+    }
+
+    /// The classes and the model's confidence per character.
+    func classesWithConfidence(_ ids: [Int32], isCancelled: (() -> Bool)? = nil) -> ([Int32], [Float])? {
+        infer(ids, confidence: true, isCancelled: isCancelled)
     }
 
     /// `_decode_hybrid`: words Rawi is unsure about (confidence below the gate anywhere in the
@@ -186,8 +201,10 @@ public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
         return out.joined(separator: " ")
     }
 
-    /// `_Rawi.__call__`.
-    public func diacritize(_ text: String) -> String {
+    public func diacritize(_ text: String) -> String { diacritize(text, isCancelled: nil) }
+
+    /// _Rawi.__call__: cancellation counts neither as an inference failure nor a cache entry.
+    public func diacritize(_ text: String, isCancelled: (() -> Bool)?) -> String {
         if text.isEmpty || text.pyStrip.isEmpty { return text }
         lock.lock()
         let hit = cache[text]
@@ -197,16 +214,21 @@ public final class RawiDiacritizer: DiacritizerBackend, @unchecked Sendable {
         if stripped.isEmpty { return text }
         let ids = encode(stripped)
         if ids.isEmpty { return text }
+        var interrupted = false
+        let stop: (() -> Bool)? = isCancelled.map { poll in
+            { interrupted = interrupted || poll(); return interrupted }
+        }
         var decoded: String?
         if let partner {
-            if let (cls, conf) = classesWithConfidence(ids) {
+            if let (cls, conf) = classesWithConfidence(ids, isCancelled: stop) {
                 decoded = decodeHybrid(stripped, cls, conf, text, partner: partner) ?? decode(stripped, cls)
             }
-        } else if let cls = classes(ids) {
+        } else if let cls = classes(ids, isCancelled: stop) {
             decoded = decode(stripped, cls)
         }
         // 2.22: Rawi did not answer: Barq vowels the text instead of it being read bare, which is a different text in
         // Arabic
+        if interrupted { return text }
         guard let decoded else { return standIn(text, stripped) }
         lock.lock()
         fails = 0

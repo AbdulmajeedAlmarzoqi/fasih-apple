@@ -1,21 +1,21 @@
 {"in": "The ticket costs $12.50 today.", "out": "The ticket costs twelve dollars and fifty cents today."}
 {"in": "It was only $1 and 5 cents.", "out": "It was only one dollar and five cents."}
 {"in": "I paid £5 for coffee and €20 for lunch.", "out": "I paid five pounds for coffee and twenty euros for lunch."}
-{"in": "The car sold for €1,000,000 last week.", "out": "The car sold for one thousand thousand euros last week."}
+{"in": "The car sold for €1,000,000 last week.", "out": "The car sold for one million euros last week."}
 {"in": "Prices start at 12.50 € per person.", "out": "Prices start at twelve euros and fifty cents per person."}
-{"in": "A refund of $0.99 was issued.", "out": "A refundnoun of ninety-nine cents was issued."}
+{"in": "A refund of $0.99 was issued.", "out": "A refund of ninety-nine cents was issued."}
 {"in": "He earned $1.05 in interest.", "out": "He earned one dollar and five cents in interest."}
 {"in": "It costs ¥500 in Tokyo.", "out": "It costs five hundred yen in Tokyo."}
 {"in": "Save $3.5 now!", "out": "Save three dollars and fifty cents now!"}
 {"in": "$007 is not a price.", "out": "seven dollars is not a price."}
-{"in": "The budget is $1,234,567.89 this year.", "out": "The budget is one thousand two hundred thirty-four thousand five hundred sixty-seven dollars and eighty-nine cents this year."}
+{"in": "The budget is $1,234,567.89 this year.", "out": "The budget is one million two hundred thirty-four thousand five hundred sixty-seven dollars and eighty-nine cents this year."}
 {"in": "We spent 30$ and 45£.", "out": "We spent thirty dollars and forty-five pounds."}
 {"in": "The meeting is on 2026-12-04 at noon.", "out": "The meeting is on the fourth of December twenty twenty-six at noon."}
 {"in": "Born on 04/12/2026 in London.", "out": "Born on the fourth of December twenty twenty-six in London."}
 {"in": "Due 12/04/2026, please pay.", "out": "Due the twelfth of April twenty twenty-six, please pay."}
 {"in": "The deadline was 31/12/99.", "out": "The deadline was the thirty-first of December nineteen ninety-nine."}
 {"in": "Event date: 15.08.2025.", "out": "Event date: the fifteenth of August twenty twenty-five."}
-{"in": "Invalid date 2026-13-45 stays.", "out": "Invalid date two thousand twenty-six-thirteen-forty-five stays."}
+{"in": "Invalid date 2026-13-45 stays.", "out": "invalid date two thousand twenty-six-thirteen-forty-five stays."}
 {"in": "On 01/02/03 we met.", "out": "On the first of February two thousand three we met."}
 {"in": "From 2026-01-01 to 2026-12-31.", "out": "From the first of January twenty twenty-six to the thirty-first of December twenty twenty-six."}
 {"in": "Music of the 1990s was great.", "out": "Music of the nineteen nineties was great."}
@@ -27,7 +27,7 @@
 {"in": "The year 1999 was special, and in 2005 too.", "out": "The year one thousand nine hundred ninety-nine was special, and in two thousand five too."}
 {"in": "In 2020 percent of people... no, in 2020 20 percent.", "out": "In two thousand twenty percent of people... no, in twenty twenty twenty percent."}
 {"in": "In 1984 Orwell wrote nothing new.", "out": "In one thousand nine hundred eighty-four Orwell wrote nothing new."}
-{"in": "It was built in 1200 BC and rebuilt in 1500 AD.", "out": "It was built in twelve hundred B C, and rebuilt in fifteen hundred A D."}
+{"in": "It was built in 1200 BC and rebuilt in 1500 AD.", "out": "It was built in twelve hundred B C, and rebuilt in fifteen hundred ay D."}
 {"in": "around 1900 and during 1945", "out": "around one thousand nine hundred and during nineteen forty-five"}
 {"in": "Growth was 5% this year and 12.5 % next year.", "out": "Growth was five percent this year, and twelve point five percent next year."}
 {"in": "Pi is about 3.14159.", "out": "Pi is about three point one four one five nine."}
@@ -49,7 +49,7 @@
 {"in": "It weighs 1,000 kg.", "out": "It weighs one thousand kilograms."}
 {"in": "Press Ctrl+Alt+Del to restart.", "out": "Press Control Alt Delete to restart."}
 {"in": "Use Alt+F4 to close the window.", "out": "useverb Alt F four to closeverb the window."}
-{"in": "Press NVDA+Shift+B for the battery.", "out": "Press N V D A Shift B for the battery."}
+{"in": "Press NVDA+Shift+B for the battery.", "out": "Press N V D ay Shift B for the battery."}
 {"in": "Ctrl + C copies, Ctrl + V pastes.", "out": "Control C copies, Control V pastes."}
 {"in": "Press Ctrl to continue.", "out": "Press Control to continue."}
 {"in": "Try Win+D or Cmd+Space.", "out": "Try Windows D or Command Space."}
@@ -64,9 +64,9 @@
 {"in": "My handle is @fasih on social media.", "out": "My handle is at fasih on social media."}
 {"in": "Follow #accessibility and #NVDA.", "out": "Follow hashtag accessibility and hashtag NVDA."}
 {"in": "Open report.pdf and data.xlsx.", "out": "Open report dot P D F, and data dot X L S X."}
-{"in": "Install Fasih.nvda-addon now.", "out": "Install Fasih dot N V D A addon now."}
+{"in": "Install Fasih.nvda-addon now.", "out": "Install Fasih dot N V D ay addon now."}
 {"in": "Run setup.exe or install.bat.", "out": "Run setup dot exe or install dot bat."}
-{"in": "Read the README.md and notes.txt files.", "out": "readpresent the Readme dot M D, and notes dot T X T files."}
+{"in": "Read the README.md and notes.txt files.", "out": "read the Readme dot M D, and notes dot T X T files."}
 {"in": "The image is photo.jpeg, not photo.png.", "out": "The image is photo dot jpeg, not photo dot P N G."}
 {"in": "Edit C:\\Users\\Me\\Documents\notes.txt now.", "out": "Edit C colon backslash Users backslash Me backslash Documents\notes dot T X T now."}
 {"in": "Path D:\\Program Files\\NVDA", "out": "Path D colon backslash Program Files\\NVDA"}
@@ -81,7 +81,7 @@
 {"in": "It was ca. 1500 in the Dept. of History.", "out": "It was circa one thousand five hundred in the Department of History."}
 {"in": "Choose no. 3 please.", "out": "Choose number three please."}
 {"in": "World War II ended in 1945.", "out": "World War two ended in nineteen forty-five."}
-{"in": "Read Chapter IV and Part III.", "out": "readpresent Chapter four and Part three."}
+{"in": "Read Chapter IV and Part III.", "out": "read Chapter four and Part three."}
 {"in": "Henry VIII had six wives.", "out": "Henry Viii had six wives."}
 {"in": "Louis XIV was the Sun King.", "out": "Louis the fourteenth was the Sun King."}
 {"in": "Pope John XXIII and Queen Elizabeth II.", "out": "Pope John Xxiii and Queen Elizabeth the second."}
@@ -95,45 +95,45 @@
 {"in": "iPhone and eBay are brands.", "out": "i Phone and e Bay are brands."}
 {"in": "parseHTTPResponse is a function.", "out": "parseHTTPResponse is a function."}
 {"in": "Read more", "out": "readpresent more"}
-{"in": "I read the book yesterday.", "out": "I readpast the book yesterday."}
+{"in": "I read the book yesterday.", "out": "I read the book yesterday."}
 {"in": "She has read it already.", "out": "She has readpast it already."}
 {"in": "Please read the instructions.", "out": "Please readpresent the instructions."}
 {"in": "He read the letter.", "out": "He readpast the letter."}
-{"in": "I will record the record.", "out": "I will recordverb the recordnoun."}
+{"in": "I will record the record.", "out": "I will recordverb the record."}
 {"in": "The records show progress.", "out": "The recordsnoun show progress."}
 {"in": "They record every meeting.", "out": "They recordverb every meeting."}
 {"in": "Where do they live?", "out": "Where do they liveverb?"}
-{"in": "Watch the live stream now.", "out": "Watch the liveadj stream now."}
-{"in": "We went live at noon.", "out": "We went liveadj at noon."}
+{"in": "Watch the live stream now.", "out": "Watch the live stream now."}
+{"in": "We went live at noon.", "out": "We went live at noon."}
 {"in": "Close the door.", "out": "closeverb the door."}
-{"in": "The shop is close to home.", "out": "The shop is closeadj to home."}
+{"in": "The shop is close to home.", "out": "The shop is close to home."}
 {"in": "Close", "out": "closeverb"}
-{"in": "We were very close friends.", "out": "We were very closeadj friends."}
+{"in": "We were very close friends.", "out": "We were very close friends."}
 {"in": "I use it every day.", "out": "I useverb it every day."}
-{"in": "The use of force is wrong.", "out": "The usenoun of force is wrong."}
+{"in": "The use of force is wrong.", "out": "The use of force is wrong."}
 {"in": "Excuse me, please.", "out": "excuseverb me, please."}
 {"in": "That is a poor excuse.", "out": "That is a poor excusenoun."}
-{"in": "She will present the present to him.", "out": "She will presentverb the presentnoun to him."}
+{"in": "She will present the present to him.", "out": "She will presentverb the present to him."}
 {"in": "The object of the game is to object.", "out": "The objectnoun of the game is to objectverb."}
 {"in": "Please update the app; the update is free.", "out": "Please updateverb the app; the updatenoun is free."}
-{"in": "Separate the eggs into separate bowls.", "out": "separateverb the eggs into separateadj bowls."}
-{"in": "He plays the bass; we caught a bass.", "out": "He plays the bassmusic; we caught a bassmusic."}
+{"in": "Separate the eggs into separate bowls.", "out": "separateverb the eggs into separate bowls."}
+{"in": "He plays the bass; we caught a bass.", "out": "He plays the bass; we caught a bass."}
 {"in": "Polish the Polish silver.", "out": "Polish the polishcountry silver."}
 {"in": "The wind is strong; wind the clock.", "out": "The wind is strong; windverb the clock."}
-{"in": "A tear fell; don't tear the paper.", "out": "A tear fell; don't tearverb the paper."}
-{"in": "The lead pipe and the lead singer.", "out": "The leadmetal pipe and the lead singer."}
+{"in": "A tear fell; don't tear the paper.", "out": "A tear fell; don't tear the paper."}
+{"in": "The lead pipe and the lead singer.", "out": "The lead pipe and the lead singer."}
 {"in": "The wound was deep; he wound the clock.", "out": "The wound was deep; he woundpast the clock."}
 {"in": "Do not desert me in the desert.", "out": "Do not desertverb me in the desert."}
 {"in": "They house the refugees in the house.", "out": "They houseverb the refugees in the house."}
-{"in": "The produce is fresh; they produce food.", "out": "The producenoun is fresh; they produceverb food."}
+{"in": "The produce is fresh; they produce food.", "out": "The producenoun is fresh; they produce food."}
 {"in": "He estimates the estimate.", "out": "He estimates the estimatenoun."}
 {"in": "They live in the desert where the wind blows.", "out": "They liveverb in the desert where the wind blows."}
 {"in": "Lives were saved; she lives here.", "out": "Lives were saved; she lives here."}
-{"in": "The project will project an image.", "out": "The projectnoun will projectverb an image."}
-{"in": "Fasih.nvda-addon 1 of 4249", "out": "Fasih dot N V D A addon one of four thousand two hundred forty-nine"}
+{"in": "The project will project an image.", "out": "The project will projectverb an image."}
+{"in": "Fasih.nvda-addon 1 of 4249", "out": "Fasih dot N V D ay addon one of four thousand two hundred forty-nine"}
 {"in": "Hello & welcome, R&D team.", "out": "Hello and welcome, R and D team."}
 {"in": "mms 5 mſ", "out": "M M S five mſ"}
 {"in": "Ctrl", "out": "Control"}
 {"in": "100%", "out": "one hundred percent"}
-{"in": "It's 9:30 AM.", "out": "It's nine thirty A M."}
-{"in": "Q&A at 3pm.", "out": "Q and A at three P M."}
+{"in": "It's 9:30 AM.", "out": "It's nine thirty ay M."}
+{"in": "Q&A at 3pm.", "out": "Q and ay at three P M."}

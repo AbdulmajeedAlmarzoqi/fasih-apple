@@ -119,6 +119,9 @@ typedef struct
 
   RHVoice_tts_engine RHVoice_new_tts_engine(const RHVoice_init_params* init_params);
   void RHVoice_delete_tts_engine(RHVoice_tts_engine tts_engine);
+  /* Fasih: frees the memory of a voice loaded earlier; it is loaded again when next used. Not while the engine speaks.
+     Returns 1 when the voice was loaded, 0 otherwise. */
+  int RHVoice_release_voice(RHVoice_tts_engine tts_engine,const char* name);
 
   unsigned int RHVoice_get_number_of_voices(RHVoice_tts_engine tts_engine);
   const RHVoice_voice_info* RHVoice_get_voices(RHVoice_tts_engine tts_engine);

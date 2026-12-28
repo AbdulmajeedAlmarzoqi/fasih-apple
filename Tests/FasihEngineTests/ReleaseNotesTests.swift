@@ -83,6 +83,24 @@ final class ReleaseNotesTests: XCTestCase {
         XCTAssertEqual(ar.sections.first?.items, ["صوت جديد"])
     }
 
+    func testThreeLanguagesStaySeparateInTheInstalledVersionsNotes() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let body = try String(contentsOf: root.appendingPathComponent("docs/releases/3.2.md"), encoding: .utf8)
+        let english = try XCTUnwrap(ReleaseNotes.parse(body, language: "en-GB"))
+        let french = try XCTUnwrap(ReleaseNotes.parse(body, language: "fr-CA"))
+        let arabic = try XCTUnwrap(ReleaseNotes.parse(body, language: "ar-SA"))
+        XCTAssertEqual(english.language, "en")
+        XCTAssertEqual(french.language, "fr")
+        XCTAssertEqual(arabic.language, "ar")
+        XCTAssertFalse(french.isRightToLeft)
+        XCTAssertTrue(arabic.isRightToLeft)
+        XCTAssertEqual(english.sections.first?.title, "Voices")
+        XCTAssertEqual(french.sections.first?.title, "Voix")
+        XCTAssertEqual(arabic.sections.first?.title, "الأصوات")
+        XCTAssertEqual(english.sections.map(\.items.count), french.sections.map(\.items.count))
+        XCTAssertEqual(english.sections.map(\.items.count), arabic.sections.map(\.items.count))
+    }
+
     func testOtherLanguagesAndMissingPartsFallBackToEnglish() throws {
         XCTAssertEqual(ReleaseNotes.parse(Self.published, language: "fr")?.language, "en")
         let englishOnly = "### Fixes\n- One fix\n"

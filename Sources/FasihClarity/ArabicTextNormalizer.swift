@@ -187,8 +187,16 @@ public enum ArabicTextNormalizer {
     /// match the START of ordinary words (e.g. "مج" inside "مجلة", "مجلس", "مجموعة").
     /// Bare-letter forms that are common word prefixes are deliberately NOT listed, because
     /// they cannot be told apart from a normal word without a terminating dot.
+    static let abbreviationEdge = #"(?<![\u0621-\u0652\u0670-\u06D3A-Za-z0-9_.])"#
+    static let earlyAbbreviations: [(String, PyRegex, String)] = [
+        ("ج", pyre(abbreviationEdge + #"ج\.\s?م\.\s?ع(?![\u0621-\u0652])(?:\.(?=\s*[\u0621-\u064A(]))?"#), "جمهورية مصر العربية"),
+        ("ص", pyre(abbreviationEdge + #"ص\.?\s?ب\.?(?=\s*:?\s*\d)"#), "صُنْدُوق بَرِيد"),
+        ("أ", pyre(abbreviationEdge + #"أ\.\s?([شف])\.\s?([أب])\.?(?=\s|$|[،؛:!?؟)])"#), #"أ.\1.\2"#),
+        ("ق", pyre(#"(?<=\d)(\s*)ق\.\s+م(?![\u0621-\u0652])"#), #"\1ق.م"#),
+        ("س", pyre(abbreviationEdge + #"س\.\s?ت\.?(?=\s*:?\s*\d)"#), "سجل تجاري"),
+    ]
     static let abbreviations: [(String, String)] = [
-        ("أ.د.", "أستاذ دكتور"), ("أ.د", "أستاذ دكتور"), ("ص.ب", "صندوق بريد"),
+        ("أ.د.", "أستاذ دكتور"), ("أ.د", "أستاذ دكتور"), ("ص.ب", "صُنْدُوق بَرِيد"),
         ("ق.م", "قبل الميلاد"), ("ب.م", "بعد الميلاد"), ("إلخ", "إلى آخره"),
         ("ا.هـ", "انتهى"),
         ("د.", "دكتور"), ("م.", "مهندس"), ("أ.", "أستاذ"),
@@ -232,8 +240,9 @@ public enum ArabicTextNormalizer {
     static let rxDecimalComma = pyre(#"(?<![\d,.])(\d{1,3}),(\d{1,2})(?=\s*(?:مليون|ملايين|مليار|مليارات|ألف|آلاف|بالمئة|بالمائة|%))"#)
     /// 7255e18: an ISO time stamp (2026-12-19T10:30): the date, then the time after الساعة (the T went to the English voice)
     static let rxIsoTimestamp = pyre(#"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})T(?=\d{1,2}:\d{2})"#)
-    static let rxIsoDate = pyre(#"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d./-])"#)
-    static let rxDottedDate = pyre(#"(?<![\d./])(\d{1,2})\.(\d{1,2})\.(\d{4})(?![\d.])"#)
+    static let rxIsoDate = pyre(#"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d/-]|\.\d)"#)
+    static let rxDashedDate = pyre(#"(?<![\d./-])(\d{1,2})-(\d{1,2})-(\d{4})(?![\d/-]|\.\d)"#)
+    static let rxDottedDate = pyre(#"(?<![\d./])(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d|\.\d)"#)
     /// Python: `((?:رمز|...|code)\s*:?\s*)(\d[\d\s-]{2,}\d)`. Not in the Python: `\s*:?\s*` is an
     /// atomic group, which changes no match (a match needs a digit right after the spaces
     /// and the colon, and giving any of them back puts a space or the colon where that digit
@@ -279,7 +288,7 @@ public enum ArabicTextNormalizer {
 
     /// units after a number (the unit pattern, its word, and its literals)
     static let unitRules: [UnitRule] = [
-        (#"كم\s*/\s*س(?:اعة)?"#, "كيلومتر في الساعة", ["كم"]), (#"كم"#, "كيلومتر", ["كم"]), (#"سم"#, "سنتيمتر", ["سم"]),
+        (#"كم\s*/\s*س(?:اعة)?"#, "كيلومتر في الساعة", ["كم"]), (#"كم|كلم"#, "كيلومتر", ["كم", "كلم"]), (#"سم"#, "سنتيمتر", ["سم"]),
         (#"مم"#, "مليمتر", ["مم"]), (#"كغ|كجم"#, "كيلوغرام", ["كغ", "كجم"]), (#"غ|جم"#, "غرام", ["غ", "جم"]),
         (#"مل"#, "مليلتر", ["مل"]), (#"ل(?!\.)"#, "لتر", ["ل"]), (#"م²"#, "متر مربع", ["م²"]),
         (#"km/h"#, "كيلومتر في الساعة", ["km/h"]), (#"kg"#, "كيلوغرام", ["kg"]), (#"km"#, "كيلومتر", ["km"]),
@@ -301,6 +310,12 @@ public enum ArabicTextNormalizer {
     /// without digits stays without them.
     static func normalizeText(_ text: String, _ o: Options) throws -> String {
         var t = toAsciiDigits(text)
+        // Before currencies: ج.م is an Egyptian pound, ج.م.ع is the republic.
+        if o.abbrev {
+            for (letter, rx, said) in earlyAbbreviations where t.fastContains(letter) {
+                t = rx.sub(said, t)
+            }
+        }
         if containsDigit(t) {
             t = rxLongDigitRun.sub(t) { m in " " + spellDigits(m.value) + " " }
         }
@@ -345,6 +360,14 @@ public enum ArabicTextNormalizer {
         }
         if o.phone && digits && t.fastContains("-") {
             t = rxHyphenPhone.sub(t) { m in spellDigits(m.group(1)! + m.group(2)!) }
+        }
+        // Try the date only after the phone rules, so رقم الهاتف 01-10-2030 stays a phone number.
+        if digits && t.fastContains("-") {
+            t = rxDashedDate.sub(t) { m in
+                let d = digitsInt(m.group(1)!), mo = digitsInt(m.group(2)!), y = digitsInt(m.group(3)!)
+                guard (1...12).contains(mo), d >= 1, d <= (y < 1700 ? 30 : daysInMonth(y, mo)) else { return m.value }
+                return m.value.fastReplace("-", "/")
+            }
         }
         // degrees and fractions
         if digits && t.fastContains("°") {
@@ -448,18 +471,50 @@ public enum ArabicTextNormalizer {
     /// 7255e18: year first with slashes (2026/12/19; with dashes it is turned round before this)
     static let rxYearFirstDate = pyre(#"\b(\d{4})[/\-](\d{1,2})[/\-](\d{1,2})\b"#)
 
+    static let rxHijriDayFirst = pyre(#"(?<![\d/\-])(\d{1,2})[/\-](\d{1,2})[/\-](\d{3,4})\s*هجري"#)
+    static let rxHijriYearFirst = pyre(#"(?<![\d/\-])(\d{3,4})[/\-](\d{1,2})[/\-](\d{1,2})\s*(?:هـ|هجري|ه(?![\u0621-\u064A]))"#)
+    static let rxGenitiveDay = pyre(#"(?<![\u0621-\u064A])[وف]?(?:[بل]?(?:يوم|تاريخ|صباح|مساء|ليلة|فجر)|[وف](?:في|من|حتى|منذ|قبل|بعد|إلى))\s*$"#)
+
+    /// _gen_day uses only the preceding word without its vowels. Scanning and
+    /// normalizing the entire prefix at every date was quadratic for a long list.
+    /// Keep one scalar array per substitution, created only when a date occurs.
+    private static func replaceDates(_ rx: PyRegex, _ text: String, _ replace: (PyMatch, Bool) -> String) -> String {
+        var sc: [Unicode.Scalar] = []
+        func mark(_ c: Unicode.Scalar) -> Bool { (0x064B...0x0652).contains(c.value) || c.value == 0x0670 }
+        return rx.sub(text) { m in
+            if sc.isEmpty { sc = text.scalars }
+            var end = m.start()
+            while end > 0 && (sc[end - 1].pyIsSpace || mark(sc[end - 1])) { end -= 1 }
+            var start = end
+            while start > 0 && (isArabicLetter(sc[start - 1]) || mark(sc[start - 1])) { start -= 1 }
+            let word = String(scalars: sc[start..<end].filter { !mark($0) })
+            return replace(m, genBefore.contains(word) || rxGenitiveDay.fullmatch(word) != nil)
+        }
+    }
+
     /// `_x_dates(t, opts)`
     static func xDates(_ t: String, _ o: Options) -> String {
         guard o.dates else { return t }
         guard containsDigit(t) else { return t }
-        var t = rxMonthNameDate.sub(t) { m in
+        var t = replaceDates(rxMonthNameDate, t) { m, gen in
             let d = digitsInt(m.group(1)!)
             guard 1 <= d && d <= 31 else { return m.value }
             let year = m.group(3).map { " " + cardinal($0, gen: true) } ?? ""
-            return "\(ordinalDef(d)) من \(m.group(2)!)\(year)"
+            return "\(ordinalDef(d, gen: gen)) من \(m.group(2)!)\(year)"
         }
         guard containsAny(t, "/", "-") else { return t }
-        func said(_ m: PyMatch, yearFirst: Bool) -> String {
+        // A date that explicitly names the Hijri calendar already uses a Hijri month.
+        // This is independent of the option to append a Gregorian date's Hijri equivalent.
+        func hijri(_ m: PyMatch, gen: Bool, yearFirst: Bool) -> String {
+            let d = digitsInt(m.group(yearFirst ? 3 : 1)!), mo = digitsInt(m.group(2)!)
+            let y = digitsInt(m.group(yearFirst ? 1 : 3)!)
+            guard (1...31).contains(d), (1...12).contains(mo) else { return m.value }
+            let month = hijriMonths[mo].fastReplace("ذو ", "ذي ")
+            return "\(ordinalDef(d, gen: gen)) من \(month) \(cardinal(y, gen: true)) هجري"
+        }
+        t = replaceDates(rxHijriDayFirst, t) { hijri($0, gen: $1, yearFirst: false) }
+        t = replaceDates(rxHijriYearFirst, t) { hijri($0, gen: $1, yearFirst: true) }
+        func said(_ m: PyMatch, gen: Bool, yearFirst: Bool) -> String {
             var d = digitsInt(m.group(yearFirst ? 3 : 1)!)
             var mo = digitsInt(m.group(2)!)
             if !(1 <= d && d <= 31 && 1 <= mo && mo <= 12) {
@@ -474,14 +529,14 @@ public enum ArabicTextNormalizer {
             if d > daysInMonth(y, mo) {
                 return m.value  // 2.2: 31/02/2026 is not a date
             }
-            var out = "\(ordinalDef(d)) من \(months[mo]) \(cardinal(y, gen: true))"
+            var out = "\(ordinalDef(d, gen: gen)) من \(months[mo]) \(cardinal(y, gen: true))"
             if o.hijri, let h = UmmAlQura.hijri(year: y, month: mo, day: d) {
                 out += " الموافق \(ordinalDefinite(h.day)) من \(hijriMonths[h.month]) \(cardinal(h.year)) هجري"
             }
             return out
         }
-        t = rxYearFirstDate.sub(t) { m in said(m, yearFirst: true) }
-        t = rxNumericDate.sub(t) { m in said(m, yearFirst: false) }
+        t = replaceDates(rxYearFirstDate, t) { said($0, gen: $1, yearFirst: true) }
+        t = replaceDates(rxNumericDate, t) { said($0, gen: $1, yearFirst: false) }
         return t
     }
 
@@ -1327,6 +1382,7 @@ public enum ArabicTextNormalizer {
     /// alone: whitespace, punctuation or the edge of the text on both sides.
     static let abbrevWord = #"[\u0610-\u061A\u0620-\u065F\u0660-\u0669\u0670-\u06D3\u06D5-\u06ED\u06FA-\u06FF\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z0-9_]"#
     /// years: "632م" / "1990 م." / "1445هـ" -> ميلادي / هجري
+    static let rxShortYearAH = pyre(#"((?:سنة|عام)\s+)(\d{1,2})\s*(?:هـ|ه)(?=\.?(?:$|[\s.,،؛:!?؟)\]»]))"#)
     static let rxYearAD = pyre(#"(?<![\d:])(\d{3,4})\s*م(?=\.?(?:$|[\s.,،؛:!?؟)\]»]))"#)
     static let rxYearAH = pyre(#"(?<![\d:])(\d{3,4})\s*(?:هـ|ه)(?=\.?(?:$|[\s.,،؛:!?؟)\]»]))"#)
     static let abbrevRules: [(String, PyRegex, String)] = longestFirst(abbreviations).map { ab, full in
@@ -1335,7 +1391,9 @@ public enum ArabicTextNormalizer {
         if ab.pyEndsWith(".") && ab.pyLen == 2 {
             // a one-letter title (د. م. أ. ت.) only before a following word,
             // never at the end of a sentence where it is just a word's last letter
-            pattern = #"(?<!"# + abbrevWord + #")"# + esc + #"(?=\s*[\u0621-\u064A])"#
+            let notMetres = ab == "م." ? #"(?<!\d\s)"# : ""
+            pattern = #"(?<!"# + abbrevWord + #")"# + notMetres + esc
+                + #"(?=\s*[\u0621-\u064A])(?!\s*(?![دم]\.)[\u0621-\u064A](?!"# + abbrevWord + #"))"#
         } else {
             pattern = #"(?<!"# + abbrevWord + #")"# + esc + #"(?!"# + abbrevWord + #")"#
         }
@@ -1355,6 +1413,7 @@ public enum ArabicTextNormalizer {
                 t = rxYearAD.sub(#"\1 ميلادي"#, t)
             }
             if t.fastContains("ه") {
+                t = rxShortYearAH.sub(#"\1\2 هجري"#, t)
                 t = rxYearAH.sub(#"\1 هجري"#, t)
             }
         }

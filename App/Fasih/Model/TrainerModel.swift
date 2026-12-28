@@ -62,7 +62,7 @@ final class TrainerModel {
     // ------------------------------------------------------------ a new voice
 
     func newVoice() {
-        for u in draft.sources { u.stopAccessingSecurityScopedResource() }
+        clearRecordings()
         draft = Draft()
         page = .step(2)
     }
@@ -74,6 +74,8 @@ final class TrainerModel {
     }
 
     func clearRecordings() {
+        scanGeneration += 1
+        draft.scanning = false
         for u in draft.sources { u.stopAccessingSecurityScopedResource() }
         draft.sources = []
         draft.scan = nil
@@ -84,6 +86,7 @@ final class TrainerModel {
         let paths = draft.sources
         guard !paths.isEmpty else { draft.scan = nil; return }
         draft.scanning = true
+        draft.scan = nil
         draft.scanError = nil
         draft.scanStage = String(localized: "Checking Recordings…")
         scanGeneration += 1
@@ -98,7 +101,10 @@ final class TrainerModel {
                         case "read": text = String(localized: "Reading Transcripts")
                         default: text = String(localized: "Measuring Recordings")
                         }
-                        Task { @MainActor in self.draft.scanStage = "\(text) \(a)/\(b)" }
+                        Task { @MainActor in
+                            guard self.scanGeneration == generation, self.draft.scanning else { return }
+                            self.draft.scanStage = "\(text) \(a)/\(b)"
+                        }
                     })
                 }
             }.value
@@ -261,7 +267,7 @@ final class TrainerModel {
     /// onStart: the texts prepared (and diacritized where asked), the job written, the training started.
     func start() {
         let d = draft
-        guard let scan = d.scan else { return }
+        guard !d.scanning, d.preparing == nil, let scan = d.scan else { return }
         // 2.2: German, Norwegian and Turkish need their language pack
         guard !needsLanguagePack(d.language) else {
             notice = Self.languageRequired(d.language)
@@ -324,9 +330,9 @@ final class TrainerModel {
         let r = TrainingRun(job)
         runs[job.id] = r
         var lastStage = statuses[job.id]?.stage
-        r.onStatus = { [weak self] s in
+        r.onStatus = { [weak self, weak r] s in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, let r, self.runs[job.id] === r else { return }
                 self.statuses[job.id] = s
                 if s.stage != lastStage, s.state == .running, !s.stage.isEmpty {
                     lastStage = s.stage

@@ -16,6 +16,12 @@
             "state": "translated",
             "value": "فصيح"
           }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fasih"
+          }
         }
       }
     },
@@ -33,6 +39,12 @@
             "state": "translated",
             "value": "فصيح"
           }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fasih"
+          }
         }
       }
     },
@@ -49,6 +61,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "حقوق النشر © Riad Assoum والمساهمون. فصيح لأجهزة iPhone وiPad وMac من تطوير Abdulmajeed Almarzoqi. مرخَّص بموجب GPL-3.0."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "© Riad Assoum et les contributeurs. Fasih pour iPhone, iPad et Mac par Abdulmajeed Almarzoqi. Licence GPL-3.0."
           }
         }
       }
@@ -68,6 +86,12 @@
             "state": "translated",
             "value": "Voice Pack"
           }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquet de voix"
+          }
         }
       }
     },
@@ -85,6 +109,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "NVDA Add-on"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extension NVDA"
           }
         }
       }
@@ -104,6 +134,12 @@
             "state": "translated",
             "value": "Phonon Voice"
           }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix Phonon"
+          }
         }
       }
     },
@@ -121,6 +157,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Safetensors File"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichier Safetensors"
           }
         }
       }

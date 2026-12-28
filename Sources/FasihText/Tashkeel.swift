@@ -305,7 +305,7 @@ public enum Tashkeel {
                 out += chunk
                 continue
             }
-            var d = diacRunChunked(backend.diacritize, chunk, isCancelled: isCancelled)
+            var d = diacRunChunked({ backend.diacritize($0, isCancelled: isCancelled) }, chunk, isCancelled: isCancelled)
             if !d.pyStrip.isEmpty {
                 d = fixNaaPronoun(chunk, d)
                 let ow = chunk.pySplit(" "), dw = d.pySplit(" ")

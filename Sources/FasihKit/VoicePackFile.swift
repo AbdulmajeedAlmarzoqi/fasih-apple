@@ -144,7 +144,8 @@ public enum VoicePackFile {
         let pack = VoicePack(id: packID(given: text("id"), name: name, bundled: bundled), name: name, name_ar: text("name_ar") ?? name,
                              gender: text("gender") ?? info["gender"] ?? "male", description: text("description") ?? "",
                              version: text("version") ?? "1.0", dataUrl: "", dataMd5: "", size: size, language: code,
-                             description_ar: text("description_ar"), quality: premium ? "premium" : "compact")
+                             description_ar: text("description_ar"), quality: premium ? "premium" : "compact",
+                             author: text("author"), description_fr: text("description_fr"))
         return Candidate(file: url, pack: pack, languageName: languageName, author: text("author"),
                          source: text("source"), license: text("license"), base: base, root: root)
     }
@@ -158,7 +159,7 @@ public enum VoicePackFile {
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         for e in zip.entries where !e.isDirectory {
             let target: String
-            if e.path == c.root + "fasih-voice.json" || e.path == c.root + "NOTICE.md" {
+            if e.path.hasPrefix(c.root), VoicePackMembers.topFiles.contains(String(e.path.dropFirst(c.root.count))) {
                 target = String(e.path.dropFirst(c.root.count))
             } else if e.path.hasPrefix(c.root + "variants/") {
                 target = "variants/" + e.path.dropFirst((c.root + "variants/").count)
@@ -181,49 +182,109 @@ public enum VoicePackFile {
         }
     }
 
-    /// The name of a saved voice pack, as the add-on names it ("Fasih-voice-Aseel-Premium.zip").
-    public static func fileName(for pack: VoicePack) -> String {
-        let display = pack.isPremium && !pack.name.lowercased().contains("premium") ? pack.name + " Premium" : pack.name
-        var safe = ""
-        for c in display.unicodeScalars {
-            safe += CharacterSet.alphanumerics.contains(c) || c == "." || c == "_" || c == "-" ? String(c) : "-"
-        }
-        while safe.contains("--") { safe = safe.replacingOccurrences(of: "--", with: "-") }
-        return "Fasih-voice-\(safe.trimmingCharacters(in: CharacterSet(charactersIn: "-"))).zip"
+    public enum ExportFormat: Sendable { case pack, addOn }
+
+    /// Bundled voices use the same pack layout on export. Bdl belongs to RHVoice.
+    public static func bundledPack(_ voice: FasihVoice) -> VoicePack? {
+        guard voice.bundled, voice.id != "bdl", isSafeID(voice.id), isSafeName(voice.name) else { return nil }
+        return VoicePack(id: voice.id, name: voice.name, name_ar: voice.nameArabic, gender: voice.gender,
+                         description: voice.description, version: voice.version ?? "1.0", dataUrl: "", dataMd5: "",
+                         size: 0, language: voice.language, description_ar: voice.descriptionArabic, quality: "compact",
+                         author: voice.id == "aseel" ? "PlanetBlindTech" : "Riad Assoum", description_fr: voice.descriptionFrench)
     }
 
-    /// Saves an installed voice (its folder among the packs) as a voice pack at `url`: data/ and
-    /// variants/ (a compact voice's model is written from variants/, so not data/24000/voice.data),
-    /// the recordings stored as they are, and fasih-voice.json with what is known of the voice (the
-    /// one it came with, brought up to date).
-    public static func save(packFolder: URL, pack: VoicePack, to url: URL) throws {
+    private static func safeComponent(_ value: String) -> String {
+        var safe = ""
+        for c in value.unicodeScalars {
+            let allowed = CharacterSet.alphanumerics.contains(c) || c == "." || c == "_" || c == "-"
+            if allowed { safe.unicodeScalars.append(c) }
+            else if !safe.hasSuffix("-") { safe += "-" }
+        }
+        return String(safe.trimmingCharacters(in: CharacterSet(charactersIn: "-.")).prefix(100))
+    }
+
+    public static func fileName(for pack: VoicePack, format: ExportFormat = .pack) -> String {
+        if format == .addOn {
+            let version = safeComponent(pack.version)
+            return "RHVoice-voice-fasih-\(safeComponent(pack.id))-\(version.isEmpty ? "1.0" : version).nvda-addon"
+        }
+        let display = pack.isPremium && !pack.name.lowercased().contains("premium") ? pack.name + " Premium" : pack.name
+        let name = safeComponent(display)
+        return "Fasih-voice-\(name.isEmpty ? safeComponent(pack.id) : name).zip"
+    }
+
+    /// Always quote text from a pack as one ConfigObj string. The original text is also kept in fasih-voice.json.
+    private static func manifest(_ pack: VoicePack, author: String, language: String) -> Data {
+        func quoted(_ value: String) -> String {
+            let text = value.components(separatedBy: .controlCharacters.union(.newlines)).joined(separator: " ")
+                .replacingOccurrences(of: "\"", with: "”")
+            return "\"\(text)\""
+        }
+        let summary = "Fasih \(pack.name) (\(pack.isPremium ? "premium " : "")\(language) voice)"
+        return Data("""
+        name = RHVoice-voice-fasih-\(pack.id)
+        summary = \(quoted(summary))
+        description = \(quoted(pack.description.isEmpty ? summary : pack.description))
+        author = \(quoted(author.isEmpty ? pack.name : author))
+        version = \(quoted(pack.version.isEmpty ? "1.0" : pack.version))
+        minimumNVDAVersion = 2026.1.0
+        lastTestedNVDAVersion = 2099.4.0
+
+        """.utf8)
+    }
+
+    /// Keep incomplete ZIPs out of the destination even if the user cancels mid-recording.
+    public static func save(packFolder: URL, pack: VoicePack, to url: URL,
+                            format: ExportFormat = .pack, bundled: Bool = false) throws {
+        guard isSafeID(pack.id), isSafeName(pack.name) else { throw Problem.invalidName }
         let fm = FileManager.default
-        let zip = try ZipWriter(url: url)
-        let hasVariants = fm.fileExists(atPath: packFolder.appendingPathComponent("variants/base.data").path)
-        for top in ["data", "variants"] {
-            let dir = packFolder.appendingPathComponent(top)
-            // paths relative to the folder as the file system gives them (an enumerator's URLs may
-            // resolve /var to /private/var)
-            guard let subpaths = try? fm.subpathsOfDirectory(atPath: dir.path) else { continue }
-            for sub in subpaths.sorted() {
-                let f = dir.appendingPathComponent(sub)
-                var isDir: ObjCBool = false
-                guard fm.fileExists(atPath: f.path, isDirectory: &isDir), !isDir.boolValue else { continue }
+        let part = url.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).part")
+        defer { try? fm.removeItem(at: part) }
+        try Task.checkCancellation()
+        let zip = try ZipWriter(url: part)
+        let data = bundled ? packFolder : packFolder.appendingPathComponent("data")
+        let variants = packFolder.appendingPathComponent("variants")
+        let base = bundled ? data.appendingPathComponent("24000/voice.data") : variants.appendingPathComponent("base.data")
+        let hasVariants = fm.fileExists(atPath: base.path)
+        let infoURL = data.appendingPathComponent("voice.info")
+        guard let raw = try? String(contentsOf: infoURL, encoding: .utf8) else { throw Problem.noVoice }
+        let info = voiceInfo(raw)
+        if bundled && !hasVariants { throw Problem.incomplete }
+        var names = Set<String>()
+        func add(_ file: URL, as rel: String) throws {
+            try Task.checkCancellation()
+            guard VoicePackMembers.problem(with: rel) == nil, !rel.contains(":"),
+                  !VoicePackMembers.codeExtensions.contains(where: rel.lowercased().hasSuffix),
+                  !rel.hasSuffix(".tmp"), !rel.hasSuffix(".new"), !rel.hasSuffix(".unpruned"),
+                  !rel.hasSuffix(".part"), !rel.contains("/."),
+                  file.resolvingSymlinksInPath().path.hasPrefix(packFolder.resolvingSymlinksInPath().path + "/"),
+                  try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]).isRegularFile == true,
+                  names.insert(rel).inserted else { return }
+            try zip.addFile(file, as: rel, compress: file.lastPathComponent != "audio.opa")
+        }
+        // In the application bundle 24000/voice.data is the unchanged base model, and variants/ is beside 24000/.
+        if bundled { try add(base, as: "variants/base.data") }
+        for (top, dir) in [("data", data), ("variants", variants)] {
+            guard fm.fileExists(atPath: dir.path) else { continue }
+            for sub in try fm.subpathsOfDirectory(atPath: dir.path).sorted() {
+                if bundled && top == "data" && sub.hasPrefix("variants/") { continue }
                 let rel = top + "/" + sub
-                if hasVariants && rel == "data/24000/voice.data" { continue }
-                // the mapped unit table is this device's, made from the voice at install (UnitTable.writeMap), and so
-                // are the voice's join network and its switch (JoinNetwork)
-                if rel == "data/units.map" || rel == "data/units.map.tmp" { continue }
-                if top == "data" && JoinNetwork.deviceFiles.contains(sub) { continue }
-                try zip.addFile(f, as: rel, compress: f.lastPathComponent != "audio.opa")
+                if hasVariants && (rel.hasPrefix("data/24000/voice.data") || rel == "variants/quality.txt") { continue }
+                if top == "data" && (sub == "units.map" || JoinNetwork.deviceFiles.contains(sub)) { continue }
+                try add(dir.appendingPathComponent(sub), as: rel)
             }
         }
-        let notice = packFolder.appendingPathComponent("NOTICE.md")
-        if fm.fileExists(atPath: notice.path) { try zip.addFile(notice, as: "NOTICE.md") }
+        guard names.contains("data/voice.info") else { throw Problem.noVoice }
+        guard names.contains("variants/base.data") || names.contains("data/24000/voice.data") ||
+              (names.contains("data/audio.opa") && !names.isDisjoint(with: ["data/units.bin", "data/units.bin.q", "data/units.bin.t"]))
+        else { throw Problem.incomplete }
+        for name in VoicePackMembers.topFiles.sorted() where name != "fasih-voice.json" {
+            let file = packFolder.appendingPathComponent(name)
+            if fm.fileExists(atPath: file.path) { try add(file, as: name) }
+        }
         var meta: [String: Any] = [:]
         if let d = try? Data(contentsOf: packFolder.appendingPathComponent("fasih-voice.json")),
            let m = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { meta = m }
-        let info = (try? String(contentsOf: packFolder.appendingPathComponent("data/voice.info"), encoding: .utf8)).map(voiceInfo) ?? [:]
         meta["id"] = pack.id
         meta["name"] = pack.name
         meta["name_ar"] = pack.name_ar
@@ -232,10 +293,19 @@ public enum VoicePackFile {
         meta["version"] = pack.version
         meta["description"] = pack.description
         if let d = pack.description_ar { meta["description_ar"] = d }
-        meta["language"] = info["language"] ?? (meta["language"] as? String) ?? "Arabic"
-        for key in ["author", "source", "license"] where meta[key] == nil { meta[key] = "" }
+        if let d = pack.description_fr { meta["description_fr"] = d }
+        let language = info["language"] ?? (meta["language"] as? String) ?? "Arabic"
+        meta["language"] = language
+        if (meta["author"] as? String ?? "").isEmpty { meta["author"] = pack.author ?? "" }
+        for key in ["source", "license"] where meta[key] == nil { meta[key] = "" }
+        if format == .addOn {
+            try zip.addData(manifest(pack, author: meta["author"] as? String ?? "", language: language), as: "manifest.ini")
+        }
         let json = try JSONSerialization.data(withJSONObject: meta, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         try zip.addData(json, as: "fasih-voice.json")
         try zip.finish()
+        try Task.checkCancellation()
+        if fm.fileExists(atPath: url.path) { _ = try fm.replaceItemAt(url, withItemAt: part) }
+        else { try fm.moveItem(at: part, to: url) }
     }
 }

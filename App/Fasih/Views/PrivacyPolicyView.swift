@@ -18,7 +18,7 @@ struct PrivacyPolicyView: View {
                 Text("On Your Device").headerStyle()
             }
             Section {
-                Bulleted("If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Neural and Phonon voices aren’t synced. Sync is off by default, and Fasih’s developer can’t access this data.")
+                Bulleted("If you turn on Sync Voices in Settings, the voices you add are stored in your iCloud account so your other devices can install them. Voices you train or add from a file are stored in full; other voices are stored by name only. Neural, Phonon, and Tiny-voca voices aren’t synced. Sync is off by default, and Fasih’s developer can’t access this data.")
             } header: {
                 Text("iCloud").headerStyle()
             }
@@ -30,7 +30,8 @@ struct PrivacyPolicyView: View {
             }
         } secondary: {
             Section {
-                Bulleted("Fasih connects to the internet only to download the voices and languages you choose, and the list of available voices, from the Fasih project’s releases on GitHub and from the RHVoice voice catalog, to download the neural voices you choose from Hugging Face and the Phonon voices you choose from this app’s releases on GitHub, and to play, when you ask, the sample published with a voice.")
+                Bulleted("Fasih gets voice catalogs, download counts, and publication dates from GitHub and the RHVoice voice catalog. It downloads the voices and languages you choose from GitHub, Hugging Face, or the RHVoice catalog. It plays online samples only when you ask.")
+                Bulleted("When you open Tiny-voca Voices, Fasih checks Hugging Face for available models. Fasih downloads a model from Hugging Face or the Fasih project’s releases on GitHub only when you choose it.")
                 Bulleted("It also checks, once a day or when you ask, whether newer versions of the voices you downloaded are available. You can turn this off in Settings.")
                 Bulleted("When it opens, Fasih gets the notes for the installed version from GitHub to show what’s new.")
                 Bulleted("Once a day, Fasih asks the App Store whether a newer version of Fasih is available. The request includes only Fasih’s identifier and your region.")
@@ -46,7 +47,7 @@ struct PrivacyPolicyView: View {
             } header: {
                 Text("More").headerStyle()
             } footer: {
-                Text("Last updated: December 18, 2026")
+                Text("Last updated: December 28, 2026")
                     .footnoteStyle()
             }
         }

@@ -144,6 +144,7 @@ public enum CompactWriter {
         for kind in ["mgc", "lf0", "bap"] { leaves[kind] = trees[kind]!.map(Leaves.init) }
 
         if let ratio = options.varianceRatio {
+            try CompactCalibration.validate(ratio)
             // variance scaling: every spectrum mean moved away from the voice's average spectrum
             var alpha = [Double](repeating: 1, count: D)
             let k = min(ratio.count, D)

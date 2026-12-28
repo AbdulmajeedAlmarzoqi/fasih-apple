@@ -1,6 +1,6 @@
 # CRHVoice
 
-Fasih's speech engine: RHVoice with Fasih's engine patches (the WORLD vocoder and the rest, at Fasih 2.22) and, from
+Fasih's speech engine: RHVoice with Fasih's engine patches (the WORLD vocoder and the rest, at Fasih 3.2) and, from
 Fasih 2.0, its unit-selection engine for premium voices, built as a static C/C++ target with no audio output, no network code and no compiled-in data
 or config paths. Swift code does `import CRHVoice` and uses RHVoice's C API (`include/RHVoice.h`); a premium voice
 is an ordinary RHVoice voice behind it.
@@ -19,8 +19,9 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 | `rhvoice/src/core/world` | WORLD (Masanori Morise, BSD: `LICENSE-WORLD.txt`) from Fasih's `engine/world`, placed in `src/core/world` as Fasih's BUILD-NOTES.md says |
 | `rhvoice/src/third-party/utf8`, `rhvoice/src/third-party/rapidxml` | utfcpp and RapidXml (Boost Software License / MIT) from the same RHVoice commit |
 | `boost/boost` | The 440 Boost 1.79 headers the engine includes (only `boost/algorithm/string.hpp`, from `voice.cpp`, and what it pulls in), from RHVoice's boost submodules at the commits that RHVoice commit records. Boost Software License: `boost/LICENSE_1_0.txt` |
-| `rhvoice/patches/rhvoice-portability.patch`, `rhvoice-world-vocoder.patch`, `rhvoice-language-features.patch`, `rhvoice-skip-bad-words.patch`, `rhvoice-bilingual.patch`, `rhvoice-question-intonation.patch`, `rhvoice-compounds.patch`, `rhvoice-fast-vocoder.patch`, `rhvoice-fast-labels.patch` | Fasih 2.22 ([riadassoum/Fasih](https://github.com/riadassoum/Fasih) at `d849ae6`) and 2.23 (`bf60fdb`: the last two; GPL-3.0: `LICENSE-Fasih-GPL-3.0.txt`), applied in `unit/build_engine.sh`'s order (vendor.sh stops when that order changes) and kept for reference |
-| `rhvoice/src/core/us_core.cpp`, `us_engine_impl.cpp`, `rhvoice/src/include/core/us_*.hpp` | Fasih 2.23's unit-selection engine (`unit/src` at `1cf0513`, unchanged at `46b2691`; Riad Assoum, GPL-2.0-or-later), placed as Fasih's `unit/build_engine.sh` places it |
+| `rhvoice/patches/rhvoice-*.patch` | [riadassoum/Fasih](https://github.com/riadassoum/Fasih) 3.2 at `05e45a5`, GPL-3.0 (`LICENSE-Fasih-GPL-3.0.txt`). Applied in the order of `unit/build_engine.sh`. The vendor script checks this order. |
+| `rhvoice/src/core/us_core.cpp`, `us_engine_impl.cpp`, `rhvoice/src/include/core/us_*.hpp` | Fasih 3.2's unit-selection engine (`unit/src` at `05e45a5`, Riad Assoum, GPL-2.0-or-later), placed as Fasih's `unit/build_engine.sh` places it |
+| `rhvoice/patches/fasih-apple-accelerate.patch` | WORLD's vector math on Apple silicon using Accelerate. Intel uses Fasih's SSE2 implementation. |
 | `rhvoice/src/core/miniz` | miniz (MIT) from Fasih's `unit/src/miniz` |
 | `rhvoice/src/third-party/sonic` | sonic (Bill Cox, Apache-2.0: `COPYING`) at RHVoice's submodule commit `ba331411f17702e01f6c2d7016eefebaa695871f`; it changes premium voices' rate and pitch |
 | `rhvoice/patches/fasih-apple-msd-bounds.patch` | This project's fix to `src/hts_engine/HTS_pstream.c`, applied after Fasih's patches (see below) |
@@ -40,7 +41,7 @@ Sources/CRHVoice/vendor.sh ../upstream/RHVoice ../upstream/Fasih   # from FasihA
 Premium voices' recordings are Opus packets, decoded by libopus 1.5.2 (`Sources/COpus`, built with
 `FASIH_US_OPUS`).
 
-Fasih's nine patches apply cleanly (`git apply`) to the base commit, in this order, and this project's five after
+Fasih's twelve patches apply cleanly (`git apply`) to the base commit, in this order, and this project's five after
 them:
 
 - `rhvoice-portability.patch`: two tclap copy constructors newer compilers refuse (tclap is not vendored: only
@@ -63,6 +64,13 @@ them:
   as it is, its number with `std::to_string`, which the classic locale writes the same way) instead of every value
   through a stream. The same labels: the engine's, and the voice trainer's (`port/FasihLabels.cpp`), which are byte for
   byte its reference's (`ReferenceTests`).
+- `rhvoice-release-voice.patch` frees a loaded voice between messages. The speech engine keeps the active pair warm
+  and releases older voices after a minute of inactivity.
+- `rhvoice-top-speed.patch` raises RHVoice's upper speed limit to 10× so the secondary voice can be twice as fast
+  as a main voice already at 5×.
+- `rhvoice-quick-vocoder.patch` reuses the postfilter's settings, transforms pairs of coefficients together and skips
+  work during initial silence. The matching WORLD sources use vector operations. On Apple silicon,
+  `fasih-apple-accelerate.patch` uses vForce for exp, log, sine and cosine in double precision.
 
 ## What differs from a plain RHVoice build
 
@@ -132,6 +140,8 @@ them:
   up to 3 million examples instead of 300,000, and its file is version 2: a network learned before (version 1) is not
   loaded, and the app says it is out of date until the voice learns it again (below). A learning thread still running
   when the library is unloaded is stopped and waited for (none is ever started here).
+  Fasih 3.1 measures pitch again from the marks, smooths joins and trims breath at phrase endings. A lone letter
+  keeps its recorded pace. Since 3.1.1 the upstream engine also leaves learning to the user.
 - `fasih-apple-mapped-units.patch` (premium voices): the unit-selection engine read `units.bin` into memory and built
   from it, at every load, the unit table (120 bytes a unit), its candidate indexes with a copy of each unit's context,
   the pitch marks (16 bits a mark in `marks.bin`, 32 in memory) and the recordings' packet offsets. For Bassam Premium
@@ -161,18 +171,19 @@ them:
   ids, 11 KB, for Khaled Premium's 458 recordings of the name): the same units, so the same audio
   (`Fasih223Tests`; `FASIH_NAME_UNITS_SCAN=1` reads every unit as upstream does, and `FASIH_PROFILE` logs what was
   found). A voice without those context features is read whole, as upstream reads it.
+  Revision 3 (Fasih 3.1.2) stores corrected edge pitches, shares adjacent edges and maps the remaining ones separately.
+  It also maps the pruning flags and each recording's first mark followed by 16-bit distances. Earlier maps are rebuilt
+  from the installed pack, without downloading it again.
 - `fasih-apple-join-net.patch` (Fasih 2.2's Voice networks): a premium voice may learn a small network from its own
   recordings that adds to each join's cost how unlike the speaker the sound after the join goes. It is kept in
   `join.fasihnet` beside the voice (a 48-byte header: `FJN1`, version, unit and phone counts, a stamp of the unit
   table, scale and held-out accuracies; the predictor's weights and phone vectors as float32; then two float16 codes
   of 12 values per unit) and used while the file `join.on` is there (looked at every two seconds), as in Fasih's add-on.
-  Fasih's load expands the codes into floats, 96 bytes a unit (about 51 MB for Khaled Premium, 100 for Bassam),
-  written in memory: this patch maps the file read-only instead and converts a code with `half_to_float` where it is
-  used (`start_code`, `predict`), the very values Fasih's load makes, so the same units are chosen (`JoinNetworkTests`
-  compares both loads; `FASIH_JOIN_NET_FLOATS=1` gives Fasih's). 2.22's predictor (`prep`, the part of its first layer
-  that depends on the next sound, worked out at load) is prepared by both loads. Fasih learns a missing network in the background of
-  the speaking process (a minute or more, about 200 MB): this engine never does, in the speech extension or the app's
-  engine; it only loads one, and loads again when `join.fasihnet` appears or changes while the switch is on. The app
+  Both Fasih 3.1.2 and the Apple engine expand the half-precision codes only where used (`start_code`, `predict`).
+  The Apple engine maps them read-only so they occupy no private memory. `JoinNetworkTests` compares this with
+  upstream's in-memory arrays (`FASIH_JOIN_NET_FLOATS=1`). The corrected pitch measurements require version 3
+  networks. Older networks stay unused until the user asks to learn again. The engine checks for the file every
+  two seconds while enabled and loads it when available. The app
   learns it with `fasih_join_net_learn` (port/FasihLearn.h; `JoinNetwork.learn` in FasihKit), which runs Fasih's
   `join_net::build` unchanged: a fixed seed and number of steps, one thread, the same held-out test, the file written
   to `join.fasihnet.part` and renamed. The same build learns the same file every time; across builds the floats may

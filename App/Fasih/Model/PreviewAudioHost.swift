@@ -27,6 +27,8 @@ final class PreviewAudioHost: AudioPreviewHost {
     private var observers: [NSObjectProtocol] = []
     #if os(iOS)
     private var observingSession = false
+    private var requestedSession = false
+    private var deactivation: Task<Void, Never>?
     private var resumeAfterInterruption = false
     private var commands: [(MPRemoteCommand, Any)] = []
     #endif
@@ -42,12 +44,15 @@ final class PreviewAudioHost: AudioPreviewHost {
 
     private func otherAudioWillPlay() {
         otherAudioPlaying = true
+        #if os(iOS)
+        deactivation?.cancel()
+        requestedSession = false
+        resumeAfterInterruption = false
+        clearNowPlaying()
+        #endif
         guard let preview, preview.isPlaying else { return }
         Diagnostics.log(.convert, "preview: paused for the app's speech")
         preview.pause()
-        #if os(iOS)
-        clearNowPlaying()
-        #endif
     }
 
     // MARK: - AudioPreviewHost
@@ -57,19 +62,9 @@ final class PreviewAudioHost: AudioPreviewHost {
         otherAudioPlaying = false
         NotificationCenter.default.post(name: .fasihAudioWillPlay, object: self)
         #if os(iOS)
+        deactivation?.cancel()
+        resumeAfterInterruption = false
         observeSession()
-        let session = AVAudioSession.sharedInstance()
-        do {
-            // the app's own speech uses the same: no reconfiguration when one follows the other
-            if session.category != .playback || session.mode != .spokenAudio {
-                try session.setCategory(.playback, mode: .spokenAudio)
-            }
-            try session.setActive(true)
-        } catch {
-            Diagnostics.error(.convert, "preview: the audio session couldn't be activated (\(Diagnostics.describe(error)))")
-            return false
-        }
-        showNowPlaying(preview)
         #endif
         return true
     }
@@ -78,12 +73,17 @@ final class PreviewAudioHost: AudioPreviewHost {
         #if os(iOS)
         updateNowPlaying(preview)
         // the app's speech may have taken the session over meanwhile
-        guard !otherAudioPlaying else { return }
-        do {
-            try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        } catch {
-            // busy: the app's speech engine was idle and running, and is stopped (it starts again when it speaks)
-            Diagnostics.log(.convert, "preview: audio session released (\(Diagnostics.describe(error)))")
+        guard !otherAudioPlaying, requestedSession else { return }
+        deactivation = Task { [weak self, weak preview] in
+            guard let self, !Task.isCancelled, !self.otherAudioPlaying, preview?.isPlaying != true else { return }
+            do {
+                try await FasihAudioSession.deactivate()
+                if !Task.isCancelled { self.requestedSession = false }
+            } catch {
+                if !Task.isCancelled {
+                    Diagnostics.log(.convert, "preview: audio session release failed (\(Diagnostics.describe(error)))")
+                }
+            }
         }
         #endif
     }
@@ -96,6 +96,7 @@ final class PreviewAudioHost: AudioPreviewHost {
 
     func previewDidUnload(_ preview: AudioPreview) {
         #if os(iOS)
+        resumeAfterInterruption = false
         clearNowPlaying()
         #endif
     }
@@ -147,9 +148,9 @@ final class PreviewAudioHost: AudioPreviewHost {
     }
 
     private func pause(_ why: String) {
+        resumeAfterInterruption = false
         guard let preview, preview.isPlaying else { return }
         Diagnostics.log(.convert, "preview: paused, \(why)")
-        resumeAfterInterruption = false
         preview.pause()
     }
 
@@ -217,6 +218,19 @@ final class PreviewAudioHost: AudioPreviewHost {
 }
 
 #if os(iOS)
+extension PreviewAudioHost: AudioPreviewSessionHost {
+    func activatePreview(_ preview: AudioPreview) async throws {
+        try Task.checkCancellation()
+        requestedSession = true
+        try await FasihAudioSession.activate()
+        // The person may have paused, switched files or started a voice sample while
+        // the audio service was busy. Do not reclaim Now Playing for that request.
+        try Task.checkCancellation()
+        guard self.preview === preview, preview.isPlaying, !otherAudioPlaying else { throw CancellationError() }
+        showNowPlaying(preview)
+    }
+}
+
 /// Carries a remote command's event to the main actor.
 private struct EventBox: @unchecked Sendable {
     let event: MPRemoteCommandEvent

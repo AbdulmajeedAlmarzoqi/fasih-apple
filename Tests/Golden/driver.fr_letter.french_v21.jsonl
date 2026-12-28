@@ -1,7 +1,7 @@
 {"in": "a", "out": "a"}
 {"in": "A", "out": "a"}
 {"in": "b", "out": "bé"}
-{"in": "e", "out": "eu"}
+{"in": "e", "out": "euh"}
 {"in": "é", "out": "e accent aigu"}
 {"in": "É", "out": "e accent aigu"}
 {"in": "è", "out": "e accent grave"}

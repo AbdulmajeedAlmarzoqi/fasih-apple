@@ -80,6 +80,26 @@ final class VoiceDetailsTests: XCTestCase {
         XCTAssertEqual(f.rows, [.size(30_000_000), .version("4.1"), .source(.rhvoice)])
     }
 
+    func testTinyVocaSpeakerBelongsToItsModel() throws {
+        let model = try XCTUnwrap(TinyCatalogModel.all.first { $0.language == "ar" && $0.voices.count > 1 })
+        let speaker = try XCTUnwrap(model.voices.first)
+        let voice = TinyVoice(model: model, speaker: speaker)
+        let facts = VoiceDetails.facts(tiny: voice)
+        XCTAssertEqual(facts.kind, .tiny)
+        XCTAssertTrue(voice.isMain)
+        XCTAssertFalse(facts.isDeletable)
+        XCTAssertFalse(facts.hasVoiceNetwork)
+        XCTAssertEqual(facts.language, "ar")
+        XCTAssertEqual(facts.bilingual, model.bilingual)
+        XCTAssertTrue(facts.rows.contains(.size(model.size)))
+        XCTAssertTrue(facts.rows.contains(.tinyModel(name: model.displayTitle)))
+        XCTAssertTrue(facts.rows.contains(.source(.huggingFace)))
+        XCTAssertTrue(facts.rows.contains(.author(model.author)))
+        if let license = model.license, !license.isEmpty {
+            XCTAssertTrue(facts.rows.contains(.modelLicense(license)))
+        }
+    }
+
     func testWhatAPackSaysOfItselfAndItsSize() throws {
         let folder = try temporaryFolder("meta")
         defer { try? FileManager.default.removeItem(at: folder) }

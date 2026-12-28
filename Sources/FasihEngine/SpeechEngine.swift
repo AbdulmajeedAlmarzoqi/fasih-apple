@@ -41,6 +41,10 @@ public struct EngineVoice: Hashable, Sendable {
 public struct SpeakOptions: Sendable {
     /// The secondary voice for non-Arabic text: nil is "Automatic".
     public var secondaryVoice: String?
+    /// 50 is the main voice's speed, 0 half of it, 100 twice it.
+    public var secondaryRate = 50
+    /// File conversion preserves 5 ms before the first sound. Interactive speech needs only 2 ms.
+    public var forAudioFile = false
     /// The voice for Arabic text in an utterance spoken by a voice of another language (Bdl chosen
     /// in VoiceOver's rotor for English): the user's Arabic voice. Nil: the first Arabic voice.
     public var arabicVoice: String?
@@ -112,6 +116,19 @@ public struct SynthParams: Equatable, Sendable {
 
     /// The add-on's rate boost: every rate times 2.5.
     public static let rateBoostFactor = 2.5
+
+    /// Upstream's set_rate + scale_rate: adjust the slider, then carry the excess as an
+    /// unclipped multiplier. This also preserves VoiceOver's own rate and Rate Boost.
+    func secondary(at setting: Int) -> Self {
+        var p = self
+        let rate = absoluteRate + Double(min(100, max(0, setting)) - 50) / 50
+        p.absoluteRate = min(1, max(-1, rate))
+        if rate != p.absoluteRate {
+            p.relativeRate *= exp2(rate - p.absoluteRate)
+            p.dontClipRate = true
+        }
+        return p
+    }
 }
 
 /// Fasih's speech engine: the add-on's synth driver (`patch_driver.py` over RHVoice's NVDA
@@ -124,6 +141,12 @@ public final class SpeechEngine: @unchecked Sendable {
     public private(set) var voices: [EngineVoice] = []
     private var languages: [String: String] = [:]   // voice name -> language
     private var resourcePaths: [String]
+    /// Per-voice linear gains before the limiter for installed RHVoice catalogue voices only.
+    private let voiceGains: [String: Double]
+    private let symbolNames: SymbolNames
+    private var lastUsed: [String: ContinuousClock.Instant] = [:]
+    private var voicesToKeep = Set<String>()
+    private var releasePending = false
 
     /// Fasih 2.2's neural voices (FasihKit's `NeuralHost`), when it has any: a voice whose id starts with "neural:" and
     /// that it has is spoken by it (`speakNeural`). Every other voice is spoken as before, whether it is set or not.
@@ -142,6 +165,11 @@ public final class SpeechEngine: @unchecked Sendable {
         set { neuralLock.lock(); phonon = newValue; neuralLock.unlock() }
     }
     private var phonon: NeuralVoiceProvider?
+    private var tiny: TinyVoiceProvider?
+    public var tinyVoices: TinyVoiceProvider? {
+        get { neuralLock.withLock { tiny } }
+        set { neuralLock.withLock { tiny = newValue } }
+    }
     /// When each neural voice last could not start (2.21: it is not tried again for a minute), and the voices whose
     /// failure has been reported since they last worked. The engine's lock is held.
     private var neuralFailedAt: [String: Date] = [:]
@@ -166,9 +194,12 @@ public final class SpeechEngine: @unchecked Sendable {
 
     /// `dataPath`: a writable folder RHVoice may use (it reads `RHVoice.conf` there, if any);
     /// `resourcePaths`: one folder per language and per voice.
-    public init?(dataPath: String, resourcePaths: [String], pipeline: ArabicPipeline) {
+    public init?(dataPath: String, resourcePaths: [String], pipeline: ArabicPipeline,
+                 voiceGains: [String: Double] = [:], symbolDirectory: URL? = nil) {
         self.pipeline = pipeline
         self.resourcePaths = resourcePaths
+        self.voiceGains = voiceGains
+        self.symbolNames = SymbolNames(directory: symbolDirectory)
         guard let e = Self.makeEngine(dataPath: dataPath, resourcePaths: resourcePaths) else { return nil }
         engine = e
         loadVoices()
@@ -244,6 +275,7 @@ public final class SpeechEngine: @unchecked Sendable {
     func externalProvider(_ voice: String) -> NeuralVoiceProvider? {
         if voice.hasPrefix(Self.neuralPrefix) { return neuralVoices }
         if voice.hasPrefix(Self.phononPrefix) { return phononVoices }
+        if voice.hasPrefix("tinyvoca:") { return tinyVoices }
         return nil
     }
 
@@ -297,6 +329,9 @@ public final class SpeechEngine: @unchecked Sendable {
         let full = (lang ?? "").lowercased().replacingOccurrences(of: "-", with: "_")
         let code = Self.languageCode(lang)
         if code.isEmpty || code == "ar" { return nil }
+        // An English voice selected in the VoiceOver rotor must keep speaking
+        // English even when the app has another English secondary voice.
+        if let preferring, Self.languageCode(voiceLanguage(preferring)) == code { return preferring }
         var others: [String] = []
         let sec = secondaryVoice(options)
         // 2.2: the neural voice chosen as the secondary voice, for its language, before any other
@@ -308,10 +343,10 @@ public final class SpeechEngine: @unchecked Sendable {
         if full.contains("_"), let p = others.first(where: { (voiceLanguage($0) ?? "").lowercased() == full }) {
             return p
         }
-        if let p = others.first(where: { (voiceLanguage($0) ?? "").lowercased().prefix(2) == code.prefix(2) }) { return p }
+        if let p = others.first(where: { Self.languageCode(voiceLanguage($0)) == code }) { return p }
         // 2.23: no installed voice of that language: a downloaded one (a Phonon voice of Japanese, Italian...) reads it
-        for provider in [neuralVoices, phononVoices].compactMap({ $0 }) {
-            if let v = provider.secondaryVoices().first(where: { Self.languageCode($0.language).prefix(2) == code.prefix(2) }) {
+        for provider in [neuralVoices, phononVoices, tinyVoices].compactMap({ $0 }) {
+            if let v = provider.secondaryVoices().first(where: { Self.languageCode($0.language) == code }) {
                 return v.voice
             }
         }
@@ -348,7 +383,7 @@ public final class SpeechEngine: @unchecked Sendable {
     }
 
     /// What a downloaded voice is called in the log.
-    static func kind(of voice: String) -> String { voice.hasPrefix(phononPrefix) ? "Phonon voice" : "neural voice" }
+    static func kind(of voice: String) -> String { voice.hasPrefix("tinyvoca:") ? "Tiny-voca voice" : voice.hasPrefix(phononPrefix) ? "Phonon voice" : "neural voice" }
 
     /// "en" for "en-US", "en_GB" or "EN"; "" for nil.
     static func languageCode(_ lang: String?) -> String {
@@ -404,8 +439,10 @@ public final class SpeechEngine: @unchecked Sendable {
         let player = Player(sampleRate: sampleRate, sink: sink, cancel: cancel)
         player.refused = textRefused
         player.output.trimEnabled = options.trimLeadingSilence
+        player.output.trimKeep = options.forAudioFile ? 120 : 48
         player.output.beginUtterance()   // 1.3: no dead air before the first sound
         let secondary = secondaryVoice(options)
+        defer { keepVoices([primary, secondary]) }
         var params = options.params
         params.relativeRate *= sequence.rate
         params.relativePitch *= sequence.pitch
@@ -414,11 +451,16 @@ public final class SpeechEngine: @unchecked Sendable {
         // silence gate and the limiter work on the voice as it is. Louder than the voice's own
         // still goes through RHVoice and the limiter.
         let requested = sequence.volume * params.outputVolume
-        if requested > 1 { params.relativeVolume *= requested }
-        player.gain = OutputVolume.gain(forVolume: min(requested, 1))
+        func applyVolume(_ factor: Double) {
+            let level = requested * factor
+            params.relativeVolume = options.params.relativeVolume * max(1, level)
+            player.gain = OutputVolume.gain(forVolume: min(level, 1))
+        }
+        applyVolume(1)
         if sequence.rate > 1 { params.dontClipRate = true }
 
-        // the last pitch/rate/volume/char-mode command, re-sent when the voice changes
+        // The last pitch/rate/char-mode commands, re-sent when the voice changes.
+        // Volume is applied to each span by the player, including on voice changes.
         var state: [(String, SpeechItem)] = []
         func setState(_ key: String, _ item: SpeechItem) {
             if let i = state.firstIndex(where: { $0.0 == key }) { state[i].1 = item } else { state.append((key, item)) }
@@ -462,16 +504,29 @@ public final class SpeechEngine: @unchecked Sendable {
         }
         if let l = sequence.language { setLanguage(l) }
         // 2.1: a bilingual voice (language ArabicEnglish, listed as ar_EN) reads English itself, in the same breath
-        let bilingual = isBilingual(primary)
+        let tiny = primary.hasPrefix("tinyvoca:") ? tinyVoices : nil
+        let ownScript = tiny != nil && ["ur", "fa"].contains(Self.languageCode(neuralLanguage(primary)))
+        func ownLanguageVoice() -> String? {
+            if let explicit, explicit.hasPrefix("tinyvoca:"), ["ur", "fa"].contains(Self.languageCode(neuralLanguage(explicit))) {
+                return explicit
+            }
+            return ownScript ? primary : nil
+        }
+        let tinyBilingual = tiny?.bilingual(primary) == true
+        let bilingual = isBilingual(primary) || tinyBilingual
+        func fit(_ input: String, _ given: String) -> String {
+            tiny?.fit(input, given: given, voice: primary, pausal: options.pipeline.pausalEnding && !options.pipeline.fullCase) ?? given
+        }
         // 2.1: Khaled holds the l of a lone أَلِف so long that it is heard as «اللف» (`lone_alif_tanween`)
-        let loneAlifTanween = arabicVoice.lowercased().hasPrefix("khaled")
+        // 3.1: the premium engine handles a lone alif itself.
+        let loneAlifTanween = arabicVoice.lowercased().hasPrefix("khaled") && !arabicVoice.lowercased().contains("premium")
         // 2.23: a Phonon voice reading the Arabic text is given its words as written (`standard_spelling`), and with the
         // setting, only the harakat the writer put (`skip_diacritizer`)
         let phononArabic = arabicVoice.hasPrefix(Self.phononPrefix)
         func pipelineOptions() -> ArabicPipeline.Options {
             var o = options.pipeline
             o.standardSpelling = phononArabic
-            o.skipDiacritizer = phononArabic && options.phononOwnDiacritics
+            o.skipDiacritizer = (phononArabic && options.phononOwnDiacritics) || tiny?.ownDiacritics(primary) == true
             o.loneAlifTanween = loneAlifTanween
             // a long Arabic stretch without punctuation gets a forced breath only with a bilingual voice, whose
             // phrasing was learned on less Arabic and rushed the end of such a stretch (`long_run_breaks`)
@@ -487,10 +542,12 @@ public final class SpeechEngine: @unchecked Sendable {
         /// word as a sentence's last).
         func say(_ voice: String, _ items: [SpeechItem], final: Bool, ends: Bool) {
             if cancel.isCancelled { return }
+            let voiceParams = voice == primary ? params : params.secondary(at: options.secondaryRate)
             if let language = neuralLanguage(voice), let neural = externalProvider(voice) {
                 // 2.2: a neural voice's segment (`_neural_say`); 2.23: a Phonon voice's too
                 if neuralVoiceStarts(voice, neural) {
-                    speakNeural(voice: voice, items: items, provider: neural, params: params, pieceLimit: options.pieceLimit,
+                    speakNeural(voice: voice, items: items, provider: neural, params: params,
+                                secondaryRate: voice == primary ? 50 : options.secondaryRate, pieceLimit: options.pieceLimit,
                                 ends: ends, player: player)
                     return
                 }
@@ -525,7 +582,7 @@ public final class SpeechEngine: @unchecked Sendable {
             }
             var items = items
             if isArabicVoice(voice) { items = withoutDigits(items) }
-            speakMessage(voice: voice, items: Self.messageItems(items), final: final, params: params, player: player)
+            speakMessage(voice: voice, items: Self.messageItems(items), final: final, params: voiceParams, player: player)
         }
         /// An Arabic voice is never given digits: RHVoice's Arabic language has no number rules
         /// (the pipeline says numbers in words) and a 0 sent it into a search that never ended,
@@ -536,6 +593,7 @@ public final class SpeechEngine: @unchecked Sendable {
             var spelling = false
             var arabicNumbers = options.pipeline
             arabicNumbers.mixedPriority = .arabic
+            arabicNumbers.numbersVoice = .primary
             return items.map { item in
                 switch item {
                 case .characterMode(let on):
@@ -608,20 +666,49 @@ public final class SpeechEngine: @unchecked Sendable {
         }
         /// `emit_latin`: Latin text for the secondary voice, with its language's front end, or for
         /// a bilingual voice in its own English. `spelling`: in character mode.
-        func emitLatin(_ chunk: String, spelling: Bool) {
+        func emitLatin(_ chunk: String, spelling: Bool, forceSecondary: Bool = false, splitNumbers: Bool = true) {
+            if splitNumbers && !spelling && options.pipeline.numbersVoice == .primary && primaryIsArabic && !latin.isEmpty {
+                let parts = Self.numberInLatin.split(chunk)
+                if parts.count > 1 {
+                    for (index, part) in parts.enumerated() where !part.pyStrip.isEmpty {
+                        if cancel.isCancelled { return }
+                        if index % 2 == 0 {
+                            emitLatin(part, spelling: false, splitNumbers: false)
+                        } else {
+                            let words = prepare(part, options: pipelineOptions(), cancel: cancel)
+                            emit(arabicVoice, .text(" " + words.pyStrip + " "))
+                        }
+                    }
+                    return
+                }
+            }
             // the language of an unmarked run, when it is long enough to tell
-            let v = foreign || bilingual ? latin : (recognizedVoice(chunk, options: options) ?? latin)
+            let v = foreign || bilingual || forceSecondary ? latin : (recognizedVoice(chunk, options: options) ?? latin)
             // 2.2: an explicit language tag wins over the bilingual voice's own English (a French passage tagged fr reaches
             // Elise); untagged Latin stays with the bilingual voice
             let tagged = explicit != nil && v == explicit
-            let bi = bilingual && !tagged
+            let bi = bilingual && !tagged && !forceSecondary
+            if bi && tinyBilingual {
+                let words = spelling ? chunk.unicodeScalars.filter { !$0.pyIsSpace }.map {
+                    Segmentation.letterIn(String($0), language: "en")
+                }.joined(separator: " ") : Segmentation.enTiny(chunk, french: tiny?.readsFrench(primary) == true)
+                emit(primary, .text(words))
+                return
+            }
             let fr = !v.isEmpty && !bi && isFrench(v)
             if !v.isEmpty && !bi && neuralLanguage(v) != nil {
                 // 2.2: an English neural secondary voice: eSpeak NG reads the text as written (numbers, abbreviations);
                 // a spelled letter is given its English name. a847f53: Arabic punctuation and dots inside names as
                 // Latin text
-                emit(v, .text(spelling && !chunk.pyStrip.isEmpty ? Segmentation.englishLetters(chunk)
-                              : Segmentation.neuralLatin(chunk, language: neuralLanguage(v) ?? "")))
+                let lang = neuralLanguage(v) ?? "en"
+                if spelling && !chunk.pyStrip.isEmpty {
+                    let words = chunk.unicodeScalars.filter { !$0.pyIsSpace }.map {
+                        Segmentation.letterIn(String($0), language: lang)
+                    }
+                    emit(v, .text(words.joined(separator: " ")))
+                } else {
+                    emit(v, .text(Segmentation.neuralLatin(chunk, language: lang)))
+                }
                 return
             }
             if spelling {
@@ -667,8 +754,12 @@ public final class SpeechEngine: @unchecked Sendable {
         func emitRuns(_ text: String) {
             // numbers the pipeline left as digits, for the voice of the Latin text to read: with
             // "Numbers are also read by the secondary voice", and in text in another language
-            let numbersToLatin = foreign || options.pipeline.mixedPriority == .secondary
-            for run in Segmentation.splitByScript(text) {
+            let numbersToLatin = foreign && (!primaryIsArabic || options.pipeline.numbersVoice != .primary)
+            for run in Self.splitByVoice(text) {
+                if run.markedNumber && !latin.isEmpty {
+                    emitLatin(run.text, spelling: charMode, forceSecondary: true, splitNumbers: false)
+                    continue
+                }
                 // in text marked with another language, digits and symbols with no Arabic
                 // letter beside them are that language's too ("25%" typed on an English keyboard)
                 let arabic = run.isArabic && (!foreign || run.text.unicodeScalars.contains { Self.isArabicLetter($0) })
@@ -690,7 +781,7 @@ public final class SpeechEngine: @unchecked Sendable {
 
         // 2.2: a list item's number joined to its English item (not «واحد. Open file»), unless Arabic is chosen first
         let pieces = Segmentation.attachLoneNumbers(Self.speakablePieces(sequence.items),
-                                                    arabicFirst: options.pipeline.mixedPriority == .arabic,
+                                                    arabicFirst: options.pipeline.mixedPriority == .arabic || options.pipeline.numbersVoice == .primary,
                                                     text: { if case .text(let t) = $0 { return t } else { return nil } },
                                                     characterMode: { if case .characterMode(let on) = $0 { return on } else { return nil } },
                                                     make: { .text($0) })
@@ -716,6 +807,27 @@ public final class SpeechEngine: @unchecked Sendable {
                 // is installed; otherwise, and for Arabic, the script decides
                 setLanguage(l)
                 continue
+            case .text(let text) where ownLanguageVoice() != nil:
+                // emit_own: Urdu and Persian bypass the Arabic diacritizer. Only Latin runs
+                // switch to the secondary voice, including in a passage with an explicit tag.
+                let reader = ownLanguageVoice() ?? primary
+                let savedLatin = latin
+                if latin == reader { latin = secondary }
+                defer { latin = savedLatin }
+                let sentences = Segmentation.sentences(text, limit: options.pieceLimit)
+                for (index, piece) in sentences.enumerated() {
+                    if cancel.isCancelled { return }
+                    if piece.unicodeScalars.contains(where: { $0.pyIsAlpha }) {
+                        for run in Segmentation.splitByScript(piece) {
+                            if run.isArabic { emit(reader, .text(run.text)) }
+                            else { emitLatin(run.text, spelling: charMode, forceSecondary: true, splitNumbers: false) }
+                        }
+                    } else {
+                        emit(reader, .text(piece))
+                    }
+                    if index + 1 < sentences.count { flush(sentence: false, ends: true) }
+                }
+                continue
             case .text(let text) where !charMode
                 && (text.pyLen > 300 || Segmentation.sentences(text, limit: options.pieceLimit).count > 1):
                 // a long text is prepared and spoken sentence by sentence: speech starts after
@@ -729,10 +841,10 @@ public final class SpeechEngine: @unchecked Sendable {
                     let o = pipelineOptions()
                     let new = ahead?.result() ?? prepare(piece, options: o, cancel: cancel)
                     ahead = nil
-                    if n + 1 < pieces.count && !cancel.isCancelled {
+                    if n + 1 < pieces.count && !cancel.isCancelled && (tiny == nil || n > 0) {
                         ahead = PreparedAhead(pieces[n + 1]) { [self] next in self.prepare(next, options: o, cancel: cancel) }
                     }
-                    emitRuns(new)
+                    emitRuns(fit(piece, new))
                     if cancel.isCancelled { return }
                     // the full stop that ends it is our pause to make; a sentence with none ends at a line's end, or
                     // where nothing more comes (not at a comma or a space where a long one was cut)
@@ -759,11 +871,33 @@ public final class SpeechEngine: @unchecked Sendable {
                     emitLatin(" " + words + " ", spelling: false)
                     emit(voice, .characterMode(true))
                 }
-                for piece in Self.spelledCharacters(text) {
+                let letters = Self.spelledCharacters(text)
+                for (index, piece) in letters.enumerated() {
                     if cancel.isCancelled { return }
+                    if primaryIsArabic && !latin.isEmpty {
+                        if let name = symbolNames.name(piece, language: voiceLanguage(latin) ?? "en"),
+                           options.pipeline.symbolsVoice == .secondary ||
+                              (options.pipeline.symbolsVoice == .auto && Self.secondaryContext(letters, at: index)),
+                           !pipeline.hasUserPronunciation(piece) {
+                            sayNames()
+                            emit(latin, .characterMode(false))
+                            emitLatin(" " + name + " ", spelling: false, forceSecondary: true, splitNumbers: false)
+                            emit(latin, .characterMode(true))
+                            continue
+                        }
+                        if options.pipeline.effectiveNumbersVoice == .secondary,
+                           piece.unicodeScalars.allSatisfy({ Self.isASCIIDigit($0) ||
+                               (options.pipeline.numbersVoice == .secondary && Self.isArabicIndicDigit($0)) }) {
+                            sayNames()
+                            emitLatin(Self.asciiDigits(piece), spelling: true, forceSecondary: true, splitNumbers: false)
+                            continue
+                        }
+                    }
                     // (a bilingual voice names digits and punctuation in Arabic, as the driver does, and Latin
                     // letters in English)
-                    if foreign && !latin.isEmpty && !bilingual {
+                    let mainSymbol = options.pipeline.symbolsVoice == .primary && Self.symbolName(piece) != nil
+                    let mainNumber = options.pipeline.numbersVoice == .primary && piece.unicodeScalars.contains(where: Self.isDigit)
+                    if foreign && !latin.isEmpty && !bilingual && !(primaryIsArabic && (mainSymbol || mainNumber)) {
                         // marked with another language (typing on an English keyboard): its voice
                         // spells letters, digits and ASCII punctuation ("comma"); other symbols
                         // are said by their Unicode name
@@ -792,10 +926,17 @@ public final class SpeechEngine: @unchecked Sendable {
                 sayNames()
                 continue
             case .text(let text):
+                if options.pipeline.symbolsVoice == .secondary && primaryIsArabic && !latin.isEmpty,
+                   text.pyStrip.count == 1,
+                   let name = symbolNames.name(text.pyStrip, language: voiceLanguage(latin) ?? "en"),
+                   !pipeline.hasUserPronunciation(text.pyStrip) {
+                    emitLatin(" " + name + " ", spelling: false, forceSecondary: true, splitNumbers: false)
+                    continue
+                }
                 // 2.2: a stop reaches the diacritizer for short text too, not only for long text
                 let new = prepare(text, options: pipelineOptions(), cancel: cancel)
                 if cancel.isCancelled { return }
-                emitRuns(Self.keepingEdges(of: text, new))
+                emitRuns(Self.keepingEdges(of: text, fit(text, new)))
                 continue
             case .characterMode(let on):
                 charMode = on
@@ -805,8 +946,13 @@ public final class SpeechEngine: @unchecked Sendable {
             case .rate(let m):
                 rateFactor = m
                 setState("rate", item)
-            case .volume:
-                setState("volume", item)
+            case .volume(let factor):
+                // Finish all pending audio at its old gain, including the limiter's
+                // look-ahead. A relative gain of zero must also mute RHVoice, whose
+                // own SSML volume scale has a nonzero floor.
+                flush(sentence: false, ends: endsAfter(at))
+                applyVolume(factor)
+                continue
             case .sentenceBreak:
                 // what was said so far is a sentence of its own; the pause comes before the next
                 flush(sentence: true, ends: true)
@@ -827,7 +973,7 @@ public final class SpeechEngine: @unchecked Sendable {
     func prepare(_ text: String, options: ArabicPipeline.Options, cancel: CancelToken) -> String {
         prepareLock.lock()
         defer { prepareLock.unlock() }
-        return pipeline.process(text, diacritize: true, options: options, isCancelled: { cancel.isCancelled })
+        return pipeline.process(text, diacritize: true, options: options, markNumbers: true, isCancelled: { cancel.isCancelled })
     }
 
     // MARK: - numbers
@@ -990,15 +1136,18 @@ public final class SpeechEngine: @unchecked Sendable {
     /// `_neural_say` (2.2): a neural voice's segment. Its text is gathered up to each index mark and spoken in one call
     /// (the voice makes its pieces and the pauses between them), then the mark is reported; the sound is already
     /// levelled and limited (upstream's `raw`), so it goes to the sink at the utterance's volume only, past the output
-    /// stage and the silence gate. A change of pitch inside it (a capital letter, a hint) is heard too (26a75c1): the
-    /// text before it is said at the pitch it had, with no pause after it and without ending its sentence. The other
-    /// commands are left out, as upstream does. A voice that cannot speak its text is heard as the short tone of a
+    /// stage and the silence gate. Pitch and rate changes inside the text keep the previous span's prosody,
+    /// without an extra pause or an artificial sentence end. A voice that cannot speak its text is heard as the short tone of a
     /// refused message, and its marks are still reported. 2.23: the voice cuts its text into pieces of at most
     /// `pieceLimit` characters (the user's; 0: whole sentences). 3.0: `ends`, what is said ends with these items: the
     /// voice is told so with the last of their text, not with what comes before a mark or a pause, which goes on.
     private func speakNeural(voice: String, items: [SpeechItem], provider: NeuralVoiceProvider, params: SynthParams,
-                             pieceLimit: Int, ends: Bool, player: Player) {
-        var prosody = NeuralProsodyRequest(params)
+                             secondaryRate: Int, pieceLimit: Int, ends: Bool, player: Player) {
+        var active = params
+        var prosody = NeuralProsodyRequest(active)
+        // Apply the secondary offset after mapping the main slider to the voice's range.
+        // It can therefore still double the fastest rate when Rate Boost is on.
+        let offset = min(100, max(0, secondaryRate)) - 50
         let lastText = items.lastIndex { if case .text(let t) = $0 { return !t.pyStrip.isEmpty } else { return false } } ?? -1
         var text = ""
         func flush(before at: Int) {
@@ -1007,7 +1156,7 @@ public final class SpeechEngine: @unchecked Sendable {
             guard !t.isEmpty, !player.cancel.isCancelled else { return }
             Self.messageObserver?(voice, t)
             do {
-                try provider.speak(t, voice: voice, rate: prosody.rate, pitch: prosody.pitch, volume: prosody.volume,
+                try provider.speak(t, voice: voice, rate: max(-50, prosody.rate + offset), pitch: prosody.pitch, volume: prosody.volume,
                                    rateBoost: prosody.rateBoost, sampleRate: sampleRate, pieceLimit: pieceLimit,
                                    ends: ends && at > lastText,
                                    shouldStop: { player.cancel.isCancelled }) { player.playRaw($0) }
@@ -1030,10 +1179,10 @@ public final class SpeechEngine: @unchecked Sendable {
             case .pause(let ms):
                 flush(before: at)
                 player.silence(milliseconds: Double(ms))
-            case .pitch(let factor):
-                var changed = params
-                changed.relativePitch *= factor
-                let new = NeuralProsodyRequest(changed)
+            case .pitch(let factor), .rate(let factor):
+                if case .pitch = item { active.relativePitch = params.relativePitch * factor }
+                else { active.relativeRate = params.relativeRate * factor }
+                let new = NeuralProsodyRequest(active)
                 if new != prosody {
                     flush(before: at)
                     prosody = new
@@ -1086,7 +1235,8 @@ public final class SpeechEngine: @unchecked Sendable {
             for case .mark(let name) in items { _ = player.reachMark(name) }
             return
         }
-        player.newMessage(final: final)
+        lastUsed[voice] = .now
+        player.newMessage(final: final, voiceGain: voiceGains[voice] ?? 1)
         _ = RHVoice_speak(msg)
         RHVoice_delete_message(msg)
         withExtendedLifetime(ctx) {}
@@ -1152,6 +1302,37 @@ public final class SpeechEngine: @unchecked Sendable {
         return o
     }
 
+    // MARK: - voice lifetime
+
+    /// Called with the engine lock held. Keep the current pair ready. Older voices, including
+    /// those used for a tagged passage, can be released between messages after one minute.
+    private func keepVoices(_ names: [String]) {
+        voicesToKeep = Set(names)
+        scheduleReleaseIfNeeded()
+    }
+
+    private func scheduleReleaseIfNeeded() {
+        guard !releasePending, lastUsed.keys.contains(where: { !voicesToKeep.contains($0) }) else { return }
+        releasePending = true
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 30) { [weak self] in
+            self?.releaseUnused()
+        }
+    }
+
+    @discardableResult
+    func releaseUnused(now: ContinuousClock.Instant = .now) -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        releasePending = false
+        var released: [String] = []
+        for (voice, used) in lastUsed where !voicesToKeep.contains(voice) && used.duration(to: now) >= .seconds(60) {
+            if RHVoice_release_voice(engine, voice) != 0 { released.append(voice) }
+            lastUsed.removeValue(forKey: voice)
+        }
+        scheduleReleaseIfNeeded()
+        return released
+    }
+
     // MARK: - warm-up
 
     /// `_warm`: RHVoice reads a voice's model on its first use (about 0.2 s); a silent
@@ -1159,6 +1340,7 @@ public final class SpeechEngine: @unchecked Sendable {
     public func warm(_ voiceNames: [String]) {
         lock.lock()
         defer { lock.unlock() }
+        defer { keepVoices(voiceNames) }
         let sink = NullSink()
         let player = Player(sampleRate: sampleRate, sink: sink, cancel: CancelToken())
         for v in voiceNames where !v.isEmpty {
@@ -1248,9 +1430,9 @@ final class Player {
     }
 
     /// `on_new_message`.
-    func newMessage(final: Bool) {
+    func newMessage(final: Bool, voiceGain: Double = 1) {
         gate.newMessage(final: final)
-        output.reset()
+        output.reset(voiceGain: voiceGain)
     }
 
     private func doPlay(_ data: [Int16]) {

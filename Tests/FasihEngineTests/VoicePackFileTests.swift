@@ -1,4 +1,4 @@
-import FasihKit
+@testable import FasihKit
 import Foundation
 import XCTest
 
@@ -78,6 +78,66 @@ final class VoicePackFileTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: unpacked.appendingPathComponent("variants/base.data")), base)
         XCTAssertTrue(FileManager.default.fileExists(atPath: unpacked.appendingPathComponent("data/24000/bpf.txt").path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: unpacked.appendingPathComponent("fasih-voice.json").path))
+    }
+
+    func testBothExportFormatsPreserveVoiceAndOmitGeneratedFiles() throws {
+        let pack = VoicePack(id: "hind", name: "Hind", name_ar: "هند", gender: "female", description: "Hind\nname = other",
+                             version: "1.2", dataUrl: "", dataMd5: "", size: 0, language: "ar", quality: "compact",
+                             author: "Someone", description_fr: "Voix de Hind.")
+        let folder = dir.appendingPathComponent("Packs/hind")
+        try write(Data("name=Hind\nlanguage=Arabic\ngender=female\n".utf8), "data/voice.info", in: folder)
+        try write(Data("Hind".utf8), "variants/base.data", in: folder)
+        for file in ["data/24000/voice.data", "data/24000/voice.data.tmp", "variants/quality.txt", "data/work.new",
+                     "data/file.pyc", "data/work.unpruned", "data/file.py"] {
+            try write(Data([1, 2]), file, in: folder)
+        }
+        for format in [VoicePackFile.ExportFormat.pack, .addOn] {
+            let file = dir.appendingPathComponent(VoicePackFile.fileName(for: pack, format: format))
+            try VoicePackFile.save(packFolder: folder, pack: pack, to: file, format: format)
+            let zip = try ZipArchive(url: file)
+            let expected = ["data/voice.info", "variants/base.data", "fasih-voice.json"] + (format == .addOn ? ["manifest.ini"] : [])
+            XCTAssertEqual(Set(zip.entries.map(\.path)), Set(expected))
+            if format == .addOn {
+                XCTAssertEqual(file.lastPathComponent, "RHVoice-voice-fasih-hind-1.2.nvda-addon")
+                let manifest = String(decoding: try XCTUnwrap(zip.contents(ofPath: "manifest.ini")), as: UTF8.self)
+                XCTAssertTrue(manifest.hasPrefix("name = RHVoice-voice-fasih-hind\n"))
+                XCTAssertTrue(manifest.contains("minimumNVDAVersion = 2026.1.0"))
+                XCTAssertFalse(manifest.contains("\nname = other"))
+            }
+            let saved = try VoicePackFile.inspect(file)
+            XCTAssertEqual(saved.author, "Someone")
+            XCTAssertEqual(saved.pack.description_fr, "Voix de Hind.")
+            XCTAssertEqual(saved.pack.description, pack.description)
+        }
+    }
+
+    func testBundledCompactVoiceUsesBaseAndPatchesOnlyOnce() throws {
+        let folder = dir.appendingPathComponent("Voices/Aseel")
+        try write(Data("name=Aseel\nlanguage=Arabic\n".utf8), "voice.info", in: folder)
+        try write(Data("base".utf8), "24000/voice.data", in: folder)
+        try write(Data("patch".utf8), "variants/repair.patch", in: folder)
+        var voice = FasihVoice(id: "aseel", name: "Aseel", nameArabic: "أصيل", gender: "male", language: "ar",
+                               description: "Aseel", version: nil, bundled: true)
+        let pack = try XCTUnwrap(VoicePackFile.bundledPack(voice))
+        let file = dir.appendingPathComponent(VoicePackFile.fileName(for: pack))
+        try VoicePackFile.save(packFolder: folder, pack: pack, to: file, bundled: true)
+        let zip = try ZipArchive(url: file)
+        XCTAssertEqual(Set(zip.entries.map(\.path)), ["data/voice.info", "variants/repair.patch", "variants/base.data", "fasih-voice.json"])
+        XCTAssertEqual(try zip.contents(ofPath: "variants/base.data"), Data("base".utf8))
+        voice.id = "bdl"
+        XCTAssertNil(VoicePackFile.bundledPack(voice))
+    }
+
+    func testIncompleteExportPreservesEarlierFile() throws {
+        let pack = VoicePack(id: "hind", name: "Hind", name_ar: "هند", gender: "female", description: "",
+                             version: "1.0", dataUrl: "", dataMd5: "", size: 0)
+        let folder = dir.appendingPathComponent("Voices/Hind")
+        try write(Data("name=Hind\n".utf8), "data/voice.info", in: folder)
+        let file = dir.appendingPathComponent("Hind.zip")
+        try Data("keep".utf8).write(to: file)
+        XCTAssertThrowsError(try VoicePackFile.save(packFolder: folder, pack: pack, to: file))
+        XCTAssertEqual(try Data(contentsOf: file), Data("keep".utf8))
+        XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: dir.path).contains { $0.hasSuffix(".part") })
     }
 
     /// What belongs to this device stays out of a saved premium voice: its mapped unit table (units.map) and its

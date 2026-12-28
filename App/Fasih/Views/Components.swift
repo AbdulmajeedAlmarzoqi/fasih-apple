@@ -132,13 +132,16 @@ struct VoicePicker: View {
             ForEach(store.neural.arabicVoices) { v in
                 Text("\(v.displayName) (\(Format.neural))").tag(v.id)
             }
+            ForEach(store.tiny.main) { v in
+                Text(verbatim: v.fullName).tag(v.id)
+            }
             ForEach(store.phonon.arabicVoices) { v in
                 Text("\(v.displayName) (\(Format.phonon))").tag(v.id)
             }
         } label: {
             Text("Voice")
         }
-        .id("\(store.revision)-\(store.neural.revision)-\(store.phonon.revision)")
+        .id("\(store.revision)-\(store.neural.revision)-\(store.phonon.revision)-\(store.tiny.revision)")
     }
 }
 
@@ -158,6 +161,13 @@ struct SecondaryVoicePicker: View {
             }
             ForEach(store.neural.englishVoices) { v in
                 Text("\(v.displayName) (\(Format.neural))").tag(Optional(v.id))
+            }
+            if !store.tiny.other.isEmpty {
+                Section("Tiny-voca Voices") {
+                    ForEach(store.tiny.other) { v in
+                        Text(verbatim: Format.spoken([v.label, Format.language(v.language), "Tiny-voca"])).tag(Optional(v.id))
+                    }
+                }
             }
             let phonon = phononVoices
             if !phonon.isEmpty {

@@ -18,7 +18,7 @@ public enum FrPrep {
         "honte", "hors", "huit", "huitième", "hibou", "hiboux", "hall", "halte", "hamac", "hameau", "hanche",
         "handicap", "hangar", "hareng", "harpe", "hausse", "hérisson", "hêtre", "hockey", "homard", "hongrois",
         "hollande", "hublot", "huer", "hurler", "hutte", "onze", "onzième", "oui", "ouistiti", "yaourt", "yoga",
-        "yacht", "et", "ou", "où",
+        "yacht", "et", "ou", "où", "égale",
     ]
 
     /// word -> liaison consonant, built in the same order as the Python (setdefault keeps the first).
@@ -36,6 +36,8 @@ public enum FrPrep {
                   + "assez jamais toujours après depuis").pySplit where d[w] == nil { d[w] = "z" }
         for w in "comment fort vont avaient seront serait sont ont".pySplit where d[w] == nil { d[w] = "t" }
         d["ont"] = "t"
+        d["cents"] = "z"
+        d["vingts"] = "z"
         return d
     }()
 
@@ -43,7 +45,7 @@ public enum FrPrep {
         (re(#"\bM\.\s"#), "Monsieur "), (re(#"\bMM\.\s"#), "Messieurs "), (re(#"\bMme\b\.?"#), "Madame"),
         (re(#"\bMlle\b\.?"#), "Mademoiselle"), (re(#"\bDr\b\.?"#), "Docteur"), (re(#"\bSt\b\.?"#), "Saint"),
         (re(#"\betc\."#), "et cetera"), (re(#"\bp\.\s?ex\."#), "par exemple"), (re(#"\bn°\s?"#), "numéro "),
-        (re(#"(\d)\s?%"#), #"\1 pour cent"#), (re(#"(\d)\s?€"#), #"\1 euros"#), (re(#"(\d)\s?\$"#), #"\1 dollars"#),
+        (re(#"(\d)\s?%"#), #"\1 pour cent"#),
     ]
     static let letters = "A-Za-zÀ-ÖØ-öø-ÿŒœ"
     static let rxToken = re("\u{203F}?[" + letters + "]+(?:'[" + letters + "]+)*'?|[^\\s" + letters + "\u{203F}]+|\\s+")
@@ -101,7 +103,7 @@ public enum FrPrep {
 
     static func ordinal(_ n: Int) -> String {
         if n == 1 { return "premier" }
-        var w = numberWords(n)
+        var w = [1000: "mill", 1_000_000: "million", 1_000_000_000: "milliard"][n] ?? numberWords(n)
         if w.pyEndsWith("cinq") { return w + "uième" }
         if w.pyEndsWith("neuf") { return w.py(nil, -1) + "vième" }
         if w.pyEndsWith("e") { w = w.py(nil, -1) }
@@ -129,15 +131,13 @@ public enum FrPrep {
         return w + " virgule " + parts.joined(separator: " ")
     }
 
-    static let rxHours = re(#"\b(\d{1,2})\s?h\s?(\d{2})\b"#)
     static let rxFirst = re(#"\b1(er|re|ère)\b"#)
     static let rxOrdinal = re(#"\b(\d{1,12})(e|ème|eme)\b"#)
     static let rxDecimal = re(#"\b(\d+),(\d+)\b"#)
     static let rxCardinal = re(#"\b(\d+)\b"#)
 
     static func numbers(_ input: String) -> String {
-        var text = rxHours.sub(input) { m in "\(m.group(1)!) heures \(m.group(2)!)" }
-        text = rxFirst.sub(text) { m in m.group(1) == "er" ? "premier" : "première" }
+        var text = rxFirst.sub(input) { m in m.group(1) == "er" ? "premier" : "première" }
         text = rxOrdinal.sub(text) { m in ordinal(pyInt(m.group(1)!)) }
         text = rxDecimal.sub(text) { m in decimal(m.group(1)!, m.group(2)!) }
         let current = text
@@ -145,6 +145,12 @@ public enum FrPrep {
         return rxCardinal.sub(current) { m in
             let n = m.group(1)!
             if n.pyLen > 12 { return digitWords(n) }
+            if n.pyLen > 1 && n.hasPrefix("0") {
+                let zeros = n.unicodeScalars.prefix { $0 == "0" }.count
+                var parts = Array(repeating: "zéro", count: zeros)
+                if pyInt(n) != 0 { parts.append(numberWords(pyInt(n))) }
+                return parts.joined(separator: " ")
+            }
             var w = numberWords(pyInt(n))
             let nxt = m.end() < total
                 ? (m.after.pyLStrip.pySplit(" ").first ?? "").pyLower.pyStrip(".,;:!?")
@@ -159,7 +165,7 @@ public enum FrPrep {
     /// `LETTERS`: the French RHVoice language has no names for letters in character mode (it
     /// says « caractère soixante-cinq »), so letters are named here and spoken as words.
     public static let letterNames: [String: String] = [
-        "a": "a", "b": "bé", "c": "cé", "d": "dé", "e": "eu", "f": "effe", "g": "gé", "h": "ache", "i": "i",
+        "a": "a", "b": "bé", "c": "cé", "d": "dé", "e": "euh", "f": "effe", "g": "gé", "h": "ache", "i": "i",
         "j": "ji", "k": "ka", "l": "elle", "m": "emme", "n": "enne", "o": "o", "p": "pé", "q": "ku", "r": "erre",
         "s": "esse", "t": "té", "u": "u", "v": "vé", "w": "double vé", "x": "ixe", "y": "i grec", "z": "zède",
         "é": "e accent aigu", "è": "e accent grave", "ê": "e accent circonflexe", "ë": "e tréma",
@@ -314,7 +320,7 @@ public enum FrPrep {
     // 2.2: only words the lexicon has a verb key for (convergentvb, mentionsvb, intentionsvb, exceptionsvb, éditionsvb do
     // not exist: "nous mentions" was read with an invented "v b")
     static let entVerbs = Set(("président content différent excellent précédent violent parent couvent résident ferment influent excédent "
-        + "émergent affluent divergent adhérent référent confluent négligent expédient somnolent").pySplit)
+        + "émergent affluent divergent adhérent référent confluent négligent expédient somnolent pressent").pySplit)
     static let tionsVerbs = Set(("relations actions formations stations options notions directions infections promotions portions "
         + "exécutions auditions inventions injections affections objections contractions rations interceptions potions sécrétions exemptions "
         + "assertions adoptions acceptions prospections translations détections désertions").pySplit)
@@ -323,7 +329,161 @@ public enum FrPrep {
     static let determiners = Set(("le la les l' un une des du de d' ce cet cette ces mon ton son ma ta sa mes tes ses notre votre nos vos leur leurs "
         + "quelques plusieurs chaque aucun aucune").pySplit)
     static let determinersNotPronouns = determiners.subtracting(objPronouns)
-    static let numSilent: [String: String] = ["six": "sixc", "dix": "dixc", "huit": "huitc"]
+    static let numSilent: [String: String] = ["six": "sixc", "dix": "dixc", "huit": "huitc", "dixhuit": "dixhuitc"]
+    static let numberSet = Set("cinq cinquante deux dix dixhuit dixneuf dixsept douze huit neuf onze quarante quatorze quatre quinze seize sept six soixante treize trente trois un une vingt vingtt virgule zéro".pySplit)
+    static let subjects = Set("je leur lui me ne nous te tu vous".pySplit)
+    static let nounDeterminers = Set("au aux beau bon ce ces cet cette chaque des deux du grand jeune leurs ma mes mon nos notre petit plusieurs quatre quelques sa ses son ta tes ton trois un une vos votre".pySplit)
+    static let beforeInfinitive = Set("allez de devez dois doit faire faut me ne pas peut peuvent peux pour pouvez pouvoir puis sans se te va vais vas veut veux vont voulez y à".pySplit)
+    static let ambiguousWords = Set("fier lis reporter scanner sens supporter sus vis".pySplit)
+    private static let beforeVerb = beforeInfinitive.subtracting(["de", "à", "pour", "sans"])
+
+    /// _two_readings: use the rarer reading when a neighbour calls for it.
+    private static func twoReadings(_ w: String, _ prev: String, _ prev2: String, _ next: String) -> String? {
+        let afterArticle = ["le", "la", "les"].contains(prev) && !subjects.contains(prev2) &&
+            (!["scanner", "reporter", "supporter"].contains(w) || !beforeVerb.contains(prev2)) && !["tu", "je"].contains(next)
+        let noun = nounDeterminers.contains(prev) || afterArticle
+        switch w {
+        case "lis":
+            return noun || (prev == "de" && ["fleur", "fleurs"].contains(prev2)) ? "lisfleur" : nil
+        case "vis":
+            return noun || ["de", "à", "sans"].contains(prev) ? "visnom" : nil
+        case "sens":
+            let verb = ["je", "tu", "ne", "me", "te"].contains(prev) || prev.hasSuffix("'en") || prev.hasSuffix("'y") || next == "tu"
+                || (["le", "la", "les", "en", "y", "nous", "vous"].contains(prev) && ["je", "tu", "ne"].contains(prev2))
+            return verb ? "sensverbe" : nil
+        case "fier":
+            let verb = ["se", "me", "te", "y"].contains(prev) || prev.hasSuffix("'y") ||
+                (["nous", "vous"].contains(prev) && ["à", "au", "aux", "uniquement"].contains(next))
+            return verb ? "fierverbe" : nil
+        case "scanner":
+            let obj = ["un", "une", "le", "la", "les", "des", "ce", "cette", "ces", "votre", "vos", "l'image", "du", "mon", "ma"]
+            return !noun && (beforeInfinitive.contains(prev) || obj.contains(next)) ? "scannerverbe" : nil
+        case "reporter", "supporter":
+            return noun && !["le", "la", "les", "un", "une", "des", "cette", "ce", "ces"].contains(next) ? w + "nom" : nil
+        case "sus": return prev == "en" ? "susadverbe" : nil
+        default: return nil
+        }
+    }
+
+    /// Compound keys in the new French lexicon, including c'est-à-dire and dix-huit.
+    private static let compounds: [String: String] = [
+        "arrière-petits-enfants": "arrièrepetitsenfants",
+        "avant-hier": "avanthier",
+        "baby-foot": "babyfoot",
+        "baby-sitter": "babysitter",
+        "baby-sitters": "babysitters",
+        "baby-sitting": "babysitting",
+        "back-up": "backup",
+        "base-ball": "baseball",
+        "basket-ball": "basketball",
+        "beaux-arts": "beauxarts",
+        "best-seller": "bestseller",
+        "best-sellers": "bestsellers",
+        "bien-aimé": "bienaimé",
+        "bien-aimée": "bienaimée",
+        "bien-aimées": "bienaimées",
+        "bien-aimés": "bienaimés",
+        "bien-être": "bienêtre",
+        "c'est-à-dire": "cestàdire",
+        "check-list": "checklist",
+        "check-up": "checkup",
+        "chef-d'oeuvre": "chefdoeuvre",
+        "chef-d'œuvre": "chefdœuvre",
+        "chefs-d'oeuvre": "chefsdoeuvre",
+        "chefs-d'œuvre": "chefsdœuvre",
+        "chewing-gum": "chewinggum",
+        "chewing-gums": "chewinggums",
+        "cow-boy": "cowboy",
+        "cow-boys": "cowboys",
+        "croque-monsieur": "croquemonsieur",
+        "dix-huit": "dixhuit",
+        "dix-huitième": "dixhuitième",
+        "dix-neuf": "dixneuf",
+        "dix-neuve": "dixneuve",
+        "dix-neuvième": "dixneuvième",
+        "dix-sept": "dixsept",
+        "dix-septième": "dixseptième",
+        "etats-unis": "etatsunis",
+        "face-à-face": "faceàface",
+        "fast-food": "fastfood",
+        "fast-foods": "fastfoods",
+        "feed-back": "feedback",
+        "foot-ball": "football",
+        "grand-oncle": "grandoncle",
+        "guet-apens": "guetapens",
+        "hand-ball": "handball",
+        "haut-parleur": "hautparleur",
+        "high-tech": "hightech",
+        "hold-up": "holdup",
+        "jean-jacques": "jeanjacques",
+        "jet-set": "jetset",
+        "juke-box": "jukebox",
+        "knock-out": "knockout",
+        "living-room": "livingroom",
+        "log-in": "login",
+        "milk-shake": "milkshake",
+        "milk-shakes": "milkshakes",
+        "mot-à-mot": "motàmot",
+        "moyen-âge": "moyenâge",
+        "new-york": "newyork",
+        "new-yorkais": "newyorkais",
+        "night-club": "nightclub",
+        "night-clubs": "nightclubs",
+        "non-être": "nonêtre",
+        "peut-être": "peutêtre",
+        "pick-up": "pickup",
+        "pied-à-terre": "piedàterre",
+        "pin-up": "pinup",
+        "ping-pong": "pingpong",
+        "play-back": "playback",
+        "play-list": "playlist",
+        "plug-in": "plugin",
+        "plug-ins": "plugins",
+        "pop-up": "popup",
+        "pop-ups": "popups",
+        "porc-épic": "porcépic",
+        "post-it": "postit",
+        "pot-au-feu": "potaufeu",
+        "prêt-à-porter": "prêtàporter",
+        "pull-over": "pullover",
+        "pull-overs": "pullovers",
+        "quant-à-soi": "quantàsoi",
+        "quelques-unes": "quelquesunes",
+        "quelques-uns": "quelquesuns",
+        "saint-esprit": "saintesprit",
+        "saint-exupéry": "saintexupéry",
+        "saint-étienne": "saintétienne",
+        "side-car": "sidecar",
+        "sous-ensemble": "sousensemble",
+        "sous-ensembles": "sousensembles",
+        "sous-entend": "sousentend",
+        "sous-entendre": "sousentendre",
+        "sous-entendu": "sousentendu",
+        "sous-entendus": "sousentendus",
+        "sous-estime": "sousestime",
+        "sous-estimer": "sousestimer",
+        "sous-estimez": "sousestimez",
+        "sous-estimé": "sousestimé",
+        "sous-officier": "sousofficier",
+        "sous-officiers": "sousofficiers",
+        "stand-by": "standby",
+        "start-up": "startup",
+        "start-ups": "startups",
+        "strip-tease": "striptease",
+        "t-shirt": "tshirt",
+        "t-shirts": "tshirts",
+        "tee-shirt": "teeshirt",
+        "tee-shirts": "teeshirts",
+        "tout-à-l'égout": "toutàlégout",
+        "tête-à-tête": "têteàtête",
+        "vingt-et-un": "vingtetun",
+        "vis-à-vis": "visàvis",
+        "volley-ball": "volleyball",
+        "week-end": "weekend",
+        "week-ends": "weekends",
+        "états-unis": "étatsunis",
+    ]
+
     static let consonants = Set("bcdfgjklmnpqrstvwxzç".unicodeScalars)
     static let boundaryChars = Set(".!?;:,()«»\"–—".unicodeScalars)
 
@@ -358,7 +518,7 @@ public enum FrPrep {
             } else if tionsVerbs.contains(tail) && (p1 == "nous" || p1 == "\u{203F}znous") {
                 toks[k] = toks[k] + "vb"
             } else if let silent = numSilent[tail], let n1, let n1First = n1.unicodeScalars.first, consonants.contains(n1First),
-                      !["cents", "mille", "millions", "milliards"].contains(n1), !n1.pyStartsWith(liaison),
+                      !["cents", "mille", "millions", "milliards"].contains(n1), !numberSet.contains(n1), !n1.pyStartsWith(liaison),
                       k + 2 < toks.count, toks[k + 1] == " " {
                 toks[k] = silent          // six livres (si), dix jours (di), huit personnes (ɥi)
             } else if tail == "tous" {
@@ -383,6 +543,16 @@ public enum FrPrep {
                 } else if p1 == "de" && n1 == nil {
                     toks[k] = "plusfin"
                 }
+            } else if w == "as" && isIn(p1, ["un", "des", "les", "cet", "ces", "deux", "trois", "quatre"]) {
+                toks[k] = "asnom"
+            } else if w == "os" && isIn(p1, determiners) && !isIn(p1, ["un", "l'", "cet", "d'", "du", "le"]) {
+                toks[k] = "ospl"
+            } else if w == "fils" && isIn(n1, ["électriques", "électrique", "barbelés", "conducteurs", "métalliques", "dentaires", "tendus"]) {
+                toks[k] = "filsfil"
+            } else if ambiguousWords.contains(w) {
+                toks[k] = twoReadings(w, p1 ?? "", p2 ?? "", n1 ?? "") ?? toks[k]
+            } else if w == "quant" && isIn(n1, ["à", "au", "aux"]) {
+                toks[k] = "quantt"
             } else if (w == "l'est" || w == "l'est-ce") && isIn(p1, ["à", "de", "vers", "dans", "par", "depuis", "nord", "sud"]) {
                 toks[k] = "l'estpoint"
             } else if w == "est" && isIn(p1, ["nord", "sud"]) {
@@ -442,7 +612,15 @@ public enum FrPrep {
     }
 
     static let pronouns: Set<String> = ["il", "ils", "elle", "elles", "on", "en", "y", "je", "nous", "vous"]
-    static let rxThousands = re("(?<=\\d)[ \u{00A0}\u{202F}.](?=\\d{3}\\b)")
+    static let raised: [Unicode.Scalar: String?] = Dictionary(uniqueKeysWithValues:
+        zip("ᵉʳᵐˢˡᵒᵈ".unicodeScalars, "ermslod".unicodeScalars.map { String($0) as String? }))
+    static let rxWrittenDate = re(#"(?<![\w./-])(\d{1,2})([.-])(\d{1,2})\2(\d{4})(?![\w/-]|\.\d)"#)
+    static let rxThousands = re("(?<![\\d.])\\d{1,3}(?:[ \u{00A0}\u{202F}.]\\d{3})+(?!\\d|\\.\\d)")
+    static let rxCelsius = re(#"(?<=\d) degrés? C\b"#)
+    static let rxCompoundNum = re(#"(?<!\w)(dix-(?:sept|huit|neuf)(?:ième)?)(?!\w)"#, .ignoreCase)
+    static let rxVingt = re(#"(?<![\w-])vingt(?=-(?:deux|trois|quatre|cinq|six|sept|huit|neuf))"#, .ignoreCase)
+    static let rxCompound = re(#"(?<![\w-])("# + compounds.keys.sorted { $0.pyLen > $1.pyLen }.joined(separator: "|") + #")(?![\w'-])"#, .ignoreCase)
+
 
     /// `prepare`, as the driver calls it (`_fr`): the text unchanged where the Python raises.
     public static func prepare(_ input: String) -> String { prepareChecked(input) ?? input }
@@ -451,11 +629,23 @@ public enum FrPrep {
     static func prepareChecked(_ input: String) -> String? {
         // 2.2: é sent as e + ◌́ too
         var text = input.nfc.pyReplace("\u{2019}", "'").pyReplace("\u{02BC}", "'")
+        text = text.pyTranslate(raised)
         for (rx, rep) in abbr { text = rx.sub(rep, text) }
         // numbers with a thousands space or dot (1 000, 1.000) are joined, then read in words
-        text = rxThousands.sub("", text)
+        text = rxWrittenDate.sub(text) { m in
+            guard (1...31).contains(pyInt(m.group(1)!)), (1...12).contains(pyInt(m.group(3)!)) else { return m.value }
+            return m.group(1)! + "/" + m.group(3)! + "/" + m.group(4)!
+        }
+        text = rxThousands.sub(text) { String(scalars: $0.value.unicodeScalars.filter(\.pyIsDecimal)) }
+        text = rxCelsius.sub(" degrés Celsius", text)
+        if text.unicodeScalars.contains(where: { $0.pyIsDecimal || "½⅓⅔¼¾".unicodeScalars.contains($0) }) {
+            text = maths(text)
+        }
         guard let sym = symbols(text) else { return nil }
         text = numbers(sym)
+        text = rxCompoundNum.sub(text) { $0.group(1)!.pyReplace("-", "") }
+        text = rxCompound.sub(text) { compounds[$0.group(1)!.pyLower] ?? $0.value }
+        text = rxVingt.sub("vingtt", text)
         var toks = homographs(rxToken.findall(text))
         func first(_ s: String) -> Unicode.Scalar? { s.unicodeScalars.first }
         for i in toks.indices {
@@ -482,7 +672,8 @@ public enum FrPrep {
                 }
             }
             if w == "vingt" && low == "et" { c = "t" }
-            if w == "neuf" && ["heures", "ans", "hommes"].contains(low) {
+            if w == "cent" && ["un", "onz", "huit"].contains(where: { low.pyStartsWith($0) }) { continue }
+            if (w == "neuf" || w == "dixneuf") && ["heures", "ans", "hommes", "heure", "autres"].contains(low) {
                 toks[i] = t.py(nil, -1) + "ve"  // neuf‿heures: the f itself becomes v
                 continue
             }

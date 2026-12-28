@@ -42,13 +42,13 @@ final class DiacritizeModel {
         var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
     }
 
-    static let marks = re("[\u{064B}-\u{0652}\u{0670}]")
-    static let paragraphs = re("(?<=\n)")
-    static let sentences = re("(?<=[.!?؟؛:۔])(?=\\s)")
+    nonisolated static let marks = re("[\u{064B}-\u{0652}\u{0670}]")
+    nonisolated static let paragraphs = re("(?<=\n)")
+    nonisolated static let sentences = re("(?<=[.!?؟؛:۔])(?=\\s)")
 
     /// `_split_for_progress`: paragraphs, and sentences within long paragraphs. Joining the
     /// pieces gives back the text exactly.
-    static func splitForProgress(_ text: String, limit: Int = 1500) -> [String] {
+    nonisolated static func splitForProgress(_ text: String, limit: Int = 1500) -> [String] {
         var pieces: [String] = []
         for para in paragraphs.split(text) {
             if para.pyLen <= limit {
@@ -56,12 +56,16 @@ final class DiacritizeModel {
                 continue
             }
             var cur = ""
+            var length = 0
             for sent in sentences.split(para) {
-                if !cur.isEmpty && cur.pyLen + sent.pyLen > limit {
+                let size = sent.pyLen
+                if !cur.isEmpty && length + size > limit {
                     pieces.append(cur)
                     cur = ""
+                    length = 0
                 }
                 cur += sent
+                length += size
             }
             if !cur.isEmpty { pieces.append(cur) }
         }
@@ -69,11 +73,9 @@ final class DiacritizeModel {
     }
 
     func start() {
-        guard !running, !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        var text = input
-        if !keepMarks { text = Self.marks.sub("", text) }
-        let pieces = Self.splitForProgress(text)
-        let total = max(1, pieces.reduce(0) { $0 + $1.pyLen })
+        guard !running, input.contains(where: { !$0.isWhitespace }) else { return }
+        let source = input
+        let preserveMarks = keepMarks
         let kind = diacritizer
         let flag = CancelFlag()
         cancelled = flag
@@ -89,6 +91,15 @@ final class DiacritizeModel {
             self?.finish(result: result, cancelled: cancelled, seconds: seconds)
         }
         Task.detached(priority: .userInitiated) {
+            // Splitting a long document and removing marks must not hold the main actor
+            // while the user is trying to navigate or stop.
+            let text = preserveMarks ? source : Self.marks.sub("", source)
+            let pieces = Self.splitForProgress(text)
+            let total = max(1, text.pyLen)
+            guard !flag.isSet else {
+                await complete("", true, Date().timeIntervalSince(started))
+                return
+            }
             let pipeline = SynthesisHost.shared.textPipeline()
             let backend = pipeline.backend(kind)
             // 2.2: a piece of fewer than 8 Arabic words goes to Barq when Rawi or Rawi + Barq is chosen, as in speech
@@ -100,6 +111,9 @@ final class DiacritizeModel {
                 if flag.isSet { break }
                 if piece.unicodeScalars.contains(where: { (0x0621...0x064A).contains($0.value) }) {
                     let d = Tashkeel.diacritizeStrict(piece, backend: backend, shortTextBackend: short, isCancelled: { flag.isSet })
+                    // A cancelled backend can return the unchanged source as its fallback.
+                    // Only completed pieces belong in the partial result.
+                    if flag.isSet { break }
                     out.append(d.pyStrip.isEmpty ? piece : d)
                 } else {
                     out.append(piece)

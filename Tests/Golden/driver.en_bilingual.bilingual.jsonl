@@ -1,5 +1,5 @@
 {"in": "افتح https://www.planetblindtech.com الآن", "out": "افتح H T T P S colon slash slash W W W dot planetblindtech dot com الآن"}
-{"in": "حمّل NVDA من nvaccess.org", "out": "حمّل NVDA من nvaccess.org"}
+{"in": "حمّل NVDA من nvaccess.org", "out": "حمّل NVDA من nvaccess dot org"}
 {"in": "تحديث iOS 18 متاح الآن على iPhone", "out": "تحديث i O S eighteen متاح الآن على i Phone"}
 {"in": "عندي 3 files في المجلد", "out": "عندي three files في المجلد"}
 {"in": "تابع PlanetBlindTech على YouTube", "out": "تابع Planet Blind Tech على You Tube"}
@@ -14,7 +14,7 @@
 {"in": "معالج H264 و H265", "out": "معالج H two hundred sixty-four و H two hundred sixty-five"}
 {"in": "الإصدار v2.0.1 من Fasih", "out": "الإصدار V two dot zero dot one من Fasih"}
 {"in": "عنوان IP هو 192.168.1.1", "out": "عنوان IP هو one hundred ninety-two dot one hundred sixty-eight dot one dot one"}
-{"in": "اتصل على 1,234,567", "out": "اتصل على one thousand two hundred thirty-four thousand five hundred sixty-seven"}
+{"in": "اتصل على 1,234,567", "out": "اتصل على one million two hundred thirty-four thousand five hundred sixty-seven"}
 {"in": "اشتريت 2.5 kg من التفاح", "out": "اشتريت two point five kilograms من التفاح"}
 {"in": "الموعد في 2026-12-04", "out": "الموعد في the fourth of December twenty twenty-six"}
 {"in": "Read more عن الموضوع", "out": "readpresent more عن الموضوع"}
@@ -39,7 +39,7 @@
 {"in": "Python3 و C++ و C#", "out": "Python three و C++ و C#"}
 {"in": "USB-C و HDMI 2.1", "out": "USB-C و HDMI two point one"}
 {"in": "Wi-Fi 6 و Bluetooth 5.3", "out": "Wi-Fi six و Bluetooth five point three"}
-{"in": "الساعة 9:30 AM", "out": "الساعة nine thirty A M"}
+{"in": "الساعة 9:30 AM", "out": "الساعة nine thirty ay M"}
 {"in": "خصم 50% على كل شيء", "out": "خصم fifty percent على كل شيء"}
 {"in": "temperature 25 °C اليوم", "out": "temperature twenty-five degrees Celsius اليوم"}
 {"in": "رقم 007 وليس 7", "out": "رقم seven وليس seven"}
@@ -50,13 +50,13 @@
 {"in": "a", "out": "a"}
 {"in": "B", "out": "B"}
 {"in": "x y z", "out": "x y z"}
-{"in": "Fasih.nvda-addon 1 of 4249", "out": "Fasih dot N V D A addon one of four thousand two hundred forty-nine"}
+{"in": "Fasih.nvda-addon 1 of 4249", "out": "Fasih dot N V D ay addon one of four thousand two hundred forty-nine"}
 {"in": "1 of 4249", "out": "one of four thousand two hundred forty-nine"}
 {"in": "3", "out": "three"}
 {"in": "3.14", "out": "three point one four"}
 {"in": "0.5", "out": "zero point five"}
-{"in": "12345678901234567890", "out": "twelve thousand three hundred forty-five thousand six hundred seventy-eight thousand nine hundred one thousand two hundred thirty-four thousand five hundred sixty-seven thousand eight hundred ninety"}
-{"in": "1,000,000", "out": "one thousand thousand"}
+{"in": "12345678901234567890", "out": "twelve million three hundred forty-five thousand six hundred seventy-eight trillion nine hundred one billion two hundred thirty-four million five hundred sixty-seven thousand eight hundred ninety"}
+{"in": "1,000,000", "out": "one million"}
 {"in": "100,00", "out": "one hundred,00"}
 {"in": "2026", "out": "two thousand twenty-six"}
 {"in": "the 1990s", "out": "the nineteen nineties"}
@@ -91,7 +91,7 @@
 {"in": "Step 1. Open the app. Step 2. Press Start.", "out": "Step one. Open the app. Step two. Press Start."}
 {"in": "x2 و 2x", "out": "X two و two x"}
 {"in": "4K60", "out": "four K sixty"}
-{"in": "5G و 4G و LTE", "out": "five grams و four grams و LTE"}
+{"in": "5G و 4G و LTE", "out": "five G و four G و LTE"}
 {"in": "COVID-19", "out": "Covid-nineteen"}
 {"in": "A4 و A3", "out": "A four و A three"}
 {"in": "F1 و F12", "out": "F one و F twelve"}
@@ -101,7 +101,7 @@
 {"in": "24/7", "out": "twenty-four/seven"}
 {"in": "9/11", "out": "nine/eleven"}
 {"in": "50/50", "out": "fifty/fifty"}
-{"in": "+966 50 123 4567", "out": "+nine hundred sixty-six fifty one hundred twenty-three four thousand five hundred sixty-seven"}
+{"in": "+966 50 123 4567", "out": "plus nine six six, five zero, one two three, four five six seven"}
 {"in": "tel: 555-1234", "out": "tel: five hundred fifty-five-one thousand two hundred thirty-four"}
 {"in": "رمز التحقق 482913", "out": "رمز التحقق four hundred eighty-two thousand nine hundred thirteen"}
 {"in": "ٱلْحَمْدُ لِلَّهِ و Thank God", "out": "ٱلْحَمْدُ لِلَّهِ و Thank God"}

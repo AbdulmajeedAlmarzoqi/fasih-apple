@@ -10,6 +10,11 @@ public final class SynthesisHost: @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "com.abdulmajeedalmarzoqi.fasih.speech", qos: .userInteractive)
     private let stateLock = NSLock()
+    /// Building a pipeline or loading a voice must never delay a stop or the next swipe.
+    private let requestLock = NSLock()
+    /// The app's list refresh, preload and first utterance can all arrive together.
+    /// Serialize only the engine cache, separately from the pipeline and cancellation.
+    private let engineLock = NSLock()
     private var engine: SpeechEngine?
     private var generation = ""
     private var pipeline: ArabicPipeline?
@@ -43,22 +48,21 @@ public final class SynthesisHost: @unchecked Sendable {
     /// the quality settings the voices are written for (`engineQuality`): a change of Clarity
     /// or Breathiness reaches VoiceOver once the app has written the voices for it.
     public func currentEngine(settings: FasihSettings) -> SpeechEngine? {
+        engineLock.lock()
+        defer { engineLock.unlock() }
         let library = VoiceLibrary.shared
         let quality = settings.engineQuality
         let gen = library.generation(quality: quality)
-        stateLock.lock()
-        if let engine, gen == generation {
-            stateLock.unlock()
-            return engine
-        }
-        stateLock.unlock()
+        if let engine, gen == generation { return engine }
         let pipeline = textPipeline()
         let paths = library.resourcePaths(quality: quality)
         let started = Date()
-        let e = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: paths, pipeline: pipeline)
+        let e = SpeechEngine(dataPath: FasihPaths.shared.engineData.path, resourcePaths: paths, pipeline: pipeline,
+                             voiceGains: library.rhVoiceGains, symbolDirectory: FasihPaths.shared.data.appendingPathComponent("symbols"))
         // 2.2: the neural voices, spoken where their ids are chosen; 2.23: the Phonon voices
         e?.neuralVoices = NeuralHost.shared
         e?.phononVoices = PhononHost.shared
+        e?.tinyVoices = TinyHost.shared
         e?.voiceFellBack = { [weak self] voice, standIn in self?.fallback = (voice, standIn) }
         e?.voiceStarted = { [weak self] voice in
             if self?.fallback?.voice == voice { self?.fallback = nil }
@@ -67,10 +71,8 @@ public final class SynthesisHost: @unchecked Sendable {
             + "footprint \(ProcessMemory.footprintMB) MB")
         // 2.21, 2.22: a neural voice that cannot start, read by another voice
         e?.report = { Diagnostics.error(.speech, $0) }
-        stateLock.lock()
         engine = e
         generation = gen
-        stateLock.unlock()
         return e
     }
 
@@ -79,7 +81,8 @@ public final class SynthesisHost: @unchecked Sendable {
     public func preload(voice: String? = nil) {
         queue.async {
             let settings = SettingsStore.shared.current
-            let key = (voice ?? settings.voice) + "|" + VoiceLibrary.shared.generation(quality: settings.engineQuality)
+            let key = (voice ?? settings.voice) + "|" + (settings.secondaryVoice ?? "") + "|"
+                + VoiceLibrary.shared.generation(quality: settings.engineQuality)
                 + "|" + settings.pipelineOptions.diacritizer.rawValue + "|" + (settings.neuralVocoder ?? "")
             if self.preloaded == key { return }
             let pipeline = self.textPipeline()
@@ -87,6 +90,7 @@ public final class SynthesisHost: @unchecked Sendable {
             var options = settings.pipelineOptions
             // 2.23: a Phonon voice that reads with its own diacritics needs no diacritizer
             options.skipDiacritizer = settings.phononOwnDiacritics && (voice ?? settings.voice).hasPrefix(SpeechEngine.phononPrefix)
+            if TinyHost.shared.ownDiacritics(voice ?? settings.voice) { options.skipDiacritizer = true }
             pipeline.preload(options: options)
             Diagnostics.always(.engine, "preload: \(settings.pipelineOptions.diacritizer.rawValue) warmed, footprint \(ProcessMemory.footprintMB) MB")
             Self.reportNotices(pipeline)
@@ -115,21 +119,21 @@ public final class SynthesisHost: @unchecked Sendable {
     @discardableResult
     public func speak(_ sequence: SpeechSequence, voice: String?, secondaryVoice: String? = nil, forSystem: Bool, sink: SpeechSink,
                       completion: @escaping @Sendable (Bool) -> Void) -> CancelToken {
-        let token = CancelToken()
-        stateLock.lock()
-        current?.cancel()
-        current = token
-        stateLock.unlock()
+        let token = (sink as? AudioQueue)?.cancellation ?? CancelToken()
+        requestLock.withLock {
+            // SSML can finish parsing after this request has already been cancelled.
+            // Do not supersede the newer request when the older one arrives late.
+            if !token.isCancelled {
+                current?.cancel()
+                current = token
+            }
+        }
         let asked = DispatchTime.now().uptimeNanoseconds
         let label = (sink as? AudioQueue).map { "request #\($0.id)" } ?? "app speech"
         queue.async {
             let started = DispatchTime.now().uptimeNanoseconds
+            guard !token.isCancelled else { completion(false); return }
             let diagnostics = Diagnostics.isOn
-            guard !token.isCancelled else {
-                Diagnostics.log(if: diagnostics, .speech, "\(label): cancelled before the engine started, after \((started - asked) / 1_000_000) ms in the queue")
-                completion(false)
-                return
-            }
             let settings = SettingsStore.shared.current
             guard let engine = self.currentEngine(settings: settings) else {
                 Diagnostics.error(.engine, "\(label): the engine could not be created (\(ProcessMemory.summary))")
@@ -171,23 +175,22 @@ public final class SynthesisHost: @unchecked Sendable {
     /// voice's mapped unit table makes quick. ("Responding to low-memory warnings": release what can be recreated.)
     public func releaseEngine(reason: String) {
         queue.async {
-            self.stateLock.lock()
+            self.engineLock.lock()
             let had = self.engine != nil
             self.engine = nil
             self.generation = ""
-            self.stateLock.unlock()
+            self.engineLock.unlock()
             self.preloaded = nil
             NeuralHost.shared.close()
             PhononHost.shared.close()
+            TinyHost.shared.close()
             if had { Diagnostics.always(.engine, "engine released (\(reason)): \(ProcessMemory.summary)") }
         }
     }
 
     /// Stops what is being spoken.
     public func cancel() {
-        stateLock.lock()
-        current?.cancel()
-        stateLock.unlock()
+        requestLock.withLock { current?.cancel() }
     }
 
     /// A voice the engine has: the one asked for (an Arabic voice, or one of another language
@@ -204,7 +207,8 @@ public final class SynthesisHost: @unchecked Sendable {
     /// or French voice, an English neural voice) never reads Arabic.
     static func resolveMain(_ name: String, in engine: SpeechEngine) -> String {
         if engine.voices.contains(where: { $0.name == name && $0.isArabic })
-            || (engine.isNeuralVoice(name) && engine.isArabicVoice(name)) {
+            || (engine.isNeuralVoice(name) && engine.isArabicVoice(name))
+            || ["fa","ur"].contains(engine.tinyVoices?.language(of: name) ?? "") {
             return name
         }
         let ar = engine.arabicVoices.map(\.name)

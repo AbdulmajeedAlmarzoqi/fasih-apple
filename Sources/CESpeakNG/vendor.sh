@@ -1,5 +1,5 @@
 #!/bin/bash
-# Re-creates the vendored eSpeak NG of the CESpeakNG target and the English data of the FasihESpeak target (see
+# Re-creates the vendored eSpeak NG of the CESpeakNG target and the language data of the FasihESpeak target (see
 # README.md) from eSpeak NG 1.52.0, the version of upstream Fasih 2.2's eSpeak NG component (espeakng_loader 0.2.4).
 # usage: Sources/CESpeakNG/vendor.sh [ARCHIVE]
 #   ARCHIVE: espeak-ng-1.52.0.tar.gz, already downloaded from $URL; without it the script downloads it. Either way it
@@ -116,10 +116,28 @@ if ! (cd "$ROOT/espeak-ng-data" && echo "$WHEEL_SUMS" | shasum -a 256 -c - >/dev
   exit 1
 fi
 
+# Tiny-voca (3.2) uses the matching language files from the version-pinned wheel.
+# Its dictionaries were built with each language’s extra rules and emoji lists.
+WHEEL="$WORK/espeakng-loader.zip"
+curl -fsSL -o "$WHEEL" "https://files.pythonhosted.org/packages/a8/26/258c0cd43b9bc1043301c5f61767d6a6c3b679df82790c9cb43a3277b865/espeakng_loader-0.2.4-py3-none-macosx_11_0_arm64.whl"
+echo "d27cdca31112226e7299d8562e889d3e38a1e48055c9ee381b45d669072ee59f  $WHEEL" | shasum -a 256 -c -
+unzip -qo "$WHEEL" 'espeakng_loader/espeak-ng-data/*' -d "$WORK"
+EXTRA="$WORK/espeakng_loader/espeak-ng-data"
+for f in phontab phonindex phondata intonations en_dict; do cmp "$EXTRA/$f" "$ROOT/espeak-ng-data/$f"; done
+
 # 4. install the data
 rm -rf "$DATA"; mkdir -p "$DATA/lang/gmw"
 (cd "$ROOT/espeak-ng-data" && cp phontab phonindex phondata intonations en_dict "$DATA/")
 for v in $VOICES; do cp "$ROOT/espeak-ng-data/lang/gmw/$v" "$DATA/lang/gmw/"; done
 
+for lang in cmn fr es es-419 de pt pt-BR tr ru nl da sw ms si el fa ur hi; do
+  for path in "$EXTRA"/lang/*/"$lang"; do
+    family=$(basename "$(dirname "$path")")
+    mkdir -p "$DATA/lang/$family"
+    cp "$path" "$DATA/lang/$family/"
+  done
+  case "$lang" in *-*) ;; *) cp "$EXTRA/${lang}_dict" "$DATA/" ;; esac
+done
+
 echo "eSpeak NG $VERSION ($COMMIT): $(echo $LIB $UCD | wc -w | tr -d ' ') sources, $(echo "$NAMES" | wc -l | tr -d ' ') names;" \
-  "English data $(du -sk "$DATA" | cut -f1) KB, equal to espeakng_loader 0.2.4's"
+  "Language data $(du -sk "$DATA" | cut -f1) KB, equal to espeakng_loader 0.2.4's"

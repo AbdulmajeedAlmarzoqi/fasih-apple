@@ -1,0 +1,79 @@
+{"in": "The wind is very strong today.", "out": "The wind is very strong today."}
+{"in": "You have to wind the clock every morning.", "out": "You have to windverb the clock every morning."}
+{"in": "I live in Lebanon with my family.", "out": "I liveverb in Lebanon with my family."}
+{"in": "We will watch the live stream tonight at eight.", "out": "We will watch the live stream tonight at eight."}
+{"in": "Live", "out": "Live"}
+{"in": "Cats have nine lives.", "out": "Cats have nine livesalt."}
+{"in": "My uncle lives in Canada.", "out": "My uncle lives in Canada."}
+{"in": "I have read the whole book.", "out": "I have readpast the whole book."}
+{"in": "Read more", "out": "readpresent more"}
+{"in": "Please read the instructions carefully before you begin.", "out": "Please readpresent the instructions carefully before you begin."}
+{"in": "Close", "out": "closeverb"}
+{"in": "They live close to the school.", "out": "They liveverb close to the school."}
+{"in": "The pipes were made of lead.", "out": "The pipes were made of leadmetal."}
+{"in": "Can you lead the way?", "out": "Can you lead the way?"}
+{"in": "I shed a tear when I heard the news.", "out": "I shed a tearalt when I heard the news."}
+{"in": "Be careful not to tear the paper.", "out": "Be careful not to tear the paper."}
+{"in": "Do you want to import your contacts?", "out": "Do you want to importalt your contacts?"}
+{"in": "Page content", "out": "Page content"}
+{"in": "I'm content with what I have.", "out": "I'm contentadj with what I have."}
+{"in": "The buffet opens at seven in the evening.", "out": "The buffet opens at seven in the evening."}
+{"in": "He uses NVDA with a braille display.", "out": "He uses NVDA with a braille display."}
+{"in": "Polish", "out": "polishcountry"}
+{"in": "Polish the shoes", "out": "Polish the shoes"}
+{"in": "$2.5 million", "out": "2 point 5 million dollars"}
+{"in": "$50-$100", "out": "50 dollars to 100 dollars"}
+{"in": "US$5", "out": "5 U S dollars"}
+{"in": "$20/month", "out": "20 dollars per month"}
+{"in": "$.99", "out": "99 cents"}
+{"in": "9,000,000th", "out": "nine millionth"}
+{"in": "1910s", "out": "nineteen tens"}
+{"in": "1939–1945", "out": "nineteen thirty-nine to nineteen forty-five"}
+{"in": "15-20 people", "out": "15 to 20 people"}
+{"in": "won 2-1", "out": "won 2-1"}
+{"in": "the 1-800 line", "out": "the 1-800 line"}
+{"in": "Covid-19", "out": "Covid-19"}
+{"in": "5pm-7 pm", "out": "five P M to seven P M"}
+{"in": "Call 555-123-4567 now", "out": "Call five five five, one two three, four five six seven now"}
+{"in": "+961 70 123 456", "out": "plus nine six one, seven zero, one two three, four five six"}
+{"in": "3 1/2 cups", "out": "3 and a half cups"}
+{"in": "3/4 of it", "out": "three quarters of it"}
+{"in": "page 1/3", "out": "page 1/3"}
+{"in": "24/7", "out": "24/7"}
+{"in": "3 × 4 = 12", "out": "3 times 4 equals 12"}
+{"in": "1920x1080", "out": "1920 by 1080"}
+{"in": "45°", "out": "45 degrees"}
+{"in": "1 mbps", "out": "1 megabit per second"}
+{"in": "5G", "out": "5G"}
+{"in": "nvidia.com/download", "out": "nvidia dot com slash download"}
+{"in": "1428 Elm St. It was", "out": "1428 Elm Street. It was"}
+{"in": "St. John", "out": "Saint John"}
+{"in": "July 4", "out": "July fourth"}
+{"in": "the 4th of July", "out": "the fourth of July"}
+{"in": "may 5", "out": "may 5"}
+{"in": "Ctrl+Alt+Del", "out": "Control Alt Delete"}
+{"in": "9:30 AM", "out": "nine thirty ay M"}
+{"in": "Vitamin A and C", "out": "Vitamin ay and C"}
+{"in": "A cat", "out": "A cat"}
+{"in": "Once Upon A Time", "out": "Once Upon A Time"}
+{"in": "NVDA+Shift+B", "out": "N V D ay Shift B"}
+{"in": "Alt+A", "out": "Alt ay"}
+{"in": "Read", "out": "readpresent"}
+{"in": "CA$1.25, A$2.45; HK$30k, $2.75001.", "out": "1 Canadian dollar and 25 cents, 2 Australian dollars and 45 cents; 30 thousand Hong Kong dollars, 2 point 7 5 0 0 1 dollars."}
+{"in": "€5.99/month and £3.50/wk", "out": "5 euros and 99 cents per month and 3 pounds and 50 pence per week"}
+{"in": "$500-600, 10–15%, 31,000,000th", "out": "500 to 600 dollars, 10 to 15 percent, thirty-one millionth"}
+{"in": "1.5M views and 4K screens", "out": "1 point 5 million views and 4K screens"}
+{"in": "(555) 222-5555, 212.453.2691, +966512345678", "out": "five five five, two two two, five five five five, two one two, four five three, two six nine one, plus nine six six, five one two, three four five, six seven eight"}
+{"in": "1½ hours, 3/8 or 5/8?", "out": "1 and a half hours, three eighths or five eighths?"}
+{"in": "5'10\", 1′1″", "out": "5 feet 10 inches, 1 foot 1 inch"}
+{"in": "401 E. 32nd St. New York, NY 10001", "out": "401 East thirty-second Street. New York, NY one zero zero zero one"}
+{"in": "BMI: 0.5 to .75, or 1.5-2.5.", "out": "BMI: 0 point 5 to point seven five, or 1 point 5-2 point 5."}
+{"in": "1960s-1980s, 1950-78, 50-150 cm", "out": "nineteen sixties to nineteen eighties, nineteen fifty to seventy-eight, 50 to 150 centimetres"}
+{"in": "5 × 3 = 15 or 24 ÷ 6 = 4", "out": "5 times 3 equals 15 or 24 divided by 6 equals 4"}
+{"in": "May 2, 1995 and 5 January 2026", "out": "May second, nineteen ninety-five and the fifth of January twenty twenty-six"}
+{"in": "jun 2 1998, 30 MAR 2024", "out": "June second nineteen ninety-eight, the thirtieth of March twenty twenty-four"}
+{"in": "Pages 1-10: 2024/03/15, 15-03-2024.", "out": "Pages 1 to 10: the fifteenth of March twenty twenty-four, the fifteenth of March twenty twenty-four."}
+{"in": "Copyright 2026 (2025) © 2024", "out": "Copyright twenty twenty-six (twenty twenty-five) © twenty twenty-four"}
+{"in": "Why did you wind that watch in the wind?", "out": "Why did you windverb that watch in the wind?"}
+{"in": "I will read the book I read yesterday.", "out": "I will readpresent the book I readpast yesterday."}
+{"in": "file:///Library/Voice.mp3", "out": "file colon slash slash slash Library slash Voice dot mp3"}

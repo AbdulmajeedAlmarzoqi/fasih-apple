@@ -245,6 +245,8 @@ struct WaveDecoration: Shape {
 struct SystemVoiceStatus: View {
     var compact = false
     @State private var available: Int?
+    @State private var countRequest = 0
+    @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -276,7 +278,18 @@ struct SystemVoiceStatus: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .task { await refresh() }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await refresh()
+        }
+        .task {
+            // The system may finish registering the voices well after our first check.
+            // Reading here never asks for another registration, which would trigger a loop.
+            for await _ in NotificationCenter.default.notifications(named: AVSpeechSynthesizer.availableVoicesDidChangeNotification) {
+                guard !Task.isCancelled else { return }
+                await readCount()
+            }
+        }
     }
 
     @ViewBuilder
@@ -288,23 +301,24 @@ struct SystemVoiceStatus: View {
 
     private func refresh() async {
         AVSpeechSynthesisProviderVoice.updateSpeechVoices()
-        try? await Task.sleep(for: .milliseconds(600))
-        available = await Self.fasihVoiceCount()
+        do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
+        await readCount()
+        guard !Task.isCancelled else { return }
         // none listed: the system may hold the extension at an old path (after an update), so it is
         // declared to the system again (`ExtensionRegistration`), and the voices counted again
         if available == 0 {
             ExtensionRegistration.refresh(reason: "no voices listed")
-            try? await Task.sleep(for: .seconds(2))
-            available = await Self.fasihVoiceCount()
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            await readCount()
         }
     }
 
-    /// The Fasih voices the system lists, asked off the main thread: the system may take a moment to answer while it
-    /// starts the speech extension, and the screen stays responsive meanwhile.
-    private static func fasihVoiceCount() async -> Int {
-        await Task.detached(priority: .userInitiated) {
-            AVSpeechSynthesisVoice.speechVoices().filter { $0.identifier.contains(SystemVoices.prefix) }.count
-        }.value
+    private func readCount() async {
+        countRequest += 1
+        let current = countRequest
+        let count = await ExtensionRegistration.voiceCount()
+        guard !Task.isCancelled, current == countRequest else { return }
+        available = count
     }
 }
 

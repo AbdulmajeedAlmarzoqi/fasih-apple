@@ -97,6 +97,7 @@ struct ConvertView: View {
             if phase == .active { model.refreshVoices(settings: app.settings) }
         }
         .onChange(of: store.revision) { model.refreshVoices(settings: app.settings) }
+        .onChange(of: store.tiny.revision) { model.refreshVoices(settings: app.settings) }
         .onChange(of: store.phonon.revision) { model.refreshVoices(settings: app.settings) }
         #if os(macOS)
         // its progress is said only while this window is in front

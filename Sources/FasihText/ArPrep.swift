@@ -20,6 +20,10 @@ public enum ArPrep {
         (re(t.0 + "([" + marks + "]*)" + t.1), t.2 + #"\1"#)
     }
     static let rxUnreadable = re("[\u{0610}-\u{061A}\u{0653}-\u{065F}\u{06D6}-\u{06ED}]")
+    static let maqsurah = re("َ?ىَ?ً(?![ء-يٱً-ْٰ])")
+    static let silentAlifBeforeHamza = re("(?<=مِ)ا(?=ئ)")
+    static let silentFinalAlif = re("(?<=[َّ]وُ)ا(?![ء-يً-ْ])|(?<=ؤُ)ا(?![ء-يً-ْ])")
+    static let lexicalLam = re("(?<![ء-ي])((?:[وفب][َِ])?[اٱ]ل)ْ(?!تَ[ء-ي]َ(?:ا[ء-ي]|[ء-ي](?:ُّ|ُّ)))(?=ت(?:َ(?:قَ(?:ى|ا|ط|يْ|وْ|ت|مَ)|فَ?(?:ّ|ت)|زَ|م[َِ]?س|هَ?م|حَ?[قم]|بَ?س|صَ?ق|جَ?أ|قِ)|ِ(?:قَا|زَا|فَا|مَاس|هَا|حَا|بَا|صَا|جَاء)))")
     static let rxSunLam = re("(?<![\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}])((?:[\u{0648}\u{0641}\u{0628}\u{0643}][\u{064E}\u{0650}]?)?(?:[\u{0627}\u{0671}][\u{064E}]?\u{0644}|\u{0644}\u{0650}?\u{0644}))\u{0652}"
                              + "([\u{062A}\u{062B}\u{062F}\u{0630}\u{0631}\u{0632}\u{0633}\u{0634}\u{0635}\u{0636}\u{0637}\u{0638}\u{0644}\u{0646}])([\u{064B}-\u{0652}]*)")
     static let rxLoneMarks = re("(^|(?<=[^\u{0621}-\u{064A}\u{067E}\u{0686}\u{0698}\u{06A4}\u{06A8}\u{06AF}\u{06A9}\u{06CC}\u{0671}\u{064B}-\u{0652}\u{0670}]))[\u{064B}-\u{0652}\u{0670}]+")
@@ -32,6 +36,12 @@ public enum ArPrep {
         // other combining marks (Quranic signs, stray hamza/madda) are not readable by the voice
         text = rxUnreadable.sub("", text)
         text = text.pyReplace("\u{0640}", "")  // tatweel
+        // 3.1: a word-final maqsura carrying its own tanween is not a ya. Omit the silent
+        // alif in مِائَة and after a vowelled waw. Protect a root lam such as الْتَقَى.
+        text = maqsurah.sub("ًى", text)
+        text = silentAlifBeforeHamza.sub("", text)
+        text = silentFinalAlif.sub("", text)
+        text = lexicalLam.sub("\\1\u{01}", text)
         // sukun written on the lam of the article before a sun letter (الْسَّلَام, لِلْتَّفَاعُل):
         // the lam is not pronounced, so drop the sukun and make sure the sun letter has its shadda.
         text = rxSunLam.sub(text) { m in
@@ -39,6 +49,7 @@ public enum ArPrep {
             if !marks.unicodeScalars.contains("\u{0651}") { marks = "\u{0651}" + marks }
             return (m.group(1) ?? "") + (m.group(2) ?? "") + marks
         }
+        text = text.pyReplace("\u{01}", "\u{0652}")
         text = rxLoneMarks.sub("", text)  // marks with no letter
         // a word-final ي after a consonant with no mark is the long vowel ī (في، الذي، التي):
         // without the kasra it was read as the consonant y.
@@ -192,6 +203,35 @@ public enum ArPrep {
     static let rxLoneAlif = re("[" + alef + wasla + marks + "\u{0640}]+")
     static let rxLeadingMarks = re("^[" + marks + "]+")
 
+    static let prefixWasl = re("^((?:(?:وَ)?تَ(?=الل)|(?:[أل]َ)?(?:[وف]َ(?:بِ)?|بِ)))ا(?=[ء-كم-ه]ْ[ء-ي]|ت(?:ّ[َ-ِ]|[َ-ِ]ّ)[ء-ي]|[دطضز](?:ّ[َ-ِ]|[َ-ِ]ّ)[ء-ي][ً-ْ]*[ء-ي]|(?<=تَا)لل|لْت[َِ][ف-قزمهحبصج]َ?[ىطتمسقصا])")
+    static let foreign: Set<String> = Set("فابيوس فارجاس فارما فارنهايت فازلين فاست فاستر فاستيان فاسكو فاغنر فاكس فالكون فالكونز فالنتاين فانتا فانتازيا فانتوم فاندام فاندربيلت فاندوم فانز فانسي فانكوفر واتر واتس واتسآب واتساب وارسو وارن وارنر وارويك واشنطن واشنطون واطسون والت والتر والدورف والمارت واندا وانغ".pySplit)
+    static let foreignSuffix = re("(?:ات|يون|يين|ية|ي|ا)$")
+    static let beforeArticle = re("^((?:أَ(?:فَ)?|لَ)بِ)ا(?=ل)")
+
+    /// _wasl_after_prefix: a short vowel before the silent alif in وَاسْتَمَعَ، بِاسْمِ.
+    /// A foreign name such as واتساب may have a long vowel there.
+    static func waslAfterPrefix(_ word: String) -> String {
+        guard word.unicodeScalars.contains("ا") else { return word }
+        let bare = rxMarksClass.sub("", word)
+        if foreign.contains(bare) || foreign.contains(foreignSuffix.sub("", bare)) { return word }
+        return prefixWasl.sub("\\1" + wasla, beforeArticle.sub("\\1" + wasla, word))
+    }
+
+    static let startU = re("^ا(?=[ء-ي](?:(?:ْ[ء-ي]ّ?|ّ)ُ|ُّ))")
+    static let uDefective: Set<String> = Set("ابلوا اتلوا اخلوا ادعوا ادنوا ارجوا اسموا اشكوا اعفوا اغدوا اغزوا امحوا".pySplit)
+    static let weakVerb = re("(ا[ء-ي]{2}و)(?:ا|ه|ها|هم|هما|هن|ني|نا)")
+    static let initialNoun = re("ا(?:بن|سم|مرؤ)(?:ه|ك|نا|$)")
+
+    /// _start_damma: start اُكْتُبْ with u, but اِمْشُوا with i (the damma belongs to the ending).
+    static func startDamma(_ word: String) -> String {
+        let bare = rxMarksClass.sub("", word)
+        if bare.pyStartsWith("ال") || initialNoun.match(bare) != nil { return word }
+        if let weak = weakVerb.fullmatch(bare), !uDefective.contains(weak.group(1)! + "ا"), !word.pyContains("ّ") {
+            return word
+        }
+        return startU.sub("اُ", word)
+    }
+
     static let rxWrittenAlifVowel = re("(?:(?<=^)|(?<=[\\s\"'(\u{00AB}]))((?:[\u{0648}\u{0641}\u{0628}\u{0643}\u{0644}][\u{064E}\u{0650}]?)?)\u{0627}[\u{064E}\u{064F}\u{0650}]")
 
     /// `script_wasl` (21039dd): `markWasl` for a recording script: a vowel the writer put on a bare alif at a word's start
@@ -232,7 +272,14 @@ public enum ArPrep {
                     out[last] = helpingVowel(out[last])
                     if shorten { out[last] = shortBeforeWasl(out[last]) }
                 }
+            } else if w.pyStartsWith(alef) {
+                w = startDamma(w)
+            } else if w.pyStartsWith(wasla) {
+                let plain = alef + w.py(1)
+                let changed = startDamma(plain)
+                if changed != plain { w = changed }
             }
+            w = waslAfterPrefix(w)
             out.append(gap)
             out.append(w)
             last = out.count - 1

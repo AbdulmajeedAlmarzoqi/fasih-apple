@@ -47,7 +47,8 @@ public struct SpeechSequence: Equatable, Sendable {
     /// a marker's range as one of the SSML it sent (`ssmlRepresentation`), tags counted, and
     /// gives apps the text that range covers: the words themselves, not the tags before them.
     public func ssmlRange(of r: NSRange) -> NSRange {
-        guard r.location >= 0, r.length > 0, NSMaxRange(r) <= sourceStarts.count, sourceEnds.count == sourceStarts.count
+        guard r.location >= 0, r.location < sourceStarts.count, r.length > 0, r.length <= sourceStarts.count - r.location,
+              sourceEnds.count == sourceStarts.count
         else { return r }
         let start = sourceStarts[r.location]
         return NSRange(location: start, length: sourceEnds[NSMaxRange(r) - 1] - start)
@@ -279,13 +280,17 @@ public enum SSMLReader {
         /// The commands that changed since the last text, then nothing else (NVDA order).
         private func sync() {
             if base == nil {
-                base = prosody
-                emitted.prosody = prosody
+                // A silent first span cannot be the denominator of a later volume
+                // change. Keep a neutral base and emit the silent span explicitly.
+                var first = prosody
+                if first.volume < Double(OutputVolume.silentBelow) { first.volume = 1 }
+                base = first
+                emitted.prosody = first
             }
             let b = base!
             if prosody.pitch != emitted.prosody.pitch { items.append(.pitch(prosody.pitch / b.pitch)) }
             if prosody.rate != emitted.prosody.rate { items.append(.rate(prosody.rate / b.rate)) }
-            if prosody.volume != emitted.prosody.volume { items.append(.volume(b.volume > 0 ? prosody.volume / b.volume : 1)) }
+            if prosody.volume != emitted.prosody.volume { items.append(.volume(prosody.volume / b.volume)) }
             emitted.prosody = prosody
             if lang != emitted.lang || !emitted.langSet {
                 if emitted.langSet || lang != requestLanguage { items.append(.language(lang)) }

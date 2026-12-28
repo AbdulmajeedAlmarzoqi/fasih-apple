@@ -3,8 +3,8 @@
 {"in": "The price is 2,50 € per item.", "out": "The price is two euros and fifty cents per item."}
 {"in": "Pay 100 ¥ at the door.", "out": "Pay one hundred yen at the door."}
 {"in": "That is ¥1,000 each.", "out": "That is one thousand yen each."}
-{"in": "It was $0.005 per share.", "out": "It was zero dollars per share."}
-{"in": "The fee was $12.505 today.", "out": "The fee was twelve dollars and fifty cents today."}
+{"in": "It was $0.005 per share.", "out": "It was zero point zero zero five dollars per share."}
+{"in": "The fee was $12.505 today.", "out": "The fee was twelve point five zero five dollars today."}
 {"in": "I owe you $1.00 and £1.01.", "out": "I owe you one dollar and one pound and one penny."}
 {"in": "Update to v1.12.20 now.", "out": "Update to V one dot twelve dot twenty now."}
 {"in": "Version 1.12.20 was released.", "out": "Version the first of December twenty twenty was released."}

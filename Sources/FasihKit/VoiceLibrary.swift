@@ -14,6 +14,7 @@ public struct FasihVoice: Codable, Hashable, Identifiable, Sendable {
     public var bundled: Bool
     /// The Arabic description, when the voice list gives one (`description_ar`).
     public var descriptionArabic: String? = nil
+    public var descriptionFrench: String? = nil
     /// "premium" for a voice of real recordings joined unit by unit (Fasih 2.0); nil for a
     /// compact (statistical) voice.
     public var quality: String? = nil
@@ -43,6 +44,7 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
     public var sample: Bool?
     /// The Arabic description, when the voice list gives one.
     public var description_ar: String?
+    public var description_fr: String?
     /// "compact" or "premium" (Fasih 2.0); absent from older voice lists, where every voice is compact.
     public var quality: String?
     /// A sample of the voice on the internet (https), for voices the app has no recorded sample of.
@@ -60,7 +62,8 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
     public init(id: String, name: String, name_ar: String, gender: String, description: String, version: String,
                 dataUrl: String, dataMd5: String, size: Int, language: String? = nil, sample: Bool? = nil,
                 description_ar: String? = nil, quality: String? = nil, sampleUrl: String? = nil, kind: String? = nil,
-                dataSha256: String? = nil, author: String? = nil, name_native: String? = nil) {
+                dataSha256: String? = nil, author: String? = nil, name_native: String? = nil,
+                description_fr: String? = nil) {
         self.id = id
         self.name = name
         self.name_ar = name_ar
@@ -73,6 +76,7 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
         self.language = language
         self.sample = sample
         self.description_ar = description_ar
+        self.description_fr = description_fr
         self.quality = quality
         self.sampleUrl = sampleUrl
         self.kind = kind
@@ -117,7 +121,7 @@ public struct VoicePack: Codable, Hashable, Identifiable, Sendable {
     public var voice: FasihVoice {
         FasihVoice(id: id, name: name, nameArabic: arabicName, gender: gender, language: assumedLanguage,
                    description: description, version: version, bundled: false, descriptionArabic: description_ar,
-                   quality: quality)
+                   descriptionFrench: description_fr, quality: quality)
     }
 }
 

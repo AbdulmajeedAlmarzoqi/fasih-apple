@@ -7,6 +7,7 @@ options:
     iOS: "18.0"
     macOS: "15.0"
   developmentLanguage: en
+  knownRegions: [en, ar, fr, Base]
   createIntermediateGroups: true
   groupSortPosition: top
 settings:
@@ -14,8 +15,8 @@ settings:
     DEVELOPMENT_TEAM: JLNFD3HP3G
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "3.0.2"
-    CURRENT_PROJECT_VERSION: "16"
+    MARKETING_VERSION: "3.2"
+    CURRENT_PROJECT_VERSION: "18"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SWIFT_EMIT_LOC_STRINGS: YES
@@ -87,6 +88,10 @@ targetTemplates:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
+        # ONNX Runtime links statically into the app and speech extension. Its XCFramework has
+        # no resources. Xcode otherwise copies an empty framework with a mismatched deployment
+        # target into the app, which fails TestFlight validation.
+        EXCLUDED_SOURCE_FILE_NAMES: "$(inherited) onnxruntime.framework"
         CFBundleAllowMixedLocalizations: YES
 targets:
   FasihSynth:

@@ -92,10 +92,10 @@ final class ESpeakTests: XCTestCase {
         assertIPA(ReferenceIPA.enUS[1].text, ReferenceIPA.enUS[1].ipa)   // back to en-us
     }
 
-    /// Voices eSpeak's English data does not have give nil (as upstream, by name only: "en-gb" is not a voice name), and
+    /// Voices the bundled language data does not have give nil (as upstream, by name only: "en-gb" is not a voice name), and
     /// leave eSpeak usable.
     func testUnknownVoices() {
-        for voice in ["en-gb", "de", "fr", "xx", "../../etc", String(repeating: "e", count: 100)] {
+        for voice in ["en-gb", "xx", "../../etc", String(repeating: "e", count: 100)] {
             XCTAssertNil(ESpeak.ipa("Hello world.", voice: voice), voice)
         }
         assertIPA("Hello world.", "həlˈoʊ wˈɜːld")

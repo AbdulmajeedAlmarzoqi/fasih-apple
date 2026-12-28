@@ -1,5 +1,69 @@
 # Release Notes
 
+## Fasih 3.2 (18)
+
+Fasih 3.2 introduces Tiny-voca voices, with 139 voices in Arabic and 19 other languages, including support for Saudi, Egyptian, and Levantine Arabic. You can now adjust the secondary voice’s speed independently and choose which voice reads numbers and symbols. Fasih is also available in French.
+
+This update also includes the latest improvements from the Fasih add-on for NVDA to Arabic, English, and French pronunciation, along with performance, stability, and accessibility improvements.
+
+### Tiny-voca Voices
+
+- Choose from 139 voices across 39 lightweight models.
+- Listen to Arabic text in Saudi, Egyptian, and Levantine dialects.
+- Read Arabic and English in the same sentence with a single bilingual voice.
+- Customize dialect diacritics and voice liveliness.
+- Use Persian and Urdu voices as primary voices.
+- Discover new models automatically in the Voice Store.
+
+### Voices
+
+- Download Saleh and Tameem in Arabic, Nadine in French, and the premium version of Elise.
+- Adjust the secondary voice’s speed independently of the primary voice.
+- Choose which voice reads numbers, punctuation, and symbols.
+- Enjoy more natural pronunciation with premium voices, particularly for individual letters and word endings.
+- Experience more consistent volume when switching between Fasih and RHVoice voices.
+
+### Voice Store
+
+- Filter voices by gender, voice type, and installation status.
+- Sort voices by name, number of downloads, release date, or download size.
+- View each voice’s download size and number of downloads.
+- Save compact and premium voices as voice packs or NVDA add-ons, including voices you train or install from a file.
+
+### Reading Arabic
+
+- More accurate automatic diacritization with the latest version of Barq.
+- Fully diacritized words are read as written.
+- Improved reading of the Qur’an across different writing traditions, including Uthmani script and Warsh, with better handling of pause marks and opening letters.
+- More accurate reading of numeric Hijri and Gregorian dates.
+- Improved pronunciation of words with unwritten long vowels, such as أهذا and الرحمن.
+- Improved reading of Arabic abbreviations and emoji.
+- Improved reading of Arabic text copied from PDF files.
+
+### Reading English and French
+
+- Words with multiple pronunciations are read according to their context.
+- Improved reading of numbers, dates, times, prices, and phone numbers.
+- More accurate pronunciation of English and French words and individual letters.
+- More natural rhythm for French voices.
+
+### Accessibility
+
+- Faster response when navigating with VoiceOver.
+- Improved navigation and access to voice actions in the Voice Store.
+- Improved reading of multilingual text and switching between voices.
+- Better support for larger text sizes.
+
+### Performance and Stability
+
+- Speech starts more quickly.
+- Reduced memory usage, particularly with premium voices.
+- Improved reliability when resuming downloads and audio conversions.
+- Improved voice syncing with iCloud.
+- Additional performance improvements, stability enhancements, and bug fixes.
+
+[Full release notes in English, Arabic, and French](docs/releases/3.2.md).
+
 ## Fasih 3.0.2 (16)
 
 Fasih 3.0.2 reads Arabic letters, phrases and dates more accurately, and gives its voices better intonation. It also includes the latest improvements from the Fasih add-on for NVDA, along with performance and stability improvements.

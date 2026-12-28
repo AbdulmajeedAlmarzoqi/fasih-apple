@@ -121,6 +121,15 @@ struct RHVoice_tts_engine_struct
 
   bool are_languages_compatible(const char* language1,const char* language2) const;
 
+  // Fasih: frees a loaded voice's memory
+  bool release_voice(const char* name) const
+  {
+    if(!name) return false;
+    const voice_list& voices=static_cast<const engine&>(*engine_ptr).get_voices();
+    voice_list::const_iterator it=voices.find(name);
+    return it!=voices.end()&&it->release_instance();
+  }
+
   template<typename ch>
   RHVoice_message new_message(const ch* text,unsigned int length,RHVoice_message_type message_type,const RHVoice_synth_params* synth_params,void* user_data) const
   {
@@ -297,6 +306,18 @@ RHVoice_tts_engine RHVoice_new_tts_engine(const RHVoice_init_params* init_params
 void RHVoice_delete_tts_engine(RHVoice_tts_engine tts_engine)
 {
   delete tts_engine;
+}
+
+int RHVoice_release_voice(RHVoice_tts_engine tts_engine,const char* name)
+{
+  try
+    {
+      return (tts_engine&&tts_engine->release_voice(name))?1:0;
+    }
+  catch(...)
+    {
+      return 0;
+    }
 }
 
 unsigned int RHVoice_get_number_of_voices(RHVoice_tts_engine tts_engine)

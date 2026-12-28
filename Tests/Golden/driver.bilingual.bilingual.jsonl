@@ -1,19 +1,19 @@
-{"in": "افتح https://www.planetblindtech.com الآن", "out": [[true, "افْتَح "], [false, "H T T P S colon slash slash W W W dot planetblindtech dot com "], [true, "ٱلْآن"]]}
-{"in": "حمّل NVDA من nvaccess.org", "out": [[true, "حَمّل "], [false, "NVDA "], [true, "مِنْ "], [false, "nvaccess.org"]]}
+{"in": "افتح https://www.planetblindtech.com الآن", "out": [[true, "افْتَحِ "], [false, "H T T P S colon slash slash W W W dot planetblindtech dot com "], [true, "ٱلْآن"]]}
+{"in": "حمّل NVDA من nvaccess.org", "out": [[true, "حَمّل "], [false, "NVDA "], [true, "مِنْ "], [false, "nvaccess dot org"]]}
 {"in": "تحديث iOS 18 متاح الآن على iPhone", "out": [[true, "تَحْدِيث "], [false, "i O S eighteen "], [true, "مُتَاحٌ ٱلْآنَ عَلَى "], [false, "i Phone"]]}
 {"in": "عندي 3 files في المجلد", "out": [[true, "عِنْدِي "], [false, "three files "], [true, "فِ ٱلْمُجَلَّد"]]}
 {"in": "تابع PlanetBlindTech على YouTube", "out": [[true, "تَابِع "], [false, "Planet Blind Tech "], [true, "عَلَى "], [false, "You Tube"]]}
-{"in": "أرسلت الرسالة عبر WhatsApp إلى أحمد", "out": [[true, "أَرْسَلَتِ ٱلرِّسَالَةُ عَبَر "], [false, "Whats App "], [true, "إِلَى أَحْمَد"]]}
-{"in": "استخدم ChatGPT أو GitHub Copilot", "out": [[true, "اسْتَخْدَم "], [false, "Chat G P T "], [true, "أَوْ "], [false, "Git Hub Copilot"]]}
+{"in": "أرسلت الرسالة عبر WhatsApp إلى أحمد", "out": [[true, "أُرْسِلْتُ ٱلرِّسَالَةَ عَبَر "], [false, "Whats App "], [true, "إِلَى أَحْمَد"]]}
+{"in": "استخدم ChatGPT أو GitHub Copilot", "out": [[true, "اُسْتُخْدِم "], [false, "Chat G P T "], [true, "أَوْ "], [false, "Git Hub Copilot"]]}
 {"in": "اضغط Ctrl+Alt+Del لإعادة التشغيل", "out": [[true, "اضْغَطْ "], [false, "Control Alt Delete "], [true, "لِإِعَادَةِ ٱلتَّشْغِيل"]]}
-{"in": "السعر $12.50 فقط", "out": [[true, "السِّعْرِ ٱثْنَا عَشَرَ دُولَار وَخَمْسُونَ سِنّتْ فَقَطْ"]]}
+{"in": "السعر $12.50 فقط", "out": [[true, "السِّعْرُ ٱثْنَا عَشَرَ دُولَار وَخَمْسُونَ سِنّتْ فَقَطْ"]]}
 {"in": "الملف report.pdf جاهز", "out": [[true, "الْمِلَفّ "], [false, "report dot P D F "], [true, "جَاهِز"]]}
 {"in": "اقرأ ملف README.md أولا", "out": [[true, "اقْرَأْ مِلَفّ "], [false, "Readme dot M D "], [true, "أَوَّلَا"]]}
-{"in": "صيغة mp3 أفضل من wav", "out": [[true, "صِيغَة "], [false, "M P three "], [true, "أَفْضَلَ مِنْ "], [false, "wav"]]}
+{"in": "صيغة mp3 أفضل من wav", "out": [[true, "صِيغَة "], [false, "M P three "], [true, "أَفْضَل مِنْ "], [false, "wav"]]}
 {"in": "شاشة 4K بدقة عالية", "out": [[true, "شَاشَة "], [false, "four K "], [true, "بِدِقَّةٍ عَالِيَة"]]}
 {"in": "معالج H264 و H265", "out": [[true, "مُعَالِج "], [false, "H two hundred sixty-four "], [true, "وَ "], [false, "H two hundred sixty-five"]]}
 {"in": "الإصدار v2.0.1 من Fasih", "out": [[true, "الْإِصْدَار "], [false, "V two dot zero dot one "], [true, "مِنْ "], [false, "Fasih"]]}
-{"in": "عنوان IP هو 192.168.1.1", "out": [[true, "عُنْوَان "], [false, "IP "], [true, "هُوَ مِئَةٌ وَاثْنَان وَتِسْعُونَ نُقْطَةَ مِئَةٍ وَثَمَانِيَةٍ وَسِتُّونَ نُقْطَةً وَاحِد نُقْطَةً وَاحِد"]]}
+{"in": "عنوان IP هو 192.168.1.1", "out": [[true, "عُنْوَان "], [false, "IP "], [true, "هُوَ مِئَةٌ وَٱثْنَان وَتِسْعُونَ نُقْطَةَ مِئَةٍ وَثَمَانِيَةٍ وَسِتُّونَ نُقْطَةً وَاحِد نُقْطَةً وَاحِد"]]}
 {"in": "اتصل على 1,234,567", "out": [[true, "اتَّصَلَ عَلَى مِلْيُون وَمِئَتَيْن وَأَرْبَعَةٍ وَثَلَاثِينَ أَلْفًا وَخَمْسِمِئَةٍ وَسَبْعَةٍ وَسِتِّين"]]}
 {"in": "اشتريت 2.5 kg من التفاح", "out": [[true, "اشْتَرَيْت "], [false, "two point five kilograms "], [true, "مِنَ ٱلتُّفَّاح"]]}
 {"in": "الموعد في 2026-12-04", "out": [[true, "الْمَوْعِد فِ ٱلرَّابِع مِنْ دِيسَمْبَرَ أَلْفَيْن وَسِتَّةٍ وَعِشْرِين"]]}
@@ -43,14 +43,14 @@
 {"in": "خصم 50% على كل شيء", "out": [[true, "خَصْم خَمْسُونَ بِالْمِئَةِ عَلَى كُلِّ شَيْء"]]}
 {"in": "temperature 25 °C اليوم", "out": [[false, "temperature twenty-five "], [true, "دَرَجَةً مِئَوِيَّةً ٱلْيَوْم"]]}
 {"in": "رقم 007 وليس 7", "out": [[true, "رَقْمَ صِفْرْ صِفْرْ سَبْعَهْ وَلَيْسَ سَبْعَة"]]}
-{"in": "الفصل Chapter IV من الكتاب", "out": [[true, "الْفَصْل "], [false, "Chapter four "], [true, "مِنَ ٱلكِتَاب"]]}
+{"in": "الفصل Chapter IV من الكتاب", "out": [[true, "الْفَصْل "], [false, "Chapter four "], [true, "مِنَ ٱلْكِتَاب"]]}
 {"in": "World War II انتهت عام 1945", "out": [[false, "World War two "], [true, "انْتَهَتْ عَامَ أَلْف وَتِسْعِمِئَةٍ وَخَمْسَةٍ وَأَرْبَعِين"]]}
 {"in": "اسم المتغير userName و user_name", "out": [[true, "اسْمُ ٱلْمُتَغَيِّر "], [false, "user Name "], [true, "وَ "], [false, "user name"]]}
 {"in": "البريد support@fasih.app", "out": [[true, "الْبَرِيد "], [false, "support at fasih dot app"]]}
 {"in": "a", "out": [[false, "a"]]}
 {"in": "B", "out": [[false, "B"]]}
 {"in": "x y z", "out": [[false, "x y z"]]}
-{"in": "Fasih.nvda-addon 1 of 4249", "out": [[false, "Fasih dot N V D A addon one of four thousand two hundred forty-nine"]]}
+{"in": "Fasih.nvda-addon 1 of 4249", "out": [[false, "Fasih dot N V D ay addon one of four thousand two hundred forty-nine"]]}
 {"in": "1 of 4249", "out": [[false, "one of four thousand two hundred forty-nine"]]}
 {"in": "3", "out": [[true, "ثَلَاثَة"]]}
 {"in": "3.14", "out": [[true, "ثَلَاثَةٌ فَاصِلَةٌ وَاحِدْ أَرْبَعَهْ"]]}
@@ -61,7 +61,7 @@
 {"in": "2026", "out": [[true, "أَلْفَان وَسِتَّةٌ وَعِشْرُون"]]}
 {"in": "the 1990s", "out": [[false, "the nineteen nineties"]]}
 {"in": "$5", "out": [[true, "خَمْسَةُ دُولَار"]]}
-{"in": "£3.99", "out": [[true, "ثَلَاثَةِ جُنَيْه وَتِسْعَةٍ وَتِسْعُونَ قِرْش"]]}
+{"in": "£3.99", "out": [[true, "ثَلَاثَةُ جُنَيْه وَتِسْعَةٍ وَتِسْعُونَ قِرْش"]]}
 {"in": "nth time", "out": [[false, "nth time"]]}
 {"in": "TV و DVD و CD", "out": [[false, "T V "], [true, "وَ "], [false, "D V D "], [true, "وَ "], [false, "C D"]]}
 {"in": "html و css و js", "out": [[false, "H T M L "], [true, "وَ "], [false, "C S S "], [true, "وَ "], [false, "J S"]]}
@@ -91,7 +91,7 @@
 {"in": "Step 1. Open the app. Step 2. Press Start.", "out": [[false, "Step one. Open the app. Step two. Press Start."]]}
 {"in": "x2 و 2x", "out": [[false, "X two "], [true, "وَ "], [false, "two x"]]}
 {"in": "4K60", "out": [[false, "four K sixty"]]}
-{"in": "5G و 4G و LTE", "out": [[false, "five grams "], [true, "وَ "], [false, "four grams "], [true, "وَ "], [false, "LTE"]]}
+{"in": "5G و 4G و LTE", "out": [[false, "five G "], [true, "وَ "], [false, "four G "], [true, "وَ "], [false, "LTE"]]}
 {"in": "COVID-19", "out": [[false, "Covid-nineteen"]]}
 {"in": "A4 و A3", "out": [[false, "A four "], [true, "وَ "], [false, "A three"]]}
 {"in": "F1 و F12", "out": [[false, "F one "], [true, "وَ "], [false, "F twelve"]]}

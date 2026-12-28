@@ -18,7 +18,7 @@
 namespace
 {
   const double MAX_MAX_VOLUME=4;
-  const double MAX_MAX_RATE=5;
+  const double MAX_MAX_RATE=10; // Fasih: was 5, which rate 100 with rate boost already reaches
   const double NO_MIN_SONIC_RATE=MAX_MAX_RATE+1;
 }
 

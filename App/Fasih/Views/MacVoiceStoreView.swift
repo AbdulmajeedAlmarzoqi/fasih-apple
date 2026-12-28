@@ -60,6 +60,7 @@ struct MacStoreEngineView: View {
         switch engine {
         case .fasih, .rhvoice: MacVoicesView(mode: .store(engine), languageID: languageID)
         case .neural: MacNeuralStoreView()
+        case .tiny: TinyStoreView()
         case .phonon: MacPhononStoreView()
         }
     }
@@ -85,6 +86,11 @@ private struct MacStoreResults: View {
                 Text(StoreEngine.neural.title)
             } footer: {
                 Text(NeuralNotes.optional)
+            }
+        }
+        if !found.tiny.isEmpty {
+            Section("Tiny-voca Voices") {
+                ForEach(found.tiny) { TinyModelRow(item: $0) }
             }
         }
         if !found.phonon.isEmpty {

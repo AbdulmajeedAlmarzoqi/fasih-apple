@@ -2,7 +2,7 @@
 
 Used to make the golden files the Swift port is tested against.
 
-  ref.py process [--diacritizer rawi|shams] [--opt key=value ...] [--char] < lines.txt
+  ref.py process [--diacritizer rawi|shams] [--opt key=value ...] [--char] [--mark-numbers] < lines.txt
       one JSON object per input line: {"in": ..., "out": ...}; arabic_pipeline.process()
       (--opt textnorm.<key>=false sets one of ar_textnorm's options, as the driver's reading switches do)
   ref.py call module.function < lines.txt
@@ -72,7 +72,7 @@ def _driver_ns():
     b = src.index("class SynthDriver(SynthDriver):", a)
     # (_en and _fr import en_prep and fr_prep relatively: the package is fasih_ref; a failure is
     # logged with exc_info, which print does not take)
-    ns = {"unicodedata": unicodedata, "re": re, "_": lambda t: t, "os": os,
+    ns = {"arabic_pipeline": ap, "unicodedata": unicodedata, "re": re, "_": lambda t: t, "os": os,
           "threading": __import__("threading"), "__name__": "fasih_ref._driver", "__package__": "fasih_ref",
           "log": types.SimpleNamespace(error=lambda *a, **k: print(*a, file=sys.stderr))}
     exec(src[a:b], ns)
@@ -99,10 +99,13 @@ def main():
     if cmd == "process":
         diac = "rawi"
         char = False
+        mark_numbers = False
         while args:
             a = args.pop(0)
             if a == "--diacritizer":
                 diac = args.pop(0)
+            elif a == "--mark-numbers":
+                mark_numbers = True
             elif a == "--char":
                 char = True
             elif a == "--opt":
@@ -117,7 +120,7 @@ def main():
         ap._boot()
         ap._set_diacritizer_now(diac)   # 2.2: set_diacritizer loads on a thread of its own
         for line in lines():
-            emit({"in": line, "out": ap.process(line, diacritize=not char)})
+            emit({"in": line, "out": ap.process(line, diacritize=not char, mark_numbers=mark_numbers)})
     elif cmd == "call":
         mod, _, fn = args.pop(0).rpartition(".")
         diac = args.pop(1) if len(args) > 1 and args[0] == "--diacritizer" else "rawi"

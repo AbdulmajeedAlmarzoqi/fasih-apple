@@ -258,17 +258,28 @@ final class PreviewEngine: PreviewOutput, @unchecked Sendable {
         do {
             try source.seek(to: start)
         } catch {
-            fail(r, "seeking failed (\(Diagnostics.describe(error)))")
+            fail(r, "seeking failed (\(Diagnostics.describe(error)))", segment: segment)
             return
         }
         r.nextFrame = start
         fill(r, segment)
         guard isCurrent(r, segment) else { return }
-        r.player.play()
+        if r.readAll && r.queued == 0 {
+            finished(r, segment)
+            return
+        }
+        if #available(macOS 27, iOS 27, *) {
+            do { try r.player.playAudio() }
+            catch {
+                fail(r, "the player couldn't start (\(Diagnostics.describe(error)))", segment: segment)
+                return
+            }
+        } else {
+            r.player.play()
+        }
         lock.lock()
         if r.segment == segment { r.playing = true }
         lock.unlock()
-        if r.readAll && r.queued == 0 { finished(r, segment) }
     }
 
     /// Schedules blocks until four wait to be played, or the file is read to its end.
@@ -307,11 +318,8 @@ final class PreviewEngine: PreviewOutput, @unchecked Sendable {
     private func played(_ r: Run, _ segment: Int) {
         guard isCurrent(r, segment) else { return }
         r.queued -= 1
-        if !r.readAll {
-            fill(r, segment)
-        } else if r.queued == 0 {
-            finished(r, segment)
-        }
+        if !r.readAll { fill(r, segment) }
+        if r.readAll && r.queued == 0 { finished(r, segment) }
     }
 
     /// The last block has been heard: the end is reported once the time-pitch unit's own delay has passed too.
@@ -327,9 +335,9 @@ final class PreviewEngine: PreviewOutput, @unchecked Sendable {
         report(.reconfigured, r, nil)
     }
 
-    private func fail(_ r: Run, _ what: String) {
+    private func fail(_ r: Run, _ what: String, segment: Int? = nil) {
         PreviewLog.error("preview: " + what)
-        report(.failed, r, nil)
+        report(.failed, r, segment)
     }
 
     /// Tells the main thread, if this playback is still the one going on when it gets there.

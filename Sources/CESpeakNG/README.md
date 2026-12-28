@@ -1,9 +1,9 @@
 # CESpeakNG
 
-[eSpeak NG](https://github.com/espeak-ng/espeak-ng) 1.52.0 (GPL-3.0-or-later, see `COPYING`), English only, for the
-English neural voices: nipponjo's MixerTTS models trained on LJ Speech read IPA, which eSpeak NG makes from the text,
+[eSpeak NG](https://github.com/espeak-ng/espeak-ng) 1.52.0 (GPL-3.0-or-later, see `COPYING`), for Tiny-voca and the
+English neural voices. nipponjo's MixerTTS models trained on LJ Speech read IPA, which eSpeak NG makes from the text,
 as upstream Fasih 2.2 does on Windows. Only eSpeak's text-to-phonemes code is built: no audio, no synthesis is ever run.
-Swift code uses it through `FasihESpeak` (`ESpeak.ipa`), which carries eSpeak's English data as resources
+Swift code uses it through `FasihESpeak` (`ESpeak.ipa`), which carries eSpeak's language data as resources
 (`Sources/FasihESpeak/espeak-ng-data`).
 
 Everything here except this file, `port/config.h`, `fasih_espeak.c` and `include/` is produced by `vendor.sh`, and so is
@@ -43,7 +43,7 @@ Upstream (Fasih 2.2, `addon_src/globalPlugins/fasihVoices.py`, `NEURAL_CATALOGUE
 | `units/` | Generated: one file per compiled source (below), `third_party_warnings.h`, `espeak_names.h` |
 | `port/config.h` | This project's configuration (below) |
 | `fasih_espeak.c`, `include/fasih_espeak.h` | This project's C API (below) |
-| `../FasihESpeak/espeak-ng-data` | eSpeak NG 1.52.0's English data, compiled by `vendor.sh` (below) |
+| `../FasihESpeak/espeak-ng-data` | eSpeak NG 1.52.0's language data, installed by `vendor.sh` (below) |
 
 No vendored source file is edited.
 
@@ -60,11 +60,10 @@ eSpeak NG's library (`src/libespeak-ng/CMakeLists.txt`) minus everything text to
 - The data compiler (`compiledata.c`, `spect.c`, `ieee80.c`): the data is compiled by `vendor.sh`, not on the device.
   `compiledict.c` stays: `dictionary.c` uses its `DecodeRule` and `print_dictionary_flags` (rule tracing, never on).
 - The command-line programs, the tests, the documentation, Windows' `getopt.c`, ucd-tools' `scripts.c` and `tostring.c`.
-- Every language but English. The data holds `phontab`, `phonindex` and `phondata` (every language's phoneme tables in
-  one compiled file each: they are kept whole, as upstream does), `intonations`, `en_dict` and eSpeak's English voices
-  `lang/gmw/en`, `en-029`, `en-GB-scotland`, `en-GB-x-gbclan`, `en-GB-x-gbcwmd`, `en-GB-x-rp`, `en-US`, `en-US-nyc` (not
-  `en-Shaw`, which reads the Shavian alphabet): 829,197 bytes. Not `phondata-manifest`, `voices/!v` (variants) nor the
-  other dictionaries, which upstream drops too.
+- Languages outside the Tiny-voca catalog. The shared phoneme tables and English dictionary are compiled from
+  source. For Tiny-voca the script copies 16 additional dictionaries and 18 language files from the pinned
+  espeakng_loader 0.2.4 wheel, after matching the shared files byte for byte. The wheel's executable code is excluded.
+  The Swift entry point is `ESpeak.tokens`, which preserves phone boundaries and Mandarin tones.
 
 ## How it is built
 

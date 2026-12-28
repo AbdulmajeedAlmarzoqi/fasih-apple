@@ -18,6 +18,13 @@ import FasihTextSupport
 public final class EnHomographs: Sendable {
     /// `_keys()`.
     public let keys: Set<String>
+    private struct Decision: Sendable {
+        let negative: String
+        let positive: String
+        let shared: Bool
+    }
+    private let model: [String: Decision]
+    private let weights: [String: Double]
 
     /// `resources`: the folder of en_homographs.tsv (no keys, so nothing written, without it).
     public init(resources: URL) {
@@ -29,9 +36,23 @@ public final class EnHomographs: Sendable {
             }
         }
         self.keys = keys
+        var model: [String: Decision] = [:]
+        var weights: [String: Double] = [:]
+        if let data = try? Data(contentsOf: resources.appendingPathComponent("en_homograph_model.tsv")) {
+            for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
+                let r = line.split(separator: "\t", omittingEmptySubsequences: false)
+                if r.first == "W", r.count == 5 {
+                    model[String(r[1])] = Decision(negative: String(r[2]), positive: String(r[3]), shared: r[4] == "1")
+                } else if r.first == "F", r.count == 3, let weight = Double(r[2]) {
+                    weights[String(r[1])] = weight
+                }
+            }
+        }
+        self.model = model
+        self.weights = weights
     }
 
-    init(keys: Set<String>) { self.keys = keys }
+    init(keys: Set<String>) { self.keys = keys; self.model = [:]; self.weights = [:] }
 
     static func set(_ s: String) -> Set<String> { Set(s.pySplit) }
 
@@ -110,6 +131,7 @@ public final class EnHomographs: Sendable {
             return past ? "readpast" : "readpresent"
         }
         if low == "live" || low == "lives" {
+            if p1 == nil && n1 == nil && low == "live" { return nil } // A Live badge.
             if low == "lives" {
                 return nil                       // the plural noun (l ay v z) and the verb (l ih v z): left to the lexicon
             }
@@ -182,11 +204,20 @@ public final class EnHomographs: Sendable {
             return "bassmusic"
         }
         if low == "polish" {
-            if capMid || isIn(n1, ["language", "people", "government", "president", "city", "border", "history", "food", "culture",
+            if capMid || (w.unicodeScalars.first?.pyIsUpper == true && p1 == nil && n1 == nil) || isIn(n1, ["language", "people", "government", "president", "city", "border", "history", "food", "culture",
                                    "translation", "version", "zloty"]) {
                 return "polishcountry"
             }
             if isIn(p1, verby) || isIn(p1, subj) || isIn(p1, det) || isIn(p1, ["nail", "shoe", "furniture"]) { return "polishverb" }
+            return nil
+        }
+        if low == "content" {
+            let adjective = isIn(p1, ["is", "are", "was", "were", "be", "been", "am", "i'm", "you're", "he's", "she's",
+                                      "very", "quite", "perfectly", "not", "seemed", "seems", "feel", "felt", "feels"])
+            if (adjective && (n1 == nil || isIn(n1, ["with", "to", "and", "just", "in"]))) ||
+                (isIn(n1, ["with", "to"]) && p1 != nil && !nounish && !isIn(p1, ["page", "of", "add", "access"])) {
+                return "contentadj"
+            }
             return nil
         }
         if low == "desert" {
@@ -196,13 +227,95 @@ public final class EnHomographs: Sendable {
         return nil
     }
 
-    /// `TARGETS`: the words `_decide` looks at.
+    /// `RULED`: the words `_decide` looks at.
     static let targets: Set<String> = nounVerb.union(nounVerb.map { $0 + "s" }).union(ate)
         .union(["read", "live", "close", "use", "excuse", "abuse", "house", "lead", "wind", "winds", "tear", "tears", "wound",
-                "bass", "polish", "desert"])
+                "bass", "polish", "desert", "content"])
     static let boundaryTokens: Set<String> = [".", "!", "?", ";", ":", ",", "(", ")", "[", "]", "\""]
 
-    /// `disambiguate`.
+    // 3.1: the model includes numbers in its context. Rules treat punctuation as a boundary.
+    private static let modelWord = re(#"[A-Za-z]+(?:'[A-Za-z]+)?|\d+|[.!?;:,()\[\]\"]"#)
+    private static let rulesFirst = set("polish content wind winds wound excuse")
+    private static let classes: [String: String] = {
+        let groups = [
+            ("D", "the a an this that these those my your his her its our their no every each some any another which whose what either neither"),
+            ("P", "of in on for with by from at about into onto over under through without within between against during after before upon via per among across as"),
+            ("M", "will would can could should must may might shall cannot can't won't wouldn't couldn't shouldn't mustn't"),
+            ("O", "do does did don't doesn't didn't not never please let's"),
+            ("T", "to"),
+            ("S", "i you we they"),
+            ("H", "he she it who"),
+            ("B", "is are was were be been being am isn't aren't wasn't weren't"),
+            ("V", "have has had having"),
+            ("C", "and or but nor"),
+            ("Q", "many few several all both two three four five six seven eight nine ten most more other"),
+            ("U", "them me us him"),
+            ("A", "also often always usually then still now only just really"),
+        ]
+        var result = [String: String]()
+        for (kind, words) in groups { for word in words.pySplit { result[word] = kind } }
+        return result
+    }()
+    private static let endings = "ing ed ly tion ment ness ity ous ful ive al ic able er est 's".pySplit
+
+    /// _class: the part of speech, or an ending for an unknown word.
+    private static func wordClass(_ word: String?) -> String {
+        guard let word else { return "#" }
+        if boundaryTokens.contains(word) { return "." }
+        if let kind = classes[word] { return kind }
+        if word.unicodeScalars.first?.pyIsDigit == true { return "9" }
+        for e in endings where word.hasSuffix(e) && word.pyLen > e.pyLen + 1 { return "-" + e }
+        return word.hasSuffix("s") && !word.hasSuffix("ss") ? "-s" : "w"
+    }
+
+    /// features and model_key: keep the addition order of the reference model, including
+    /// shared weights, so that a score near zero yields the same pronunciation.
+    private func modelKey(_ rule: Decision, _ word: String, _ n: Int, _ sequence: [String]) -> String {
+        func at(_ i: Int) -> String? { sequence.indices.contains(i) ? sequence[i] : nil }
+        let p1 = at(n - 1), p2 = at(n - 2), n1 = at(n + 1), n2 = at(n + 2)
+        let a = Self.wordClass(p1), b = Self.wordClass(p2), c = Self.wordClass(n1), d = Self.wordClass(n2)
+        var features = ["", "p1=" + (p1 ?? "None"), "p2=" + (p2 ?? "None"), "n1=" + (n1 ?? "None"),
+                        "n2=" + (n2 ?? "None"), "c1" + a, "c2" + b, "d1" + c, "d2" + d,
+                        "c" + b + a, "d" + c + d, "x" + a + c, "y" + b + a + c, "c3" + Self.wordClass(at(n - 3))]
+        if word.unicodeScalars.first?.pyIsUpper == true { features.append(a == "#" || a == "." ? "Cap" : "CAP") }
+        if word.pyIsUpper { features.append("UP") }
+        var score = 0.0
+        for f in features {
+            score += weights[sequence[n] + "|" + f] ?? 0
+            if rule.shared { score += weights["|" + f] ?? 0 }
+        }
+        return score > 0 ? rule.positive : rule.negative
+    }
+
+    /// _sure: a neighbour can settle the reading even against the model ("have you read it?").
+    private func sure(_ w: String, _ p2: String?, _ p1: String?, _ n1: String?) -> String? {
+        switch w {
+        case "read":
+            if Self.isIn(p1, Self.verby) { return "readpresent" }
+            if Self.isIn(p1, ["have", "has", "had", "having", "'ve", "was", "were", "been", "being", "be", "he", "she"]) ||
+                p1?.hasSuffix("'ve") == true || p1?.hasSuffix("'s") == true { return "readpast" }
+            if Self.isIn(p1, ["already", "just", "never", "ever", "recently", "once", "also", "you", "i", "we", "they", "not"]) &&
+                Self.isIn(p2, ["have", "has", "had", "haven't", "hasn't", "hadn't"]) { return "readpast" }
+        case "live":
+            if Self.isIn(p1, Self.subj) || Self.isIn(p1, ["who", "people"]) || Self.isIn(p1, Self.verby) { return "liveverb" }
+        case "close":
+            if Self.isIn(n1, ["button", "window", "tab", "dialog", "menu", "app", "all", "the"]) { return "closeverb" }
+            if n1 == "to" && !Self.isIn(p1, Self.verby) { return w }
+        case "tear":
+            if Self.isIn(n1, ["gas", "drop", "drops", "duct", "ducts"]) ||
+                Self.isIn(p2, ["shed", "shedding", "wiped", "wipe", "single", "cry"]) { return "tearalt" }
+        case "upset":
+            if Self.isIn(p1, Self.perf) || p1?.hasSuffix("'m") == true ||
+                Self.isIn(p1, ["very", "so", "really", "too", "get", "gets", "got", "getting", "feel", "feels", "felt",
+                               "deeply", "quite", "visibly", "extremely"]) { return w }
+        case "bow":
+            if p1 == "a" && Self.isIn(p2, ["take", "takes", "took", "taking", "taken"]) && keys.contains("bowribbon") { return w }
+        default: break
+        }
+        return nil
+    }
+
+    /// disambiguate: on short interface text use the model only if a rule has no answer.
     public func disambiguate(_ text: String) -> String {
         let toks = Self.rxToken.findall(text)
         // the word sequence, with nil at a sentence or clause boundary
@@ -218,14 +331,25 @@ public final class EnHomographs: Sendable {
             }
         }
         // nothing to look at: the text as it was (no word is replaced)
-        guard words.contains(where: { $0.map { Self.targets.contains($0) } ?? false }) else { return text }
+        guard words.contains(where: { $0.map { Self.targets.contains($0) || model[$0] != nil } ?? false }) else { return text }
+        let matches = Self.modelWord.finditer(text)
+        let seq = matches.map { $0.value.pyLower }
+        let positions = Dictionary(uniqueKeysWithValues: matches.enumerated().map { ($1.start(), $0) })
+        var offset = 0
+        let offsets = toks.map { t in defer { offset += t.pyLen }; return offset }
+        func neighbor(_ i: Int) -> String? { words.indices.contains(i) ? words[i] : nil }
         var out = toks
         for (i, w) in words.enumerated() {
-            guard let w, Self.targets.contains(w) else { continue }
+            guard let w, Self.targets.contains(w) || model[w] != nil else { continue }
             let t = toks[at[i]]
             let sentStart = i == 0 || words[i - 1] == nil
             let capMid = (t.unicodeScalars.first?.properties.isUppercase ?? false) && !sentStart
-            if let key = Self.decide(t, w, i, words, capMid), keys.contains(key) {
+            var key = Self.targets.contains(w) ? Self.decide(t, w, i, words, capMid) : nil
+            if let rule = model[w], let n = positions[offsets[at[i]]],
+               key == nil || (!Self.rulesFirst.contains(w) && seq.count >= 6) {
+                key = modelKey(rule, t, n, seq)
+            }
+            if let key = sure(w, neighbor(i - 2), neighbor(i - 1), neighbor(i + 1)) ?? key, keys.contains(key) {
                 out[at[i]] = key
             }
         }

@@ -16,7 +16,7 @@ final class VoiceSyncModel {
     private static let enabledKey = "iCloudVoiceSync"
     private static let excludedKey = "iCloudVoiceSyncExcluded"
     private static let excludedNetworksKey = "iCloudVoiceSyncExcludedNetworks"
-    private static let legacyRemovedKey = "iCloudVoiceSyncLegacyNetworksRemoved"
+    private static let legacyRemovedKey = "iCloudVoiceSyncLegacyNetworksRemoved.v\(JoinNetwork.version)"
 
     enum State: Equatable {
         case off
@@ -42,6 +42,9 @@ final class VoiceSyncModel {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var accountObserver: NSObjectProtocol?
     @ObservationIgnored private var debounce: Task<Void, Never>?
+    // A disabled or changed iCloud account invalidates all in-flight reads, including
+    // a container lookup that started before the new query existed.
+    @ObservationIgnored private var generation = 0
     @ObservationIgnored private var running = false
     @ObservationIgnored private var again = false
     /// Voices being installed from iCloud now.
@@ -146,20 +149,23 @@ final class VoiceSyncModel {
     private func start() {
         stopWatching()
         watchAccount()
+        let session = generation
         guard FileManager.default.ubiquityIdentityToken != nil else { state = .noAccount; return }
         state = .syncing
         Task {
             // this can take a while the first time, and must not run on the main thread
             let root = await Task.detached { FileManager.default.url(forUbiquityContainerIdentifier: Self.containerID) }.value
-            guard enabled else { return }
+            guard enabled, session == generation else { return }
             guard let root else { state = .noAccount; return }
             let folder = VoiceSync.Folder(root: root)
             do {
                 try await Task.detached { try folder.prepare() }.value
             } catch {
+                guard generation == session else { return }
                 state = .failed(error.localizedDescription)
                 return
             }
+            guard generation == session else { return }
             self.folder = folder
             startQuery()
         }
@@ -170,11 +176,13 @@ final class VoiceSyncModel {
         if let o = accountObserver { NotificationCenter.default.removeObserver(o) }
         accountObserver = nil
         state = .off
-        synced = []
-        syncedNetworks = []
     }
 
     private func stopWatching() {
+        generation += 1
+        usage = 0
+        synced = []
+        syncedNetworks = []
         debounce?.cancel()
         query?.stop()
         query = nil
@@ -229,7 +237,8 @@ final class VoiceSyncModel {
     }
 
     private func reconcile() async {
-        guard let folder, let query, query.isStarted, model != nil else { return }
+        guard enabled, let folder, let query, query.isStarted, !query.isGathering, model != nil else { return }
+        let session = generation
         if running { again = true; return }
         running = true
         defer {
@@ -263,26 +272,35 @@ final class VoiceSyncModel {
             return (entries, removals, Self.localEntries())
         }.value
 
-        let plan = VoiceSync.plan(local: read.local, remote: read.entries, removals: read.removals, excluded: excluded)
-        let packs = Dictionary(listed.filter { $0.url.pathExtension == "zip" }.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
-        await apply(plan, pending: pending, packs: packs)
+        guard session == generation else { return }
+        // A pending deletion or upload may be newer than the metadata already here.
+        // Leave the entire key alone, including removal markers, until both are current.
+        let plan = VoiceSync.plan(local: read.local.filter { !pending.contains($0.key) },
+                                  remote: read.entries.filter { !pending.contains($0.key) },
+                                  removals: read.removals, excluded: excluded)
+        let packs = Dictionary(listed.filter { $0.folder == "Voices" && $0.url.pathExtension == "zip" }
+            .map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        await apply(plan, packs: packs)
+        guard session == generation else { return }
         await reconcileNetworks(listed, folder: folder)
+        guard session == generation else { return }
 
         // what iCloud holds now
         let removedAt = Dictionary(read.removals.map { ($0.key, $0.removed) }, uniquingKeysWith: { max($0, $1) })
         var keys = Set(read.entries.filter { e in removedAt[e.key].map { e.added > $0 } ?? true }.map(\.key))
-        keys.formUnion(plan.upload.map(\.key))
+        if case .failed = state {} else { keys.formUnion(plan.upload.map(\.key)) }
         keys.subtract(plan.remove)
         synced = keys
         if case .failed = state {} else { state = .upToDate(Date()) }
     }
 
-    private func apply(_ plan: VoiceSync.Plan, pending: Set<String>, packs: [String: Listed]) async {
+    private func apply(_ plan: VoiceSync.Plan, packs: [String: Listed]) async {
         guard let model, let folder else { return }
+        let session = generation
         if !plan.include.isEmpty { excluded.subtract(plan.include) }
 
         // deleted on another device, from all devices
-        let removed = plan.remove.filter { !pending.contains($0) }
+        let removed = plan.remove
         if !removed.isEmpty {
             let store = model.voiceStore
             var s = model.settings
@@ -303,12 +321,11 @@ final class VoiceSyncModel {
         }
 
         // this device's voices to iCloud (not one whose entry in iCloud is still on its way here)
-        let uploads = plan.upload.filter { !pending.contains($0.key) }
+        let uploads = plan.upload
         let clear = plan.clearRemovals
         if !uploads.isEmpty || !clear.isEmpty {
             do {
                 try await Task.detached(priority: .utility) {
-                    for k in clear { try? folder.clearRemoval(k) }
                     for e in uploads {
                         if e.kind == .file, let p = e.pack {
                             let source = FasihPaths.shared.packs.appendingPathComponent(p.id)
@@ -317,14 +334,18 @@ final class VoiceSyncModel {
                             try folder.upload(e)
                         }
                     }
+                    // A failed replacement must not clear the previous deletion first.
+                    for k in clear { try folder.clearRemoval(k) }
                 }.value
             } catch {
+                guard session == generation else { return }
                 state = .failed(error.localizedDescription)
             }
         }
 
         // the other devices' voices to this one
-        for e in plan.install + plan.replace where !installing.contains(e.key) && !pending.contains(e.key) {
+        for e in plan.install + plan.replace where !installing.contains(e.key) {
+            guard session == generation else { return }
             await install(e, pack: packs[e.key])
         }
     }
@@ -332,14 +353,15 @@ final class VoiceSyncModel {
     private func install(_ e: VoiceSync.Entry, pack listed: Listed?) async {
         guard let model, let folder else { return }
         let store = model.voiceStore
+        let session = generation
         switch e.kind {
         case .store:
             if !store.catalogLoaded { await store.loadFasihCatalog() }
-            guard let id = e.pack?.id, let p = store.packs.first(where: { $0.id == id }), !store.isBusy(p.id) else { return }
+            guard session == generation, let id = e.pack?.id, let p = store.packs.first(where: { $0.id == id }), !store.isBusy(p.id) else { return }
             store.install(p, quality: model.settings.engineQuality)
         case .catalog:
             if store.languages.isEmpty { await store.loadRHVoiceCatalog() }
-            guard let c = e.catalog, let lang = store.languages.first(where: { $0.id == c.languageID }),
+            guard session == generation, let c = e.catalog, let lang = store.languages.first(where: { $0.id == c.languageID }),
                   let v = lang.voices.first(where: { $0.id == c.voiceID }), !store.isBusy(store.catalogKey(lang, v)) else { return }
             store.install(v, of: lang)
         case .file:
@@ -367,9 +389,12 @@ final class VoiceSyncModel {
                 }.value
                 defer { try? FileManager.default.removeItem(at: c.file.deletingLastPathComponent()) }
                 // another voice of the same name here: left as it is
-                guard !store.nameConflict(for: c.pack) else { return }
+                guard session == generation, !store.isBusy(c.pack.id), !store.nameConflict(for: c.pack) else { return }
+                // Metadata and its pack can reach this device in either order.
+                guard VoiceSync.key(pack: c.pack.id) == key, c.pack.version == e.version else { return }
                 try await store.install(file: c, quality: model.settings.engineQuality)
             } catch {
+                guard session == generation else { return }
                 state = .failed(error.localizedDescription)
             }
         }
@@ -383,6 +408,7 @@ final class VoiceSyncModel {
     /// copy in iCloud is deleted once this version's is there.
     private func reconcileNetworks(_ listed: [Listed], folder: VoiceSync.Folder) async {
         guard let model else { return }
+        let session = generation
         let premium = model.voiceStore.installed.values.filter(\.isPremium).map(\.id)
         // each network file with its key and version (from its name)
         let files = listed.filter { $0.folder == "Networks" }
@@ -420,10 +446,10 @@ final class VoiceSyncModel {
             }.filter { !pending.contains($0.key) }
             return (local, remote, removals)
         }.value
+        guard session == generation else { return }
         let plan = VoiceSync.networkPlan(local: read.local, remoteFiles: Set(fileByKey.keys), remoteSwitches: read.remote,
                                          removals: read.removals, excluded: excluded, pendingSwitches: pendingSwitches,
                                          remoteLegacy: legacy, legacyRemoved: legacyNetworksRemoved)
-        syncedNetworks.formUnion(plan.uploadNetwork)
         syncedNetworks.subtract(read.removals.map(\.key).filter { !plan.clearRemovals.contains($0) })
         guard !plan.isEmpty else { return }
         if !plan.include.isEmpty { excludedNetworks = excludedNetworks.subtracting(plan.include) }
@@ -456,15 +482,18 @@ final class VoiceSyncModel {
                     // the voice (one learned for another version of the voice does not, and is deleted)
                     JoinNetwork.install(incoming, in: data)
                 }
-                // this version's network is in iCloud now: the version 1 copy goes (after the upload above)
+                // this version's network is in iCloud now: the earlier copies go (after the upload above)
                 for key in plan.removeLegacy { try folder.removeLegacyNetwork(key) }
             }.value
+            guard session == generation else { return }
+            syncedNetworks.formUnion(plan.uploadNetwork)
             // deleted once: not again, whatever a device with an earlier Fasih uploads later
             if !plan.removeLegacy.isEmpty {
                 legacyNetworksRemoved = legacyNetworksRemoved.union(plan.removeLegacy)
-                Diagnostics.log(.sync, "version 1 networks deleted from iCloud: \(plan.removeLegacy.count)")
+                Diagnostics.log(.sync, "earlier networks deleted from iCloud: \(plan.removeLegacy.count)")
             }
         } catch {
+            guard session == generation else { return }
             state = .failed(error.localizedDescription)
         }
         model.voiceNetworks.refresh()

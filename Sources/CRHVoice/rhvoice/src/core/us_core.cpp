@@ -21,6 +21,9 @@
 #ifdef FASIH_US_OPUS
 #include <opus.h>
 #endif
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -48,7 +51,9 @@ namespace fasih_us
       std::strcpy(path,e);
 #endif
       std::FILE* o=std::fopen(path,"a");
-      if(o) std::setvbuf(o,nullptr,_IOLBF,4096);
+      // 3.0: unbuffered (each line is written whole): Windows treats a line buffer as a full one, so lines reached the
+      // log in 4 KB lumps cut in the middle, mixed with the driver's lines
+      if(o) std::setvbuf(o,nullptr,_IONBF,0);
       return o;
     }();
     return f;
@@ -220,7 +225,7 @@ namespace fasih_us
     if(pcm&&n_samples>map_size/2) throw std::runtime_error("fasih_us: audio.pcm is shorter than units.bin says");
     if(file_exists(join_path(dir,"weights.txt"))) load_weights(join_path(dir,"weights.txt"));
     if(!mapped_table)
-      try{ load_marks(join_path(dir,"marks.bin")); } catch(...) {mark_off_m.clear(); mark_data_m.clear(); mark_off={}; mark_data={};}
+      try{ load_marks(join_path(dir,"marks.bin")); } catch(...) {mark_off_m.clear(); mark_data_m.clear(); mark_first_m.clear(); mark_first={}; mark_off={}; mark_data={};}
     try{ load_models(join_path(dir,"models.bin")); } catch(...) {trees.clear(); questions.clear();}
     try{ load_phonesim(join_path(dir,"phonesim.txt")); } catch(...) {sim.clear();}
     // 2.1: avoid.txt lists stretches of the recordings never to use, one per line: recording number, start and end
@@ -241,6 +246,7 @@ namespace fasih_us
         }
     }
     if(mapped_table) return;     // the index, mean_lf0 and the join stamp come from units.map
+    restore_pitch();        // before build_index(), which takes the creak limit from the units' pitch
     build_index();
     {
       // 2.2: the speaker's average log F0, the centre the join network's pitch inputs work around
@@ -249,6 +255,47 @@ namespace fasih_us
       mean_lf0=cnt?float(sum/cnt):std::log(120.0f);
     }
     jn_stamp=table_stamp(u,utts.size(),sr);
+  }
+
+  // 3.1: voice packs store each unit edge's log F0 inside a 256-entry codebook shared with two spectral numbers, which
+  // puts it about 1.5 semitones off (median). The pitch marks are exact, so the pitch at every edge is measured again
+  // from them: the median period within 15 ms of the edge, or unvoiced (-1) when most marks there are unvoiced.
+  void voice::restore_pitch()
+  {
+    if(!has_marks()) return;
+    {
+      // a voice trained on this computer and never packed has its own exact numbers: far more than 256 of them
+      std::unordered_map<float,char> seen;
+      for(const auto& x: u){ seen[x.lf0l]=1; if(seen.size()>256) return; }
+    }
+    const int64_t W=sr*15/1000;
+    std::vector<double> P;
+    std::vector<uint32_t> mb; uint32_t marked=~0u, nm=0;       // the marks of the recording being measured
+    auto measure=[&](uint32_t ut,uint64_t at,float old)->float{
+      if(ut!=marked){ marks(ut,nm,mb); marked=ut; }
+      const uint32_t* M=mb.data(); if(nm<3) return old;
+      const int64_t c=int64_t(at-utts[ut].first);
+      const uint32_t* q=std::lower_bound(M,M+nm,uint32_t(std::max<int64_t>(0,c-W))*2);
+      P.clear(); size_t total=0;
+      for(;q+1<M+nm&&int64_t(*q>>1)<=c+W;++q)
+        {
+          ++total;
+          if(!(q[0]&1)||!(q[1]&1)) continue;
+          const double d=double((q[1]>>1)-(q[0]>>1));
+          if(d>=sr/500.0&&d<=sr/50.0) P.push_back(d);
+        }
+      if(P.empty()||P.size()*2<total) return -1.0f;
+      std::nth_element(P.begin(),P.begin()+P.size()/2,P.end());
+      return float(std::log(sr/P[P.size()/2]));
+    };
+    for(size_t i=0;i<u.size();++i)
+      {
+        unit& x=u_mem[i];
+        // neighbouring units share an edge: measured once
+        const bool same=i>0&&u[i-1].utt==x.utt&&u[i-1].end==x.start;
+        x.lf0l=same?u[i-1].lf0r:measure(x.utt,x.start,x.lf0l);
+        x.lf0r=measure(x.utt,x.end,x.lf0r);
+      }
   }
 
   voice::~voice()
@@ -344,6 +391,8 @@ namespace fasih_us
         if(done) continue;
         if(p[0]=="join_spec") w.join_spec=v;
         else if(p[0]=="join_f0") w.join_f0=v;
+        else if(p[0]=="join_f0_free") w.join_f0_free=v;
+        else if(p[0]=="melody") w.melody=v;
         else if(p[0]=="join_energy") w.join_energy=v;
         else if(p[0]=="join_pace") w.join_pace=v;
         else if(p[0]=="level_db") w.level_db=v;
@@ -371,6 +420,8 @@ namespace fasih_us
     // recording and fewer splices. Measured on Samar, Jana and Haytham Premium: higher naturalness (UTMOS)
     // for all three, the same clarity, and the same time to first sound.
     w.join*=4.0;
+    // 3.1: with exact pitch, half the weight is enough, and leaves more room for the spectrum and the melody
+    w.join_f0*=0.5;
   }
 
   void voice::load_units(const std::string& path)
@@ -435,7 +486,8 @@ namespace fasih_us
             if(shared&&i+1>=nu) throw std::runtime_error("fasih_us: units.bin: the last unit shares an edge");
             if(shared) for(uint32_t k=0;k<=jd;++k) hb[k]=left[i+1][k];
             else f.read((char*)hb.data(),2*(jd+1));
-            for(uint32_t k=0;k<jd;++k) x.jr[k]=hb[k]; x.lf0r=h2f(hb[jd]);
+            x.own_end=-1; x.lf0r=h2f(hb[jd]);
+            if(!shared){ x.own_end=int32_t(jr_own_m.size()/jd); jr_own_m.insert(jr_own_m.end(),hb.begin(),hb.begin()+jd); }
           }
       }
     else
@@ -449,8 +501,9 @@ namespace fasih_us
         std::memset(x.ctx,0,sizeof(x.ctx));
         f.read((char*)x.ctx,nc);
         f.read((char*)hb.data(),2*(jd+1)); for(uint32_t i=0;i<jd;++i) x.jl[i]=hb[i]; x.lf0l=h2f(hb[jd]);
-        f.read((char*)hb.data(),2*(jd+1)); for(uint32_t i=0;i<jd;++i) x.jr[i]=hb[i]; x.lf0r=h2f(hb[jd]);
+        f.read((char*)hb.data(),2*(jd+1)); x.own_end=int32_t(jr_own_m.size()/jd); jr_own_m.insert(jr_own_m.end(),hb.begin(),hb.begin()+jd); x.lf0r=h2f(hb[jd]);
       }
+    jr_own_m.shrink_to_fit(); jr_own=view<uint16_t>(jr_own_m);
     if(!f) throw std::runtime_error("fasih_us: truncated units.bin");
     u=view<unit>(u_mem);
   }
@@ -634,25 +687,26 @@ namespace fasih_us
     auto f=open_in(path,std::ios::binary);
     char magic[8]; f.read(magic,8);
     if(std::memcmp(magic,"FSPM0002",8)!=0) throw std::runtime_error("bad marks");
-    uint32_t n; f.read((char*)&n,4);
-    if(n!=utts.size()) throw std::runtime_error("marks do not match");
-    mark_off_m.assign(1,0);
-    std::vector<uint16_t> d;
+    uint32_t n=0; f.read((char*)&n,4);
+    if(!f||n!=utts.size()) throw std::runtime_error("marks do not match");
+    mark_off_m.assign(1,0); mark_first_m.assign(n,0);
+    f.seekg(0,std::ios::end); const uint64_t fsize=uint64_t(f.tellg()); f.seekg(12);
+    mark_data_m.reserve(size_t(fsize/2));
     for(uint32_t i=0;i<n;++i)
       {
-        uint32_t c; f.read((char*)&c,4);
-        size_t o=mark_data_m.size(); mark_data_m.resize(o+c);
+        uint32_t c=0; f.read((char*)&c,4);
+        if(!f||uint64_t(c)*2>fsize-uint64_t(f.tellg())) throw std::runtime_error("truncated marks");
+        const size_t o=mark_data_m.size(); mark_data_m.resize(o+c);
         if(c)
           {
-            uint32_t first; f.read((char*)&first,4);
-            d.resize(c-1); f.read((char*)d.data(),2*std::streamsize(d.size()));
-            uint32_t v=first; mark_data_m[o]=v;
-            for(uint32_t j=1;j<c;++j){ v+=d[j-1]; mark_data_m[o+j]=v; }
+            f.read((char*)&mark_first_m[i],4); mark_data_m[o]=0;
+            f.read((char*)(mark_data_m.data()+o+1),2*std::streamsize(c-1));
           }
         mark_off_m.push_back(mark_data_m.size());
       }
+    mark_data_m.shrink_to_fit();
     if(!f) throw std::runtime_error("truncated marks");
-    mark_data=view<uint32_t>(mark_data_m); mark_off=view<uint64_t>(mark_off_m);
+    mark_data=view<uint16_t>(mark_data_m); mark_first=view<uint32_t>(mark_first_m); mark_off=view<uint64_t>(mark_off_m);
   }
 
   void voice::load_models(const std::string& path)
@@ -701,7 +755,8 @@ namespace fasih_us
   {
     auto f=open_in(path); std::string a,b; float c;
     std::map<std::pair<std::string,std::string>,float> m;
-    is_vowel.assign(phones.size(),0); is_stop.assign(phones.size(),0); is_closure.assign(phones.size(),0);
+    is_vowel.assign(phones.size(),0); is_stop.assign(phones.size(),0); is_closure.assign(phones.size(),0); is_noise.assign(phones.size(),0);
+    for(const char* n: {"f","th","s","sh","S","H","x","h","t","k","q","T","Q"}){ int id=phone_id(n); if(id>=0) is_noise[id]=1; }
     std::string line;
     while(std::getline(f,line))
       {
@@ -753,6 +808,8 @@ namespace fasih_us
 
   void voice::build_index()
   {
+    gone_m.resize(u.size()); for(size_t i=0;i<u.size();++i) gone_m[i]=u[i].quality==255;
+    gone=view<uint8_t>(gone_m);
     {
       std::vector<float> f;
       for(size_t i=0;i<u.size();i+=7) if(u[i].lf0l>0&&u[i].lf0r>0) f.push_back(0.5f*(u[i].lf0l+u[i].lf0r));
@@ -934,12 +991,12 @@ namespace fasih_us
   // and can take back under pressure, shared by every process that maps it.
   namespace
   {
-    // revision 2 (Fasih 2.2's engine): the units checked as 2.2 checks them, and the speaker's mean log F0 and the
-    // join network's stamp of the table in the header (both read the whole table when computed)
-    constexpr uint32_t MAP_REVISION=2;
+    // revision 3: pitch restored from the marks, shared right edges, a pruning bitmap and delta-coded marks.
+    // Neither the old layout nor the old pitch is reused after an update.
+    constexpr uint32_t MAP_REVISION=3;
     enum map_section {S_UNITS,S_UTT_BEGIN,S_UTT_LEN,S_UTT_PACE,S_UTT_LF0,
                       S_KEYS,S_START,S_COUNT,S_IDS,S_CTX,S_WKEYS,S_WSTART,S_WCOUNT,S_WIDS,S_WCTX,
-                      S_MARK_DATA,S_MARK_OFF,S_OPA_OFFS,S_STAMP,S_COUNT_SECTIONS};
+                      S_MARK_DATA,S_MARK_OFF,S_MARK_FIRST,S_OWN,S_GONE,S_OPA_OFFS,S_STAMP,S_COUNT_SECTIONS};
     struct map_header
     {
       char magic[8];
@@ -971,6 +1028,7 @@ namespace fasih_us
     map_header h;
     if(!f.read((char*)&h,sizeof(h))||std::memcmp(h.magic,"FSUM0001",8)!=0||h.revision!=MAP_REVISION||h.unit_size!=sizeof(unit))
       return false;
+    if(h.section[S_STAMP][1]>4096) return false;
     std::string stamp(size_t(h.section[S_STAMP][1]),'\0');
     f.seekg(std::streamoff(h.section[S_STAMP][0]));
     if(!f.read(&stamp[0],std::streamsize(stamp.size()))) return false;
@@ -1010,7 +1068,9 @@ namespace fasih_us
     put(S_WKEYS,index_wide.keys.data(),index_wide.keys.size(),8); put(S_WSTART,index_wide.start.data(),index_wide.start.size(),4);
     put(S_WCOUNT,index_wide.count.data(),index_wide.count.size(),4); put(S_WIDS,index_wide.ids.data(),index_wide.ids.size(),4);
     put(S_WCTX,index_wide.ctx.data(),index_wide.ctx.size(),1);
-    put(S_MARK_DATA,mark_data.data(),mark_data.size(),4); put(S_MARK_OFF,mark_off.data(),mark_off.size(),8);
+    put(S_MARK_DATA,mark_data.data(),mark_data.size(),2); put(S_MARK_OFF,mark_off.data(),mark_off.size(),8);
+    put(S_MARK_FIRST,mark_first.data(),mark_first.size(),4);
+    put(S_OWN,jr_own.data(),jr_own.size(),2); put(S_GONE,gone.data(),gone.size(),1);
     put(S_OPA_OFFS,opa_offs.data(),opa_offs.size(),4);
     put(S_STAMP,stamp.data(),stamp.size(),1);
     f.seekp(0); f.write((const char*)&h,sizeof(h));
@@ -1031,8 +1091,8 @@ namespace fasih_us
     auto reject=[&](){ map_file.release(); return false; };
     if(std::memcmp(h.magic,"FSUM0001",8)!=0||h.revision!=MAP_REVISION||h.unit_size!=sizeof(unit)||h.jd_max!=JD_MAX
        ||h.nc_max!=NC_MAX||int(h.nc)!=nc||h.jd<1||h.jd>JD_MAX) return reject();
-    const size_t sizes[S_COUNT_SECTIONS]={sizeof(unit),8,4,4,4, 8,4,4,4,1, 8,4,4,4,1, 4,8,4,1};
-    const size_t aligns[S_COUNT_SECTIONS]={alignof(unit),8,4,4,4, 8,4,4,4,1, 8,4,4,4,1, 4,8,4,1};
+    const size_t sizes[S_COUNT_SECTIONS]={sizeof(unit),8,4,4,4, 8,4,4,4,1, 8,4,4,4,1, 2,8,4,2,1,4,1};
+    const size_t aligns[S_COUNT_SECTIONS]={alignof(unit),8,4,4,4, 8,4,4,4,1, 8,4,4,4,1, 2,8,4,2,1,4,1};
     for(int k=0;k<S_COUNT_SECTIONS;++k)
       {
         const uint64_t off=h.section[k][0], n=h.section[k][1];
@@ -1042,6 +1102,14 @@ namespace fasih_us
     auto cnt=[&](map_section k){ return size_t(h.section[k][1]); };
     // made from these very sources (sizes and times), by this layout
     if(std::string((const char*)sec(S_STAMP),cnt(S_STAMP))!=map_stamp(dir)) return reject();
+    if(!h.nu||cnt(S_GONE)!=h.nu||cnt(S_OWN)%h.jd||cnt(S_OWN)/h.jd>h.nu) return reject();
+    if(h.has_marks)
+      {
+        if(cnt(S_MARK_FIRST)!=h.nutt||cnt(S_MARK_OFF)!=size_t(h.nutt)+1) return reject();
+        const uint64_t* off=(const uint64_t*)sec(S_MARK_OFF);
+        if(off[0]||off[h.nutt]!=cnt(S_MARK_DATA)) return reject();
+        for(size_t i=0;i<h.nutt;++i) if(off[i+1]<off[i]||off[i+1]-off[i]>UINT32_MAX) return reject();
+      }
     if(cnt(S_UNITS)!=h.nu||cnt(S_UTT_BEGIN)!=h.nutt||cnt(S_UTT_LEN)!=h.nutt||cnt(S_UTT_PACE)!=h.nutt||cnt(S_UTT_LF0)!=h.nutt
        ||cnt(S_START)!=cnt(S_KEYS)||cnt(S_COUNT)!=cnt(S_KEYS)||cnt(S_CTX)!=cnt(S_IDS)*size_t(nc)
        ||cnt(S_WSTART)!=cnt(S_WKEYS)||cnt(S_WCOUNT)!=cnt(S_WKEYS)||cnt(S_WCTX)!=cnt(S_WIDS)*size_t(nc)) return reject();
@@ -1078,7 +1146,14 @@ namespace fasih_us
       };
     set(index,S_KEYS,S_START,S_COUNT,S_IDS,S_CTX);
     set(index_wide,S_WKEYS,S_WSTART,S_WCOUNT,S_WIDS,S_WCTX);
-    if(h.has_marks){ mark_data=view<uint32_t>((const uint32_t*)sec(S_MARK_DATA),cnt(S_MARK_DATA)); mark_off=view<uint64_t>((const uint64_t*)sec(S_MARK_OFF),cnt(S_MARK_OFF)); }
+    gone=view<uint8_t>(sec(S_GONE),cnt(S_GONE));
+    jr_own=view<uint16_t>((const uint16_t*)sec(S_OWN),cnt(S_OWN));
+    if(h.has_marks)
+      {
+        mark_data=view<uint16_t>((const uint16_t*)sec(S_MARK_DATA),cnt(S_MARK_DATA));
+        mark_off=view<uint64_t>((const uint64_t*)sec(S_MARK_OFF),cnt(S_MARK_OFF));
+        mark_first=view<uint32_t>((const uint32_t*)sec(S_MARK_FIRST),cnt(S_MARK_FIRST));
+      }
     opa_offs=view<uint32_t>((const uint32_t*)sec(S_OPA_OFFS),cnt(S_OPA_OFFS));
     return true;
 #endif
@@ -1147,6 +1222,12 @@ namespace fasih_us
 
   namespace
   {
+    // 3.1: the cost of a pitch step at a join (log F0): free when too small to hear, then growing with its size
+    inline double pitch_step(const weights& w,double a,double b)
+    {
+      return w.join_f0*std::max(0.0,std::fabs(a-b)-w.join_f0_free)*10.0;
+    }
+
     // cost of one context feature of a unit (value val) against a target whose feature k is known
     double feature_cost(const voice& v,const target& t,int k,uint8_t val)
     {
@@ -1163,20 +1244,28 @@ namespace fasih_us
       return w.ctx[k]*side*m;
     }
 
-    double target_cost(const voice& v,const target& t,const unit& x,bool ling_only=false)
+    // the cost of a context feature whose value the target does not know
+    double unknown_cost(const voice& v,const target& t,int k)
+    {
+      double side=1.0;
+      if(v.ctx_side[k]){ bool vowel=!v.is_vowel.empty()&&t.phone>=0&&t.phone<int(v.is_vowel.size())&&v.is_vowel[t.phone];
+        side=vowel?1.25:(((v.ctx_side[k]<0)==(t.half==0))?1.5:0.5);}
+      return v.get_weights().ctx[k]*side;
+    }
+
+    // td (3.1.2): the context costs of this target already worked out for every value (the same numbers, added in the same order)
+    double target_cost(const voice& v,const target& t,const unit& x,bool ling_only=false,const double* td=nullptr)
     {
       const weights& w=v.get_weights();
       double c=0;
       int nc=v.nctx();
-      for(int k=0;k<nc;++k)
+      if(td) for(int k=0;k<nc;++k){ if(w.ctx[k]!=0) c+=td[size_t(k)*256+x.ctx[k]]; }
+      else for(int k=0;k<nc;++k)
         {
           if(w.ctx[k]==0) continue;
           if(!t.known[k])
             {
-              double side=1.0;
-              if(v.ctx_side[k]){ bool vowel=!v.is_vowel.empty()&&t.phone>=0&&t.phone<int(v.is_vowel.size())&&v.is_vowel[t.phone];
-                side=vowel?1.25:(((v.ctx_side[k]<0)==(t.half==0))?1.5:0.5);}
-              c+=w.ctx[k]*side; continue;
+              c+=unknown_cost(v,t,k); continue;
             }
           c+=feature_cost(v,t,k,x.ctx[k]);
         }
@@ -1185,10 +1274,11 @@ namespace fasih_us
       const auto& T=v.trees;
       double d=c*w.ling;
       d+=w.dur*std::fabs(x.logdur-t.pdur)/T[0].sd[0];
-      double e=0; int n=std::min<int>(v.jdim(),T[2].dim);
-      for(int i=0;i<n;++i){ double z=(0.5*(half_to_float(x.jl[i])+half_to_float(x.jr[i]))-t.pspec[i])/T[2].sd[i]; e+=z*z; }
+      double e=0; int n=std::min<int>(v.jdim(),T[2].dim); const uint16_t* xr=v.end_features(x);
+      for(int i=0;i<n;++i){ double z=(0.5*(half_to_float(x.jl[i])+half_to_float(xr[i]))-t.pspec[i])/T[2].sd[i]; e+=z*z; }
       d+=w.spec*std::sqrt(e/std::max(n,1));
       d+=w.quality*x.quality/20.0;
+      if(w.melody>0&&x.lf0l>0&&x.lf0r>0) d+=w.melody*std::fabs(0.5*(x.lf0l+x.lf0r)-t.plf0)/T[1].sd[0];   // 3.1
       // 2.1: a consonant that is both stretched (over 1.4 times the predicted length) and flagged as poor is a sound held
       // and devoiced before a pause; mid-phrase it is heard as an extra vowel (Khaled's مَرْحَبًا as مَرِ... حَبًا): a last resort
       { bool vow=t.phone>=0&&t.phone<int(v.is_vowel.size())&&v.is_vowel[t.phone];
@@ -1209,6 +1299,84 @@ namespace fasih_us
             side=vowel?1.25:(((v.ctx_side[k]<0)==(t.half==0))?1.5:0.5);}
           c+=w.ctx[k]*side; }
       return c;
+    }
+  }
+
+  double mark_lone(const voice& v,std::vector<target>& T)
+  {
+    size_t sounds=0, phrases=0, first=T.size(), last=0;
+    for(size_t k=0;k<T.size();++k)
+      if(T[k].phone>=0){ ++sounds; if(k==0||T[k-1].phone<0) ++phrases; first=std::min(first,k); last=k; }
+    if(phrases!=1||v.is_vowel.empty()) return 0;
+    const double lone=std::max(0.0,std::min(1.0,(14.0-double(sounds))/4.0));
+    if(lone<=0) return 0;
+    for(size_t k=first;k<=last;++k)
+      {
+        target& t=T[k];
+        if(size_t(t.phone)>=v.is_vowel.size()) continue;
+        // a consonant inside the word is not twice as long as the voice usually says it: the l of أَلِف was predicted, and said,
+        // three times as long in Khaled (heard as اللف)
+        const bool inside=T[k].phone!=T[first].phone&&T[k].phone!=T[last].phone;
+        if(inside&&!v.is_vowel[t.phone]&&t.pred)
+          {
+            std::vector<float> d;
+            for(uint32_t id: v.candidates(t.phone,t.half,-1)) d.push_back(v.units()[id].logdur);
+            if(d.size()<20) continue;
+            std::nth_element(d.begin(),d.begin()+d.size()/2,d.end());
+            if(t.pdur>d[d.size()/2]+0.69f) t.pdur=d[d.size()/2]+0.18f;      // only when over twice as long
+          }
+      }
+    return lone;
+  }
+
+  namespace
+  {
+    // 3.1.2: what is known cheaply about the previous candidates of a step of the search, dearest last
+    struct low_parts { std::vector<float> ca,lf0,creak,pace,reg,utt,low; };
+
+    // a cost no path through these candidates can be under: everything a join costs but its spectra and its network. In
+    // single precision, so a ten-thousandth is taken off: the exact cost is worked out for whatever is not clearly dearer
+    void low_joins(const weights& w,low_parts& L,size_t from,size_t to,double base_,float lf0,float creak,float pace,float reg,float utt)
+    {
+      const float base=float(base_), jf=float(w.join_f0*10.0), free_=float(w.join_f0_free), jv=float(w.join_vuv), jc=float(w.join_creak),
+        jp=float(w.join_pace), jr=float(w.join_register), jw=float(w.join);
+      const float *ca=L.ca.data(), *lf=L.lf0.data(), *cr=L.creak.data(), *pa=L.pace.data(), *rg=L.reg.data(), *ut=L.utt.data();
+      float* low=L.low.data();
+      const float vb=lf0>0?1.0f:0.0f, rb=reg>0?1.0f:0.0f;
+      size_t q=from;
+#if defined(__SSE2__)
+      {
+        const __m128 zero=_mm_setzero_ps(), pos=_mm_castsi128_ps(_mm_set1_epi32(0x7fffffff));
+        const __m128 VB=vb>0?_mm_castsi128_ps(_mm_set1_epi32(-1)):zero, RB=rb>0?_mm_castsi128_ps(_mm_set1_epi32(-1)):zero;
+        const __m128 LF=_mm_set1_ps(lf0), CR=_mm_set1_ps(creak), PA=_mm_set1_ps(pace), RG=_mm_set1_ps(reg), UT=_mm_set1_ps(utt);
+        const __m128 B=_mm_set1_ps(base), JF=_mm_set1_ps(jf), FR=_mm_set1_ps(free_), JV=_mm_set1_ps(jv), JC=_mm_set1_ps(jc), JP=_mm_set1_ps(jp), JR=_mm_set1_ps(jr), JW=_mm_set1_ps(jw);
+        const __m128 one=_mm_set1_ps(1.0f), eps=_mm_set1_ps(1e-4f);
+        for(;q+4<=to+3;q+=4)                     // the arrays have room for a last group of four
+          {
+            const __m128 l=_mm_loadu_ps(lf+q), va=_mm_cmpgt_ps(l,zero), both=_mm_and_ps(va,VB), lone=_mm_xor_ps(va,VB);
+            const __m128 d=_mm_max_ps(_mm_sub_ps(_mm_and_ps(_mm_sub_ps(l,LF),pos),FR),zero);
+            __m128 j=_mm_add_ps(_mm_mul_ps(JF,d),_mm_and_ps(_mm_cmpneq_ps(_mm_loadu_ps(cr+q),CR),JC));
+            j=_mm_add_ps(_mm_and_ps(j,both),_mm_and_ps(JV,lone));
+            const __m128 g=_mm_loadu_ps(rg+q), rr=_mm_and_ps(_mm_cmpgt_ps(g,zero),RB);
+            __m128 o=_mm_mul_ps(JP,_mm_and_ps(_mm_sub_ps(_mm_loadu_ps(pa+q),PA),pos));
+            o=_mm_add_ps(o,_mm_and_ps(rr,_mm_mul_ps(JR,_mm_and_ps(_mm_sub_ps(g,RG),pos))));
+            j=_mm_add_ps(_mm_add_ps(B,j),_mm_and_ps(_mm_cmpneq_ps(_mm_loadu_ps(ut+q),UT),o));
+            const __m128 c=_mm_add_ps(_mm_loadu_ps(ca+q),_mm_mul_ps(j,JW));
+            _mm_storeu_ps(low+q,_mm_sub_ps(c,_mm_mul_ps(_mm_add_ps(_mm_and_ps(c,pos),one),eps)));
+          }
+        return;
+      }
+#endif
+      for(;q<to;++q)
+        {
+          const float va=lf[q]>0?1.0f:0.0f, ra=rg[q]>0?1.0f:0.0f;
+          const float both=va*vb, one=va+vb-2.0f*both;
+          const float d=std::fabs(lf[q]-lf0)-free_;
+          const float other=ut[q]!=utt?1.0f:0.0f;
+          const float j=base+both*(jf*(d>0?d:0.0f)+(cr[q]!=creak?jc:0.0f))+one*jv+other*(jp*std::fabs(pa[q]-pace)+ra*rb*jr*std::fabs(rg[q]-reg));
+          const float c=ca[q]+j*jw;
+          low[q]=c-(std::fabs(c)+1.0f)*1e-4f;
+        }
     }
   }
 
@@ -1251,8 +1419,10 @@ namespace fasih_us
         // stage 1: context only, over the whole pool; stage 2: full acoustic cost for the best few hundred
         // the context cost depends only on the target: one table per half-phone, then lookups per candidate
         static thread_local std::vector<float> tab; tab.assign(size_t(v.nctx())*256,0.0f);
+        static thread_local std::vector<double> tabd; tabd.assign(size_t(v.nctx())*256,0.0);
         for(int k=0;k<v.nctx();++k)
-          if(t.known[k]) for(int val=0;val<256;++val) tab[size_t(k)*256+val]=float(feature_cost(v,t,k,uint8_t(val)));
+          if(t.known[k]) for(int val=0;val<256;++val){ const double f=feature_cost(v,t,k,uint8_t(val)); tabd[size_t(k)*256+val]=f; tab[size_t(k)*256+val]=float(f); }
+          else if(v.get_weights().ctx[k]!=0) std::fill_n(&tabd[size_t(k)*256],256,unknown_cost(v,t,k));
         auto q1=now(); ms_tab+=el(q0,q1);
         const int NCX=v.nctx();
         const uint8_t* pc=v.candidate_ctx(pool);
@@ -1265,15 +1435,39 @@ namespace fasih_us
           // again, rather than nothing, which made the voice read another phone in its place
           for(int pass=tname[i]?0:1;pass<2&&scored.empty();++pass)
             {
+            // 3.1.2: 256 candidates at a time, one feature after the other: each candidate's sum is made of the same terms in
+            // the same order, but the processor adds up many candidates side by side instead of waiting for each addition
+            static thread_local std::vector<float> sums; sums.resize(pool.size());
+            for(size_t p0=0;p0<pool.size();p0+=256)
+              {
+                const size_t m=std::min<size_t>(256,pool.size()-p0);
+                float* c=&sums[p0];
+                std::fill(c,c+m,0.0f);
+                for(int k=0;k<NCX;++k)
+                  {
+                    if(!t.known[k]) continue;          // its table is all zeros
+                    const float* tk=&tab[size_t(k)*256];
+                    if(pc){ const uint8_t* cx=pc+p0*NCX+k; for(size_t q=0;q<m;++q) c[q]+=tk[cx[q*NCX]]; }
+                    else for(size_t q=0;q<m;++q) c[q]+=tk[U[pool[p0+q]].ctx[k]];
+                  }
+              }
+            // only the best few hundred go on: the rest are left out by their sum before anything is copied
+            float limit=std::numeric_limits<float>::infinity();
+            const bool plain=pass==1&&exclude_utt<0;
+            if(plain&&t.pred&&pool.size()>PRE*2)
+              {
+                static thread_local std::vector<float> kth; kth.clear();
+                for(size_t pi=0;pi<pool.size();++pi) if(v.usable(pool[pi])) kth.push_back(sums[pi]);
+                if(kth.size()>PRE){ std::nth_element(kth.begin(),kth.begin()+(PRE-1),kth.end()); limit=kth[PRE-1]; }
+              }
             for(size_t pi=0;pi<pool.size();++pi)
               {
+                if(sums[pi]>limit) continue;
                 uint32_t id=pool[pi];
                 if(exclude_utt>=0&&int64_t(U[id].utt)==exclude_utt) continue;
-                if(U[id].quality==255) continue;   // pruned from this voice (its audio is gone)
+                if(!v.usable(id)) continue;   // pruned from this voice (its audio is gone)
                 if(pass==0&&!v.name_unit(id)) continue;
-                const uint8_t* cx=pc?pc+pi*NCX:U[id].ctx; float c=0;
-                for(int k=0;k<NCX;++k) c+=tab[size_t(k)*256+cx[k]];
-                scored.push_back({double(c)+base,id});
+                scored.push_back({double(sums[pi])+base,id});
               }
             }
         if(t.pred&&scored.size()>PRE)
@@ -1282,7 +1476,14 @@ namespace fasih_us
             scored.resize(PRE);
           }
         auto q2=now(); ms_scan+=el(q1,q2);
-        if(t.pred) for(auto& sc: scored) sc.first=target_cost(v,t,U[sc.second]);
+        if(t.pred)
+          for(size_t q=0;q<scored.size();++q)
+            {
+#if defined(__GNUC__)
+              if(q+6<scored.size()){ const char* z=reinterpret_cast<const char*>(&U[scored[q+6].second]); __builtin_prefetch(z); __builtin_prefetch(z+64); }
+#endif
+              scored[q].first=target_cost(v,t,U[scored[q].second],false,tabd.data());
+            }
         ms_tc+=el(q2,now());
         static const int MC=std::getenv("FASIH_MAX_CANDS")?std::atoi(std::getenv("FASIH_MAX_CANDS")):0;
         size_t K=std::min<size_t>(MC>0?size_t(MC):size_t(w.max_cands),scored.size());
@@ -1386,7 +1587,8 @@ namespace fasih_us
       for(size_t k=0;k<c;++k)
         {
           const unit& x=U[cand[i][k]];
-          for(int d=0;d<jd;++d){ S.l[k*jd+d]=half_to_float(x.jl[d]); S.r[k*jd+d]=half_to_float(x.jr[d]); }
+          const uint16_t* xe=v.end_features(x);
+          for(int d=0;d<jd;++d){ S.l[k*jd+d]=half_to_float(x.jl[d]); S.r[k*jd+d]=half_to_float(xe[d]); }
           S.l[k*jd]*=float(w.join_energy); S.r[k*jd]*=float(w.join_energy);
           S.lf0l[k]=x.lf0l; S.lf0r[k]=x.lf0r; S.utt[k]=x.utt; S.half[k]=x.half;
           S.stop[k]=(!v.is_stop.empty()&&x.phone<v.is_stop.size()&&v.is_stop[x.phone])?1:0;
@@ -1399,10 +1601,7 @@ namespace fasih_us
           // when the search reaches it as the unit before a join (2.2: most candidates never are)
           S.el.resize(c*NE); S.er.resize(c*NE); S.has_er.assign(c,0);
           if(i+1<n&&T[i+1].phone>=0){ S.nph=T[i+1].phone; S.nh=T[i+1].half; }
-          for(size_t k=0;k<c;++k)
-            {
-              jn->start_code(uint32_t(cand[i][k]),&S.el[k*NE]);
-            }
+          for(size_t k=0;k<c;++k) jn->start_code(uint32_t(cand[i][k]),&S.el[k*NE]);
         }
     };
     for(size_t i=0;i<n;++i) if(T[i].phone>=0) unpack(i);
@@ -1417,10 +1616,10 @@ namespace fasih_us
             double j=0;
             if(!contiguous(U,prev_unit,cand[0][b]))
               {
-                float d=0;
-                for(int k=0;k<jd;++k){ float xr=half_to_float(x.jr[k])*(k==0?float(w.join_energy):1.0f); float e=xr-Q.l[b*jd+k]; d+=e*e; }
+                float d=0; const uint16_t* xe=v.end_features(x);
+                for(int k=0;k<jd;++k){ float xr=half_to_float(xe[k])*(k==0?float(w.join_energy):1.0f); float e=xr-Q.l[b*jd+k]; d+=e*e; }
                 j=w.join_spec*std::sqrt(d*inv_jd);
-                if(x.lf0r>0&&Q.lf0l[b]>0) j+=w.join_f0*std::fabs(x.lf0r-Q.lf0l[b])*10.0; else if((x.lf0r>0)!=(Q.lf0l[b]>0)) j+=w.join_vuv;
+                if(x.lf0r>0&&Q.lf0l[b]>0) j+=pitch_step(w,x.lf0r,Q.lf0l[b]); else if((x.lf0r>0)!=(Q.lf0l[b]>0)) j+=w.join_vuv;
                 if(jn)
                   {
                     float ea[join_net::NZ]; jn->predict(uint32_t(prev_unit),T[0].phone,T[0].half,ea);
@@ -1435,6 +1634,7 @@ namespace fasih_us
       }
     int prev=-1;
     std::vector<int> order;
+    low_parts lp;
     for(size_t i=0;i<n;++i)
       {
         if(T[i].phone<0) continue;
@@ -1445,6 +1645,14 @@ namespace fasih_us
             for(size_t a=0;a<order.size();++a) order[a]=a;
             std::sort(order.begin(),order.end(),[&](int x,int y){return cost[prev][x]<cost[prev][y];});
             std::vector<double> nc(cand[i].size(),INF);
+            // 3.1.2: the previous candidates in that order, side by side, for low_joins()
+            const size_t np=order.size();
+            for(auto* z: {&lp.ca,&lp.lf0,&lp.creak,&lp.pace,&lp.reg,&lp.utt,&lp.low}) z->resize(np+16);
+            for(size_t q=0;q<np;++q)
+              {
+                const int a=order[q];
+                lp.ca[q]=float(cost[prev][a]); lp.lf0[q]=P.lf0r[a]; lp.creak[q]=float(P.creakr[a]); lp.pace[q]=P.pace[a]; lp.reg[q]=P.reg[a]; lp.utt[q]=float(P.utt[a]);
+              }
             for(size_t b=0;b<cand[i].size();++b)
               {
                 double best=INF; int arg=-1;
@@ -1465,8 +1673,22 @@ namespace fasih_us
                     }
                 }
                 const double floor_j=std::max(0.0,base*w.join);
-                for(int a: order)
+                for(size_t oi=0;oi<np;++oi)
                   {
+                    if(oi%32==0)
+                      {
+                        if(cost[prev][order[oi]]+floor_j>=best) break;
+                        // 3.1.2: the parts of a join that cost next to nothing to work out come first, for 32 candidates at
+                        // once: when they alone make the path dearer than the best one, the spectra (and the network) are
+                        // not compared
+                        low_joins(w,lp,oi,std::min<size_t>(np,oi+32),base,Q.lf0l[b],float(Q.creakl[b]),Q.pace[b],Q.reg[b],float(Q.utt[b]));
+                      }
+#if defined(__SSE2__)
+                    // four that are all dearer are passed over together
+                    if(oi%4==0&&!_mm_movemask_ps(_mm_cmplt_ps(_mm_loadu_ps(&lp.low[oi]),_mm_set1_ps(std::nextafter(float(best),std::numeric_limits<float>::infinity()))))){ oi+=3; continue; }
+#endif
+                    if(double(lp.low[oi])>=best) continue;
+                    const int a=order[oi];
                     double ca=cost[prev][a];
                     if(ca+floor_j>=best) break;
                     if(a==cont) continue;
@@ -1489,7 +1711,7 @@ namespace fasih_us
                           }
                         if(va&&vb)
                           {
-                            j+=w.join_f0*std::fabs(P.lf0r[a]-Q.lf0l[b])*10.0;
+                            j+=pitch_step(w,P.lf0r[a],Q.lf0l[b]);
                             if(P.creakr[a]!=Q.creakl[b]) j+=w.join_creak;   // creaky against clear voice: heard as a stutter
                           }
                         else if(va!=vb) j+=w.join_vuv;
@@ -1561,11 +1783,13 @@ namespace fasih_us
     };
 
     // TD-PSOLA over buf[z0,z1) (local indices) with a pitch scale curve sc(local index).
-    template<class F> void psola(const voice& v,piece& s,int64_t z0,int64_t z1,F sc)
+    // 3.1: from_end walks from the last pitch mark back to the first. Used where the bend starts at the join and must
+    // meet the untouched recording at z1: the grains are then in step with it there, instead of drifting out of phase
+    template<class F> void psola(const voice& v,piece& s,int64_t z0,int64_t z1,F sc,bool from_end=false)
     {
       if(z1<=z0) return;
       const int sr=v.sample_rate();
-      uint32_t nm; const uint32_t* M=v.marks(s.utt,nm);
+      uint32_t nm; std::vector<uint32_t> mb; const uint32_t* M=v.marks(s.utt,nm,mb);
       if(!M||nm<3) return;
       const int64_t ubase=int64_t(v.utt_start(s.utt))-int64_t(s.A); // utterance start, local
       std::vector<int64_t> mk; std::vector<char> vo;
@@ -1586,13 +1810,17 @@ namespace fasih_us
         if(d<sr/500||d>sr/50) d=UV;
         return int(d);
       };
-      double t=double(mk[0]);
-      size_t k=0;
+      size_t k=from_end?mk.size()-1:0;
+      double t=double(mk[k]);
       const int64_t L=int64_t(s.buf.size());
-      while(t<z1+0.0)
+      while(from_end?t>double(z0-sr/40):t<double(z1))
         {
           while(k+1<mk.size()&&std::fabs(mk[k+1]-t)<=std::fabs(mk[k]-t)) ++k;
-          bool voiced=vo[k];
+          while(from_end&&k>0&&std::fabs(mk[k-1]-t)<=std::fabs(mk[k]-t)) --k;
+          // 3.1: a creaky end of a word has periods longer than 20 ms: such a mark was redrawn as one 5 ms slice repeated
+          // until the next mark (a buzz on the last n or m of a word). It is copied as it is, like unvoiced sound
+          auto paired=[&](size_t a,size_t b){ const int64_t d=mk[b]-mk[a]; return vo[a]&&vo[b]&&d>=sr/500&&d<=sr/50; };
+          const bool voiced=vo[k]&&((k>0&&paired(k-1,k))||(k+1<mk.size()&&paired(k,k+1)));
           int P=voiced?period(k):UV;
           // 2.2: a voiced grain spans exactly from the previous pitch mark to the next one (each side its own half
           // window), so two grains never mix parts of periods of different lengths, which was heard as a slight noise
@@ -1612,17 +1840,19 @@ namespace fasih_us
               float w=float(0.5+0.5*std::cos(3.14159265358979323846*j/H));
               o[di-z0]+=w*s.buf[si]; ws[di-z0]+=w;
             }
-          if(voiced) P=Pr;
+          if(voiced) P=from_end?Pl:Pr;
           double g=voiced?sc(dst):1.0;
           if(g<0.5) g=0.5; if(g>2.0) g=2.0;
-          t+=P/g;
+          t+=from_end?-P/g:P/g;
         }
       // write back, blending with the original where the window sum is weak and at both ends
       const int X=std::min<int64_t>(sr/200,n/4);
       for(int64_t i=0;i<n;++i)
         {
           float raw=s.buf[z0+i];
-          float y=(ws[i]>0.3f)?o[i]/ws[i]:raw;
+          // 3.1: where the periods hardly overlap the recording comes in gradually: switching to it at one sample was a click
+          const float a=std::max(0.0f,std::min(1.0f,(ws[i]-0.2f)/0.4f)), al=a*a*(3-2*a);
+          float y=al>0?al*(o[i]/ws[i])+(1-al)*raw:raw;
           float bl=1.0f;
           if(i<X&&z0>0) bl=float(i)/X;          // fade in from the original
           if(n-1-i<X&&z1<L) bl=std::min(bl,float(n-1-i)/X);
@@ -1706,6 +1936,23 @@ namespace fasih_us
       for(size_t len=2;len<=n;len<<=1)
         {
           const std::complex<double>* w=tw.w.data()+(len/2-1); const size_t h=len/2;
+#if defined(__SSE2__)
+          // 3.1.2: the same sums, real and imaginary part side by side
+          const double* wp=reinterpret_cast<const double*>(w);
+          const __m128d neg=_mm_set_pd(0.0,-0.0);
+          for(size_t i=0;i<n;i+=len)
+            {
+              double* u=p+2*i; double* v=u+2*h;
+              for(size_t j=0;j<h;++j)
+                {
+                  const __m128d V=_mm_loadu_pd(v+2*j), X=_mm_loadu_pd(u+2*j), W=_mm_loadu_pd(wp+2*j);
+                  const __m128d a1=_mm_mul_pd(V,_mm_unpacklo_pd(W,W)), a2=_mm_mul_pd(_mm_shuffle_pd(V,V,1),_mm_unpackhi_pd(W,W));
+                  const __m128d Y=_mm_add_pd(a1,_mm_xor_pd(a2,neg));
+                  _mm_storeu_pd(u+2*j,_mm_add_pd(X,Y)); _mm_storeu_pd(v+2*j,_mm_sub_pd(X,Y));
+                }
+            }
+          continue;
+#endif
           for(size_t i=0;i<n;i+=len)
             for(size_t j=0;j<h;++j)
               {
@@ -1722,10 +1969,13 @@ namespace fasih_us
     {
       if(c-N/2<0||c+N/2>long(x.size())) return false;
       std::vector<std::complex<double>> a(N); double e=0;
-      for(int i=0;i<N;++i){ double w=0.5-0.5*std::cos(2*JS_PI*(i+0.5)/N); double v=x[size_t(c-N/2+i)]*w; a[i]=v; e+=v*v; }
+      static thread_local std::vector<double> win;       // 3.1.2: made once, not for every envelope
+      if(win.size()!=size_t(N)){ win.resize(N); for(int i=0;i<N;++i) win[i]=0.5-0.5*std::cos(2*JS_PI*(i+0.5)/N); }
+      for(int i=0;i<N;++i){ double v=x[size_t(c-N/2+i)]*win[i]; a[i]=v; e+=v*v; }
       if(e<1e-8) return false;
       fft(a,false);
-      for(auto& z: a) z=std::log(std::abs(z)+1e-6);
+      // 3.1.2: the spectrum of a real signal is the same on both sides
+      for(int k=0;k<=N/2;++k){ const double g=std::log(std::sqrt(a[k].real()*a[k].real()+a[k].imag()*a[k].imag())+1e-6); a[k]=g; if(k>0&&k<N/2) a[N-k]=g; }
       fft(a,true);
       for(int i=ncep;i<=N-ncep;++i) a[i]=0;
       fft(a,false);
@@ -1772,6 +2022,35 @@ namespace fasih_us
       }
   }
 
+  namespace
+  {
+    // 3.1: the best place to cut a join inside a phone. Both sides are tried up to 12 ms either way in 4 ms steps, and
+    // the pair whose spectral envelopes agree best wins. Changing the length of the sound, and moving far from the
+    // middle, cost a little, so short and long vowels keep their length. Moves p.b and q.a.
+    void best_cut(piece& p,piece& q,int sr)
+    {
+      const int G=3, NB=200, step=sr*4/1000;
+      const int64_t lim=std::min<int64_t>(int64_t(p.b-p.a),int64_t(q.b-q.a))/2;   // never past half of either piece
+      std::vector<double> ep[2*G+1], eq[2*G+1]; std::vector<float> t(512);
+      auto env=[&](const piece& s,int64_t c,std::vector<double>& e){
+        for(int j=0;j<512;++j) t[j]=s.at(uint64_t(c-256+j));
+        if(!envelope(t,256,512,40,e)) e.clear();
+      };
+      for(int g=-G;g<=G;++g)
+        if(std::abs(g)*int64_t(step)<=lim){ env(p,int64_t(p.b)+g*step,ep[g+G]); env(q,int64_t(q.a)+g*step,eq[g+G]); }
+      double best=1e30; int bx=0,by=0;
+      for(int x=-G;x<=G;++x) for(int y=-G;y<=G;++y)
+        {
+          const auto& a=ep[x+G]; const auto& b=eq[y+G];
+          if(a.empty()||b.empty()) continue;
+          double d=0; for(int k=0;k<NB;++k){ double z=a[k]-b[k]; d+=z*z; }
+          d=std::sqrt(d/NB)+0.01*4*std::abs(x-y)+0.003*4*(std::abs(x)+std::abs(y));
+          if(d<best){ best=d; bx=x; by=y; }
+        }
+      p.b+=int64_t(bx)*step; q.a+=int64_t(by)*step;
+    }
+  }
+
   thread_local std::vector<size_t>* natural_boundaries=nullptr;
 
   void concatenate(const voice& v,const select_result& sel,std::vector<float>& out,double pause_scale,std::vector<size_t>* joins,seam sm,const prosody* pr)
@@ -1805,6 +2084,7 @@ namespace fasih_us
       }
     double tail_pause=pending_pause;
     const size_t n=segs.size();
+    if(sm.carry&&n>0&&segs[0].after_pause){ segs[0].pause+=*sm.carry; *sm.carry=0; }
     // which joins are inside a phone (next piece starts with a right half)
     std::vector<char> mid(n,0), joined(n,0);
     for(size_t i=1;i<n;++i){ joined[i]=!segs[i].after_pause; mid[i]=joined[i]&&U[first_u[i]].half==1; }
@@ -1895,9 +2175,53 @@ namespace fasih_us
           }
         if(r<sr/200) continue;
         if(s.ga!=1.0)
-          { double g=s.ga; psola(v,s,0,std::min(nb,la+r+sr/200),[&](int64_t i){ if(i<=la) return g; if(i>=la+r) return 1.0; return std::pow(g,double(la+r-i)/r);}); }
+          { double g=s.ga; psola(v,s,0,std::min(nb,la+r+sr/200),[&](int64_t i){ if(i<=la) return g; if(i>=la+r) return 1.0; return std::pow(g,double(la+r-i)/r);},true); }
         if(s.gb!=1.0)
           { double g=s.gb; psola(v,s,std::max<int64_t>(0,lb-r-sr/200),nb,[&](int64_t i){ if(i>=lb) return g; if(i<=lb-r) return 1.0; return std::pow(g,double(i-(lb-r))/r);}); }
+      }
+    // 3.1: the last sound of a phrase, when it is voiced (سين، السلام), sometimes ends with a breath or the start of the
+    // recording's next sound: a hiss much louder than the sound's own, cut off at the end (heard as a crackle). The phrase
+    // ends where that hiss begins.
+    std::vector<char> trimmed(n,0);
+    for(size_t i=0;i<n;++i)
+      {
+        if((i+1<n&&joined[i+1])||(i+1==n&&cont_end)) continue;
+        piece& s=segs[i];
+        const unit& e=U[last_u[i]];
+        if(size_t(e.phone)>=v.is_noise.size()||v.is_noise[e.phone]||v.is_stop[e.phone]) continue;
+        int64_t from=int64_t(e.start);
+        for(size_t j=s.us.size();j-->0;){ const unit& x=U[s.us[j].second]; if(x.phone!=e.phone) break; from=int64_t(x.start); if(x.half==0) break; }
+        const int fr=sr/250;                                       // 4 ms
+        const int64_t a=from-int64_t(s.A), b=int64_t(s.b-s.A); const int nf=int((b-a)/fr);
+        if(a<2||nf<10) continue;
+        // the sound itself, and the release written after it when the recording has a pause there
+        const int64_t rel=v.recorded_before_pause(last_u[i])?std::min<int64_t>(EXT_OUT,int64_t(s.buf.size())-b):0;
+        const int nt=nf+int(rel/fr);
+        std::vector<double> hs(nt);
+        for(int f=0;f<nt;++f)
+          {
+            double x=1e-12; const int64_t p0=b-int64_t(nf-f)*fr;
+            for(int64_t p=p0;p<p0+fr;++p){ double d=s.buf[p]-2*s.buf[p-1]+s.buf[p-2]; x+=d*d; }
+            hs[f]=std::sqrt(x/fr);
+          }
+        std::vector<double> body(hs.begin()+nf/5,hs.begin()+std::max(nf/5+1,nf*6/10));
+        std::nth_element(body.begin(),body.begin()+body.size()*3/4,body.end());
+        const double lim=2.0*body[body.size()*3/4]+1e-5;           // twice the sound's own hiss
+        // a long breath fills part of that measure too: six frames running (24 ms) are held against the quiet part instead
+        std::nth_element(body.begin(),body.begin()+body.size()*35/100,body.end());
+        const double quiet=4.0*body[body.size()*35/100]+1e-5;
+        // it begins where three frames running (12 ms: longer than the pulse of a creaky voice) are over that
+        int start=-1;
+        for(int f=nf*4/10;f+2<nt&&start<0;++f) if(hs[f]>lim&&hs[f+1]>lim&&hs[f+2]>lim) start=f;
+        for(int f=nf*4/10,run=0;f<nt;++f){ run=hs[f]>quiet?run+1:0; if(run==6){ const int at=f-5; if(start<0||at<start) start=at; break; } }
+        if(start<0&&nt==nf&&hs[nf-1]>lim){ start=nf-1; if(hs[nf-2]>lim) start=nf-2; }      // or in its very last frames
+        if(start<0) continue;
+        const int64_t cut=std::min(b,b-int64_t(nf-start)*fr-fr/2);
+        if(cut<=a+sr/50) continue;
+        s.b=s.A+uint64_t(cut); trimmed[i]=1;
+        // the pause inside the sentence keeps its place (after the last sound of all there is only a short silence)
+        if(i+1<n) segs[i+1].pause+=1000.0*(b-cut)/sr; else if(sm.carry) *sm.carry=1000.0*(b-cut)/sr;
+        if(std::FILE* po=prof_out()) std::fprintf(po,"phrase end: %.0f ms of hiss left out\n",1000.0*(b-cut)/sr);
       }
     // loudness: inside a phone both sides meet at the same level
     for(size_t i=1;i<n;++i)
@@ -1916,10 +2240,12 @@ namespace fasih_us
       }
     // join geometry: half cross-fade h and lag k for every join
     std::vector<int> h(n,0), k(n,0);
+    std::vector<double> match(n,0.0);     // 3.1: how alike the two sides are at the chosen lag (-1..1)
     for(size_t i=1;i<n;++i)
       {
         if(!joined[i]) continue;
-        const piece& p=segs[i-1]; const piece& q=segs[i];
+        piece& p=segs[i-1]; piece& q=segs[i];
+        if(mid[i]) best_cut(p,q,sr);
         int64_t lp=int64_t(p.b-p.a), lq=int64_t(q.b-q.a);
         int hi=mid[i]?H_MID:H_EDGE;
         hi=int(std::min<int64_t>(hi,std::min(lp,lq)/2));
@@ -1936,7 +2262,7 @@ namespace fasih_us
             double c=xy/std::sqrt(xx*yy);
             if(c>best){best=c;bk=kk;}
           }
-        k[i]=bk;
+        k[i]=bk; match[i]=best;
       }
     // render
     const double PI=3.14159265358979323846;
@@ -1983,10 +2309,14 @@ namespace fasih_us
             int64_t r0=int64_t(s.b)-hh, q0=int64_t(q.a)+k[i+1]-hh;
             if(joins) joins->push_back(out.size()+hh);
             if(mid[i+1]) mid_joins.push_back(out.size()+hh);   // a join inside a phone (2.2: as classified, not guessed from the fade length)
+            // 3.1: two unrelated noises (s, sh, f, h) lose up to 3 dB halfway through an ordinary cross-fade: there the
+            // fade is scaled to keep the power, by how alike the two sides are; elsewhere (c=1) it is as before
+            const uint16_t jph=U[first_u[i+1]].phone;
+            const double c=(jph<v.is_noise.size()&&v.is_noise[jph])?std::max(0.0,std::min(1.0,match[i+1])):1.0;
             for(int j=0;j<2*hh;++j)
               {
                 double w=0.5-0.5*std::cos(PI*(j+0.5)/(2*hh));
-                out.push_back(float(s.at(uint64_t(r0+j))*(1-w)+q.at(uint64_t(q0+j))*w));
+                out.push_back(float((s.at(uint64_t(r0+j))*(1-w)+q.at(uint64_t(q0+j))*w)/std::sqrt((1-w)*(1-w)+w*w+2*c*w*(1-w))));
               }
           }
         else if(i+1==n&&cont_end)
@@ -1996,14 +2326,14 @@ namespace fasih_us
         else
           {
             // phrase end: the recording's own release when a pause followed it there
-            int64_t ext=v.recorded_before_pause(last_u[i])?std::min<int64_t>(EXT_OUT,int64_t(s.A+s.buf.size()-s.b)):0;
+            int64_t ext=(v.recorded_before_pause(last_u[i])&&!trimmed[i])?std::min<int64_t>(EXT_OUT,int64_t(s.A+s.buf.size()-s.b)):0;
             if(ext>0)
               {
                 // only a real release: the recording must fade after the unit, not carry on (a drawn-out vowel)
                 double before=rms(s,int64_t(s.b)-sr/100,int64_t(s.b)), after=rms(s,int64_t(s.b)+ext/2,int64_t(s.b)+ext);
                 if(before<1e-4||after>0.35*before) ext=0;
               }
-            int64_t f=ext?ext:std::min<int64_t>(sr/100,int64_t(s.b-s.a)/2);   // no release: a 10 ms fade, gentle on fricatives
+            int64_t f=ext?ext:std::min<int64_t>(trimmed[i]?sr/50:sr/100,int64_t(s.b-s.a)/2);   // no release: a 10 ms fade, gentle on fricatives
             // fasih-apple: FASIH_PAUSAL_H_CUT=1 cuts it in 10 ms as before 2.23, for the tests that compare the two
             const char* h_cut=std::getenv("FASIH_PAUSAL_H_CUT");
             if(!ext&&!(h_cut&&h_cut[0]=='1')&&h_phone>=0&&v.units()[last_u[i]].phone==h_phone)
@@ -2205,16 +2535,10 @@ namespace fasih_us
     };
 
     const uint32_t MAGIC=0x314E4A46;   // "FJN1"
-    const uint32_t VERSION=2;          // 2.23: learned longer; a network learned before is learned again
+    const uint32_t VERSION=3;          // 3.1: exact pitch at the edges; a network learned before is learned again
 
     // computed with the unit table (table_stamp), or kept in units.map: the same hash, without reading a mapped table
     uint64_t stamp(const voice& v){ return v.join_stamp(); }
-  }
-
-  void join_net::start_code(uint32_t b,float* z) const
-  {
-    if(zs_h){ const uint16_t* q=zs_h+size_t(b)*NZ; for(int k=0;k<NZ;++k) z[k]=half_to_float(q[k]); }
-    else std::copy(&zs[size_t(b)*NZ],&zs[size_t(b)*NZ]+NZ,z);
   }
 
   namespace
@@ -2260,11 +2584,7 @@ namespace fasih_us
     const int ni=NZ+NP+1;
     const int ph=(phone>=0&&phone<nphones)?phone:nphones;
     const float* c=&pbias[(size_t(ph)*2+(half?1:0))*NH];
-    // fasih-apple: the unit's code from the mapped file (half floats), the very values upstream's load expands
-    float xh[NZ];
-    const float* x;
-    if(ze_h){ const uint16_t* q=ze_h+size_t(a)*NZ; for(int k=0;k<NZ;++k) xh[k]=half_to_float(q[k]); x=xh; }
-    else x=&ze[size_t(a)*NZ];
+    float x[NZ]; { const uint16_t* q=(ze_h?ze_h:ze.data())+size_t(a)*NZ; for(int j=0;j<NZ;++j) x[j]=half_to_float(q[j]); }
     float h[NH];
     for(int i=0;i<NH;++i)
       {
@@ -2325,10 +2645,9 @@ namespace fasih_us
     pred.ni=NZ+NP+1; pred.nh=NH; pred.no=NZ;
     rd(pred.w1,size_t(NH)*pred.ni); rd(pred.b1,NH); rd(pred.w2,size_t(NZ)*NH); rd(pred.b2,NZ);
     rd(phone_vec,size_t(nphones)*NP);
-    std::vector<uint16_t> q(v.units().size()*NZ);
-    ze.resize(q.size()); zs.resize(q.size());
-    f.read((char*)q.data(),std::streamsize(q.size()*2)); for(size_t i=0;i<q.size();++i) ze[i]=half_to_float(q[i]);
-    f.read((char*)q.data(),std::streamsize(q.size()*2)); for(size_t i=0;i<q.size();++i) zs[i]=half_to_float(q[i]);
+    ze.resize(v.units().size()*NZ); zs.resize(ze.size());
+    f.read((char*)ze.data(),std::streamsize(ze.size()*2));
+    f.read((char*)zs.data(),std::streamsize(zs.size()*2));
     if(!f) return false;
     for(float x: pred.w1) if(!std::isfinite(x)) return false;
     scale=sc; acc_raw=a0; acc_net=a1;
@@ -2479,15 +2798,23 @@ namespace fasih_us
     // 3. every unit's two codes
     ze_h=zs_h=nullptr; file_map.release();
     ze.resize(n*NZ); zs.resize(n*NZ);
-    { float x[NI], h[NH]; for(size_t i=0;i<n;++i){ input(i,1,x); jnet::fwd(enc[1],x,h,&ze[i*NZ]); input(i,0,x); jnet::fwd(enc[0],x,h,&zs[i*NZ]); } }
+    {
+      float x[NI], h[NH], z[NZ];
+      for(size_t i=0;i<n;++i)
+        {
+          input(i,1,x); jnet::fwd(enc[1],x,h,z); for(int k=0;k<NZ;++k) ze[i*NZ+k]=float_to_half(z[k]);
+          input(i,0,x); jnet::fwd(enc[0],x,h,z); for(int k=0;k<NZ;++k) zs[i*NZ+k]=float_to_half(z[k]);
+        }
+    }
     prep();
     // 4. held-out: the real successor ranked first among 8, by the net and by the plain mel distance (E of a to S of b)
     const weights& w=v.get_weights();
     const int jd=v.jdim();
     auto base_cost=[&](uint32_t a,uint32_t b)->double{
-      float d=0; for(int k=0;k<jd;++k){ float e=(half_to_float(U[a].jr[k])-half_to_float(U[b].jl[k]))*(k==0?float(w.join_energy):1.0f); d+=e*e; }
+      const uint16_t* ae=v.end_features(U[a]);
+      float d=0; for(int k=0;k<jd;++k){ float e=(half_to_float(ae[k])-half_to_float(U[b].jl[k]))*(k==0?float(w.join_energy):1.0f); d+=e*e; }
       double j=w.join_spec*std::sqrt(d/jd);
-      if(U[a].lf0r>0&&U[b].lf0l>0) j+=w.join_f0*std::fabs(U[a].lf0r-U[b].lf0l)*10.0;
+      if(U[a].lf0r>0&&U[b].lf0l>0) j+=pitch_step(w,U[a].lf0r,U[b].lf0l);
       return j;
     };
     size_t okn=0, okr=0; double sb=0, sn=0; size_t cnt=0;
@@ -2495,7 +2822,7 @@ namespace fasih_us
       {
         uint32_t a=pairs[i], b=a+1, neg[K]; others(b,neg);
         float p[NZ]; predict(a,U[b].phone,U[b].half,p);
-        auto dn=[&](uint32_t c){ double s=0; for(int o=0;o<NZ;++o){ double e=p[o]-zs[size_t(c)*NZ+o]; s+=e*e; } return s; };
+        auto dn=[&](uint32_t c){ float q[NZ]; start_code(c,q); double s=0; for(int o=0;o<NZ;++o){ double e=p[o]-q[o]; s+=e*e; } return s; };
         auto dr=[&](uint32_t c){ double s=0; for(int m=0;m<NM;++m){ double e=0.25*(F[(size_t(a)*3+2)*NM+m]-F[(size_t(c)*3+0)*NM+m]); s+=e*e; } return s; };
         double tn=dn(b), tr=dr(b); bool bn=true, br=true;
         for(int k=0;k<K;++k){ double x=dn(neg[k]); if(x<=tn) bn=false; sn+=x; sb+=base_cost(a,neg[k]); ++cnt; if(dr(neg[k])<=tr) br=false; }
@@ -2521,11 +2848,8 @@ namespace fasih_us
           o.write((const char*)hd,sizeof hd); o.write((const char*)&st,8); o.write((const char*)&scale,8); o.write((const char*)&acc_raw,8); o.write((const char*)&acc_net,8);
           auto wr=[&](const std::vector<float>& x){ o.write((const char*)x.data(),std::streamsize(x.size()*sizeof(float))); };
           wr(pred.w1); wr(pred.b1); wr(pred.w2); wr(pred.b2); wr(phone_vec);
-          std::vector<uint16_t> q(n*NZ);
-          for(size_t i=0;i<q.size();++i) q[i]=float_to_half(ze[i]);
-          o.write((const char*)q.data(),std::streamsize(q.size()*2));
-          for(size_t i=0;i<q.size();++i) q[i]=float_to_half(zs[i]);
-          o.write((const char*)q.data(),std::streamsize(q.size()*2));
+          o.write((const char*)ze.data(),std::streamsize(ze.size()*2));
+          o.write((const char*)zs.data(),std::streamsize(zs.size()*2));
           if(!o) throw std::runtime_error("write");
         }
 #ifdef _WIN32
@@ -2547,70 +2871,22 @@ namespace fasih_us
     net_checked.store(now);
     const bool on=file_exists(join_path(folder,"join.on"));
     net_on.store(on);
-    if(on&&!net_started.exchange(true)) return true;
-    // fasih-apple: a network the app learned after the switch was read is loaded at the next check (only loading is
-    // tried, so trying again costs a look at the file's size and time)
-    if(on&&!net.ready())
-      {
-        long long seen=-1;
-#ifndef _WIN32
-        struct stat st;
-        if(::stat(join_path(folder,"join.fasihnet").c_str(),&st)==0) seen=(long long)(st.st_size)*1000003LL+(long long)(st.st_mtime);
-#endif
-        if(seen>=0&&net_file_seen.exchange(seen)!=seen) return true;
-      }
-    return false;
+    return on&&!net.ready();      // learned while the voice is loaded: found within two seconds
   }
 
-  // 2.23: background learning threads are owned, not detached: when the engine is closed (Fasih switched off, NVDA
-  // quitting) they are told to stop between steps and waited for, so none runs on after its DLL is unloaded
-  static std::mutex g_net_threads_mutex;
-  static std::atomic<bool> g_net_stop{false};
-  // a learning thread still running when the library is unloaded without the engine being closed first (a program
-  // quitting) is told to stop and waited for here, instead of the process being aborted for a thread left running
-  struct net_threads: std::vector<std::thread>
-  {
-    ~net_threads(){ g_net_stop.store(true); for(auto& x: *this) if(x.joinable()) x.join(); }
-  };
-  static net_threads g_net_threads;
-
-  void voice::start_background_net(std::shared_ptr<const voice> v)
-  {
-    std::lock_guard<std::mutex> lock(g_net_threads_mutex);
-    if(g_net_stop.load()) return;
-    g_net_threads.emplace_back([v]{ v->train_join_net(true); });
-  }
-
-  void voice::stop_background_nets()
-  {
-    std::vector<std::thread> t;
-    {
-      std::lock_guard<std::mutex> lock(g_net_threads_mutex);
-      g_net_stop.store(true);
-      t.swap(static_cast<std::vector<std::thread>&>(g_net_threads));
-    }
-    for(auto& x: t) if(x.joinable()) x.join();
-    g_net_stop.store(false);
-  }
-
-  void voice::train_join_net(bool may_build) const
+  // 3.1.1: a voice only reads the network it has learned. It learns when the user says so (Voice networks, which runs
+  // fasih-us-learn), never by itself while it speaks
+  void voice::load_join_net() const
   {
     std::lock_guard<std::mutex> lock(net_mutex);
     if(net.ready()) return;
     const std::string file=join_path(folder,"join.fasihnet");
     try
       {
-#ifndef _WIN32
-        {
-          struct stat st;
-          if(::stat(file.c_str(),&st)==0) net_file_seen.store((long long)(st.st_size)*1000003LL+(long long)(st.st_mtime));
-        }
-#endif
-        if(net.load(*this,file)) { if(std::FILE* po=prof_out()) std::fprintf(po,"voice network of %s loaded: picks the right piece %.1f%% of the time, %.1f%% without it\n",folder.c_str(),100*net.acc_net,100*net.acc_raw); return; }
-        // fasih-apple: never learned here (may_build is not used): the app learns it (port/FasihLearn.h), and the file
-        // it writes is loaded at the next look at the switch
-        if(std::FILE* po=prof_out()) std::fprintf(po,"voice network of %s: %s\n",folder.c_str(),file_exists(file)?"learned by an older Fasih or for other recordings, not used until the app learns it again":"not learned yet");
-        (void)may_build;
+        const bool ok=net.load(*this,file);
+        std::FILE* po=prof_out();
+        if(po&&ok) std::fprintf(po,"voice network of %s loaded: picks the right piece %.1f%% of the time, %.1f%% without it\n",folder.c_str(),100*net.acc_net,100*net.acc_raw);
+        else if(po&&!net_missing_said.exchange(true)) std::fprintf(po,"voice network of %s: %s\n",folder.c_str(),file_exists(file)?"learned by an older Fasih or for other recordings, not used":"not learned yet");
       }
     catch(...) {}
   }

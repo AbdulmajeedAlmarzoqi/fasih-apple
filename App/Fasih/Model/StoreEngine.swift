@@ -6,7 +6,7 @@ import SwiftUI
 /// The engines of the Voice Store. Each has a screen of its own with all it offers: the languages of Fasih's voices, the
 /// neural voices with their vocoders, the Phonon voices, and the languages of RHVoice's.
 enum StoreEngine: String, CaseIterable, Identifiable {
-    case fasih, neural, phonon, rhvoice
+    case fasih, neural, phonon, tiny, rhvoice
     var id: String { rawValue }
 
     /// Product names stay as their makers write them in every language: Phonon, MixerTTS, RHVoice.
@@ -14,6 +14,7 @@ enum StoreEngine: String, CaseIterable, Identifiable {
         switch self {
         case .fasih: "Fasih Voices"
         case .neural: "Neural Voices"
+        case .tiny: "Tiny-voca Voices"
         case .phonon: "Phonon Voices"
         case .rhvoice: "RHVoice Voices"
         }
@@ -24,6 +25,7 @@ enum StoreEngine: String, CaseIterable, Identifiable {
         switch self {
         case .fasih: "Premium and compact voices"
         case .neural: "MixerTTS, FastPitch, and vocoders"
+        case .tiny: "Small models, dialects, and bilingual voices"
         case .phonon: "By Gradium, in Arabic and more"
         case .rhvoice: "Voices in many languages"
         }
@@ -33,6 +35,7 @@ enum StoreEngine: String, CaseIterable, Identifiable {
         switch self {
         case .fasih: "person.wave.2.fill"
         case .neural: "point.3.connected.trianglepath.dotted"
+        case .tiny: "waveform.badge.mic"
         case .phonon: "waveform"
         case .rhvoice: "globe"
         }
@@ -55,6 +58,7 @@ struct StoreSearch {
     private(set) var fasihLanguages: [StoreLanguage] = []
     private(set) var packs: [VoicePack] = []
     private(set) var neural: [NeuralItem] = []
+    private(set) var tiny: [TinyCatalogModel] = []
     private(set) var phonon: [PhononCatalogModel] = []
     private(set) var rhvoiceLanguages: [StoreLanguage] = []
     private(set) var catalog: [CatalogResult] = []
@@ -75,6 +79,7 @@ struct StoreSearch {
         if engines.contains(.phonon), PhononModel.isSupported {
             phonon = PhononCatalogModel.allByTitle.filter { $0.matches(query) }
         }
+        if engines.contains(.tiny) { tiny = store.tiny.models.filter { $0.matchesTiny(query) } }
         if engines.contains(.rhvoice) {
             let groups = store.storeLanguages(of: .rhvoice)
             rhvoiceLanguages = groups.filter { $0.language.matches(query) }
@@ -83,7 +88,7 @@ struct StoreSearch {
     }
 
     var count: Int {
-        fasihLanguages.count + packs.count + neural.count + phonon.count + rhvoiceLanguages.count + catalog.count
+        fasihLanguages.count + packs.count + neural.count + tiny.count + phonon.count + rhvoiceLanguages.count + catalog.count
     }
     var isEmpty: Bool { count == 0 }
 }
@@ -103,7 +108,7 @@ extension VoiceStore {
         switch engine {
         case .fasih: catalogError
         case .rhvoice: rhvoiceError
-        case .neural, .phonon: nil   // their catalogues come with the app
+        case .neural, .phonon, .tiny: nil   // their catalogues come with the app
         }
     }
 
@@ -112,7 +117,7 @@ extension VoiceStore {
         switch engine {
         case .fasih: !catalogLoaded
         case .rhvoice: languages.isEmpty && rhvoiceError == nil
-        case .neural, .phonon: false
+        case .neural, .phonon, .tiny: false
         }
     }
 
@@ -121,7 +126,7 @@ extension VoiceStore {
         switch engine {
         case .fasih: await loadFasihCatalog()
         case .rhvoice: await loadRHVoiceCatalog()
-        case .neural, .phonon: break
+        case .neural, .phonon, .tiny: break
         }
     }
 
@@ -130,13 +135,14 @@ extension VoiceStore {
         switch engine {
         case .fasih: if !catalogLoaded { await loadFasihCatalog() }
         case .rhvoice: if languages.isEmpty { await loadRHVoiceCatalog() }
-        case .neural, .phonon: break
+        case .neural, .phonon, .tiny: break
         }
     }
 
     /// Whether voices of an engine already on this device have a newer version in the store (Fasih's own are updated
     /// from Voices, which says so).
     func hasUpdates(_ engine: StoreEngine) -> Bool {
-        engine == .phonon && PhononCatalog.models.contains { phonon.hasUpdate($0) }
+        (engine == .fasih && !updatesAvailable.isEmpty)
+            || (engine == .phonon && PhononCatalog.models.contains { phonon.hasUpdate($0) })
     }
 }

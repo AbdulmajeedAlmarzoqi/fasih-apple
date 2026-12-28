@@ -15,6 +15,11 @@ public final class ArabicPipeline: @unchecked Sendable {
         public var readEmojis = true
         public var pausalEnding = true
         public var fullCase = false
+        public var numbersVoice: ReadingVoice = .auto
+        public var symbolsVoice: ReadingVoice = .auto
+        public var effectiveNumbersVoice: ReadingVoice {
+            numbersVoice == .auto && mixedPriority == .secondary ? .secondary : numbersVoice
+        }
         public var mixedPriority: MixedPriority = .auto
         /// 2.1: Rawi + Barq is the default (`options.get("diacritizer", "rawi_barq")`).
         public var diacritizer: DiacritizerKind = .rawiBarq
@@ -48,6 +53,9 @@ public final class ArabicPipeline: @unchecked Sendable {
         public var skipDiacritizer = false
         public init() {}
     }
+
+    /// Which voice reads numbers or symbol names in mixed text.
+    public enum ReadingVoice: String, Codable, CaseIterable, Sendable { case auto, primary, secondary }
 
     /// Mixed Arabic and Latin text.
     public enum MixedPriority: String, Codable, CaseIterable, Sendable {
@@ -90,6 +98,11 @@ public final class ArabicPipeline: @unchecked Sendable {
     /// `init_dictionaries`: the user's pronunciation dictionary.
     public func setUserDictionary(_ entries: [(original: String, replacement: String)]) {
         pbt.setUserEntries(entries)
+    }
+
+    /// A user entry takes priority over the system spelling of an isolated symbol.
+    public func hasUserPronunciation(_ text: String) -> Bool {
+        pbt.hasUserPronunciation(text)
     }
 
     /// Replaces the user dictionary when `stamp` differs from the last one given.
@@ -215,7 +228,7 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let invisible = re("[\u{00AD}\u{061C}\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{2064}\u{2066}-\u{2069}\u{FEFF}]")
     static let tatweel = "\u{0640}"
     /// A tatweel that does not carry a hamza (2.2).
-    static let tatweelStretch = re("\u{0640}(?![\u{064B}-\u{0652}]*\u{0654})")
+    static let tatweelStretch = re("\u{0640}(?![\u{064B}-\u{0653}\u{0656}\u{0657}\u{065E}\u{0670}\u{06E2}\u{06ED}\u{08F0}-\u{08F2}]*[\u{0654}\u{0655}])")
 
     /// Whether `c` is never seen, so never spoken: the `invisible` characters, and every
     /// other character Unicode marks as default ignorable (variation selectors, tags...).
@@ -360,28 +373,74 @@ public final class ArabicPipeline: @unchecked Sendable {
     static let numberRun = re("[0-9]+(?:[.,:/][0-9]+)*")
     static let puaRx = re("[\u{E000}-\u{F8FF}]")
 
+    /// Driver-only boundaries for numbers read by the secondary voice. Never kept in the
+    /// dictionary or returned to text-only callers (diacritization, training).
+    public static let numOn = "\u{F8FE}", numOff = "\u{F8FF}"
+    static let signedNumber = re(#"(?<![0-9٠-٩A-Za-z_À-ɏ.,:/٫٬-])[-−]?[$€£¥]?[0-9٠-٩]+(?:[.,:/٫٬-][0-9٠-٩]+)*(?:[ ]?[%٪]|[$€£¥°])?(?![0-9٠-٩])"#)
+    static let unitAfterNumber = re("(" + signedNumber.pattern + #")(\s*)((?:[ء-ي]\.){1,3}[ء-ي]?|كغم|كجم|ملم|ملغ|هـ|م[²³]|[ء-ي]{1,2})(?![ء-ْ])"#)
+    static let clockArabic = re(#"([0-9٠-٩]{1,2}:[0-9٠-٩]{2})\s*([صم])(?![ء-ْ])"#)
+    static let arabicNumerals = re("[٠-٩]")
+    static let foldArabicNumber: [Unicode.Scalar: String?] = Dictionary(uniqueKeysWithValues:
+        zip("٠١٢٣٤٥٦٧٨٩٫٬٪−".unicodeScalars, "0123456789.,%-".unicodeScalars.map { String($0) as String? }))
+
+    /// _marked: the automatic secondary-first setting keeps Arabic-Indic numbers in Arabic.
+    static func marked(_ number: String, voice: ReadingVoice) -> String {
+        if voice == .auto && arabicNumerals.search(number) != nil { return number }
+        return numOn + number.pyTranslate(foldArabicNumber) + numOff
+    }
+
+    /// _units_said: expand Arabic units before removing their numbers from the Arabic reader.
+    static func unitsSaid(_ text: String, options: Options) -> String {
+        let times = clockArabic.sub(text) { m in m.group(1)! + (m.group(2) == "ص" ? " صباحًا" : " مساءً") }
+        return unitAfterNumber.sub(times) { m in
+            let number = m.group(1)!
+            let words = ArabicTextNormalizer.normalize(number + " " + m.group(3)!, options: options.textnorm).pySplit
+            let alone = ArabicTextNormalizer.normalize(number, options: options.textnorm).pySplit
+            guard !words.isEmpty, words != alone,
+                  !words.contains(where: { $0.pyLen == 1 || $0.unicodeScalars.contains(where: \.pyIsDigit) }) else { return m.value }
+            var k = 0
+            while k < min(alone.count, words.count) && words[k].py(nil, 3) == alone[k].py(nil, 3) { k += 1 }
+            return number + " " + words[min(k, words.count - 1)...].joined(separator: " ")
+        }
+    }
+
     /// `_protect`: a Latin island (a run of Latin words with what is attached to them: Ctrl+C,
     /// e-mail addresses, 5 PM, v2.0) is hidden from the Arabic normalizer and diacritizer, so
     /// the secondary voice gets it exactly as written.
-    static func protect(_ text: String, mode: MixedPriority) -> (String, [String]) {
-        if mode == .arabic { return (text, []) }
+    static func protect(_ text: String, mode: MixedPriority, markNumbers: Bool = false,
+                        voice: ReadingVoice = .auto) -> (String, [String]) {
         var keep: [String] = []
+        func hold(_ value: String) -> String {
+            guard keep.count < 0xF8FE - Int(pua) else { return value }
+            keep.append(value)
+            return u(pua + UInt32(keep.count - 1))
+        }
+        func number(_ m: PyMatch) -> String {
+            let n = marked(m.value, voice: voice)
+            return n.pyContains(numOn) ? hold(n) : n
+        }
+        if mode == .arabic {
+            let out = markNumbers ? signedNumber.sub(text, number) : text
+            return (out, keep)
+        }
         let sc = text.scalars
         var out = island.sub(text) { m in
             let tok = m.value
             if mode == .auto && tok.pyLen >= 2 && romanOK.fullmatch(tok) != nil {
                 // a Roman numeral right after an Arabic word (الفصل IV) is read in Arabic
-                let before = String(scalars: sc[..<m.start()]).pyRStrip
-                if let last = before.unicodeScalars.last, arabicChar.search(String(last)) != nil { return tok }
+                // Python's text[:m.start()].rstrip()[-1] only needs the preceding
+                // nonspace scalar. Copying the prefix for each numeral made an
+                // Arabic table of contents take quadratic time.
+                var i = m.start()
+                while i > 0 && sc[i - 1].pyIsSpace { i -= 1 }
+                if i > 0 && arabicChar.search(String(sc[i - 1])) != nil { return tok }
             }
-            keep.append(tok)
-            return String(Unicode.Scalar(pua + UInt32(keep.count - 1))!)
+            return hold(tok)
         }
-        if mode == .secondary {
-            out = numberRun.sub(out) { m in
-                keep.append(m.value)
-                return String(Unicode.Scalar(pua + UInt32(keep.count - 1))!)
-            }
+        if markNumbers {
+            out = signedNumber.sub(out, number)
+        } else if mode == .secondary {
+            out = numberRun.sub(out) { hold($0.value) }
         }
         return (out, keep)
     }
@@ -546,6 +605,7 @@ public final class ArabicPipeline: @unchecked Sendable {
 
     // MARK: - the pipeline
 
+    static let drawn = re("[\u{FB50}-\u{FBB1}\u{FBD3}-\u{FD3D}\u{FD50}-\u{FDF2}\u{FE80}-\u{FEFC}]")
     static let latinOrDigitAlone = re(#"\s*[A-Za-z0-9]\s*"#)
     static let anyDigit = re("[0-9\u{0660}-\u{0669}]")
     static let anyLatin = re("[A-Za-z]")
@@ -567,18 +627,28 @@ public final class ArabicPipeline: @unchecked Sendable {
     }
 
     /// `process`: `diacritize` is false for character requests (spelling, moving by
-    /// character); `isCancelled` is polled by the diacritizer between sentences.
+    /// character); `isCancelled` is polled between sentences and by Rawi during inference.
     public func process(_ input: String, diacritize: Bool = true, options: Options,
-                        isCancelled: (() -> Bool)? = nil) -> String {
+                        markNumbers: Bool = false, isCancelled: (() -> Bool)? = nil) -> String {
         var text = input
         if text.isEmpty || text.pyStrip.isEmpty { return text }
         let charRequest = !diacritize
+        var diacritize = diacritize
+        let markNumbers = markNumbers && options.effectiveNumbersVoice == .secondary
         // icon-font characters (Private Use Area) would collide with the placeholders used below
         if text.unicodeScalars.contains(where: { (0xE000...0xF8FF).contains($0.value) }) {
             text = Self.puaRx.sub("", text)
             if text.pyStrip.isEmpty { return text }
         }
         text = Self.foldDigits(text)
+        if markNumbers && Self.anyDigit.fullmatch(text.pyStrip) != nil {
+            let number = Self.marked(text.pyStrip, voice: options.numbersVoice)
+            if number.pyContains(Self.numOn) { return number }
+        }
+        // Presentation forms, e.g. a line copied from a PDF, must count as Arabic immediately.
+        if Self.drawn.search(text) != nil {
+            text = Self.drawn.sub(text) { $0.value.nfkc.pyReplace(Self.tatweel, "").pyStrip }.nfc
+        }
         // 2.2: a Latin letter followed by separate accents (e + ◌́, as some programs send é) is composed first, so the
         // word is not cut in two (l’école read "l'e" then "cole"); Arabic is left exactly as written
         if text.unicodeScalars.contains(where: { (0x0300...0x036F).contains($0.value) }) {
@@ -592,8 +662,11 @@ public final class ArabicPipeline: @unchecked Sendable {
         }
         // 2.2: the user's entries first, then the default rules, each on the text as written: what an entry produced is
         // not rewritten by another entry or by a default rule (it still goes through the diacritizer and the rest)
-        let typed = text        // 7255e18: as the writer sent it, before any dictionary entry
-        var out = pbt.applyDictionaries(text)
+        var typed = text        // 7255e18: as the writer sent it, before any dictionary entry
+        var out = pbt.applyDictionaries(text) { value in
+            if charRequest || value.pyStrip.pyLen <= 1 { return value }
+            return Self.step({ Self.uthmani($0, options: options) }, value)
+        }
         out = Self.percentSigns(out)
         // single characters (cursor movement, spelling): name them
         if (charRequest || out.pyStrip.pyLen == 1) && Self.latinOrDigitAlone.fullmatch(out) == nil {
@@ -603,17 +676,26 @@ public final class ArabicPipeline: @unchecked Sendable {
                 // 2.1: Khaled holds the l of a lone أَلِف so long that it is heard as «اللف»; only «أَلِفٌ» comes out right
                 return "\u{0623}\u{064E}\u{0644}\u{0650}\u{0641}\u{064C}"
             }
-            if name != out {
+            if name != out && name.pyLen > 2 && Self.marksRx.search(name) == nil && Self.arabicAny.search(name) != nil {
+                // A lone emoji's name also needs its own harakat.
+                out = name
+                typed = name
+                diacritize = true
+            } else if name != out {
                 // a name is said on its own, so in its pausal form (شَدَّة, not شَدَّةٌ)
                 return Self.engineSafe(Self.step(Self.markWasl(options), Self.step(ArPrep.pausalEnding, Self.alifFatha(name))))
             }
         }
         if options.readEmojis { out = Self.step(pbt.replaceEmojis, out) }
-        var diacritize = diacritize
         if Self.arabicAny.search(out) == nil {
             // numbers on their own (no Latin letters) are read as Arabic words
             // ("secondary voice first" leaves them to the secondary voice, as the setting says)
-            if options.mixedPriority == .secondary { return out }
+            if options.effectiveNumbersVoice == .secondary {
+                if markNumbers && !out.unicodeScalars.contains(where: { $0.pyIsAlpha || ($0.pyIsNumeric && !$0.pyIsDecimal) }) {
+                    return Self.signedNumber.sub(out) { Self.marked($0.value, voice: options.numbersVoice) }
+                }
+                return out
+            }
             if Self.anyDigit.search(out) != nil && Self.anyLatin.search(out) == nil {
                 // a digit alone has the name of its Arabic-Indic form: "0" is صِفْر, never the
                 // month صَفَر the diacritizer makes of a lone صفر
@@ -645,7 +727,10 @@ public final class ArabicPipeline: @unchecked Sendable {
         if options.mixedPriority == .auto {
             out = Self.arabicAttached(out)
         }
-        let (protected, keep) = Self.protect(out, mode: options.mixedPriority)
+        if markNumbers { out = Self.step({ Self.unitsSaid($0, options: options) }, out) }
+        let mode: MixedPriority = options.mixedPriority == .secondary && (markNumbers || options.numbersVoice == .primary)
+            ? .auto : options.mixedPriority
+        let (protected, keep) = Self.protect(out, mode: mode, markNumbers: markNumbers, voice: options.numbersVoice)
         // 2.2: the Arabic engine's safety pass (digits to words, letters it cannot read) runs on the Arabic text before
         // the Latin islands are put back, not on them: "iPhone 15 Pro" stays one English island instead of "iPhone",
         // Arabic digit names, "Pro"; a number kept for the secondary voice stays for that voice to read
@@ -1049,80 +1134,46 @@ public final class ArabicPipeline: @unchecked Sendable {
 
     // MARK: - Qur'an (Uthmani script, 2.1)
 
-    static let uthChars = re("[\u{0653}\u{0654}\u{0670}\u{06D6}-\u{06ED}\u{08F0}-\u{08F2}\u{0656}\u{0657}\u{065E}]")
-    static let uthMap: [Unicode.Scalar: String?] = [
-        "\u{06E1}": "\u{0652}", "\u{0657}": "\u{064B}", "\u{065E}": "\u{064C}", "\u{0656}": "\u{064D}",
-        "\u{08F0}": "\u{064B}", "\u{08F1}": "\u{064C}", "\u{08F2}": "\u{064D}", "\u{06E2}": nil, "\u{06ED}": nil,
-        "\u{06E3}": nil, "\u{06E8}": nil, "\u{06EA}": nil, "\u{06EB}": nil, "\u{06EC}": nil, "\u{06DC}": nil,
-        "\u{06D9}": nil, "\u{06D6}": nil, "\u{06DB}": nil, "\u{06E0}": nil, "\u{06E4}": nil,
-    ]
-    static let uthPause = re("[\u{06D7}\u{06DA}\u{06D8}]")
-    static let uthTanween = re("([\u{064E}\u{064F}\u{0650}])\u{06E2}")
-    static let uthSilentLetter = re("[\u{0621}-\u{064A}]\u{06DF}")
-    static let uthWawDagger = re("\u{0648}\u{0670}")
-    static let uthYaDagger = re("\u{0649}\u{0670}")
-    static let uthDagger = re("\u{064E}?\u{0670}")
-    static let uthSmallWaw = re("(?<=\u{064F})\u{06E5}|\u{06E5}")
-    static let uthSmallYa = re("\u{06E6}|\u{06E7}")
-    static let uthTatweelHamza = re("\u{0640}([\u{064B}-\u{0652}]*)\u{0654}")
-    static let uthSeatHamza = re("([\u{0627}\u{0648}\u{064A}\u{0649}])([\u{064B}-\u{0652}]*)\u{0654}")
-    static let uthMaddaOnLongA = re("(?<=\u{064E})\u{0627}\u{0653}|(?<=\u{064E}\u{0651})\u{0627}\u{0653}")
-    static let uthMadda = re("\u{0627}([\u{064B}-\u{0652}]*)\u{0653}")
-    static let uthDoublePause = re("\u{060C}\\s*\u{060C}")
-
-    /// `_uthmani`: the Mushaf's own marks, which the voices do not know, are turned into
-    /// ordinary spelling: the dagger alif is a long a (ذَٰلِكَ, مَٰلِكِ: maaliki, not maliki),
-    /// the small waw and ya after a pronoun are long vowels (إِنَّهُۥ, بِهِۦ), the Mushaf's
-    /// sukun, tanween and madda forms become the usual marks, a letter marked as never
-    /// pronounced is left out (أُو۟لَٰٓئِكَ), and the pause signs are pauses where stopping is
-    /// required or preferred.
-    static func uthmani(_ text: String) -> String { uthmani(text, proofing: false) }
-
     static let uthVerseNumber = re("\u{06DD}\\s*([0-9\u{0660}-\u{0669}\u{06F0}-\u{06F9}]+)")
     static let uthOtherPauses = re("[\u{06D6}\u{06D9}\u{06DB}\u{06DC}]")
 
-    /// `_uthmani` with `options["proofing"]` (2.2): every pause sign of the mushaf (صلى قلى ج م لا ∴) is a pause, and an
-    /// end-of-verse sign with its number is read as the number, set apart.
-    static func uthmani(_ input: String, proofing: Bool) -> String {
-        if uthChars.search(input) == nil { return input }
+    static func uthmani(_ text: String) -> String { uthmani(text, options: Options()) }
+
+    static func uthmani(_ text: String, proofing: Bool) -> String {
+        var options = Options()
+        options.proofreading = proofing
+        return uthmani(text, options: options)
+    }
+
+    /// _uthmani: all pause signs are pauses in proofreading, with verse numbers spoken apart.
+    static func uthmani(_ input: String, options: Options) -> String {
         var text = input
-        if proofing {
-            text = uthVerseNumber.sub(text) { m in "\u{060C} " + m.group(1)! + "\u{060C}" }
-            text = uthOtherPauses.sub("\u{060C}", text)
+        if options.proofreading && QuranPrep.signs.search(text) != nil {
+            text = uthVerseNumber.sub(text) { "، " + $0.group(1)! + "،" }
+            text = uthOtherPauses.sub("،", text)
         }
-        var t = uthPause.sub("\u{060C}", text)                       // قلى، ج، م: a pause
-        t = uthTanween.sub(t) { m in                                  // تَوَّابَۢا: tanween
-            ["\u{064E}": "\u{064B}", "\u{064F}": "\u{064C}", "\u{0650}": "\u{064D}"][m.group(1)!]!
-        }
-        t = uthSilentLetter.sub("", t)                                // a letter never pronounced
-        t = t.pyReplace("\u{06DF}", "")
-        t = uthWawDagger.sub("\u{0627}", t)                           // ٱلصَّلَوٰة -> ٱلصَّلَاة
-        t = uthYaDagger.sub("\u{0649}", t)                            // عَلَىٰ: already long
-        t = uthDagger.sub("\u{064E}\u{0627}", t)                      // ذَٰلِكَ -> ذَالِكَ
-        t = uthSmallWaw.sub("\u{0648}", t)                            // إِنَّهُۥ -> إِنَّهُو
-        t = uthSmallYa.sub("\u{064A}", t)                             // بِهِۦ -> بِهِي
-        t = t.pyTranslate(uthMap)
-        // hamza written above a seat (ٱلۡـَٔاخِرَة, سُـِٔلَ): on a tatweel it is a bare hamza, on a letter the usual form
-        t = uthTatweelHamza.sub("\u{0621}\\1", t)
-        t = uthSeatHamza.sub(t) { m in
-            ["\u{0627}": "\u{0623}", "\u{0648}": "\u{0624}", "\u{064A}": "\u{0626}", "\u{0649}": "\u{0626}"][m.group(1)!]!
-                + (m.group(2) ?? "")
-        }
-        // 7255e18: a madda on an alif that is already a long vowel (after a fatha: ٱلسَّمَآءِ، ٱلضَّآلِّينَ، أُو۟لَٰٓئِكَ) only says to
-        // hold it longer: the alif stays a plain long a. It was made آ (a hamza and a long a): a glottal stop inside
-        // ٱلضَّآلِّينَ, a syllable more in أُو۟لَٰٓئِكَ. Elsewhere (a word's start) the alif with madda is آ.
-        t = uthMaddaOnLongA.sub("\u{0627}", t)
-        t = uthMadda.sub("\u{0622}\\1", t)
-        t = t.pyReplace("\u{0653}", "").pyReplace("\u{0654}", "\u{0621}")
-        t = uthDoublePause.sub("\u{060C}", t)
-        return t
+        return QuranPrep.toPlain(text, waqf: options.pausalEnding && !options.fullCase && !options.proofreading,
+                                 assimilate: !options.proofreading && !options.standardSpelling)
+    }
+
+    private static let question = "((?<![ء-ْٰٱ])[وف]?َ?أَ(?:[وفك]َ|[بل]ِ)*)"
+    private static let hiddenARules: [(PyRegex, String)] = [
+        (re(question + "هَ(?=ذ|ؤُلَ|كَذَ)"), "\\1هَا"), (re(question + "ذَ(?=لِك)"), "\\1ذَا"),
+        (re("(?<![ء-يٱ])((?:[وفك]َ|[بل]ِ)*)هَ(?=هُنَا)"), "\\1هَا"),
+        (re("(?<![ء-يٱ])((?:[وفك]َ|[بل]ِ|أَ)*)هَ(?=أَنَ?ذَا)"), "\\1هَا"),
+        (re("(?<![ء-يٱ])((?:[وفك]َ|[بل]ِ)*رَحْمَ)(?=ن[ً-ِْ]*(?![ء-ْ]))"), "\\1ا"),
+    ]
+
+    /// _hidden_a: supply the long vowel when the language's per-word rules do not see it.
+    static func hiddenA(_ text: String) -> String {
+        hiddenARules.reduce(text) { $1.0.sub($1.1, $0) }
     }
 
     static let arabicLetterRx = re("[\u{0621}-\u{064A}]")
 
     /// `_arabic_core`.
     func arabicCore(_ input: String, typed: String? = nil, diacritize: Bool, options: Options, isCancelled: (() -> Bool)?) -> String {
-        var out = Self.step({ Self.uthmani($0, proofing: options.proofreading) }, input)
+        var out = Self.step({ Self.uthmani($0, options: options) }, input)
         out = Self.step(pbt.normalizePresentationForms, out)
         out = Self.abd.sub("\\1 ", out)        // names written joined: عبدالله -> عبد الله
         out = Self.step({ ArabicTextNormalizer.normalize($0, options: options.textnorm) }, out)
@@ -1131,7 +1182,7 @@ public final class ArabicPipeline: @unchecked Sendable {
             out = Self.step({ Self.nameLoneLetters($0, nameOf: pbt.getSingleCharName) }, out)
         }
         if pbt.isPreDiacritizedSpelling(out) {
-            return Self.step(Self.markWasl(options), Self.alifMarks(Self.alifFatha(out)))
+            return Self.step(Self.markWasl(options), Self.step(Self.hiddenA, Self.alifMarks(Self.alifFatha(out))))
         }
         out = Self.step(Self.tanweenPre, out)
         let authored = Self.authored(out)
@@ -1140,7 +1191,7 @@ public final class ArabicPipeline: @unchecked Sendable {
         // وبركاته, بسم الله الرحمن الرحيم): judged after it, a sentence holding a greeting counted as vowelled, and lost the
         // fixed words, the phrase breaks and the light case endings (يا خالد left unfixed, السلامُ kept its -u)
         var letters = 0, marks = 0
-        for c in (typed ?? out).unicodeScalars {
+        for c in (typed.map { Self.uthmani($0, options: options) } ?? out).unicodeScalars {
             if (0x0621...0x064A).contains(c.value) { letters += 1 } else if Self.isMark(c) { marks += 1 }
         }
         let vowelled = letters > 3 && Double(marks) >= 0.6 * Double(letters)
@@ -1152,7 +1203,7 @@ public final class ArabicPipeline: @unchecked Sendable {
             let short: (() -> DiacritizerBackend?)? = options.shortTextBarq && options.diacritizer != .barq
                 ? { self.backend(.barq) } : nil
             let d = Tashkeel.diacritizeStrict(bare, backend: backend, shortTextBackend: short, isCancelled: isCancelled)
-            if !d.pyStrip.isEmpty { out = Self.restoreTanween(d, had) }
+            if !d.pyStrip.isEmpty { out = QuranPrep.keepWritten(out, Self.restoreTanween(d, had)) }
             out = Self.step(pbt.dedupeTanween, out)
             out = Self.step(pbt.fixBareHamzaVowel, out)
             out = Self.step(pbt.swapTanweenFathaAlif, out)
@@ -1177,7 +1228,7 @@ public final class ArabicPipeline: @unchecked Sendable {
             out = Self.step(ArPrep.pausalEnding, out)
             out = Self.step(Self.tanweenPost, out)
         }
-        return Self.step(Self.markWasl(options), out)
+        return Self.step(Self.markWasl(options), Self.step(Self.hiddenA, out))
     }
 
     static let loneLetter = re("\\s*[\u{0621}-\u{064A}][\u{064B}-\u{0652}\u{0670}]+\\s*")

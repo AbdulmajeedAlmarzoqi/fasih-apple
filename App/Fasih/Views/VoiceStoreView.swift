@@ -85,6 +85,7 @@ struct StoreEngineView: View {
         switch engine {
         case .fasih, .rhvoice: StoreLanguagesView(engine: engine)
         case .neural: NeuralStoreView()
+        case .tiny: TinyStoreView()
         case .phonon: PhononStoreView()
         }
     }
@@ -102,7 +103,7 @@ struct StoreLanguagesView: View {
         List {
             StoreErrorSection(engines: [engine])
             if found.query.isEmpty {
-                let groups = store.storeLanguages(of: engine)
+                let groups = store.storeLanguages(of: engine, includingInstalled: true)
                 if !groups.isEmpty {
                     Section {
                         ForEach(groups) { StoreLanguageLink(engine: engine, group: $0) }
@@ -122,7 +123,11 @@ struct StoreLanguagesView: View {
         }
         .storeSearchable($search)
         .navigationTitle(engine.title)
-        .refreshable { await store.load(engine) }
+        .refreshable {
+            await store.load(engine)
+            if engine == .fasih { await store.loadStatistics(refresh: true) }
+        }
+        .task { if engine == .fasih { await store.loadStatistics() } }
         .task { await store.loadIfNeeded(engine) }
         .task(id: found.query) { await SearchAnnouncement.results(found.count, for: found.query) }
     }
@@ -183,6 +188,11 @@ struct StoreResults: View {
                 Text(NeuralNotes.optional).footnoteStyle()
             }
         }
+        if !found.tiny.isEmpty {
+            Section("Tiny-voca Voices") {
+                ForEach(found.tiny) { TinyModelRow(item: $0) }
+            }
+        }
         if !found.phonon.isEmpty {
             Section {
                 ForEach(found.phonon) { PhononModelRow(model: $0) }
@@ -217,6 +227,99 @@ extension View {
     }
 }
 
+/// A new visit shows voices still to download. Installed voices can be shown without leaving
+/// the store, including when every voice in this language is already on the device.
+struct PackFilters: Equatable {
+    enum Kind { case all, premium, compact }
+    enum Gender { case all, male, female }
+    enum Status { case all, notInstalled, installed, updates }
+
+    var kind = Kind.all
+    var gender = Gender.all
+    var status = Status.notInstalled
+    var order = VoiceCatalogStatistics.Order.name
+
+    var restricted: Bool { kind != .all || gender != .all || status != .all }
+
+    @MainActor
+    func apply(to packs: [VoicePack], in store: VoiceStore) -> [VoicePack] {
+        let matching = packs.filter { p in
+            guard kind == .all || (kind == .premium) == p.isPremium,
+                  gender == .all || (gender == .female ? "female" : "male") == p.gender else { return false }
+            switch status {
+            case .all: return true
+            case .notInstalled: return store.state(of: p) == .notInstalled
+            case .installed: return store.state(of: p) != .notInstalled
+            case .updates: return store.state(of: p) == .updateAvailable
+            }
+        }
+        return store.statistics.sorted(matching, by: order, name: \.displayName)
+    }
+
+    var title: String {
+        var parts = [String(localized: "Filter")]
+        if kind != .all { parts.append(Format.voiceKind(premium: kind == .premium)) }
+        if gender != .all { parts.append(Format.gender(gender == .female ? "female" : "male")) }
+        switch status {
+        case .all: break
+        case .notInstalled: parts.append(String(localized: "Not Installed"))
+        case .installed: parts.append(String(localized: "Installed"))
+        case .updates: parts.append(String(localized: "Update Available"))
+        }
+        switch order {
+        case .name: break
+        case .downloads: parts.append(String(localized: "Most Downloaded"))
+        case .newest: parts.append(String(localized: "Newest"))
+        case .smallest: parts.append(String(localized: "Smallest Download"))
+        }
+        return Format.spoken(parts)
+    }
+}
+
+struct PackFilterMenu: View {
+    @Binding var filters: PackFilters
+    @Environment(VoiceStore.self) private var store
+
+    var body: some View {
+        Menu {
+            #if os(macOS)
+            Picker("Voice Type", selection: $filters.kind) {
+                Text("All").tag(PackFilters.Kind.all)
+                Text("Premium", comment: "A voice made of real recordings").tag(PackFilters.Kind.premium)
+                Text("Compact", comment: "A statistical voice").tag(PackFilters.Kind.compact)
+            }
+            #endif
+            Picker("Gender", selection: $filters.gender) {
+                Text("All").tag(PackFilters.Gender.all)
+                Text("Male").tag(PackFilters.Gender.male)
+                Text("Female").tag(PackFilters.Gender.female)
+            }
+            Picker("Status", selection: $filters.status) {
+                Text("All").tag(PackFilters.Status.all)
+                Text("Not Installed").tag(PackFilters.Status.notInstalled)
+                Text("Installed").tag(PackFilters.Status.installed)
+                Text("Update Available").tag(PackFilters.Status.updates)
+            }
+            Picker("Sort By", selection: $filters.order) {
+                Text("Name").tag(VoiceCatalogStatistics.Order.name)
+                if !store.statistics.isEmpty {
+                    Text("Most Downloaded").tag(VoiceCatalogStatistics.Order.downloads)
+                    Text("Newest").tag(VoiceCatalogStatistics.Order.newest)
+                }
+                Text("Smallest Download").tag(VoiceCatalogStatistics.Order.smallest)
+            }
+            if filters.restricted || filters.order != .name {
+                Button("Show All Voices", systemImage: "arrow.uturn.backward") { filters = PackFilters(status: .all) }
+            }
+        } label: {
+            Label(filters.title, systemImage: filters.restricted || filters.order != .name
+                  ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+        }
+        .pickerStyle(.menu)
+        .help(filters.title)
+    }
+}
+
 /// The voices of one engine in one language to download, with an order and a search by name; Fasih's also with filters by
 /// kind and gender (RHVoice's catalogue says neither).
 struct StoreLanguageView: View {
@@ -230,31 +333,19 @@ struct StoreLanguageView: View {
     /// checked voices.
     @State private var selecting = false
     @State private var selected: Set<String> = []
-    @State private var kind = KindFilter.all
-    @State private var gender = GenderFilter.all
-    @State private var order = Order.name
+    @State private var filters = PackFilters()
     /// The filters last announced to VoiceOver (nil until the first look).
     @State private var announced: String?
 
-    enum KindFilter: Hashable, CaseIterable { case all, premium, compact }
-    enum GenderFilter: Hashable, CaseIterable { case all, male, female }
-    enum Order: Hashable, CaseIterable { case name, size }
+    private var group: StoreLanguage? {
+        store.storeLanguages(of: engine, includingInstalled: true).first { $0.id == language.id }
+    }
 
-    private var filtered: Bool { kind != .all || gender != .all }
-    private var group: StoreLanguage? { store.storeLanguages(of: engine).first { $0.id == language.id } }
+    private var announcementKey: String { "\(search)|\(filters.kind)|\(filters.gender)|\(filters.status)" }
 
     private func packs(of group: StoreLanguage?) -> [VoicePack] {
         let q = SearchText.normalize(search)
-        var list = (group?.packs ?? []).filter { p in
-            (kind == .all || (kind == .premium) == p.isPremium)
-                && (gender == .all || (gender == .female) == (p.gender == "female"))
-                && SearchText.matches(q, p.name, p.arabicName)
-        }
-        switch order {
-        case .name: list.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
-        case .size: list.sort { $0.size < $1.size }
-        }
-        return list
+        return filters.apply(to: (group?.packs ?? []).filter { SearchText.matches(q, $0.name, $0.arabicName) }, in: store)
     }
 
     var body: some View {
@@ -266,10 +357,10 @@ struct StoreLanguageView: View {
         List {
             if kinds {
                 Section {
-                    Picker("Voice Type", selection: $kind) {
-                        Text("All").tag(KindFilter.all)
-                        Text("Premium", comment: "A voice made of real recordings").tag(KindFilter.premium)
-                        Text("Compact", comment: "A statistical voice").tag(KindFilter.compact)
+                    Picker("Voice Type", selection: $filters.kind) {
+                        Text("All").tag(PackFilters.Kind.all)
+                        Text("Premium", comment: "A voice made of real recordings").tag(PackFilters.Kind.premium)
+                        Text("Compact", comment: "A statistical voice").tag(PackFilters.Kind.compact)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -283,8 +374,7 @@ struct StoreLanguageView: View {
                 Section {
                     ForEach(packs) { pack in
                         SelectableVoiceRow(name: pack.displayName,
-                                           details: Format.spoken([Format.gender(pack.gender), Format.voiceKind(premium: pack.isPremium),
-                                                                   Format.bytes(Int64(pack.size))]),
+                                           details: Format.spoken(store.packDetails(pack)),
                                            isSelected: selected.contains(pack.id)) { toggle(pack.id) }
                     }
                     ForEach(catalog) { item in
@@ -332,8 +422,10 @@ struct StoreLanguageView: View {
         #endif
         .navigationTitle(language.displayName)
         .toolbar {
-            if hasPacks && !selecting { filterMenu }
-            if !packs.isEmpty || !catalog.isEmpty {
+            if hasPacks && !selecting {
+                ToolbarItem(placement: .primaryAction) { PackFilterMenu(filters: $filters) }
+            }
+            if selecting || !packs.isEmpty || !catalog.isEmpty {
                 ToolbarItem(placement: .primaryAction) {
                     Button(selecting ? "Done" : "Select") {
                         selecting.toggle()
@@ -352,7 +444,7 @@ struct StoreLanguageView: View {
         .toolbarVisibility(selecting ? .hidden : .automatic, for: .tabBar)
         #endif
         // VoiceOver hears how many voices a search or filter leaves, once the typing pauses
-        .task(id: "\(search)|\(kind)|\(gender)") { await announceCount(of: packs.count + catalog.count) }
+        .task(id: announcementKey) { await announceCount(of: packs.count + catalog.count) }
     }
 
     private func toggle(_ id: String) {
@@ -365,6 +457,7 @@ struct StoreLanguageView: View {
     private func selectionBar(packs: [VoicePack], catalog: [StoreSearch.CatalogResult]) -> some ToolbarContent {
         let all = Set(packs.map(\.id) + catalog.map { store.catalogKey($0.language, $0.voice) })
         let chosenPacks = packs.filter { selected.contains($0.id) }
+        let downloads = chosenPacks.filter { store.state(of: $0) != .installed }
         let chosenCatalog = catalog.filter { selected.contains(store.catalogKey($0.language, $0.voice)) }
         ToolbarItem(placement: .topBarLeading) {
             Button(all.isSubset(of: selected) ? "Deselect All" : "Select All") {
@@ -382,13 +475,13 @@ struct StoreLanguageView: View {
                 .disabled(chosenPacks.isEmpty)
             }
             Spacer()
-            Button("Download \(chosenPacks.count + chosenCatalog.count) Voices") {
-                store.installAll(chosenPacks, quality: model.settings.engineQuality)
+            Button("Download \(downloads.count + chosenCatalog.count) Voices") {
+                store.installAll(downloads, quality: model.settings.engineQuality)
                 for item in chosenCatalog { store.install(item.voice, of: item.language) }
                 selecting = false
                 selected = []
             }
-            .disabled(chosenPacks.isEmpty && chosenCatalog.isEmpty)
+            .disabled(downloads.isEmpty && chosenCatalog.isEmpty)
         }
     }
     #endif
@@ -400,67 +493,21 @@ struct StoreLanguageView: View {
                                    description: Text("The voices of this language are among your installed voices."))
         } else if !search.isEmpty {
             ContentUnavailableView.search(text: search)
-        } else if filtered {
+        } else if filters.restricted {
             ContentUnavailableView {
                 Label("No Voices", systemImage: "line.3.horizontal.decrease.circle")
             } description: {
                 Text("No voice matches these filters.")
             } actions: {
-                Button("Show All Voices") { resetFilters() }
+                Button("Show All Voices") { filters = PackFilters(status: .all) }
             }
         }
-    }
-
-    @ToolbarContentBuilder
-    private var filterMenu: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
-            Menu {
-                // submenus titled with their name, showing the choice in use (as Files' Sort By)
-                Picker("Gender", systemImage: "person.2", selection: $gender) {
-                    Text("All").tag(GenderFilter.all)
-                    Text("Male").tag(GenderFilter.male)
-                    Text("Female").tag(GenderFilter.female)
-                }
-                .pickerStyle(.menu)
-                Picker("Sort By", systemImage: "arrow.up.arrow.down", selection: $order) {
-                    Text("Name").tag(Order.name)
-                    Text("Size").tag(Order.size)
-                }
-                .pickerStyle(.menu)
-                if filtered || order != .name {
-                    Button("Show All Voices", systemImage: "arrow.uturn.backward") { resetFilters() }
-                }
-            } label: {
-                // the filters in use are in the title, which VoiceOver reads (a toolbar button
-                // takes no accessibility value)
-                Label {
-                    Text(filterTitle)
-                } icon: {
-                    Image(systemName: filtered || order != .name ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                }
-            }
-        }
-    }
-
-    /// "Filter", then the filters and order in use: "Filter, Female, Sorted by Size".
-    private var filterTitle: String {
-        var parts = [String(localized: "Filter")]
-        if kind != .all { parts.append(Format.voiceKind(premium: kind == .premium)) }
-        if gender != .all { parts.append(Format.gender(gender == .female ? "female" : "male")) }
-        if order == .size { parts.append(String(localized: "Sorted by Size")) }
-        return Format.spoken(parts)
-    }
-
-    private func resetFilters() {
-        kind = .all
-        gender = .all
-        order = .name
     }
 
     /// Says how many voices are shown after a search or a filter changes (not on first look),
     /// quietly, after VoiceOver has said what was chosen.
     private func announceCount(of count: Int) async {
-        let key = "\(search)|\(kind)|\(gender)"
+        let key = announcementKey
         guard let last = announced else { announced = key; return }
         guard last != key else { return }
         try? await Task.sleep(for: .milliseconds(900))
@@ -492,7 +539,7 @@ struct StorePackRow: View {
 
     private var details: [String] {
         (pack.assumedLanguage == "ar" ? [] : [Format.language(pack.assumedLanguage)])
-            + [Format.gender(pack.gender), Format.voiceKind(premium: pack.isPremium), Format.bytes(Int64(pack.size))]
+            + store.packDetails(pack)
     }
 
     var body: some View {
@@ -557,13 +604,18 @@ struct StorePackRow: View {
     }
 
     private var hint: Text {
-        if !hasSample { return busy ? Text(verbatim: "") : Text("Downloads the voice.") }
+        if !hasSample {
+            if busy || store.state(of: pack) == .installed { return Text(verbatim: "") }
+            return store.state(of: pack) == .updateAvailable ? Text("Updates the voice.") : Text("Downloads the voice.")
+        }
         return playing ? Text("Stops the sample.") : Text("Plays a sample.")
     }
 
     /// Double-tap: the sample, or with no sample to play, the download.
     private func activate() {
-        if hasSample { toggleSample() } else if !busy { download() }
+        if hasSample { toggleSample() }
+        else if !busy && store.state(of: pack) == .installed { saveVoices?.callAsFunction([pack]) }
+        else if !busy { download() }
     }
 
     @ViewBuilder
@@ -577,7 +629,11 @@ struct StorePackRow: View {
             if let saveVoices {
                 Button("Save Voice…", systemImage: "square.and.arrow.up") { saveVoices([pack]) }
             }
-            Button("Download", systemImage: "arrow.down.circle") { download() }
+            switch store.state(of: pack) {
+            case .notInstalled: Button("Download", systemImage: "arrow.down.circle") { download() }
+            case .updateAvailable: Button("Update", systemImage: "arrow.down.circle") { download() }
+            case .installed: EmptyView()
+            }
         }
     }
 
@@ -605,12 +661,17 @@ struct StorePackRow: View {
         case .installing:
             EmptyView()   // the progress view below says it
         default:
-            Button("Download", action: download)
-                .buttonStyle(.borderedProminent)
+            switch store.state(of: pack) {
+            case .notInstalled: Button("Download", action: download).buttonStyle(.borderedProminent)
+            case .updateAvailable: Button("Update", action: download).buttonStyle(.borderedProminent)
+            case .installed:
+                if let saveVoices { Button("Save Voice…", systemImage: "square.and.arrow.up") { saveVoices([pack]) } }
+            }
         }
     }
 
     private func download() {
+        guard store.state(of: pack) != .installed else { return }
         store.install(pack, quality: model.settings.engineQuality, offerUse: true)
     }
 

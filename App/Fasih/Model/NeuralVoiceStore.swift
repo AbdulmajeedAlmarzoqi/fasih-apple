@@ -109,6 +109,7 @@ final class NeuralVoiceStore {
             defer { try? FileManager.default.removeItem(at: work) }
             do {
                 let got = try await d.run()
+                guard downloads[item.id] === d else { return }
                 phases[item.id] = .installing
                 let urls = item.downloads.indices.compactMap { got["\($0)"] }
                 // checked, prepared (its weights aligned for mapping) and put in place, off the main thread
@@ -119,6 +120,7 @@ final class NeuralVoiceStore {
                 Diagnostics.log(.downloads, "\(item.id): installed, \(item.size / 1_000_000) MB")
                 announce(String(localized: "\(item.title) is ready."))
             } catch {
+                guard downloads[item.id] === d else { return }
                 downloads[item.id] = nil
                 if case Downloader.DownloadError.cancelled = error {
                     phases[item.id] = nil
@@ -134,6 +136,7 @@ final class NeuralVoiceStore {
     }
 
     func cancel(_ item: NeuralItem) {
+        guard case .downloading = phases[item.id] else { return }
         downloads[item.id]?.cancel()
         downloads[item.id] = nil
         phases[item.id] = nil

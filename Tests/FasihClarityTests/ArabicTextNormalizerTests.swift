@@ -216,6 +216,11 @@ final class ArabicTextNormalizerTests: XCTestCase {
 
     // MARK: - API
 
+    /// 3.1–3.2: explicit Hijri months, dashed dates, genitive ordinals and abbreviations.
+    func testArabicDatesAndAbbreviationsV32() throws {
+        try checkGolden("ar_textnorm.normalize.v32") { ArabicTextNormalizer.normalize($0) }
+    }
+
     func testDefaultsAndEdges() {
         XCTAssertEqual(Options(), Options.defaults)
         XCTAssertFalse(Options().hijri)
@@ -225,7 +230,7 @@ final class ArabicTextNormalizerTests: XCTestCase {
         XCTAssertEqual(ArabicTextNormalizer.normalize(" \t\n"), " \t\n")
         XCTAssertEqual(ArabicTextNormalizer.normalize("\u{1C}"), "\u{1C}")
         XCTAssertEqual(ArabicTextNormalizer.normalize("في 25/7/2026 ارتفعت الأسعار 15% إلى 1500$"),
-                       "في الخامس والعشرون من يوليو ألفين وستة وعشرين ارتفعت الأسعار خمسة عشر بالمئة إلى ألف وخمسمئة دولار")
+                       "في الخامس والعشرين من يوليو ألفين وستة وعشرين ارتفعت الأسعار خمسة عشر بالمئة إلى ألف وخمسمئة دولار")
     }
 
     /// Where the Python raised inside a replacement (`int()` of more than 4300 digits), the whole input came back

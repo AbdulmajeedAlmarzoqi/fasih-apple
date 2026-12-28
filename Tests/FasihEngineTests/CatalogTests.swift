@@ -10,6 +10,35 @@ final class CatalogTests: XCTestCase {
                   size: 1, language: language, kind: kind)
     }
 
+    func testReleaseMetadataMatchesAssetsAndOrdersTiesByName() throws {
+        let release = """
+        {"assets":[
+          {"name":"Fasih-voice-Alpha.zip","download_count":0,"created_at":"2026-01-01T12:15:30Z"},
+          {"name":"Fasih-voice-Bravo.zip","download_count":10,"created_at":"2026-01-02T00:00:00Z"},
+          {"name":"fasih-voice-charlie.zip","download_count":10,"created_at":"2026-01-03T00:00:00Z"},
+          {"name":"Fasih-voice-Delta.zip","download_count":-1},
+          {"name":"Fasih-sample-Alpha.wav","download_count":100}
+        ]}
+        """
+        let stats = try VoiceCatalogStatistics(release: Data(release.utf8))
+        let packs = [("Charlie", 3), ("Delta", 0), ("Bravo", 3), ("Alpha", 4)].map { name, size in
+            var p = pack(name.lowercased(), language: "ar")
+            p.name = name
+            p.dataUrl = "https://example.org/Fasih-voice-\(name).zip"
+            p.size = size
+            return p
+        }
+        func sorted(_ order: VoiceCatalogStatistics.Order) -> [String] {
+            stats.sorted(packs, by: order, name: \.name).map(\.name)
+        }
+        XCTAssertEqual(stats[packs[0]]?.downloads, 10)
+        XCTAssertNil(stats[packs[1]])
+        XCTAssertEqual(sorted(.name), ["Alpha", "Bravo", "Charlie", "Delta"])
+        XCTAssertEqual(sorted(.downloads), ["Bravo", "Charlie", "Alpha", "Delta"])
+        XCTAssertEqual(sorted(.newest), ["Charlie", "Bravo", "Alpha", "Delta"])
+        XCTAssertEqual(sorted(.smallest), ["Bravo", "Charlie", "Alpha", "Delta"])
+    }
+
     func testLanguageNamesBecomeCodes() {
         XCTAssertEqual(pack("bassam", language: nil).assumedLanguage, "ar")
         XCTAssertEqual(pack("evan", language: nil).assumedLanguage, "en")
@@ -32,7 +61,13 @@ final class CatalogTests: XCTestCase {
             .deletingLastPathComponent().appendingPathComponent("Resources/FasihData/catalog.json")
         struct Catalog: Decodable { var packs: VoiceLibrary.PackList }
         let packs = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: url)).packs.voices
-        XCTAssertEqual(packs.count, 54)
+        XCTAssertEqual(packs.count, 61)
+        let voices = packs.filter(\.isVoice)
+        XCTAssertTrue(voices.allSatisfy { $0.description_fr?.isEmpty == false && $0.sampleUrl?.hasPrefix("https://") == true })
+        XCTAssertEqual(voices.first { $0.id == "tameem-premium" }?.quality, "premium")
+        XCTAssertEqual(voices.first { $0.id == "nadine" }?.assumedLanguage, "fr")
+        XCTAssertEqual(voices.first { $0.id == "saleh" }?.version, "1.0.1")
+        XCTAssertEqual(voices.first { $0.id == "elise-premium" }?.assumedLanguage, "fr")
         XCTAssertTrue(packs.allSatisfy(\.hasSafeFolderNames), "\(packs.filter { !$0.hasSafeFolderNames }.map(\.id))")
         XCTAssertTrue(packs.allSatisfy { ($0.dataSha256 ?? "").range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil })
         for id in ["nour", "gilles-premium", "rawan-premium", "german", "voice-2"] {

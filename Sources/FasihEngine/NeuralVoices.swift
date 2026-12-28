@@ -31,6 +31,14 @@ public protocol NeuralVoiceProvider: AnyObject {
     func secondaryVoices() -> [(voice: String, language: String)]
 }
 
+/// How a Tiny-voca voice handles a prepared Arabic sentence and code switching.
+public protocol TinyVoiceProvider: NeuralVoiceProvider {
+    func ownDiacritics(_ voice: String) -> Bool
+    func bilingual(_ voice: String) -> Bool
+    func readsFrench(_ voice: String) -> Bool
+    func fit(_ input: String, given: String, voice: String, pausal: Bool) -> String
+}
+
 public extension NeuralVoiceProvider {
     func start(_ voice: String) throws {}
     func secondaryVoices() -> [(voice: String, language: String)] { [] }
@@ -51,8 +59,8 @@ public struct NeuralProsodyRequest: Equatable, Sendable {
         self.rateBoost = rateBoost
     }
 
-    /// The fastest a neural voice is asked to speak, before rate boost (2.3x): its model goes up to 1.5x, Sonic up to
-    /// 4x more (beyond that it does nothing), and the English models are 1.15x slower to begin with.
+    /// The upper limit for the main voice, including Rate Boost. A secondary voice's
+    /// offset is applied separately (up to twice as fast, subject to the engine's limit).
     static let maximumSpeed = 5.0
     static let minimumSpeed = 0.25
     /// The neural voices' own rate boost (upstream's `Engine.BOOST`): RHVoice's 2.5 is heard as 2.3x.

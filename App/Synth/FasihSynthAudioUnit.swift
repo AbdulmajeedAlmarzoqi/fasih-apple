@@ -9,14 +9,17 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
     private var outputBus: AUAudioUnitBus!
     private var busses: AUAudioUnitBusArray!
+    /// AUInternalRenderBlock may receive a null mData. In that case the host
+    /// borrows this storage until the next render or deallocateRenderResources.
+    private var renderStorage: AVAudioPCMBuffer?
 
     /// The request being spoken: its audio queue, and the request for reporting bookmarks.
     private struct Current {
+        var id: UInt64 = 0
         var queue: AudioQueue?
         var request: AVSpeechSynthesisProviderRequest?
     }
     private let current = OSAllocatedUnfairLock(initialState: Current())
-    private var nextID: UInt64 = 0
     /// The answer to the app's request for this extension's diagnostics (`DiagnosticsExchange`), and until when it is
     /// given (uptime, nanoseconds): only by the instance the app made to ask, for a few seconds (the system may read
     /// the state itself between the request and the app's read); the system's own hosts only ever get the unit's state.
@@ -86,6 +89,22 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
 
     public override var outputBusses: AUAudioUnitBusArray { busses }
 
+    public override func allocateRenderResources() throws {
+        guard let storage = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: maximumFramesToRender) else {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(kAudioUnitErr_FailedInitialization))
+        }
+        try super.allocateRenderResources()
+        renderStorage = storage
+    }
+
+    public override func deallocateRenderResources() {
+        cancelSpeechRequest()
+        renderStorage = nil
+        super.deallocateRenderResources()
+    }
+
+    deinit { current.withLock { $0.queue }?.cancel() }
+
     /// Only the format this unit renders (24 kHz mono float): a host that wants another one
     /// converts it, instead of playing these samples at the wrong speed.
     public override func shouldChange(to format: AVAudioFormat, for bus: AUAudioUnitBus) -> Bool {
@@ -103,12 +122,23 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
     }
 
     public override func synthesizeSpeechRequest(_ request: AVSpeechSynthesisProviderRequest) {
-        nextID &+= 1
+        // Reserve the request before parsing. A swipe may cancel it, or start
+        // another request, while a long document's SSML is being prepared.
+        let (id, previous) = current.withLock { c -> (UInt64, AudioQueue?) in
+            let previous = c.queue
+            c = Current(id: c.id &+ 1, request: request)
+            return (c.id, previous)
+        }
+        previous?.cancel()
         let sequence = SSMLReader.read(request.ssmlRepresentation)
         // the words of the request's text are found as they are spoken, for the markers
-        let queue = AudioQueue(id: nextID, request: sequence)
+        let queue = AudioQueue(id: id, request: sequence, maxBufferedFrames: 4 * 24_000)
         queue.diagnostics = Diagnostics.isOn
-        current.withLock { $0 = Current(queue: queue, request: request) }
+        guard current.withLock({ c in
+            guard c.id == id, c.request === request else { return false }
+            c.queue = queue
+            return true
+        }) else { return }
         #if DEBUG
         DebugLog.request(ssml: request.ssmlRepresentation, text: sequence.sourceText, unit: self, queue: queue)
         #endif
@@ -116,11 +146,11 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
         // (Bdl, Elise, a catalogue voice) chosen for its language in VoiceOver's rotor
         let name = SystemVoices.engineVoice(forIdentifier: request.voice.identifier) ?? SettingsStore.shared.current.voice
         // what was asked for, never what it says: the voice, the request's shape, the unit's set-up, memory
-        Diagnostics.log(if: queue.diagnostics, .speech, "request #\(nextID): voice \(Diagnostics.voice(name)) "
+        Diagnostics.log(if: queue.diagnostics, .speech, "request #\(id): voice \(Diagnostics.voice(name)) "
             + "(\(request.voice.identifier)); \(Diagnostics.shape(of: sequence, ssml: request.ssmlRepresentation)); "
             + "offline \(isRenderingOffline), max frames \(maximumFramesToRender); \(ProcessMemory.summary)")
         SynthesisHost.shared.speak(sequence, voice: name, forSystem: true, sink: queue) { _ in queue.finish() }
-        if UserDefaults.standard.string(forKey: "lastVoice") != name {
+        if current.withLock({ $0.queue === queue }), UserDefaults.standard.string(forKey: "lastVoice") != name {
             UserDefaults.standard.set(name, forKey: "lastVoice")
         }
     }
@@ -128,25 +158,36 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
     public override func cancelSpeechRequest() {
         let cancelled = current.withLock { c -> AudioQueue? in
             let q = c.queue
-            c = Current()
+            c = Current(id: c.id)
             return q
         }
+        cancelled?.cancel()
         if let q = cancelled, q.diagnostics, q.claimSummary(), let summary = q.takeSummary("cancelled") {
             Diagnostics.log(if: true, .speech, summary)
         }
-        SynthesisHost.shared.cancel()
     }
 
     public override var internalRenderBlock: AUInternalRenderBlock {
         let current = self.current
-        return { [weak self] actionFlags, _, frameCount, _, outputData, _, _ in
+        return { [weak self] actionFlags, _, frameCount, bus, outputData, _, _ in
+            guard let self else { return kAudioUnitErr_Uninitialized }
+            guard bus == 0 else { return kAudioUnitErr_InvalidElement }
+            guard frameCount <= self.maximumFramesToRender else { return kAudioUnitErr_TooManyFramesToProcess }
             let buffers = UnsafeMutableAudioBufferListPointer(outputData)
-            guard let raw = buffers[0].mData else { return noErr }
-            let out = raw.assumingMemoryBound(to: Float.self)
+            guard !buffers.isEmpty else { return kAudioUnitErr_InvalidParameter }
             let frames = Int(frameCount)
+            let out: UnsafeMutablePointer<Float>
+            if let raw = buffers[0].mData {
+                out = raw.assumingMemoryBound(to: Float.self)
+            } else {
+                guard let storage = self.renderStorage, storage.frameCapacity >= frameCount,
+                      let data = storage.floatChannelData?[0] else { return kAudioUnitErr_Uninitialized }
+                out = data
+                buffers[0].mData = UnsafeMutableRawPointer(data)
+            }
             let (queue, request) = current.withLock { ($0.queue, $0.request) }
             var n = 0
-            var complete = true
+            var complete = request == nil
             if let queue {
                 // The system pulls speech faster than real time, so silence handed back is
                 // queued in front of the voice: in the middle of a request it is a cut in the
@@ -158,7 +199,7 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
                 // in time"); a real-time host is never held up. A cancelled request stops
                 // waiting at once, and a long limit keeps an engine that never answers from
                 // holding the system.
-                let wait: UInt64 = self?.isRenderingOffline == false ? 0 : 5_000_000_000
+                let wait: UInt64 = self.isRenderingOffline ? 5_000_000_000 : 0
                 let deadline = DispatchTime.now().uptimeNanoseconds + wait
                 var polls = 0
                 let renderStart = DispatchTime.now().uptimeNanoseconds
@@ -166,7 +207,7 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
                     let r = queue.read(into: out + n, count: frames - n)
                     n += r.frames
                     complete = r.complete
-                    if n == frames || complete || DispatchTime.now().uptimeNanoseconds > deadline { break }
+                    if n == frames || complete || wait == 0 || DispatchTime.now().uptimeNanoseconds >= deadline { break }
                     polls += 1
                     // cancelled, or replaced by the next request: this one is over
                     if polls % 8 == 0 && current.withLock({ $0.queue !== queue }) {
@@ -174,6 +215,11 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
                         break
                     }
                     usleep(500)
+                }
+                let active = current.withLock { $0.queue === queue }
+                if !active {
+                    n = 0    // disregard samples read before the swipe
+                    complete = true
                 }
                 if queue.diagnostics {
                     queue.noteRender(asked: frames, given: n, waited: DispatchTime.now().uptimeNanoseconds - renderStart)
@@ -188,7 +234,7 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
                 // markers are known before their audio: report them with their position (the
                 // system times word highlighting by them, and may hold speech back for them)
                 let markers = queue.takeMarkers()
-                if !markers.isEmpty, let request, let report = self?.speechSynthesisOutputMetadataBlock {
+                if active, !markers.isEmpty, let request, let report = self.speechSynthesisOutputMetadataBlock {
                     report(markers.map(Self.systemMarker), request)
                 }
             }
@@ -197,7 +243,7 @@ public final class FasihSynthAudioUnit: AVSpeechSynthesisProviderAudioUnit {
             // the request ends with its last audio, as Apple's sample synthesizer does, not with
             // a buffer of silence after it (which delayed what is said next)
             if complete {
-                actionFlags.pointee = .offlineUnitRenderAction_Complete
+                actionFlags.pointee.insert(.offlineUnitRenderAction_Complete)
             }
             return noErr
         }

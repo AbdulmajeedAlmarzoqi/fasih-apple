@@ -339,8 +339,10 @@ public enum PBTTextNorm {
                     }
                 }
 
+                // A final alif, even before punctuation (آمَنُوا،), is not a long vowel.
+                let lastLetter = pairs.lastIndex { (0x0621...0x064A).contains($0.base.value) } ?? 0
                 for i in 0..<(n - 1) {
-                    if pairs[i + 1].base == "\u{0627}" && i + 1 < n - 1 {
+                    if pairs[i + 1].base == "\u{0627}" && i + 1 < lastLetter {
                         let d = pairs[i].diac
                         if d.isEmpty || d.pyEquals("\u{0652}") {
                             pairs[i].diac = "\u{064E}"

@@ -90,7 +90,7 @@ public final class ConversionJournal {
         }
         add(text)
         for part in ["\(voice)", "\(pauses)", "\(options)", "\(settings.engineQuality)", settings.neuralVocoder ?? "",
-                     "\(settings.forFile.neuralSound)",
+                     "\(settings.forFile.neuralSound)", "\(settings.tinyReading)",
                      "\(PhononReading(settings: settings.forFile))", Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""] { add(part) }
         for entry in dictionary { add(entry.original); add(entry.replacement) }
         return hash.finalize().prefix(12).map { String(format: "%02x", $0) }.joined()

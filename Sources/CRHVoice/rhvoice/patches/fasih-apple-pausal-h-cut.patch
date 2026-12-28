@@ -1,11 +1,9 @@
-diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index 0bdfd50..17033ec 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
-@@ -2004,7 +2004,9 @@ namespace fasih_us
+@@ -2334,7 +2334,9 @@
                  if(before<1e-4||after>0.35*before) ext=0;
                }
-             int64_t f=ext?ext:std::min<int64_t>(sr/100,int64_t(s.b-s.a)/2);   // no release: a 10 ms fade, gentle on fricatives
+             int64_t f=ext?ext:std::min<int64_t>(trimmed[i]?sr/50:sr/100,int64_t(s.b-s.a)/2);   // no release: a 10 ms fade, gentle on fricatives
 -            if(!ext&&h_phone>=0&&v.units()[last_u[i]].phone==h_phone)
 +            // fasih-apple: FASIH_PAUSAL_H_CUT=1 cuts it in 10 ms as before 2.23, for the tests that compare the two
 +            const char* h_cut=std::getenv("FASIH_PAUSAL_H_CUT");

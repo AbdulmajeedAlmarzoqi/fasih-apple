@@ -46,6 +46,15 @@ namespace RHVoice
 
     const T& get_instance() const;
 
+    // Fasih: lets the loaded data go; it is loaded again when next used. Only while nothing is using it
+    bool release_instance() const
+    {
+      threading::lock instance_lock(instance_mutex);
+      const bool was=bool(instance);
+      instance.reset();
+      return was;
+    }
+
     virtual void register_settings(config& cfg)
     {
     }

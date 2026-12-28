@@ -8,9 +8,9 @@ extern "C" {
 #endif
 
 /* The version of the network files the engine reads and writes (jnet::VERSION in us_core.cpp; JoinNetworkTests checks
-   that a learned file says it). Fasih 2.23 made it 2: a network learned before (version 1) is not used, and is learned
+   that a learned file says it). Fasih 3.1 changed how edge pitch is measured. Older networks are left unused until learned
    again. */
-#define FASIH_JOIN_NET_VERSION 2
+#define FASIH_JOIN_NET_VERSION 3
 
 /* fasih_join_net_learn's results. */
 enum {

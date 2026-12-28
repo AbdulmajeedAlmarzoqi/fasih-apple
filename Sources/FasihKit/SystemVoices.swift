@@ -25,7 +25,11 @@ public enum SystemVoices {
     static let catalogPrefix = "rhvoice."
     /// After `prefix`, for a neural voice (2.2): its model and speaker follow ("neural.mixer128.0").
     static let neuralPrefix = "neural."
-    /// After `prefix`, for a Phonon voice (2.23): its model and name follow ("phonon.ar.Bilal").
+    public static func identifier(for voice: TinyVoice) -> String {
+        prefix + "tinyvoca." + voice.model.key + "." + voice.speaker.id
+    }
+
+    /// The model and name follow ("phonon.ar.Bilal").
     static let phononPrefix = "phonon."
 
     public static func identifier(for voice: FasihVoice) -> String { prefix + voice.id }
@@ -49,6 +53,9 @@ public enum SystemVoices {
             let host = NeuralHost.shared
             if host.voice(voice) == nil { host.refresh() }   // installed a moment ago
             return host.voice(voice)?.id
+        }
+        if id.hasPrefix("tinyvoca.") {
+            return TinyHost.shared.voices.first { Self.identifier(for: $0) == prefix + id }?.id
         }
         if id.hasPrefix(phononPrefix) {
             // "phonon.ar.Bilal" -> "phonon:ar:Bilal", when it is installed and compiled
@@ -134,6 +141,19 @@ public enum SystemVoices {
         }
         out += neuralVoices(arabicNames: ar, version: version)
         out += phononVoices(arabicNames: ar, version: version)
+        TinyHost.shared.refresh()
+        for v in TinyHost.shared.voices {
+            let region = v.model.language == "pt-br" ? "BR" : v.model.language == "pt" ? "PT" : nil
+            let (primary, supported) = languages(code: v.language, region: region)
+            let label = v.model.label(v.speaker, language: ar ? "ar" : String((Locale.preferredLanguages.first ?? "en").prefix(2)))
+            let name = label + (ar ? " Tiny-voca (فصيح)" : " Tiny-voca (Fasih)")
+            let p = AVSpeechSynthesisProviderVoice(name: name, identifier: identifier(for: v),
+                                                   primaryLanguages: [primary], supportedLanguages: supported)
+            p.gender = v.speaker.gender == "M" ? .male : v.speaker.gender == "F" ? .female : .unspecified
+            p.version = version
+            p.voiceSize = v.model.size
+            out.append(p)
+        }
         for c in library.availableCatalogVoices {
             guard let code = c.languageCode else { continue }
             let info = library.voiceInfo(of: c)

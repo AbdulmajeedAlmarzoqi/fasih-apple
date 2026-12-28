@@ -331,13 +331,14 @@ final class VoiceSyncNetworkTests: XCTestCase {
         XCTAssertEqual(VoiceSync.wholeSeconds(.distantPast), .distantPast)
     }
 
-    // MARK: - Fasih 2.23: networks of version 2
+    // MARK: - Fasih 3.1: networks of version 3
 
     /// Each version of the network files has its own name in iCloud: version 1 as Fasih 2.2 named it, this version
     /// with its number, so devices with different versions of Fasih never write over each other's.
     func testANetworkFileNameSaysItsVersion() {
-        XCTAssertEqual(JoinNetwork.version, 2)
-        XCTAssertEqual(VoiceSync.networkFileName("pack-k"), "pack-k.v2.fasihnet")
+        XCTAssertEqual(JoinNetwork.version, 3)
+        XCTAssertEqual(VoiceSync.networkFileName("pack-k"), "pack-k.v3.fasihnet")
+        XCTAssertEqual(VoiceSync.networkFileName("pack-k", version: 2), "pack-k.v2.fasihnet")
         XCTAssertEqual(VoiceSync.networkFileName("pack-k", version: 1), "pack-k.fasihnet")
         for (name, key, version) in [("pack-k.v2.fasihnet", "pack-k", 2), ("pack-k.fasihnet", "pack-k", 1),
                                      ("pack-khaled-premium.v10.fasihnet", "pack-khaled-premium", 10),
@@ -408,22 +409,29 @@ final class VoiceSyncNetworkTests: XCTestCase {
     /// The folder: this version's network under its own name, the version 1 copy left alone until it is deleted, and both
     /// deleted with a removal from all devices or the voice's.
     func testTheFolderKeepsEachVersionApart() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-sync-netv2-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-sync-netv3-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = VoiceSync.Folder(root: root)
         let file = root.appendingPathComponent("local.fasihnet")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try Data("v2".utf8).write(to: file)
+        try Data("v3".utf8).write(to: file)
         try folder.prepare()
+        let previous = folder.network("pack-k", version: 2)
+        let future = folder.network("pack-k", version: 4)
+        try Data("v2".utf8).write(to: previous)
+        try Data("v4".utf8).write(to: future)
         try Data("v1".utf8).write(to: folder.legacyNetwork("pack-k"))
         try folder.uploadNetwork("pack-k", from: file)
-        XCTAssertEqual(folder.network("pack-k").lastPathComponent, "pack-k.v2.fasihnet")
-        XCTAssertEqual(try Data(contentsOf: folder.network("pack-k")), Data("v2".utf8))
+        XCTAssertEqual(folder.network("pack-k").lastPathComponent, "pack-k.v3.fasihnet")
+        XCTAssertEqual(try Data(contentsOf: folder.network("pack-k")), Data("v3".utf8))
         XCTAssertEqual(try Data(contentsOf: folder.legacyNetwork("pack-k")), Data("v1".utf8), "the upload leaves version 1 alone")
         let copy = root.appendingPathComponent("copy.fasihnet")
         try folder.copyNetwork("pack-k", to: copy)
-        XCTAssertEqual(try Data(contentsOf: copy), Data("v2".utf8), "this version's comes down")
+        XCTAssertEqual(try Data(contentsOf: copy), Data("v3".utf8), "this version's comes down")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: previous.path))
         try folder.removeLegacyNetwork("pack-k")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: previous.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: future.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.legacyNetwork("pack-k").path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.network("pack-k").path))
         try folder.removeLegacyNetwork("pack-k")   // already gone: nothing to do
@@ -431,7 +439,10 @@ final class VoiceSyncNetworkTests: XCTestCase {
         for remove in [{ try folder.removeNetwork("pack-k", at: self.t0) }, { try folder.remove("pack-k", at: self.t0) }] {
             try Data("v1".utf8).write(to: folder.legacyNetwork("pack-k"))
             try folder.uploadNetwork("pack-k", from: file)
+            try Data("v2".utf8).write(to: previous)
             try remove()
+            XCTAssertFalse(FileManager.default.fileExists(atPath: previous.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: future.path))
             XCTAssertFalse(FileManager.default.fileExists(atPath: folder.network("pack-k").path))
             XCTAssertFalse(FileManager.default.fileExists(atPath: folder.legacyNetwork("pack-k").path))
         }

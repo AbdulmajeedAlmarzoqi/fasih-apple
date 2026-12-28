@@ -1,4 +1,5 @@
 import FasihPBT
+import FasihTextSupport
 import Foundation
 
 /// The pipeline's view of PlanetBlindTech's components (`pbt/dictionary_manager.py` and
@@ -34,15 +35,30 @@ final class PBTAdapter: @unchecked Sendable {
         return u.applyUserDictionary(text)
     }
 
+    func hasUserPronunciation(_ text: String) -> Bool {
+        lock.lock(); let u = user; lock.unlock()
+        var frozen: [String] = []
+        _ = u.applyUserDictionary(text, frozen: &frozen)
+        return !frozen.isEmpty
+    }
+
     func applyDefaultRules(_ text: String) -> String { manager.applyDefaultRules(text) }
 
     /// The user's entries, then the default rules, each on the text as written (2.2, `process`): what an entry
     /// produced is rewritten neither by another entry nor by a default rule.
-    func applyDictionaries(_ text: String) -> String {
+    func applyDictionaries(_ text: String, beforeRules: (String) -> String = { $0 }) -> String {
         lock.lock(); let u = user; lock.unlock()
         var frozen: [String] = []
-        let out = u.applyUserDictionary(text, frozen: &frozen)
-        return DictionaryManager.thaw(manager.applyDefaultRules(out, frozen: &frozen), frozen)
+        let out = beforeRules(u.applyUserDictionary(text, frozen: &frozen))
+        let users = frozen.count
+        let ruled = manager.applyDefaultRules(out, frozen: &frozen)
+        if ruled.unicodeScalars.elementsEqual(out.unicodeScalars) { return DictionaryManager.thaw(out, frozen) }
+        // Fully vowelled words take precedence over default rules. Keep the user's own entries
+        // frozen throughout this pass so the original word never overrides the user's replacement.
+        var held = frozen
+        for i in 0..<users { held[i] = String(Unicode.Scalar(0xF000 + i) ?? "\u{FFFD}") }
+        let kept = QuranPrep.keepWritten(out, DictionaryManager.thaw(ruled, held))
+        return DictionaryManager.thaw(kept, frozen)
     }
     func replaceEmojis(_ text: String) -> String { manager.replaceEmojis(text) }
     func getSingleCharName(_ text: String) -> String { PBTTextNorm.getSingleCharName(text, dictionaries: manager) }

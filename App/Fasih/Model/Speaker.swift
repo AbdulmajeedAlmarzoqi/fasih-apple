@@ -1,7 +1,52 @@
 import AVFoundation
+import Accessibility
 import FasihEngine
 import FasihKit
 import Observation
+
+#if os(iOS)
+/// Serialize activation and release across speech, recorded samples and the conversion player.
+/// An older request can still be completing on the audio service after its UI was dismissed.
+@MainActor
+enum FasihAudioSession {
+    private static var tail: Task<Void, Error>?
+    private static var generation = 0
+    private enum Failure: Error { case refused }
+
+    static func activate() async throws { try await change(active: true) }
+    static func deactivate() async throws { try await change(active: false) }
+
+    private static func change(active: Bool) async throws {
+        try Task.checkCancellation()
+        let previous = tail
+        generation &+= 1
+        let id = generation
+        let next = Task.detached(priority: .userInitiated) {
+            _ = await previous?.result
+            try Task.checkCancellation()
+            let session = AVAudioSession.sharedInstance()
+            if active && (session.category != .playback || session.mode != .spokenAudio) {
+                try session.setCategory(.playback, mode: .spokenAudio)
+            }
+            if #available(iOS 27.0, *) {
+                if active {
+                    guard try await session.activate() else { throw Failure.refused }
+                } else {
+                    guard try await session.deactivate(options: .notifyOthersOnDeactivation) else { throw Failure.refused }
+                }
+            } else {
+                try session.setActive(active, options: active ? [] : .notifyOthersOnDeactivation)
+            }
+        }
+        tail = next
+        defer { if id == generation { tail = nil } }
+        try await withTaskCancellationHandler {
+            try await next.value
+            try Task.checkCancellation()
+        } onCancel: { next.cancel() }
+    }
+}
+#endif
 
 /// The app's own speech (Try it, Listen buttons, previews): Fasih's engine in this process,
 /// played through AVAudioEngine. VoiceOver uses the speech extension instead.
@@ -14,6 +59,8 @@ final class Speaker {
     private(set) var isSpeaking = false
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
+    private let playerStops = DispatchQueue(label: "com.abdulmajeedalmarzoqi.fasih.player.stop", qos: .default)
+    @ObservationIgnored private var startedPlayer = false
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
     private var token: CancelToken?
     /// The current utterance's audio, closed when it is stopped.
@@ -23,12 +70,16 @@ final class Speaker {
     private let sampleDelegate = SampleDelegate()
     private var sampleTask: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
+    private var startup: Task<Void, Never>?
     /// The voice whose sample is playing, or being fetched to play: a row shows Stop for it.
     private(set) var sampleVoice: String?
     /// Whether that sample is still being downloaded.
     private(set) var sampleLoading = false
     @ObservationIgnored private var configurationObserver: NSObjectProtocol?
     @ObservationIgnored private var otherAudioObserver: NSObjectProtocol?
+    #if os(iOS)
+    @ObservationIgnored private var sessionObservers: [NSObjectProtocol] = []
+    #endif
     /// Audio made elsewhere being played (`play(_:)`): told whether it was heard to the end.
     @ObservationIgnored private var playing: (utterance: Int, done: CheckedContinuation<Bool, Never>)?
 
@@ -37,12 +88,29 @@ final class Speaker {
         engine.connect(player, to: engine.mainMixerNode, format: format)
         #if os(iOS)
         // once, before the engine first starts: changing it later reconfigures the engine
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio)
+        sessionObservers.append(NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: session, queue: .main
+        ) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
+            MainActor.assumeIsolated { self?.interrupt() }
+        })
+        sessionObservers.append(NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification, object: session, queue: .main
+        ) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
+            MainActor.assumeIsolated { self?.interrupt() }
+        })
         #endif
-        sampleDelegate.onFinish = { [weak self] player in
+        sampleDelegate.onFinish = { [weak self] player, success in
             // the sample played to its end (not one stopped or replaced since)
             guard let self, player === self.samplePlayer else { return }
+            self.samplePlayer = nil
             self.sampleVoice = nil
+            if !success { self.playbackFailed() }
         }
         configurationObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
@@ -65,20 +133,56 @@ final class Speaker {
         NotificationCenter.default.post(name: .fasihAudioWillPlay, object: self)
     }
 
-    private func start() {
-        willPlay()
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(true)
-        #endif
-        if !engine.isRunning {
-            engine.prepare()
-            try? engine.start()
+    private func interrupt() {
+        if isSpeaking || sampleVoice != nil || samplePlayer != nil { stop() }
+    }
+
+    private func playbackFailed() {
+        AccessibilityNotification.Announcement(String(localized: "Couldn’t play the audio file.")).post()
+    }
+
+    /// AVAudioPlayerNode.stop drains the pending callbacks synchronously. Wait for an
+    /// earlier stop without blocking the main actor or the player's completion queue.
+    private func waitForStop() async {
+        await withCheckedContinuation { done in
+            playerStops.async { done.resume() }
         }
-        if !player.isPlaying { player.play() }
+    }
+
+    private func start(_ id: Int) async -> Bool {
+        await waitForStop()
+        guard id == utterance, isSpeaking, !Task.isCancelled else { return false }
+        do {
+            #if os(iOS)
+            try await FasihAudioSession.activate()
+            #endif
+            guard id == utterance, isSpeaking, !Task.isCancelled else { return false }
+            if !engine.isRunning {
+                engine.prepare()
+                try engine.start()
+            }
+            player.volume = 1
+            if !player.isPlaying {
+                if #available(iOS 27.0, macOS 27.0, *) {
+                    try player.playAudio()
+                } else {
+                    player.play()
+                }
+            }
+            startedPlayer = true
+            return true
+        } catch {
+            guard id == utterance else { return false }
+            if Task.isCancelled { stop(); return false }
+            Diagnostics.error(.speech, "Audio playback failed: \(Diagnostics.failureCategory(error))")
+            stop()
+            playbackFailed()
+            return false
+        }
     }
 
     private func engineReconfigured() {
-        guard isSpeaking else { return }
+        guard isSpeaking, sink != nil else { return }
         stop()
     }
 
@@ -90,11 +194,24 @@ final class Speaker {
 
     func speak(_ sequence: SpeechSequence, voice: String? = nil, secondary: String? = nil) {
         stop()
-        start()
-        utterance += 1
+        willPlay()
         let id = utterance
         isSpeaking = true
-        let sink = PlayerSink(player: player, format: format)
+        startup = Task { [weak self] in
+            guard let self, await self.start(id) else { return }
+            self.startup = nil
+            self.synthesize(sequence, voice: voice, secondary: secondary, id: id)
+        }
+    }
+
+    private func synthesize(_ sequence: SpeechSequence, voice: String?, secondary: String?, id: Int) {
+        let sink = PlayerSink(player: player, format: format) { [weak self] in
+            Task { @MainActor in
+                guard let self, self.utterance == id, self.isSpeaking else { return }
+                self.stop()
+                self.playbackFailed()
+            }
+        }
         self.sink = sink
         token = SynthesisHost.shared.speak(sequence, voice: voice, secondaryVoice: secondary, forSystem: false, sink: sink) { [weak self] _ in
             sink.whenPlayed {
@@ -110,10 +227,13 @@ final class Speaker {
     func play(_ samples: [Int16]) async -> Bool {
         stop()
         guard !samples.isEmpty else { return true }
-        start()
-        utterance += 1
+        willPlay()
         let id = utterance
         isSpeaking = true
+        guard await start(id) else {
+            if id == utterance { stop() }
+            return false
+        }
         let sink = PlayerSink(player: player, format: format)
         self.sink = sink
         sink.write(samples)
@@ -131,6 +251,8 @@ final class Speaker {
         guard utterance == id, isSpeaking else { return }
         isSpeaking = false
         sampleVoice = nil
+        sink = nil
+        token = nil
         watchdog?.cancel()
         watchdog = nil
         if let p = playing, p.utterance == id {
@@ -143,15 +265,28 @@ final class Speaker {
     /// player has played everything written (with half a second to spare), should the player's
     /// own report not come.
     private func watch(_ id: Int, sink: PlayerSink) {
+        // Late completion of the previous synthesis must not cancel the new player's watchdog.
+        guard utterance == id, self.sink === sink, isSpeaking else { return }
         watchdog?.cancel()
         watchdog = Task { [weak self] in
+            var lastFrame: AVAudioFramePosition?
+            var lastProgress = ContinuousClock.now
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(250))
+                do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
                 guard let self, self.utterance == id, self.isSpeaking else { return }
+                guard self.engine.isRunning, self.player.isPlaying else { self.stop(); return }
+                // A missing render time at startup does not mean playback is finished.
                 let played = self.playedFrames()
-                if !self.engine.isRunning || !self.player.isPlaying || played == nil
-                    || played! >= sink.startFrame + sink.totalFrames + 12_000 {
+                if let played, played >= sink.startFrame + sink.totalFrames + 12_000 {
                     self.finish(id)
+                    return
+                }
+                if played != lastFrame {
+                    lastFrame = played
+                    lastProgress = .now
+                } else if lastProgress.duration(to: .now) >= .seconds(5) {
+                    self.stop()
+                    self.playbackFailed()
                     return
                 }
             }
@@ -165,6 +300,9 @@ final class Speaker {
     }
 
     func stop() {
+        utterance &+= 1
+        startup?.cancel()
+        startup = nil
         token?.cancel()
         token = nil
         // before the player stops: audio the engine still writes after the cancel is dropped, never played at the
@@ -173,8 +311,12 @@ final class Speaker {
         sink = nil
         watchdog?.cancel()
         watchdog = nil
-        SynthesisHost.shared.cancel()
-        player.stop()
+        if startedPlayer {
+            startedPlayer = false
+            player.volume = 0
+            let node = player
+            playerStops.async { node.stop() }
+        }
         samplePlayer?.stop()
         samplePlayer = nil
         sampleTask?.cancel()
@@ -189,16 +331,36 @@ final class Speaker {
     }
 
     /// Plays a recorded sample (a voice pack's Listen button).
-    func play(file: URL) {
+    private func play(file: URL, voice: String) {
         stop()
         willPlay()
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-        try? AVAudioSession.sharedInstance().setActive(true)
-        #endif
-        samplePlayer = try? AVAudioPlayer(contentsOf: file)
-        samplePlayer?.delegate = sampleDelegate
-        samplePlayer?.play()
+        sampleVoice = voice
+        let id = utterance
+        sampleTask = Task { [weak self] in
+            do {
+                await self?.waitForStop()
+                try Task.checkCancellation()
+                #if os(iOS)
+                try await FasihAudioSession.activate()
+                #endif
+                guard let self, self.utterance == id, !Task.isCancelled else { return }
+                self.sampleTask = nil
+                let sample = try AVAudioPlayer(contentsOf: file)
+                sample.delegate = self.sampleDelegate
+                guard sample.play() else {
+                    self.sampleVoice = nil
+                    self.playbackFailed()
+                    return
+                }
+                self.samplePlayer = sample
+            } catch {
+                guard let self, self.utterance == id, !Task.isCancelled else { return }
+                self.sampleTask = nil
+                self.sampleVoice = nil
+                Diagnostics.error(.speech, "Sample playback failed: \(Diagnostics.failureCategory(error))")
+                self.playbackFailed()
+            }
+        }
     }
 
     // MARK: - voice samples
@@ -209,8 +371,7 @@ final class Speaker {
     /// Plays a voice's recorded sample, or stops it if it is the one playing.
     func toggleSample(of voice: String, file: URL) {
         if stopIfPlaying(voice) { return }
-        play(file: file)
-        sampleVoice = voice
+        play(file: file, voice: voice)
     }
 
     /// Plays a voice's sample once `load` has fetched it (from the internet), or stops it if it
@@ -226,8 +387,7 @@ final class Speaker {
                 let file = try await load()
                 guard let self, !Task.isCancelled, self.sampleVoice == voice else { return }
                 self.sampleTask = nil
-                self.play(file: file)
-                self.sampleVoice = voice
+                self.play(file: file, voice: voice)
             } catch {
                 guard let self, !Task.isCancelled, self.sampleVoice == voice else { return }
                 self.sampleTask = nil
@@ -243,7 +403,7 @@ final class Speaker {
     func toggleSample(of voice: String, speaking: () -> Void) {
         if stopIfPlaying(voice) { return }
         speaking()
-        sampleVoice = voice
+        if isSpeaking { sampleVoice = voice }
     }
 
     private func stopIfPlaying(_ voice: String) -> Bool {
@@ -255,11 +415,15 @@ final class Speaker {
 
 /// Tells the speaker when a recorded sample has played to its end.
 private final class SampleDelegate: NSObject, AVAudioPlayerDelegate, @unchecked Sendable {
-    var onFinish: (@MainActor (AVAudioPlayer) -> Void)?
+    var onFinish: (@MainActor (AVAudioPlayer, Bool) -> Void)?
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         let box = UncheckedPlayer(player: player)
-        Task { @MainActor [onFinish] in onFinish?(box.player) }
+        Task { @MainActor [onFinish] in onFinish?(box.player, flag) }
+    }
+
+    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        audioPlayerDidFinishPlaying(player, successfully: false)
     }
 }
 
@@ -269,8 +433,10 @@ private struct UncheckedPlayer: @unchecked Sendable { let player: AVAudioPlayer 
 final class PlayerSink: SpeechSink, @unchecked Sendable {
     private let player: AVAudioPlayerNode
     private let format: AVAudioFormat
-    private let lock = NSLock()
-    private var pending = 0
+    private let lock = NSCondition()
+    private var pendingFrames = 0
+    private let onStall: (@Sendable () -> Void)?
+    private var interrupted = false
     private var finished = false
     private var onPlayed: (() -> Void)?
     private var frames: AVAudioFramePosition = 0
@@ -280,9 +446,29 @@ final class PlayerSink: SpeechSink, @unchecked Sendable {
     private let scheduling = NSLock()
     private var closed = false
 
-    init(player: AVAudioPlayerNode, format: AVAudioFormat) {
+    init(player: AVAudioPlayerNode, format: AVAudioFormat, onStall: (@Sendable () -> Void)? = nil) {
         self.player = player
         self.format = format
+        self.onStall = onStall
+    }
+
+    /// A fast synthesizer can produce minutes of PCM in seconds. Only its background writer
+    /// waits for room. Voice comparisons on the main actor write a single, already prepared clip.
+    private func waitForPlayback() -> Bool {
+        guard let onStall else { return true }
+        lock.lock()
+        let limit = Int(format.sampleRate * 8)
+        while !interrupted && pendingFrames >= limit {
+            if !lock.wait(until: Date(timeIntervalSinceNow: 10)), !interrupted, pendingFrames >= limit {
+                interrupted = true
+                lock.unlock()
+                onStall()
+                return false
+            }
+        }
+        let ready = !interrupted
+        lock.unlock()
+        return ready
     }
 
     /// Frames written so far.
@@ -291,7 +477,7 @@ final class PlayerSink: SpeechSink, @unchecked Sendable {
     var startFrame: AVAudioFramePosition { lock.lock(); defer { lock.unlock() }; return start ?? 0 }
 
     func write(_ samples: [Int16]) {
-        guard !samples.isEmpty,
+        guard !samples.isEmpty, waitForPlayback(),
               let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
         buf.frameLength = AVAudioFrameCount(samples.count)
         let out = buf.floatChannelData![0]
@@ -304,11 +490,12 @@ final class PlayerSink: SpeechSink, @unchecked Sendable {
         defer { scheduling.unlock() }
         guard !closed else { return }
         lock.lock()
-        pending += 1
+        pendingFrames += samples.count
         frames += AVAudioFramePosition(samples.count)
         if start == nil { start = position }
         lock.unlock()
-        player.scheduleBuffer(buf, completionCallbackType: .dataPlayedBack) { [weak self] _ in self?.played() }
+        let count = samples.count
+        player.scheduleBuffer(buf, completionCallbackType: .dataPlayedBack) { [weak self] _ in self?.played(count) }
     }
 
     /// The utterance was stopped: nothing more is scheduled.
@@ -316,14 +503,19 @@ final class PlayerSink: SpeechSink, @unchecked Sendable {
         scheduling.lock()
         closed = true
         scheduling.unlock()
+        lock.lock()
+        interrupted = true
+        lock.broadcast()
+        lock.unlock()
     }
 
     func mark(_ name: String) {}
 
-    private func played() {
+    private func played(_ count: Int) {
         lock.lock()
-        pending -= 1
-        let done = finished && pending == 0
+        pendingFrames -= count
+        lock.signal()
+        let done = finished && pendingFrames == 0
         let cb = done ? onPlayed : nil
         if done { onPlayed = nil }
         lock.unlock()
@@ -334,7 +526,7 @@ final class PlayerSink: SpeechSink, @unchecked Sendable {
     func whenPlayed(_ cb: @escaping () -> Void) {
         lock.lock()
         finished = true
-        if pending == 0 {
+        if pendingFrames == 0 {
             lock.unlock()
             cb()
         } else {
@@ -342,4 +534,40 @@ final class PlayerSink: SpeechSink, @unchecked Sendable {
             lock.unlock()
         }
     }
+}
+
+extension Speaker {
+    /// Fasih’s Tiny-voca sample sentences, in the speaker’s language. A secondary voice must
+    /// receive the language tag as well, even if the user's usual secondary voice differs.
+    func playSample(of voice: TinyVoice) {
+        let text = Self.tinySamples[voice.language] ?? voice.speaker.id
+        if voice.isMain {
+            speak(text, voice: voice.id)
+        } else {
+            speak(SpeechSequence(items: [.text(text)], language: voice.language), voice: voice.id, secondary: voice.id)
+        }
+    }
+
+    private static let tinySamples: [String: String] = [
+        "ar": "ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ صَبَاحًا، وَقَرَأَ كِتَابًا جَدِيدًا عَنْ تَارِيخِ المُدُنِ القَدِيمَةِ.",
+        "da": "Vejret er meget smukt i dag, og børnene leger i haven. I aften læser de en ny bog sammen.",
+        "de": "Der Junge ging heute Morgen zur Schule und las ein neues Buch über die Geschichte alter Städte.",
+        "el": "Ο καιρός είναι πολύ όμορφος σήμερα και τα παιδιά παίζουν στον κήπο. Το βράδυ θα διαβάσουν ένα βιβλίο.",
+        "en": "The boy walked to school this morning and read a new book about the history of old cities.",
+        "es": "El niño fue a la escuela esta mañana y leyó un libro nuevo sobre la historia de las ciudades antiguas.",
+        "fa": "امروز هوا خیلی خوب است و بچه‌ها در باغ بازی می‌کنند. شب آنها یک کتاب تازه می‌خوانند.",
+        "fr": "Le garçon est allé à l'école ce matin et a lu un nouveau livre sur l'histoire des villes anciennes.",
+        "hi": "आज मौसम बहुत अच्छा है और बच्चे बगीचे में खेल रहे हैं। शाम को वे एक नई किताब पढ़ेंगे।",
+        "lg": "Leero obudde bulungi nnyo, era abaana bazannyira mu nnimiro. Akawungeezi bajja kusoma ekitabo.",
+        "ms": "Cuaca hari ini sangat baik dan kanak-kanak bermain di taman. Malam ini mereka akan membaca buku baharu.",
+        "nl": "Het weer is vandaag erg mooi en de kinderen spelen in de tuin. Vanavond lezen ze samen een nieuw boek.",
+        "pt": "O menino foi à escola hoje de manhã e leu um livro novo sobre a história das cidades antigas.",
+        "ru": "Сегодня очень хорошая погода, и дети играют в саду. Вечером они вернутся домой и будут читать книгу.",
+        "si": "අද කාලගුණය ඉතා හොඳයි. ළමයි වත්තේ සෙල්ලම් කරති.",
+        "sw": "Hali ya hewa ni nzuri sana leo, na watoto wanacheza bustanini. Jioni watasoma kitabu kipya.",
+        "tr": "Bugün hava çok güzel ve çocuklar bahçede oynuyor. Akşam eve dönüp yeni bir kitap okuyacaklar.",
+        "ur": "آج موسم بہت اچھا ہے اور بچے باغ میں کھیل رہے ہیں۔ شام کو وہ ایک نئی کتاب پڑھیں گے۔",
+        "uz": "Bugun havo juda yaxshi va bolalar bog'da o'ynashmoqda. Kechqurun ular yangi kitob o'qiydilar.",
+        "zh": "今天天气很好，孩子们在花园里玩。晚上他们回家一起读一本新书。",
+    ]
 }

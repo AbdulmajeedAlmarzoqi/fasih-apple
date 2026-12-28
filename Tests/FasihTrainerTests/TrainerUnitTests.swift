@@ -12,6 +12,13 @@ final class TrainerUnitTests: XCTestCase {
         FasihPaths.overrideBundleData = repo.appendingPathComponent("Resources")
     }
 
+    func testCalibrationRejectsSilentAndInvalidMeasurements() {
+        XCTAssertThrowsError(try CompactCalibration.validate([]))
+        XCTAssertThrowsError(try CompactCalibration.validate([1, .nan]))
+        XCTAssertThrowsError(try CompactCalibration.validate([1] + Array(repeating: 0.01, count: 24)))
+        XCTAssertNoThrow(try CompactCalibration.validate([0] + Array(repeating: 0.05, count: 24)))
+    }
+
     func folder() throws -> URL {
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("fasih-trainer-unit-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)

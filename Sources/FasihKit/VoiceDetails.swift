@@ -18,6 +18,7 @@ public enum VoiceDetails {
         case rhvoice
         /// One of Fasih 2.23's Phonon voices (a voice of a downloaded Phonon model).
         case phonon
+        case tiny
     }
 
     /// Where the voice came from.
@@ -34,6 +35,7 @@ public enum VoiceDetails {
         case neural
         /// Gradium's Phonon voices.
         case gradium
+        case huggingFace
         /// The user: a Phonon voice they added from a file of their own.
         case user
     }
@@ -54,6 +56,7 @@ public enum VoiceDetails {
         case model(NeuralItem)
         /// A Phonon voice's model, by its own name ("Phonon 40m"), not the languages it reads: the voice's is said already.
         case phononModel(name: String)
+        case tinyModel(name: String)
         case source(Source)
         case author(String)
         case license(License)
@@ -109,6 +112,15 @@ public enum VoiceDetails {
         if !voice.model.licenses.isEmpty { rows.append(.license(.noncommercial(voice.model.licenses))) }
         return Facts(kind: .neural, bilingual: false, language: voice.language, gender: voice.model.gender, rows: rows,
                      isDeletable: false)
+    }
+
+    /// The downloaded model is shared by all its speakers and is deleted as a unit in the store.
+    public static func facts(tiny voice: TinyVoice) -> Facts {
+        let model = voice.model
+        var rows: [Row] = [.size(model.size), .tinyModel(name: model.displayTitle), .source(.huggingFace), .author(model.author)]
+        if let license = nonEmpty(model.license) { rows.append(.modelLicense(license)) }
+        return Facts(kind: .tiny, bilingual: model.bilingual, language: voice.language, gender: voice.gender,
+                     rows: rows, isDeletable: false)
     }
 
     /// A Phonon voice: a voice of its model, which takes `size` on this device for all its voices. Its licence is its
@@ -218,5 +230,16 @@ public enum VoiceDetails {
         }
         if voice.bundled { tags.append(.included) }
         return tags
+    }
+}
+
+extension TinyVoice {
+    /// A model need not specify the gender of every speaker.
+    public var gender: String? {
+        switch speaker.gender?.uppercased() {
+        case "M": "male"
+        case "F": "female"
+        default: nil
+        }
     }
 }

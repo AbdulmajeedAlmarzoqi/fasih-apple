@@ -1,8 +1,6 @@
-diff --git a/src/core/us_core.cpp b/src/core/us_core.cpp
-index a27fa11..4c15d55 100644
 --- a/src/core/us_core.cpp
 +++ b/src/core/us_core.cpp
-@@ -1266,6 +1266,10 @@ namespace fasih_us
+@@ -1489,6 +1489,10 @@
          size_t K=std::min<size_t>(MC>0?size_t(MC):size_t(w.max_cands),scored.size());
          std::partial_sort(scored.begin(),scored.begin()+K,scored.end());
          scored.resize(K);

@@ -37,6 +37,13 @@ enum ExtensionRegistration {
         UserDefaults.standard.set(installation, forKey: installationKey)
     }
 
+    /// Query off the main actor. System enumeration can wait for the extension to start.
+    static func voiceCount() async -> Int {
+        await Task.detached(priority: .userInitiated) {
+            AVSpeechSynthesisVoice.speechVoices().lazy.filter { $0.identifier.contains(SystemVoices.prefix) }.count
+        }.value
+    }
+
     /// Asks the system to read Fasih's voices again, and logs what it lists a moment later.
     @MainActor static func refresh(reason: String) {
         AVSpeechSynthesisProviderVoice.updateSpeechVoices()
@@ -44,8 +51,8 @@ enum ExtensionRegistration {
         Diagnostics.always(.system, "asked the system for Fasih's voices again (\(reason)): \(installation)")
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
-            let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.identifier.contains(SystemVoices.prefix) }
-            Diagnostics.always(.system, "the system lists \(voices.count) Fasih voices")
+            let count = await voiceCount()
+            Diagnostics.always(.system, "the system lists \(count) Fasih voices")
         }
     }
 }

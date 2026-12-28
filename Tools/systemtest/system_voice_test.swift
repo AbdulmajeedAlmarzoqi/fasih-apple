@@ -20,21 +20,63 @@ print("system voices: \(all.count); Fasih voices: \(fasih.count)")
 for v in fasih { print("  \(v.name) | \(v.identifier) | \(v.language) | quality \(v.quality.rawValue)") }
 // FASIH_VOICE picks another voice by part of its name (e.g. "Haytham Premium")
 let wanted = ProcessInfo.processInfo.environment["FASIH_VOICE"]
-guard let voice = (wanted.flatMap { w in fasih.first { $0.name.contains(w) } })
-        ?? fasih.first(where: { $0.name.contains("Aseel") || $0.name.contains("أصيل") }) ?? fasih.first else {
-    print("FAIL: no Fasih voice is registered with the system"); exit(1)
+let selection: AVSpeechSynthesisVoice?
+if let wanted {
+    selection = fasih.first { $0.identifier == wanted || $0.name == wanted }
+        ?? fasih.first { $0.name.contains(wanted) }
+} else {
+    selection = fasih.first { $0.name.contains("Aseel") || $0.name.contains("أصيل") } ?? fasih.first
 }
+guard let voice = selection else {
+    print("FAIL: requested voice is not registered: \(wanted ?? "Fasih")")
+    exit(1)
+}
+print("Testing \(voice.name)")
 
-final class Delegate: NSObject, AVSpeechSynthesizerDelegate {
-    var marks: [String] = []
-    func speechSynthesizer(_ s: AVSpeechSynthesizer, willSpeak marker: AVSpeechSynthesisMarker, utterance: AVSpeechUtterance) {
-        if marker.mark == .bookmark { marks.append(marker.bookmarkName) }
+// Some system versions report completion only to the delegate, others send an empty buffer.
+// Each utterance has its own receiver so a late callback cannot end the following test.
+final class Receiver: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
+    private let lock = NSLock()
+    private var samples: [Float] = []
+    private var marks: [String] = []
+    private var first: Date?
+    private var finished = false
+    private var cancelled = false
+    var ended: Bool { lock.withLock { finished } }
+
+    func receive(_ buffer: AVAudioBuffer) {
+        guard let pcm = buffer as? AVAudioPCMBuffer else { return }
+        lock.withLock {
+            guard !finished else { return }
+            let n = Int(pcm.frameLength)
+            if n == 0 { finished = true; return }
+            if first == nil { first = Date() }
+            if let d = pcm.floatChannelData?[0] {
+                samples += UnsafeBufferPointer(start: d, count: n)
+            } else if let d = pcm.int16ChannelData?[0] {
+                samples += UnsafeBufferPointer(start: d, count: n).map { Float($0) / 32768 }
+            }
+        }
+    }
+
+    func receive(_ markers: [AVSpeechSynthesisMarker]) {
+        lock.withLock {
+            for marker in markers where marker.mark == .bookmark { marks.append(marker.bookmarkName) }
+        }
+    }
+
+    func speechSynthesizer(_ synth: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        lock.withLock { finished = true }
+    }
+    func speechSynthesizer(_ synth: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        lock.withLock { finished = true; cancelled = true }
+    }
+    func result() -> ([Float], Date?, [String], Bool) {
+        lock.withLock { (samples, first, marks, finished && !cancelled) }
     }
 }
 
-let synth = AVSpeechSynthesizer()
-let delegate = Delegate()
-synth.delegate = delegate
+var marks: [String] = []
 var failures = 0
 for (i, text) in texts.enumerated() + [(texts.count, "<mark>")] {
     let utterance: AVSpeechUtterance
@@ -44,28 +86,21 @@ for (i, text) in texts.enumerated() + [(texts.count, "<mark>")] {
         utterance = AVSpeechUtterance(string: text)
     }
     utterance.voice = voice
-    var samples: [Float] = []
-    var first: Date?
+    let synth = AVSpeechSynthesizer()
+    let receiver = Receiver()
+    synth.delegate = receiver
     let start = Date()
-    let done = DispatchSemaphore(value: 0)
-    var finished = false
-    synth.write(utterance) { buffer in
-        guard let pcm = buffer as? AVAudioPCMBuffer else { return }
-        if pcm.frameLength == 0 { if !finished { finished = true; done.signal() }; return }
-        if first == nil { first = Date() }
-        if let d = pcm.floatChannelData?[0] {
-            samples += UnsafeBufferPointer(start: d, count: Int(pcm.frameLength))
-        } else if let d = pcm.int16ChannelData?[0] {
-            samples += UnsafeBufferPointer(start: d, count: Int(pcm.frameLength)).map { Float($0) / 32768 }
-        }
+    synth.write(utterance, toBufferCallback: { receiver.receive($0) }, toMarkerCallback: { receiver.receive($0) })
+    let deadline = ContinuousClock.now.advanced(by: .seconds(30))
+    while !receiver.ended && ContinuousClock.now < deadline {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
     }
-    while done.wait(timeout: .now() + 0.05) == .timedOut {
-        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-        if Date().timeIntervalSince(start) > 30 { print("timeout"); break }
-    }
+    let (samples, first, bookmarks, completed) = receiver.result()
+    if !completed { synth.stopSpeaking(at: .immediate) }
+    marks += bookmarks
     let rate = 24000.0
     let rms = samples.isEmpty ? 0 : sqrt(samples.reduce(0) { $0 + $1 * $1 } / Float(samples.count))
-    let ok = samples.count > 2400 && rms > 0.01
+    let ok = completed && samples.count > 2400 && rms > 0.01
     if !ok { failures += 1 }
     print(String(format: "%@ [%d] first buffer %.0f ms, %.2f s of audio, rms %.3f  %@", ok ? "ok  " : "FAIL", i,
                  (first?.timeIntervalSince(start) ?? -1) * 1000, Double(samples.count) / rate, rms, String(text.prefix(40))))
@@ -80,5 +115,5 @@ for (i, text) in texts.enumerated() + [(texts.count, "<mark>")] {
     pcm16.withUnsafeBytes { d.append(contentsOf: $0) }
     try? d.write(to: out.appendingPathComponent("system-\(i).wav"))
 }
-print("marks reported: \(delegate.marks)")
+print("marks reported: \(marks)")
 exit(failures == 0 ? 0 : 1)

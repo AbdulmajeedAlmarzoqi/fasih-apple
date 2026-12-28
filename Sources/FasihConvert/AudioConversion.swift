@@ -179,10 +179,12 @@ public final class AudioConversion: @unchecked Sendable {
         let start = Date()
         let maxAhead = workerCount * 2 + 2
         var doneWeight = 0
+        var hasAudio = false
         var missing: [String] = []
         // 3.0: what a conversion that stopped left is written first, and only the rest spoken
         let resumed = try journal?.read(pieces: pieces.count, weight: totalWeight) { [self] piece in
             if isCancelled { throw ConversionError.cancelled }
+            if !hasAudio { hasAudio = piece.sound.contains { $0 != 0 } }
             try piece.sound.withUnsafeBufferPointer { try writer.write($0) }
             try writer.writeSilence(frames: piece.silence)
             missing += piece.missing
@@ -191,6 +193,7 @@ public final class AudioConversion: @unchecked Sendable {
                               fraction: Double(doneWeight) / Double(totalWeight), audioSeconds: writer.duration,
                               elapsed: Date().timeIntervalSince(start), remaining: nil, workers: 1))
         } ?? 0
+        if isCancelled { throw ConversionError.cancelled }
         journal?.open(pieces: pieces.count, weight: totalWeight)
         defer { journal?.close() }
         next = resumed
@@ -209,6 +212,12 @@ public final class AudioConversion: @unchecked Sendable {
 
         // the pieces in a row that could not be said, and where the journal was before them
         var missingInARow = 0, beforeThem: UInt64 = 0
+        // A stop during a series of failed pieces must retry that tail on resume. Otherwise
+        // each retry could add another run of silence without ever reaching the failure limit.
+        var completed = false
+        defer {
+            if !completed && missingInARow > 0 { journal?.goBack(to: beforeThem) }
+        }
         var firstWritten: (date: Date, weight: Int)?
         let ratePerSecond = Double(writer.sampleRate)
         // when this loop last looked at the workers: it looks every quarter second while it waits
@@ -261,12 +270,12 @@ public final class AudioConversion: @unchecked Sendable {
                 if missingInARow == 0 { beforeThem = journal?.position ?? 0 }
                 missingInARow += 1
                 if let error = spoken.error, missingInARow >= Self.mostMissingInARow || missingInARow == pieces.count {
-                    journal?.goBack(to: beforeThem)
                     throw error
                 }
             } else {
                 missingInARow = 0
             }
+            if !hasAudio { hasAudio = sound.contains { $0 != 0 } }
             try sound.withUnsafeBufferPointer { try writer.write($0) }
             try writer.writeSilence(frames: silence)
             missing += spoken.missing
@@ -290,7 +299,14 @@ public final class AudioConversion: @unchecked Sendable {
                               audioSeconds: writer.duration, elapsed: now.timeIntervalSince(start),
                               remaining: i == pieces.count - 1 ? 0 : remaining, workers: max(1, activeWorkers)))
         }
-        guard writer.framesWritten > 0 else { throw ConversionError.noSpeech }
+        if isCancelled { throw ConversionError.cancelled }
+        // Silence written between pieces (even half a second for a missing phrase) is not speech.
+        // Do not offer to resume a completed but silent file forever.
+        guard hasAudio && writer.framesWritten > 0 else {
+            journal?.remove()
+            throw ConversionError.noSpeech
+        }
+        completed = true
         return Summary(audioSeconds: writer.duration, elapsed: Date().timeIntervalSince(start), workers: started,
                        pieces: pieces.count, resumed: resumed, missing: missing)
     }

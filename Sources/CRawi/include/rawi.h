@@ -1,9 +1,9 @@
 // CRawi: Fasih's Rawi Arabic diacritizer, computed natively.
 //
 // Rawi (TigreGotico, Apache-2.0; fine-tuned for Fasih by Riad Assoum) is a character
-// embedding, two bidirectional LSTM layers and two output heads. The NVDA add-on runs it
-// in a helper process (its rawi_native.c, rawi_host.exe); here the same arithmetic runs in
-// process with Accelerate, from the same weight file: Fasih's RAWN container
+// embedding, two bidirectional LSTM layers and two output heads. Like Fasih 3.1.2's
+// rawi_native.c, this runs in process. On Apple devices it uses Accelerate
+// with the same weights in Fasih's RAWN container
 // (third_party/rawi/rawi_fasih.rawn), version 1 (float32), 2 (float16) or 3 (Fasih 2.23:
 // a kind per tensor, int8 with one scale per row in the file Fasih ships).
 //
@@ -41,6 +41,12 @@ int rawi_run(rawi_model *model, const int32_t *ids, size_t count, int32_t *class
 /// character's class, as Fasih 2.1's native engine reports it for Rawi + Barq: with a mark,
 /// min(sigmoid(presence), the value head's largest softmax probability); without, 1 - sigmoid(presence).
 int rawi_run_conf(rawi_model *model, const int32_t *ids, size_t count, int32_t *classes, float *conf);
+
+/// As above, polling a per-request callback before and during inference. The callback and
+/// context are not retained. Returns 1 on cancellation, without producing any output.
+typedef int (*rawi_cancel_fn)(void *context);
+int rawi_run_interruptible(rawi_model *model, const int32_t *ids, size_t count, int32_t *classes,
+                           float *conf, rawi_cancel_fn cancelled, void *context);
 
 #ifdef __cplusplus
 }

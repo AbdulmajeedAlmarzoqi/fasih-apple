@@ -17,6 +17,13 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
         return p
     }()
     private var samples: [Float] = []
+    /// The extension renders concurrently with the producer. A bounded ring keeps lengthy
+    /// reads from consuming all the extension's memory when the host buffers or pauses.
+    private let capacity: Int?
+    private let spaceAvailable = DispatchSemaphore(value: 0)
+    private var producerWaiting = false
+    private var discarded = false
+    let cancellation = CancelToken()
     private var readIndex = 0
     private var framesRead = 0
     private var framesWritten = 0
@@ -55,12 +62,16 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
 
     /// `request`: what the system asked for, read from its SSML; its words, sentences and
     /// paragraphs are reported (with no request, only bookmarks).
-    public init(id: UInt64, request: SpeechSequence? = nil) {
+    /// Pass a frame capacity only when another thread drains the queue concurrently.
+    /// A synchronous sink (e.g. when reading markers back after synthesis) grows as needed.
+    public init(id: UInt64, request: SpeechSequence? = nil, maxBufferedFrames: Int? = nil) {
         self.id = id
+        capacity = maxBufferedFrames.map { max(1, $0) }
         let text = request?.sourceText ?? ""
         aligner = text.isEmpty ? nil : WordAligner(text: text)
         toSSML = { request?.ssmlRange(of: $0) ?? $0 }
-        samples.reserveCapacity(24000 * 4)
+        if let capacity { samples = [Float](repeating: 0, count: capacity) }
+        else { samples.reserveCapacity(24000 * 4) }
     }
 
     deinit {
@@ -71,9 +82,43 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
     // MARK: SpeechSink (engine side)
 
     public func write(_ pcm: [Int16]) {
+        guard !pcm.isEmpty, !cancellation.isCancelled else { return }
         var f = [Float](repeating: 0, count: pcm.count)
         for i in pcm.indices { f[i] = Float(pcm[i]) / 32768 }
+        if let capacity {
+            var start = 0
+            while start < f.count && !cancellation.isCancelled {
+                os_unfair_lock_lock(lock)
+                if finished {
+                    os_unfair_lock_unlock(lock)
+                    return
+                }
+                let room = capacity - (framesWritten - framesRead)
+                if room == 0 {
+                    producerWaiting = true
+                    os_unfair_lock_unlock(lock)
+                    // Cancellation of the host's token alone also has to wake the writer.
+                    // Only the speech worker may wait here, never the render thread.
+                    _ = spaceAvailable.wait(timeout: .now() + .milliseconds(10))
+                    continue
+                }
+                let index = framesWritten % capacity
+                let n = min(room, capacity - index, f.count - start)
+                f.withUnsafeBufferPointer { src in
+                    samples.withUnsafeMutableBufferPointer { dst in
+                        (dst.baseAddress! + index).update(from: src.baseAddress! + start, count: n)
+                    }
+                }
+                framesWritten += n
+                if firstWriteAt == 0 { firstWriteAt = DispatchTime.now().uptimeNanoseconds }
+                os_unfair_lock_unlock(lock)
+                start += n
+            }
+            return
+        }
         os_unfair_lock_lock(lock)
+        defer { os_unfair_lock_unlock(lock) }
+        guard !finished else { return }
         // drop what has been read, now and then, so the array does not grow forever
         if readIndex > 48000 && readIndex > samples.count / 2 {
             samples.removeFirst(readIndex)
@@ -82,12 +127,11 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
         samples.append(contentsOf: f)
         framesWritten += pcm.count
         if firstWriteAt == 0 { firstWriteAt = DispatchTime.now().uptimeNanoseconds }
-        os_unfair_lock_unlock(lock)
     }
 
     public func mark(_ name: String) {
         os_unfair_lock_lock(lock)
-        markers.append(Marker(kind: .bookmark(name), frame: framesWritten))
+        if !finished { markers.append(Marker(kind: .bookmark(name), frame: framesWritten)) }
         os_unfair_lock_unlock(lock)
     }
 
@@ -101,7 +145,7 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
             }
         }
         os_unfair_lock_lock(lock)
-        markers += found
+        if !finished { markers += found }
         os_unfair_lock_unlock(lock)
     }
 
@@ -112,22 +156,42 @@ public final class AudioQueue: SpeechSink, @unchecked Sendable {
         os_unfair_lock_unlock(lock)
     }
 
+    /// Discard this request only. A different audio unit may already be speaking through
+    /// the same process-wide host by the time the system delivers the cancellation.
+    public func cancel() {
+        cancellation.cancel()
+        os_unfair_lock_lock(lock)
+        finished = true
+        discarded = true
+        markers = []
+        let notify = producerWaiting
+        producerWaiting = false
+        os_unfair_lock_unlock(lock)
+        if notify { spaceAvailable.signal() }
+    }
+
     // MARK: render side
 
     /// Copies up to `count` frames; returns how many, and whether the request is complete
     /// (finished and everything read).
     public func read(into out: UnsafeMutablePointer<Float>, count: Int) -> (frames: Int, complete: Bool) {
         os_unfair_lock_lock(lock)
-        let n = min(count, samples.count - readIndex)
+        let n = discarded ? 0 : min(max(0, count), framesWritten - framesRead)
         if n > 0 {
             samples.withUnsafeBufferPointer { b in
-                out.update(from: b.baseAddress! + readIndex, count: n)
+                let first = min(n, b.count - readIndex)
+                out.update(from: b.baseAddress! + readIndex, count: first)
+                if first < n { (out + first).update(from: b.baseAddress!, count: n - first) }
             }
             readIndex += n
+            if let capacity { readIndex %= capacity }
             framesRead += n
         }
-        let complete = finished && readIndex >= samples.count
+        let complete = discarded || (finished && framesRead == framesWritten)
+        let notify = n > 0 && producerWaiting
+        if notify { producerWaiting = false }
         os_unfair_lock_unlock(lock)
+        if notify { spaceAvailable.signal() }
         return (n, complete)
     }
 

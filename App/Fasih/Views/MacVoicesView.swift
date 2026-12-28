@@ -32,9 +32,7 @@ struct MacVoicesView: View {
     /// The voices selected: several act together (Download, Save, Delete), as the add-on's checked voices.
     @State private var selection: Set<String> = []
     @State private var search = ""
-    @State private var kind = StoreLanguageView.KindFilter.all
-    @State private var gender = StoreLanguageView.GenderFilter.all
-    @State private var order = StoreLanguageView.Order.name
+    @State private var filters = PackFilters()
     @State private var confirmRemove: RemovableVoice?
     @State private var confirmRemoveAll: [RemovableVoice]?
     /// A voice file to choose.
@@ -71,10 +69,11 @@ struct MacVoicesView: View {
             return store.installedLanguages.map { g in
                 MacLanguage(language: g.language,
                             voices: g.voices.map { .installed($0) } + g.neuralVoices.map { .neural($0) }
-                                + g.phononVoices.map { .phonon($0) } + g.catalogVoices.map { .installedCatalog($0) })
+                                + g.phononVoices.map { .phonon($0) } + g.tinyVoices.map { .tiny($0) }
+                                + g.catalogVoices.map { .installedCatalog($0) })
             }
         case .store(let engine):
-            return store.storeLanguages(of: engine).map { g in
+            return store.storeLanguages(of: engine, includingInstalled: true).map { g in
                 MacLanguage(language: g.language,
                             voices: g.packs.map { .pack($0) } + g.catalog.flatMap { c in c.voices.map { .catalog(c.language, $0) } })
             }
@@ -97,21 +96,10 @@ struct MacVoicesView: View {
 
     /// The voices of the language selected, filtered and ordered (the store's filters).
     private func voices(of language: MacLanguage) -> [MacVoice] {
-        guard engine != nil else { return language.voices }
-        var packs = language.voices.compactMap { v -> VoicePack? in if case .pack(let p) = v { p } else { nil } }.filter { p in
-            (kind == .all || (kind == .premium) == p.isPremium)
-                && (gender == .all || (gender == .female) == (p.gender == "female"))
-        }
-        switch order {
-        case .name: packs.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
-        case .size: packs.sort { $0.size < $1.size }
-        }
-        // RHVoice's voices say neither kind nor gender: listed while no such filter is on
-        let catalog = kind == .all && gender == .all ? language.voices.filter { if case .catalog = $0 { true } else { false } } : []
-        return packs.map { .pack($0) } + catalog
+        guard engine == .fasih else { return language.voices }
+        let packs = language.voices.compactMap { v -> VoicePack? in if case .pack(let p) = v { p } else { nil } }
+        return filters.apply(to: packs, in: store).map { .pack($0) }
     }
-
-    private var filtered: Bool { kind != .all || gender != .all }
 
     // MARK: - body
 
@@ -148,7 +136,9 @@ struct MacVoicesView: View {
         .onDisappear { model.sectionMinWidth = 0 }
         .background(WindowReader { window = $0 })
         .toolbar {
-            if engine != nil, selected?.hasPacks == true { filterMenu }
+            if engine == .fasih {
+                ToolbarItem { PackFilterMenu(filters: $filters) }
+            }
             ToolbarItem { InstallVoiceFileButton { importing = .any } }
             if mode == .installed {
                 ToolbarItem {
@@ -163,6 +153,7 @@ struct MacVoicesView: View {
             // the user's voices ask Fasih's list too, for the updates it has for them
             await store.loadIfNeeded(engine ?? .fasih)
         }
+        .task { if engine == .fasih { await store.loadStatistics() } }
         .task(id: query) { await SearchAnnouncement.results(shownLanguages.reduce(0) { $0 + $1.voices.count }, for: query) }
         .onChange(of: languageID) { selection = [] }
         .removeVoiceDialog($confirmRemove)
@@ -290,13 +281,13 @@ struct MacVoicesView: View {
         .modifier(VoiceNotes(notes: notes(language, voices)))
         .overlay {
             if voices.isEmpty {
-                if filtered {
+                if engine == .fasih && filters.restricted {
                     ContentUnavailableView {
                         Label("No Voices", systemImage: "line.3.horizontal.decrease.circle")
                     } description: {
                         Text("No voice matches these filters.")
                     } actions: {
-                        Button("Show All Voices") { resetFilters() }
+                        Button("Show All Voices") { filters = PackFilters(status: .all) }
                     }
                 } else {
                     ContentUnavailableView("All Voices Downloaded", systemImage: "checkmark.circle",
@@ -349,55 +340,6 @@ struct MacVoicesView: View {
         }
     }
 
-    // MARK: - filters (the store)
-
-    @ToolbarContentBuilder
-    private var filterMenu: some ToolbarContent {
-        ToolbarItem {
-            Menu {
-                Picker("Voice Type", selection: $kind) {
-                    Text("All").tag(StoreLanguageView.KindFilter.all)
-                    Text("Premium", comment: "A voice made of real recordings").tag(StoreLanguageView.KindFilter.premium)
-                    Text("Compact", comment: "A statistical voice").tag(StoreLanguageView.KindFilter.compact)
-                }
-                .pickerStyle(.inline)
-                Picker("Gender", selection: $gender) {
-                    Text("All").tag(StoreLanguageView.GenderFilter.all)
-                    Text("Male").tag(StoreLanguageView.GenderFilter.male)
-                    Text("Female").tag(StoreLanguageView.GenderFilter.female)
-                }
-                .pickerStyle(.inline)
-                Picker("Sort By", selection: $order) {
-                    Text("Name").tag(StoreLanguageView.Order.name)
-                    Text("Size").tag(StoreLanguageView.Order.size)
-                }
-                .pickerStyle(.inline)
-                if filtered || order != .name {
-                    Divider()
-                    Button("Show All Voices") { resetFilters() }
-                }
-            } label: {
-                Label(filterTitle, systemImage: filtered || order != .name
-                      ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-            }
-            .help(filterTitle)
-        }
-    }
-
-    /// "Filter", then the filters and order in use: "Filter, Female, Sorted by Size".
-    private var filterTitle: String {
-        var parts = [String(localized: "Filter")]
-        if kind != .all { parts.append(Format.voiceKind(premium: kind == .premium)) }
-        if gender != .all { parts.append(Format.gender(gender == .female ? "female" : "male")) }
-        if order == .size { parts.append(String(localized: "Sorted by Size")) }
-        return Format.spoken(parts)
-    }
-
-    private func resetFilters() {
-        kind = .all
-        gender = .all
-        order = .name
-    }
 }
 
 /// The notes under a language's voices, if it has any.
@@ -435,11 +377,13 @@ enum MacVoice: Identifiable {
     case neural(NeuralVoiceInfo)
     /// A Phonon voice (2.23), deleted with its model in the store.
     case phonon(PhononVoiceInfo)
+    case tiny(TinyVoice)
 
     var id: String {
         switch self {
         case .neural(let v): "neural-" + v.id
         case .phonon(let v): "phonon-" + v.id
+        case .tiny(let v): "tiny-" + v.id
         case .installed(let v): "installed-" + v.id
         case .installedCatalog(let c): "rhvoice-" + c.key
         case .pack(let p): "pack-" + p.id
@@ -455,6 +399,7 @@ enum MacVoice: Identifiable {
         case .catalog(_, let v): v.name
         case .neural(let v): v.displayName
         case .phonon(let v): v.displayName
+        case .tiny(let v): v.label
         }
     }
 
@@ -465,6 +410,7 @@ enum MacVoice: Identifiable {
         case .installedCatalog(let c): .catalog(c.key)
         case .neural(let n): .neural(n.id)
         case .phonon(let p): .phonon(p.id)
+        case .tiny(let v): .tiny(v.id)
         case .pack, .catalog: nil
         }
     }
@@ -477,6 +423,7 @@ enum MacVoice: Identifiable {
         case .catalog(_, let v): SearchText.matches(query, v.name)
         case .neural(let v): SearchText.matches(query, v.name, v.nameArabic)
         case .phonon(let v): v.matches(query)
+        case .tiny(let v): v.matchesInstalled(query)
         }
     }
 }
@@ -497,6 +444,7 @@ struct VoiceActions {
         case .catalog: nil
         case .neural(let v): v.id
         case .phonon(let v): v.id
+        case .tiny(let v): v.id
         }
     }
 
@@ -513,6 +461,7 @@ struct VoiceActions {
         case .catalog(let l, let c): store.catalogKey(l, c)
         case .neural(let v): v.id
         case .phonon(let v): v.id
+        case .tiny(let v): v.id
         }
     }
 
@@ -546,6 +495,8 @@ struct VoiceActions {
             break
         case .neural(let v):
             speaker.toggleSample(of: v.id) { speaker.playSample(of: v) }
+        case .tiny(let v):
+            speaker.toggleSample(of: v.id) { speaker.playSample(of: v) }
         case .phonon(let v):
             speaker.toggleSample(of: v.id) { speaker.playSample(of: v) }
         }
@@ -553,7 +504,7 @@ struct VoiceActions {
 
     func download(_ v: MacVoice) {
         switch v {
-        case .pack(let p): store.install(p, quality: model.settings.engineQuality, offerUse: true)
+        case .pack(let p) where store.state(of: p) != .installed: store.install(p, quality: model.settings.engineQuality, offerUse: true)
         case .catalog(let l, let c): store.install(c, of: l)
         default: break
         }
@@ -571,6 +522,7 @@ struct VoiceActions {
         if case .installed(let f) = v { return f.isArabic && model.settings.voice != f.name }
         if case .neural(let n) = v { return n.language == "ar" && model.settings.voice != n.id }
         if case .phonon(let p) = v { return p.isArabic && model.settings.voice != p.id }
+        if case .tiny(let t) = v { return t.isMain && model.settings.voice != t.id }
         return false
     }
 
@@ -578,6 +530,7 @@ struct VoiceActions {
         if case .installed(let f) = v { return model.settings.voice == f.name }
         if case .neural(let n) = v { return model.settings.voice == n.id }
         if case .phonon(let p) = v { return model.settings.voice == p.id }
+        if case .tiny(let t) = v { return model.settings.voice == t.id }
         return false
     }
 
@@ -589,6 +542,9 @@ struct VoiceActions {
         case .neural(let n) where n.language == "ar":
             model.settings.voice = n.id
             AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(n.displayName) in this app.")).post()
+        case .tiny(let v) where v.isMain:
+            model.settings.voice = v.id
+            AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(v.label) in this app.")).post()
         case .phonon(let p) where p.isArabic:
             model.settings.voice = p.id
             AccessibilityNotification.Announcement(String(localized: "Fasih now speaks with \(p.displayName) in this app.")).post()
@@ -597,11 +553,10 @@ struct VoiceActions {
         }
     }
 
-    /// A Fasih voice that can be saved as a voice pack: a downloaded one (from this Mac), or one of
-    /// the store's (downloaded to be saved). Voices that came with the app and RHVoice's cannot.
+    /// Fasih voices can be exported, including those that came with the app.
     func savable(_ v: MacVoice) -> VoicePack? {
         switch v {
-        case .installed(let f): store.installed[f.id]
+        case .installed(let f): store.exportable(f)
         case .pack(let p): p
         default: nil
         }
@@ -632,6 +587,7 @@ struct MacVoiceRow: View {
     @Environment(VoiceStore.self) private var store
     @Environment(VoiceNetworks.self) private var networks
 
+    @Environment(\.saveVoices) private var saveVoices
     private var phase: VoiceStore.Phase { actions.phase(voice) }
     private var playing: Bool { actions.isPlaying(voice) }
     private var loading: Bool { playing && actions.speaker.sampleLoading }
@@ -646,13 +602,14 @@ struct MacVoiceRow: View {
             // 2.2: an RHVoice Turkish voice is silent while a Fasih Turkish voice is installed
             return ["RHVoice"] + [store.unavailableNote(c)].compactMap { $0 }
         case .pack(let p):
-            return [Format.gender(p.gender), Format.voiceKind(premium: p.isPremium), Format.bytes(Int64(p.size))]
+            return store.packDetails(p)
         case .catalog(_, let v):
             return [v.ctry2code.flatMap { Locale.current.localizedString(forRegionCode: $0) }, "RHVoice"].compactMap { $0 }
         case .neural(let v):
             return [Format.neural, v.model.modelTitle]
         case .phonon(let v):
             return [v.languageName(among: store.phonon.voices), v.genderName, Format.phonon].compactMap { $0 }
+        case .tiny(let v): return v.installedDetails
         }
     }
 
@@ -722,6 +679,7 @@ struct MacVoiceRow: View {
         case .pack(let p): VoiceAvatar(name: p.displayName, female: p.gender == "female", size: 34)
         case .neural(let v): VoiceAvatar(name: v.displayName, female: false, size: 34)
         case .phonon(let v): VoiceAvatar(name: v.displayName, female: v.gender == "female", size: 34)
+        case .tiny(let v): VoiceAvatar(name: v.label, female: v.gender == "female", size: 34)
         default:
             Image(systemName: "globe")
                 .font(.body.bold())
@@ -755,6 +713,14 @@ struct MacVoiceRow: View {
                 ProgressView().controlSize(.small)
             default:
                 switch voice {
+                case .pack(let p) where store.state(of: p) == .installed:
+                    if let saveVoices {
+                        Button("Save Voice…") { saveVoices([p]) }
+                            .accessibilityLabel(named(String(localized: "Save Voice")))
+                    }
+                case .pack(let p) where store.state(of: p) == .updateAvailable:
+                    Button("Update") { actions.download(voice) }
+                        .accessibilityLabel(named(String(localized: "Update")))
                 case .pack, .catalog:
                     Button("Download") { actions.download(voice) }
                         .buttonStyle(.borderedProminent)
@@ -807,6 +773,9 @@ struct MacVoiceMenu: View {
         default:
             if includeSample {
                 switch voice {
+                case .pack(let p) where actions.store.state(of: p) == .installed: EmptyView()
+                case .pack(let p) where actions.store.state(of: p) == .updateAvailable:
+                    Button("Update") { actions.download(voice) }
                 case .pack, .catalog: Button("Download") { actions.download(voice) }
                 default:
                     if let update = actions.update(voice) {
@@ -835,7 +804,10 @@ struct MacVoicesMenu: View {
 
     var body: some View {
         let idle = voices.filter { !actions.busy($0) }
-        let packs = idle.compactMap { v -> VoicePack? in if case .pack(let p) = v { p } else { nil } }
+        let packs = idle.compactMap { v -> VoicePack? in
+            if case .pack(let p) = v, actions.store.state(of: p) != .installed { return p }
+            return nil
+        }
         let catalog = idle.filter { if case .catalog = $0 { true } else { false } }
         let savable = voices.compactMap(actions.savable)
         let removable = idle.compactMap(actions.removable)

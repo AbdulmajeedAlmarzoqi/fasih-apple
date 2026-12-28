@@ -52,6 +52,7 @@ final class ConvertModel {
     private(set) var document: Document?
     /// The name of the file being read.
     private(set) var reading: String?
+    @ObservationIgnored private var readGeneration = 0
 
     /// The window's own voice settings, kept between conversions (Fasih 2.2's `convert_*` settings).
     var voice = ConversionVoice(voice: "Aseel") { didSet { save() } }
@@ -125,11 +126,14 @@ final class ConvertModel {
         guard loadedSaved else { return }
         func isArabicPhonon(_ v: String) -> Bool { phonon.contains { $0.id == v && $0.isArabic } }
         if !VoiceLibrary.shared.arabicVoices.contains(where: { $0.name == voice.voice }) && !NeuralHost.shared.isArabicVoice(voice.voice)
-            && !isArabicPhonon(voice.voice) {
+            && !isArabicPhonon(voice.voice) && TinyHost.shared.voice(voice.voice)?.isMain != true {
             voice.voice = settings.voice
         }
         // 2.2: an English neural secondary voice that was deleted: Automatic; 2.23: a Phonon one too
         if let sv = voice.secondaryVoice, sv.hasPrefix(NeuralVoiceInfo.prefix), NeuralHost.shared.voice(sv) == nil {
+            voice.secondaryVoice = nil
+        }
+        if let sv = voice.secondaryVoice, sv.hasPrefix("tinyvoca:"), TinyHost.shared.voice(sv) == nil {
             voice.secondaryVoice = nil
         }
         if let sv = voice.secondaryVoice, sv.hasPrefix(PhononVoiceInfo.prefix), !phonon.contains(where: { $0.id == sv && !$0.isArabic }) {
@@ -164,6 +168,9 @@ final class ConvertModel {
 
     /// Reads a book or document chosen in the file picker, off the main thread.
     func open(_ url: URL) {
+        guard !isConverting else { return }
+        readGeneration += 1
+        let generation = readGeneration
         let name = url.lastPathComponent
         reading = name
         source = .file
@@ -173,6 +180,7 @@ final class ConvertModel {
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 return Result { try DocumentText.read(url) }
             }.value
+            guard readGeneration == generation else { return }
             reading = nil
             switch result {
             case .success(let text):
@@ -295,6 +303,9 @@ final class ConvertModel {
                 let factory: PieceRendererFactory = NeuralVoiceInfo.parse(voice.voice) != nil
                     ? try NeuralRendererFactory(voice: voice, settings: settings, vocoder: settings.neuralVocoder)
                     : EngineRendererFactory(voice: voice, settings: settings)
+                func voiceFallback() -> (voice: String, standIn: String)? {
+                    (factory as? EngineRendererFactory)?.fallback ?? (factory as? NeuralRendererFactory)?.fallback
+                }
                 let conversion = AudioConversion(text: text, factory: factory, pauses: pauses, speed: voice.speed,
                                                  pieceLimit: settings.pieceLimit)
                 conversion.journal = journal
@@ -308,11 +319,11 @@ final class ConvertModel {
                     try writer.finish()
                     journal.remove()
                     result = .success(summary)
-                    fallback = (factory as? EngineRendererFactory)?.fallback
+                    fallback = voiceFallback()
                 } catch {
                     writer.abandon()
                     // another voice read instead of the one chosen: not to be gone on with the one chosen
-                    if (factory as? EngineRendererFactory)?.fallback != nil { journal.remove() }
+                    if voiceFallback() != nil { journal.remove() }
                     throw error
                 }
             } catch {
@@ -394,6 +405,7 @@ final class ConvertModel {
 
     /// A voice's name as the voice menu shows it.
     private func voiceName(_ id: String) -> String {
+        if let v = TinyHost.shared.voice(id) { return v.label }
         if let v = phononVoices.first(where: { $0.id == id }) { return VoiceDescriptions.arabicInterface ? v.nameArabic : v.name }
         if let v = NeuralHost.shared.voice(id) { return v.displayName }
         return VoiceLibrary.shared.arabicVoices.first { $0.name == id }?.displayName ?? id

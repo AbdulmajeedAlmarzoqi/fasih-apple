@@ -12,10 +12,10 @@
 {"in": "Dit-il.", "out": "Dit-‿til."}
 {"in": "Va-t-il venir ?", "out": "Va-t-il venir ?"}
 {"in": "Ils président le comité.", "out": "Ils présidentvb le comité."}
-{"in": "Le 31/02/2026 n'existe pas.", "out": "Le trente et un/deux/deux mille vingt-sixc n'existe pas."}
-{"in": "Le 29/02/2024 existe.", "out": "Le vingt-neuf février deux mille vingt-quatre existe."}
-{"in": "Le 2026-02-31 non plus.", "out": "Le trente et un/deux/deux mille vingt-sixc non plus."}
-{"in": "Le 2026-02-28 oui.", "out": "Le vingt-huitc février deux mille vingt-six oui."}
+{"in": "Le 31/02/2026 n'existe pas.", "out": "Le trente et un/zéro deux/deux mille vingtt-sixc n'existe pas."}
+{"in": "Le 29/02/2024 existe.", "out": "Le vingtt-neuf février deux mille vingtt-quatre existe."}
+{"in": "Le 2026-02-31 non plus.", "out": "Le trente et un/zéro deux/deux mille vingtt-sixc non plus."}
+{"in": "Le 2026-02-28 oui.", "out": "Le vingtt-huitc février deux mille vingtt-six oui."}
 {"in": "l’école est fermée", "out": "l'école est fermée"}
 {"in": "l’école est fermée", "out": "l'école est fermée"}
 {"in": "j'ai faim", "out": "j'ai faim"}

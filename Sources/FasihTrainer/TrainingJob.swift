@@ -131,20 +131,33 @@ public final class TrainingJob: @unchecked Sendable, Identifiable {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd-HHmmss"
         // 2.2 (T-09): unique even for two starts in the same second
-        var id = "\(slug)-\(settings.quality.rawValue)-\(f.string(from: Date()))"
-        var n = 2
-        while FileManager.default.fileExists(atPath: jobsFolder.appendingPathComponent(id).path) {
-            id = "\(slug)-\(settings.quality.rawValue)-\(f.string(from: Date()))-\(n)"
-            n += 1
+        let base = "\(slug)-\(settings.quality.rawValue)-\(f.string(from: Date()))"
+        let parent = jobsFolder
+        try TrainingRoot.makeDirectory(parent)
+        var n = 1
+        while true {
+            let id = n == 1 ? base : "\(base)-\(n)"
+            let folder = parent.appendingPathComponent(id, isDirectory: true)
+            do {
+                // Reserve the name, rather than checking then opening another start's directory.
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            } catch CocoaError.fileWriteFileExists {
+                n += 1
+                continue
+            }
+            let job = TrainingJob(id: id, folder: folder, settings: settings)
+            do {
+                try job.saveRows(rows)
+                job.saveSources(sources)
+                try job.save(Status())
+                // all() discovers jobs by job.json. Publish it only once the job can run.
+                try job.saveSettings()
+                return job
+            } catch {
+                try? FileManager.default.removeItem(at: folder)
+                throw error
+            }
         }
-        let folder = jobsFolder.appendingPathComponent(id, isDirectory: true)
-        try TrainingRoot.makeDirectory(folder)
-        let job = TrainingJob(id: id, folder: folder, settings: settings)
-        try job.saveSettings()
-        try job.saveRows(rows)
-        job.saveSources(sources)
-        try job.save(Status())
-        return job
     }
 
     func saveSettings() throws {

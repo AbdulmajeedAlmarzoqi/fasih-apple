@@ -1,0 +1,51 @@
+{"in": "−5 °C", "out": "moins cinq degrés"}
+{"in": "14:30", "out": "quatorze heures trente"}
+{"in": "1/2", "out": "un demi"}
+{"in": "1 1/2", "out": "un et un demi"}
+{"in": "02.03.2003", "out": "deux mars deux mille trois"}
+{"in": "1939-1945", "out": "mille neuf cent trente-neuf à mille neuf cent quarante-cinq"}
+{"in": "2,5 M€", "out": "deux virgule cinq millions d'euros"}
+{"in": "30 k€", "out": "trente mille euros"}
+{"in": "192.168.1.1", "out": "cent quatre-vingt-douze.cent soixante-huit.un.un"}
+{"in": "06 12 34 56 78", "out": "zéro six douze trente-quatre cinquante-six soixante-dixhuit"}
+{"in": "1 000 000e", "out": "millionième"}
+{"in": "score 3-2", "out": "score trois-deux"}
+{"in": "22 mai", "out": "vingtt-deux mai"}
+{"in": "peut-être", "out": "peutêtre"}
+{"in": "Mᵐᵉ Dupont", "out": "Madame Dupont"}
+{"in": "quant à lui", "out": "quantt à lui"}
+{"in": "La femme a eu une fille", "out": "La femme a eu une fille"}
+{"in": "Je lis vos courriels.", "out": "Je lis vos courriels."}
+{"in": "Je vous le lis", "out": "Je vous le lis"}
+{"in": "Un lis blanc", "out": "Un lisfleur blanc"}
+{"in": "La fleur de lis", "out": "La fleur de lisfleur"}
+{"in": "Je vis à Lyon", "out": "Je vis à Lyon"}
+{"in": "La vis est cassée", "out": "La visnom est cassée"}
+{"in": "Un pas de vis", "out": "Un pas de visnom"}
+{"in": "Je sens une odeur", "out": "Je sensverbe une odeur"}
+{"in": "J'en sens l'odeur", "out": "J'en sensverbe l'odeur"}
+{"in": "Le sens du mot", "out": "Le sens du mot"}
+{"in": "Il est fier", "out": "Il est fier"}
+{"in": "On peut se fier à lui", "out": "On peut se fierverbe à lui"}
+{"in": "Le scanner", "out": "Le scanner"}
+{"in": "Scanner un document", "out": "scannerverbe un document"}
+{"in": "Un reporter", "out": "Un reporternom"}
+{"in": "Il faut reporter la date", "out": "Il faut reporter la date"}
+{"in": "Je ne peux pas le supporter", "out": "Je ne peux pas le supporter"}
+{"in": "Le supporter", "out": "Le supporternom"}
+{"in": "Il pressent un danger", "out": "Il pressent un danger"}
+{"in": "Ils pressent le pas", "out": "Ils pressentvb le pas"}
+{"in": "12 bis", "out": "douze bis"}
+{"in": "Exceptions", "out": "Exceptions"}
+{"in": "Mentions légales", "out": "Mentions légales"}
+{"in": "02-03-2003, 1.000.000e, 1ᵉʳ", "out": "deux mars deux mille trois, millionième, premier"}
+{"in": "Ce soir à 14:30:59, demain à 9h05.", "out": "Ce soir à quatorze heures trente minutes cinquante-neuf secondes, demain à neuve heures cinq."}
+{"in": "Moins de 2,50 € et £5,99", "out": "Moins de deux ‿zeuros cinquante et cinq virgule quatre-vingt-dixneuf livres"}
+{"in": "1 1/2, 2¼, ¾ et 3 × 4 = 12", "out": "un ‿nun demi, deux et un quart, trois quarts et trois fois quatre égale douze"}
+{"in": "Mᵐᵉ Dupont, un as, les os, des fils électriques", "out": "Madame Dupont, un ‿nasnom, les ‿zospl, des filsfil électriques"}
+{"in": "Peut-être, c'est-à-dire, dix-huit, dix-neuf heures", "out": "peutêtre, cestàdire, dixhuit, dixneuve heures"}
+{"in": "22, 23, 24, 25, 26, 27, 28, 29", "out": "vingtt-deux, vingtt-trois, vingtt-quatre, vingtt-cinq, vingtt-six, vingtt-sept, vingtt-huit, vingtt-neuf"}
+{"in": "11 ans, 18 ans, 19 ans et 80 ans", "out": "onze ans, dixhuit ans, dixneuve ans et quatre-vingts ‿zans"}
+{"in": "100 un, deux cents euros, quatre-vingts ans", "out": "cent un, deux cents ‿zeuros, quatre-vingts ‿zans"}
+{"in": "1 000e, 1 000 000 000e", "out": "millième, milliardième"}
+{"in": "3 milliards $, 500 k£, 1 € et 2 €", "out": "trois milliards de dollars, cinq cents mille livres, un ‿neuro et deux ‿zeuros"}

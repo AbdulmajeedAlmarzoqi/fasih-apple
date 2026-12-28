@@ -11,10 +11,13 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 REPO=${FASIH_UPSTREAM:-$(cd "$ROOT/../upstream/Fasih" && pwd)}
+CLDR=${FASIH_CLDR:-$(cd "$ROOT/../upstream/RHVoice/src/third-party/cldr" && pwd)}
 OUT=$ROOT/Resources/FasihData
 CORE=${FASIH_CORE:-Aseel Riad Elise}
 rm -rf "$OUT"; mkdir -p "$OUT/languages" "$OUT/voices" "$OUT/samples"
 cp -R "$REPO/lang/Arabic" "$OUT/languages/"
+cp "$REPO/addon_src/synthDrivers/fasih/rhvoice_loudness.json" "$OUT/"
+python3 "$ROOT/Tools/resources/make_symbol_names.py" "$CLDR" "$OUT"
 cp -R "$REPO/lang_fr/French" "$OUT/languages/"
 # Fasih 2.1: British English (RP), for Arthur and other British voices, and the bilingual Arabic + English
 # language of bilingual voices (Bassam), as the add-on's build_release.sh carries them
@@ -76,6 +79,7 @@ cp "$REPO"/addon_src/samples/*.wav "$OUT/samples/"
 # licences of what is bundled
 mkdir -p "$OUT/licenses"
 cp "$REPO/LICENSE" "$OUT/licenses/Fasih-GPL-3.0.txt"
+cp "$REPO/licenses/CC-BY-SA-4.0.txt" "$OUT/licenses/"
 cp "$REPO/third_party/rhvoice-bdl/README.md" "$OUT/licenses/Bdl-README.md" 2>/dev/null || true
 python3 "$ROOT/Tools/resources/make_catalog.py" "$REPO" "$OUT" $CORE
 du -sh "$OUT"; du -sh "$OUT"/*

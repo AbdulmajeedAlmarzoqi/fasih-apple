@@ -7,7 +7,7 @@ import XCTest
 
 /// A premium voice's join network (Fasih 2.2's Voice networks): learned by the app (JoinNetwork.learn, Fasih's
 /// fasih-us-learn), the same file every time; loaded by the engine mapped from join.fasihnet, choosing the same units
-/// as Fasih's own load (its codes expanded to floats in memory); never learned by the engine. Opt-in, as learning
+/// as Fasih's own load (its codes kept in half precision); never learned by the engine. Opt-in, as learning
 /// takes a minute or more:
 ///   FASIH_PREMIUM_VOICE   an installed premium voice's data folder (copied for each test, never changed)
 /// Run alone, in release: swift test -c release --filter JoinNetworkTests
@@ -74,7 +74,7 @@ final class JoinNetworkTests: XCTestCase {
 
     /// Learning the same voice twice gives the same file (a fixed seed, a fixed number of steps, one thread), which
     /// the engine accepts; progress goes from 0 to 1, as the time goes; the switch is left as it was. The file is of
-    /// this version (Fasih 2.23's 2), and its header holds the accuracies Voice Details shows.
+    /// this version (Fasih 3.1's 3), and its header holds the accuracies Voice Details shows.
     func testLearningIsDeterministic() throws {
         let folder = try Self.voiceCopy("deterministic")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -104,7 +104,7 @@ final class JoinNetworkTests: XCTestCase {
         XCTAssertEqual(valid.plainAccuracy, plain)
         let header = try XCTUnwrap(JoinNetwork.header(in: folder))
         XCTAssertEqual(header.version, JoinNetwork.version, "the engine writes the version FasihLearn.h says")
-        XCTAssertEqual(header.version, 2)
+        XCTAssertEqual(header.version, 3)
         XCTAssertTrue(header.isCurrent)
         XCTAssertEqual(header.accuracy, JoinNetwork.Accuracy(network: accuracy, plain: plain), "read from the file, as learned")
         XCTAssertEqual(JoinNetwork.condition(in: folder), .learned(header.accuracy))
@@ -140,15 +140,17 @@ final class JoinNetworkTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent(JoinNetwork.fileName)
         XCTAssertEqual(JoinNetwork.condition(in: folder), .none)
-        try Self.header(version: 2, network: 0.9523, plain: 0.5763).write(to: file)
+        try Self.header(version: 3, network: 0.9523, plain: 0.5763).write(to: file)
         let h = try XCTUnwrap(JoinNetwork.header(in: folder))
-        XCTAssertEqual(h, JoinNetwork.Header(version: 2, units: 100, phones: 40, accuracy: .init(network: 0.9523, plain: 0.5763)))
+        XCTAssertEqual(h, JoinNetwork.Header(version: 3, units: 100, phones: 40, accuracy: .init(network: 0.9523, plain: 0.5763)))
         XCTAssertTrue(h.isCurrent)
         XCTAssertEqual(JoinNetwork.condition(in: folder), .outdated(.otherRecordings), "not this (missing) voice's")
-        try Self.header(version: 1).write(to: file)
-        XCTAssertEqual(JoinNetwork.header(in: folder)?.version, 1)
-        XCTAssertEqual(JoinNetwork.header(in: folder)?.isCurrent, false)
-        XCTAssertEqual(JoinNetwork.condition(in: folder), .outdated(.earlierFasih))
+        for version in [1, 2] {
+            try Self.header(version: UInt32(version)).write(to: file)
+            XCTAssertEqual(JoinNetwork.header(in: folder)?.version, version)
+            XCTAssertEqual(JoinNetwork.header(in: folder)?.isCurrent, false)
+            XCTAssertEqual(JoinNetwork.condition(in: folder), .outdated(.earlierFasih))
+        }
         try Self.header(version: 2, magic: 0x1234_5678).write(to: file)
         XCTAssertNil(JoinNetwork.header(in: folder), "not a network")
         XCTAssertEqual(JoinNetwork.condition(in: folder), .outdated(.otherRecordings))
@@ -171,7 +173,7 @@ final class JoinNetworkTests: XCTestCase {
         let own = Self.header(version: 1)
         try own.write(to: folder.appendingPathComponent(JoinNetwork.fileName))
         let incoming = folder.appendingPathComponent(JoinNetwork.fileName + ".icloud")
-        try Self.header(version: 2).write(to: incoming)
+        try Self.header(version: 3).write(to: incoming)
         XCTAssertFalse(JoinNetwork.install(incoming, in: folder))
         XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(JoinNetwork.fileName)), own)
         XCTAssertFalse(FileManager.default.fileExists(atPath: incoming.path))
@@ -297,9 +299,9 @@ final class JoinNetworkTests: XCTestCase {
     }
 
     /// The network mapped from join.fasihnet (its codes read where they lie, as half floats) chooses exactly the units
-    /// Fasih's own load chooses (the codes expanded into floats in memory, FASIH_JOIN_NET_FLOATS=1): the audio is the
+    /// Fasih's own load chooses (the codes copied into memory, FASIH_JOIN_NET_FLOATS=1): the audio is the
     /// same sample for sample. And it does choose: without the switch, every text may sound different. Loading the
-    /// network mapped allocates next to nothing, where the expanded codes take 96 bytes a unit.
+    /// network mapped allocates next to nothing. Fasih 3.1.2 also keeps the in-memory copy in half precision.
     func testMappedNetworkChoosesAsFloats() throws {
         let net = try Self.network()
         let floats = try Self.voiceCopy("floats", name: "JN Floats")
@@ -310,6 +312,9 @@ final class JoinNetworkTests: XCTestCase {
         for f in [floats, mapped] { try JoinNetwork.setEnabled(true, in: f) }
         let s = try speaker([floats, mapped, off])
         s.engine.warm(["Aseel"])
+        // Warm the entire pipeline and shared premium code before either measurement.
+        // In isolation the first run also pays for lazy dictionaries and the decoder.
+        XCTAssertFalse(s.say(Self.texts[0], "JN Off").isEmpty)
 
         // each voice loads (and loads its network) at its first sentence
         setenv("FASIH_JOIN_NET_FLOATS", "1", 1)
@@ -322,20 +327,23 @@ final class JoinNetworkTests: XCTestCase {
         let mappedMB = Self.heapMB() - h0
         let header = try FileHandle(forReadingFrom: mapped.appendingPathComponent("units.bin")).read(upToCount: 12) ?? Data()
         let units = header.count == 12 ? Int(header[8]) | Int(header[9]) << 8 | Int(header[10]) << 16 | Int(header[11]) << 24 : 0
-        let codesMB = Double(units * 96) / 1_048_576
+        // Two 12-value codes per unit, each a 16-bit float in both the file and the upstream engine.
+        let codesMB = Double(units * 2 * 12 * MemoryLayout<UInt16>.stride) / 1_048_576
+        XCTAssertGreaterThan(codesMB, 0)
         XCTAssertEqual(firstFloats, firstMapped, Self.texts[0])
         var differs = 0
         for text in Self.texts {
             let a = s.say(text, "JN Floats"), b = s.say(text, "JN Mapped"), c = s.say(text, "JN Off")
             XCTAssertFalse(a.isEmpty, text)
-            XCTAssertEqual(a, b, "mapped and expanded networks choose alike: \(text)")
+            XCTAssertEqual(a, b, "mapped and copied networks choose alike: \(text)")
             if a != c { differs += 1 }
         }
         XCTAssertGreaterThan(differs, 0, "the network changes the choices")
-        print(String(format: "[join net] mapped = floats for %d texts; %d of them differ without the network; the voice's first "
-                     + "sentence allocated %.1f MB with the codes expanded, %.1f MB mapped (the codes: %.1f MB as floats)",
+        print(String(format: "[join net] mapped = copied for %d texts; %d of them differ without the network; the voice's first "
+                     + "sentence allocated %.1f MB with the codes copied, %.1f MB mapped (the codes: %.1f MB as half floats)",
                      Self.texts.count, differs, floatsMB, mappedMB, codesMB))
-        XCTAssertGreaterThan(floatsMB, 0.9 * codesMB, "FASIH_JOIN_NET_FLOATS expands the codes, as Fasih's load does")
+        XCTAssertGreaterThan(floatsMB, 0.9 * codesMB, "the in-memory comparison loads every code")
+        XCTAssertLessThan(floatsMB, codesMB + 8, "half-precision codes stay compact even when read into memory")
         XCTAssertLessThan(mappedMB, floatsMB - 0.9 * codesMB, "mapped, the codes are not copied into memory")
     }
 

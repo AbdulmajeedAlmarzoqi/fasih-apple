@@ -21,7 +21,7 @@ final class PBTPerformanceTests: XCTestCase {
         }
         // Fasih 2.2: the Latin words read in Arabic letters are left out (215 rules before), and the keycaps added;
         // after 3.0 (26ece60), من قبل is left to the diacritizer
-        XCTAssertEqual(dm.defaultRules.count, 195)
+        XCTAssertEqual(dm.defaultRules.count, 196)
         XCTAssertEqual(dm.emojiMap.count, 4077)
 
         // the parts of the load

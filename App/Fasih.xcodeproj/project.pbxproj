@@ -69,9 +69,11 @@
 		531FBE0D1D5E129E1D32943C /* ConversionActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B14D88954084698021B1F56F /* ConversionActivity.swift */; };
 		53FA20F37D1439B4CFC86475 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = D5178F28868753AC614B48E5 /* Models */; };
 		578887253F92A37C69FF2EA2 /* Tabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = D739FC3237CE8B4E1CE728F2 /* Tabs.swift */; };
+		5D2FA16A145FC4860C60FE40 /* TinyVoicesUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBC095CE377390F66F601031 /* TinyVoicesUI.swift */; };
 		5E7BE5A4594A2FFDA9684453 /* MacVoicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4C83061045163A061496546 /* MacVoicesView.swift */; };
 		5F69049C9B8947C9657AC1DF /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EC0121D2269C7DEEB382ED89 /* AudioToolbox.framework */; };
 		5FB31CB481FCC89821E149CE /* SharedFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ED2041800A10FFD0B8D6570 /* SharedFiles.swift */; };
+		60BBE6A1ACCABBCF613DE6B0 /* TinyVoiceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D469D339867FF28E0108B60 /* TinyVoiceStore.swift */; };
 		61A437145589675EFAD91A3E /* LaunchFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF9F843E7A42F3F24870C78B /* LaunchFlow.swift */; };
 		61F9A8F7DEFE93FF0CB8ABD5 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 527F8C5396987FC9CA7FAA54 /* PrivacyInfo.xcprivacy */; };
 		625EAA9AAB1C9179D0B662E9 /* SpeakButtonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1321565A0132A0CEEA314A7 /* SpeakButtonTests.swift */; };
@@ -121,6 +123,7 @@
 		C1CA039E95D28DC2C93F83AB /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802AF672E47913ADA7B8224D /* UpdateChecker.swift */; };
 		C1E090091D0AD0BD770684D6 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9DAC8F30A968D512A91345 /* RootView.swift */; };
 		C308A468BCB3A60E10DF6E42 /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB6743A907F078746382DF88 /* Accelerate.framework */; };
+		C5E57B8578EA532C1F825C17 /* TinyVoicesUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBC095CE377390F66F601031 /* TinyVoicesUI.swift */; };
 		C67303963DD0E5CD55831562 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = DBBFAB0F4F539D496078D758 /* PrivacyInfo.xcprivacy */; };
 		C6751070F91943090B9DF159 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2099196E8574DABE67766B95 /* SettingsView.swift */; };
 		C6C58328681369080C6367FD /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED1410717D6CF2F898426F7 /* AboutView.swift */; };
@@ -152,6 +155,7 @@
 		F9E0C70F54A296A4ACA78B81 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 05E7270656D7BAF3EC0A652B /* Localizable.xcstrings */; };
 		FA9D257A2CA4B0C5C3C9E150 /* SelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF387E12F8CA8E172996F91 /* SelfTest.swift */; };
 		FC3562D587F0591AF9F56278 /* MacVoiceStoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9FBA1D544A96530F5629835 /* MacVoiceStoreView.swift */; };
+		FD66D2E2F6AB31B9B772A7FB /* TinyVoiceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D469D339867FF28E0108B60 /* TinyVoiceStore.swift */; };
 		FF5EA5434C66D9EAA7748FEC /* AudioUnitFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58BDC28CA1872C0712304987 /* AudioUnitFactory.swift */; };
 		FFF8C81CC1AF21A5C1CD752D /* FasihData in Resources */ = {isa = PBXBuildFile; fileRef = 21D76A0F059B5EC85EEF8B9A /* FasihData */; };
 /* End PBXBuildFile section */
@@ -251,6 +255,7 @@
 		5ED2041800A10FFD0B8D6570 /* SharedFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedFiles.swift; sourceTree = "<group>"; };
 		61E22714AE223740ACE77174 /* FasihSynthAudioUnit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FasihSynthAudioUnit.swift; sourceTree = "<group>"; };
 		67FC4F519739CABB3D795923 /* NeuralVoiceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeuralVoiceStore.swift; sourceTree = "<group>"; };
+		6D469D339867FF28E0108B60 /* TinyVoiceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TinyVoiceStore.swift; sourceTree = "<group>"; };
 		6DD1D102EF76B5A22E8BBE30 /* VoiceFilesUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceFilesUI.swift; sourceTree = "<group>"; };
 		7676793D8EC51441B94EDF02 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		7743AEA9990BF2E6A114F983 /* VoiceStoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceStoreView.swift; sourceTree = "<group>"; };
@@ -289,6 +294,7 @@
 		D81B13D6C2BBBEA500E53966 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		D87F8D727F510B4F98A98634 /* Fasih.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Fasih.entitlements; sourceTree = "<group>"; };
 		DBBFAB0F4F539D496078D758 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		DBC095CE377390F66F601031 /* TinyVoicesUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TinyVoicesUI.swift; sourceTree = "<group>"; };
 		DED1410717D6CF2F898426F7 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		E38D39696CF5A3EA1CFF5113 /* AccessibilityActionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityActionsTests.swift; sourceTree = "<group>"; };
 		EB6743A907F078746382DF88 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
@@ -434,6 +440,7 @@
 				5ED2041800A10FFD0B8D6570 /* SharedFiles.swift */,
 				4E7963C86A9424E2ED6AC180 /* Speaker.swift */,
 				153595A809648FEEF8F7B517 /* StoreEngine.swift */,
+				6D469D339867FF28E0108B60 /* TinyVoiceStore.swift */,
 				8A0CB9513CA0E2968BCD7343 /* TrainerModel.swift */,
 				802AF672E47913ADA7B8224D /* UpdateChecker.swift */,
 				30EEC050C2C81D5A755E6DAA /* VoiceDescriptions.swift */,
@@ -479,6 +486,7 @@
 				9E9DAC8F30A968D512A91345 /* RootView.swift */,
 				2099196E8574DABE67766B95 /* SettingsView.swift */,
 				C8EA72E034AD4B008D6CF5FA /* SetupGuideView.swift */,
+				DBC095CE377390F66F601031 /* TinyVoicesUI.swift */,
 				0D5D6849A24226C150CEF83C /* TrainerView.swift */,
 				ED75393CBE2A86AB9BDC4CE2 /* VoiceDetailsView.swift */,
 				6DD1D102EF76B5A22E8BBE30 /* VoiceFilesUI.swift */,
@@ -691,6 +699,7 @@
 				Base,
 				ar,
 				en,
+				fr,
 			);
 			mainGroup = C2C58681A4340086D8C1904E;
 			minimizedProjectReferenceProxies = 1;
@@ -833,6 +842,8 @@
 				5FB31CB481FCC89821E149CE /* SharedFiles.swift in Sources */,
 				E40FA6014138E24747CF514B /* Speaker.swift in Sources */,
 				BD027A5FF9535342438F7A10 /* StoreEngine.swift in Sources */,
+				FD66D2E2F6AB31B9B772A7FB /* TinyVoiceStore.swift in Sources */,
+				C5E57B8578EA532C1F825C17 /* TinyVoicesUI.swift in Sources */,
 				BD8CA5D483131BC3D56A0D2C /* TrainerModel.swift in Sources */,
 				293548D8F631C7BC169581D2 /* TrainerView.swift in Sources */,
 				1A25AC18520B2E98510727B2 /* UpdateChecker.swift in Sources */,
@@ -898,6 +909,8 @@
 				7D04714A5EAC822EB71D60F7 /* SharedFiles.swift in Sources */,
 				7933641BEEA785ECF368BD83 /* Speaker.swift in Sources */,
 				1CC078C4098190D0EFC48CCC /* StoreEngine.swift in Sources */,
+				60BBE6A1ACCABBCF613DE6B0 /* TinyVoiceStore.swift in Sources */,
+				5D2FA16A145FC4860C60FE40 /* TinyVoicesUI.swift in Sources */,
 				68D65FDE05832D7EBDE4B07C /* TrainerModel.swift in Sources */,
 				529EA262587AF44C95407739 /* TrainerView.swift in Sources */,
 				C1CA039E95D28DC2C93F83AB /* UpdateChecker.swift in Sources */,
@@ -970,6 +983,7 @@
 				CODE_SIGN_ENTITLEMENTS = Fasih/FasihMac.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_PREVIEWS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) onnxruntime.framework";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Info-macOS.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
@@ -996,6 +1010,7 @@
 				CODE_SIGN_ENTITLEMENTS = Fasih/Fasih.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_PREVIEWS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) onnxruntime.framework";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Info-iOS.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
@@ -1075,7 +1090,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 18;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = JLNFD3HP3G;
@@ -1101,7 +1116,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 3.0.2;
+				MARKETING_VERSION = 3.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1223,7 +1238,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 18;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = JLNFD3HP3G;
@@ -1243,7 +1258,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 3.0.2;
+				MARKETING_VERSION = 3.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				"OTHER_LDFLAGS[sdk=macosx*][arch=x86_64]" = "$(inherited) -Xlinker -w";
@@ -1304,6 +1319,7 @@
 				CODE_SIGN_ENTITLEMENTS = Fasih/FasihMac.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_PREVIEWS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) onnxruntime.framework";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Info-macOS.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;
@@ -1330,6 +1346,7 @@
 				CODE_SIGN_ENTITLEMENTS = Fasih/Fasih.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_PREVIEWS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) onnxruntime.framework";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Info-iOS.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Fasih;

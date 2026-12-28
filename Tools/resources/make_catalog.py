@@ -4,7 +4,6 @@ usage: make_catalog.py FASIH_REPO OUT_DIR BUNDLED_NAMES..."""
 import json
 import os
 import sys
-import urllib.request
 
 repo, out, names = sys.argv[1], sys.argv[2], sys.argv[3:]
 DESCRIPTIONS = {
@@ -19,15 +18,9 @@ for n in names + ["Bdl"]:
     ar, gender, desc = DESCRIPTIONS[n]
     bundled.append({"id": n.lower(), "name": n, "name_ar": ar, "gender": gender, "language": LANG.get(n, "ar"),
                     "description": desc, "bundled": True})
-# the published list first (Fasih 2.0's has premium voices, Arabic descriptions and online samples),
-# else a local copy of the release assets
-packs = None
-local = os.path.join(repo, "..", "Fasih-release-assets", "voice-packs", "voices.json")
-try:
-    with urllib.request.urlopen("https://github.com/riadassoum/Fasih/releases/download/voices/voices.json", timeout=20) as r:
-        packs = json.load(r)
-except Exception:
-    packs = json.load(open(local, encoding="utf-8")) if os.path.exists(local) else {"version": 1, "voices": []}
+# Reproducible snapshot from the same revision as the engine. The app refreshes it from the published list.
+with open(os.path.join(repo, "tools", "voices_catalogue.json"), encoding="utf-8") as catalog:
+    packs = json.load(catalog)
 samples = {os.path.splitext(f)[0] for f in os.listdir(os.path.join(out, "samples"))}
 for v in packs["voices"]:
     # Fasih 2.2's language packs (German, Norwegian, Turkish) keep the language they hold, and are not voices
