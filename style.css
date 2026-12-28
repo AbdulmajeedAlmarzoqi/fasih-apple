@@ -30,7 +30,7 @@ a { color: var(--link); }
 h1 { font-size: 2em; line-height: 1.2; margin: 32px 0 8px; }
 h2 { font-size: 1.35em; margin: 32px 0 8px; }
 h3 { font-size: 1.05em; margin: 20px 0 4px; }
-section { padding-bottom: 24px; }
+section { padding-bottom: 24px; overflow-wrap: anywhere; }
 section + section { border-top: 1px solid var(--rule); }
 .lead { color: var(--muted); font-size: 1.1em; margin-top: 0; }
 .card { background: var(--card); border-radius: 14px; padding: 4px 20px; margin: 16px 0; }
